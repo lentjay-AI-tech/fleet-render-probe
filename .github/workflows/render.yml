@@ -1,0 +1,47 @@
+name: render
+on:
+  workflow_dispatch:
+    inputs:
+      intent_id: {required: true, type: string}
+      packet_json: {required: true, type: string}
+      asset_bundle_url: {required: true, type: string}
+concurrency: {group: "render-${{ inputs.intent_id }}", cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  execute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env: {PACKET_ROOT: "${{ github.workspace }}/packet-workspace"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core
+          pip install -q faster-whisper pillow numpy || echo WARN-whisper-install-failed
+      - name: fetch bundle (private release asset)
+        env: {BUNDLE_URL: "${{ inputs.asset_bundle_url }}", FLEET_PAT: "${{ secrets.FLEET_PAT }}"}
+        run: |
+          mkdir -p packet-workspace
+          curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.bin
+          unzip -q -o /tmp/bundle.bin -d packet-workspace || tar -xf /tmp/bundle.bin -C packet-workspace
+          du -sh packet-workspace; find packet-workspace -maxdepth 2 | head -30
+      - name: execute packet
+        env: {PACKET_JSON: "${{ inputs.packet_json }}"}
+        run: python3 packet_executor.py --packet-json "$PACKET_JSON"
+      - name: upload outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: packet-result-${{ inputs.intent_id }}
+          path: |
+            packet-result.json
+            packet-workspace/**/final-candidate.mp4
+            packet-workspace/**/final*.mp4
+            packet-workspace/**/*-qc.json
+            packet-workspace/**/whisper-diff.json
+            packet-workspace/**/rebuild-qc.json
+            packet-workspace/**/contact*.jpg
+            packet-workspace/**/contact*.png
+          if-no-files-found: warn
