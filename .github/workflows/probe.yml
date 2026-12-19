@@ -1,0 +1,7 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo PROBE_OK && ffmpeg -version | head -1 || echo no-ffmpeg
