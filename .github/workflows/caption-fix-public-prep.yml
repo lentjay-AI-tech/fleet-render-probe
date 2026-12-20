@@ -1,0 +1,103 @@
+name: caption-fix-public-prep
+# Prepare caption-fixed masters for PUBLIC Stoic Day100 + CFB Shorts.
+# NO upload/replace/delete: evidence + encrypted fixed masters only,
+# pending coordinator/owner go (duplicate risk on public videos).
+on:
+  workflow_dispatch:
+    inputs:
+      target: {description: "stoic|shorts", required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core
+          pip install -q faster-whisper numpy
+      - name: Fetch packet + master
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+          CFB_PACKET_PASS: "${{ secrets.CFB_PACKET_PASS }}"
+          TARGET: "${{ inputs.target }}"
+        run: |
+          set -euo pipefail
+          mkdir -p work/packet out
+          gh release download cfb-caption-fix-20261220 -R "${{ github.repository }}" -p "packet-public.tar.enc" -O work/packet.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/packet.tar.enc -out work/packet.tar
+          tar -xf work/packet.tar -C work/packet && rm work/packet.tar work/packet.tar.enc
+          if [ "$TARGET" = "stoic" ]; then
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/17385746062/zip" -o work/a.zip
+            unzip -q work/a.zip -d work/a && rm work/a.zip
+            find work/a -name "*.mp4" -printf "%s %p\n" | sort -rn | head -5
+            MASTER=$(find work/a -name "final-candidate.mp4" | head -1)
+            cp "$MASTER" work/stoic-master.mp4
+          else
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/17381363222/zip" -o work/a.zip
+            unzip -q work/a.zip -d work/a && rm work/a.zip
+            ENC=$(find work/a -name "*.enc" | head -1)
+            openssl enc -d -aes-256-cbc -pbkdf2 -pass env:CFB_PACKET_PASS -in "$ENC" -out work/out.tgz
+            mkdir -p work/shorts && tar -xzf work/out.tgz -C work/shorts
+            find work/shorts -name "*.mp4" -printf "%s %p\n"
+          fi
+          ls -lh work work/packet
+      - name: Delogo + reburn + QC + ASR gate
+        env:
+          TARGET: "${{ inputs.target }}"
+        run: |
+          set -euo pipefail
+          if [ "$TARGET" = "stoic" ]; then
+            ffprobe -v error -show_entries stream=width,height -of csv work/stoic-master.mp4
+            python3 scripts/public_caption_fix.py --label stoic-day100 \
+              --master work/stoic-master.mp4 \
+              --ass work/packet/stoic-day100-captions-FIXED2-size60.ass \
+              --srt work/packet/stoic-day100-captions-FIXED2.srt \
+              --band 4:1840:3832:296 --packet-dir work/packet --out-dir out
+          else
+            python3 scripts/public_caption_fix.py --label short-sOCTyuk1ODs \
+              --master work/shorts/ep38/ep38-short-D5-final.mp4 \
+              --ass work/packet/short-sOCTyuk1ODs-captions-FIXED2-110.ass \
+              --srt work/packet/short-sOCTyuk1ODs-captions-FIXED2.srt \
+              --band 2:600:1076:190 --packet-dir work/packet --out-dir out
+            python3 scripts/public_caption_fix.py --label short-Lz_D93OKR-4 \
+              --master work/shorts/ep39/ep39-short-D2-final.mp4 \
+              --ass work/packet/short-Lz_D93OKR-4-captions-FIXED2-110.ass \
+              --srt work/packet/short-Lz_D93OKR-4-captions-FIXED2.srt \
+              --band 2:600:1076:190 --packet-dir work/packet --out-dir out
+          fi
+          cat out/qc-*.json
+      - name: Encrypt fixed masters, evidence out
+        if: always()
+        env:
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+        run: |
+          mkdir -p finals evidence
+          for f in out/final-*-captionfix.mp4; do
+            [ -f "$f" ] || continue
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in "$f" -out "finals/$(basename $f).enc"
+            rm "$f"
+          done
+          cp out/qc-*.json out/frame-*.jpg evidence/ 2>/dev/null || true
+          rm -rf work
+          ls -lh finals evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captionfix-public-${{ inputs.target }}-evidence-${{ github.run_id }}
+          path: evidence/
+          retention-days: 30
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captionfix-public-${{ inputs.target }}-finals-${{ github.run_id }}
+          path: finals/
+          retention-days: 30
+          if-no-files-found: warn
