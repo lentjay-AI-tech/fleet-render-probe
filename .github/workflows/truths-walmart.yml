@@ -43,7 +43,7 @@ jobs:
           GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
           GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
           MODE: ${{ inputs.mode }}
-        run: python3 packet-workspace/truths-walmart-20261220/build.py "$MODE"
+        run: PYTHONPATH=$PWD/scripts/tts_rotate_shim python3 packet-workspace/truths-walmart-20261220/build.py "$MODE"
       - name: encrypt outputs (public repo)
         if: inputs.mode != 'upload'
         env:
