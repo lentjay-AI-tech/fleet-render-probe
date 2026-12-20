@@ -1,0 +1,6 @@
+{
+  "folder": "05_BUILD",
+  "purpose": "Per-run build folders: footage, b-roll, voice, edit, final. Intermediates deleted after QA pass.",
+  "template_version": "v2.1_6NB_2GEM",
+  "edit_in_clones": true
+}

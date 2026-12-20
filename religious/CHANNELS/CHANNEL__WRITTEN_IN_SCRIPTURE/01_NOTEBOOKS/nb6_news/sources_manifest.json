@@ -1,0 +1,49 @@
+{
+  "notebook": "nb6_news",
+  "description": "News / Trends - last 7-14 days, what is spiking right now",
+  "notebooklm_link": "PENDING_NOTEBOOKLM_CREATION",
+  "min_real_sources": 5,
+  "fill_prompt": "Add at least 5 real sources for: News / Trends - last 7-14 days, what is spiking right now. For each, export the text into /sources/ as .md or .txt and list it below with placeholder:false.",
+  "sources": [
+    {
+      "id": "nb6_news_src1",
+      "title": "Trigger lanes",
+      "url": "https://youstatz.com/channel/beholdisrael",
+      "file": "sources/nb6_news_src1.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb6_news_src2",
+      "title": "Speed model",
+      "url": "https://podcasts.apple.com/in/podcast/the-watchman-river-podcast/id1700709435",
+      "file": "sources/nb6_news_src2.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb6_news_src3",
+      "title": "Accuracy model",
+      "url": "https://youstatz.com/channel/beholdisrael",
+      "file": "sources/nb6_news_src3.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb6_news_src4",
+      "title": "Footage law",
+      "url": "https://videos.feedspot.com/end_times_prophecy_youtube_channels/",
+      "file": "sources/nb6_news_src4.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb6_news_src5",
+      "title": "Fact tags",
+      "url": "https://datesetters.org/The-Ecosystem",
+      "file": "sources/nb6_news_src5.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    }
+  ]
+}

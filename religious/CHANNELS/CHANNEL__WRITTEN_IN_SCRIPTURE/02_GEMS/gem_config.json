@@ -1,0 +1,24 @@
+{
+  "_note": "Gemini web Gems cannot be triggered by code. The runner calls the Gemini API with these SAME prompt files, so a Gem and the runner stay identical. Paste the .md prompts into your Gems for manual use.",
+  "provider": "gemini_api",
+  "api_key_source": "Colab secret or env var GEMINI_API_KEY - never in any file",
+  "model": "gemini-2.5-flash",
+  "_model_note": "Free-tier model at build time. Check https://ai.google.dev/gemini-api/docs/models and swap here if retired. Only this line changes.",
+  "gem1": {
+    "temperature": 0.7,
+    "response_format": "json",
+    "max_output_tokens": 4096
+  },
+  "gem2": {
+    "temperature": 0.9,
+    "response_format": "json",
+    "max_output_tokens": 32768
+  },
+  "max_source_chars_per_notebook": 60000,
+  "gem3": {
+    "temperature": 0.5,
+    "response_format": "json",
+    "max_output_tokens": 16384
+  },
+  "gem3_pause_seconds": 7
+}

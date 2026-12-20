@@ -1,0 +1,6 @@
+{
+  "folder": "01_NOTEBOOKS",
+  "purpose": "The 6 source-of-truth notebooks. Each subfolder has sources_manifest.json + /sources/ text exports.",
+  "template_version": "v2.1_6NB_2GEM",
+  "edit_in_clones": true
+}

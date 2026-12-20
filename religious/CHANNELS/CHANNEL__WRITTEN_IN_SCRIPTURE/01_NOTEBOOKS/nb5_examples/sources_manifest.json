@@ -1,0 +1,49 @@
+{
+  "notebook": "nb5_examples",
+  "description": "Code Examples / Architecture Diagrams - or visuals/frameworks if niche has no code",
+  "notebooklm_link": "PENDING_NOTEBOOKLM_CREATION",
+  "min_real_sources": 5,
+  "fill_prompt": "Add at least 5 real sources for: Code Examples / Architecture Diagrams - or visuals/frameworks if niche has no code. For each, export the text into /sources/ as .md or .txt and list it below with placeholder:false.",
+  "sources": [
+    {
+      "id": "nb5_examples_src1",
+      "title": "Beat sheet",
+      "url": "https://youtuber.wiki/wiki/bibleproject",
+      "file": "sources/nb5_examples_src1.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb5_examples_src2",
+      "title": "Length lanes",
+      "url": "https://www.tubeleader.com/youtube-channel/jasonachannel",
+      "file": "sources/nb5_examples_src2.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb5_examples_src3",
+      "title": "Retention devices",
+      "url": "https://www.tubegrade.com/@bible.animations",
+      "file": "sources/nb5_examples_src3.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb5_examples_src4",
+      "title": "Hook examples",
+      "url": "https://trendreport.com/channels/stats/graceforpurpose/",
+      "file": "sources/nb5_examples_src4.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb5_examples_src5",
+      "title": "Shorts rule",
+      "url": "https://youtuber.wiki/wiki/thebeatagp",
+      "file": "sources/nb5_examples_src5.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    }
+  ]
+}

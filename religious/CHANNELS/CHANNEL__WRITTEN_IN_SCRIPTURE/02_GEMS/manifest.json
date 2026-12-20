@@ -1,0 +1,6 @@
+{
+  "folder": "02_GEMS",
+  "purpose": "Gem 1 + Gem 2 prompts, config, banned phrase list. Identical across every clone. Do not edit in clones.",
+  "template_version": "v2.1_6NB_2GEM",
+  "edit_in_clones": false
+}

@@ -1,0 +1,233 @@
+{
+ "channel": "Written in Scripture (channel_id PENDING_OWNER_CREATION)",
+ "channel_creation_blocker": "channel_id PENDING_OWNER_CREATION: name/handle pick + Brand Account creation + phone verification need owner exact go/his hands; no upload possible until channel exists",
+ "hard_gate": "THUMBNAIL_FIRST: no script for a title until its thumbnail is made, judged >90 every part, likeness PASS verified. scripts_started=0 until then.",
+ "implemented": "2026-12-20 17:41 ET owner order: implement them in the pipeline, thumbnails first before script",
+ "pipeline": "religious-current-events-bible",
+ "queue": [
+  {
+   "id": "REL-E01",
+   "pos": 1,
+   "series": 1,
+   "series_name": "End Times in the News",
+   "status": "PRE_RENDER_PACKAGE_PASSED_RENDERING",
+   "thumb_headline": [
+    "19 IN 24H",
+    "GROUND SHOOK",
+    "(MATTHEW 24)"
+   ],
+   "thumb_scene": "owner bracing on cracked street holding seismograph printout, looking at crack, earthquake rubble + magenta sky",
+   "thumb_side": "owner_right",
+   "title": "19 Earthquakes In 24 Hours Terrify Watchers (Birth Pains)",
+   "topic_score": 94,
+   "thumbnail": "thumbnails/REL-E01.webp",
+   "thumbnail_score": 96,
+   "likeness": "PASS",
+   "script": "packages/REL-E01/script.md",
+   "spoken_words": 1305,
+   "runtime_min": 9.32,
+   "judge14_prerender": {
+    "min": 92,
+    "overall": 93,
+    "parts_over_90": "14/14"
+   }
+  },
+  {
+   "id": "REL-E02",
+   "pos": 2,
+   "series": 2,
+   "series_name": "Old Bible Stories",
+   "status": "THUMBNAIL_PASSED_SCRIPT_UNLOCKED",
+   "thumb_headline": [
+    "10 PLAGUES",
+    "EGYPT BROKE",
+    "(EVERY GOD FELL)"
+   ],
+   "thumb_scene": "owner holding wooden staff at blood-red Nile bank, pyramids behind, frogs/locusts sky",
+   "thumb_side": "owner_left",
+   "title": "10 Plagues That Shattered Egypt Forever (Exodus Terror)",
+   "topic_score": 95,
+   "thumbnail": "thumbnails/REL-E02.webp",
+   "thumbnail_score": 94,
+   "likeness": "PASS"
+  },
+  {
+   "id": "REL-E03",
+   "pos": 3,
+   "series": 3,
+   "series_name": "Current Events + Prophecy",
+   "status": "THUMBNAIL_PASSED_SCRIPT_UNLOCKED",
+   "thumb_headline": [
+    "RED CALF",
+    "TEMPLE READY",
+    "(NUMBERS 19)"
+   ],
+   "thumb_scene": "owner holding rope beside red calf in pen, Jerusalem temple mount skyline behind",
+   "thumb_side": "owner_right",
+   "title": "3 Red Calves Spark Shocking Temple Countdown (2028)",
+   "topic_score": 96,
+   "thumbnail": "thumbnails/REL-E03.webp",
+   "thumbnail_score": 95,
+   "likeness": "PASS"
+  },
+  {
+   "id": "REL-E04",
+   "pos": 4,
+   "series": 1,
+   "series_name": "End Times in the News",
+   "status": "THUMBNAIL_PASSED_SCRIPT_UNLOCKED",
+   "thumb_headline": [
+    "10 DAYS",
+    "ISRAEL SHOOK",
+    "(ZECHARIAH 12)"
+   ],
+   "thumb_scene": "owner holding newspaper on Jerusalem stone street, dome/old city behind, tense crowd blurred far back",
+   "thumb_side": "owner_left",
+   "title": "10 Days That Shook Israel To Its Core (End Times)",
+   "topic_score": 93,
+   "thumbnail": "thumbnails/REL-E04.webp",
+   "thumbnail_score": 93,
+   "likeness": "PASS"
+  },
+  {
+   "id": "REL-E05",
+   "pos": 5,
+   "series": 2,
+   "series_name": "Old Bible Stories",
+   "status": "THUMBNAIL_PASSED_SCRIPT_UNLOCKED",
+   "thumb_headline": [
+    "1 STONE",
+    "GIANT DOWN",
+    "(ARMY WATCHED)"
+   ],
+   "thumb_scene": "owner holding sling and stones in valley, giant spear and shield stuck in ground, army tents far hills",
+   "thumb_side": "owner_right",
+   "title": "1 Giant Fell And An Empire Trembled (David Shock)",
+   "topic_score": 94,
+   "thumbnail": "thumbnails/REL-E05.webp",
+   "thumbnail_score": 94,
+   "likeness": "PASS"
+  },
+  {
+   "id": "REL-E06",
+   "pos": 6,
+   "series": 3,
+   "series_name": "Current Events + Prophecy",
+   "status": "THUMBNAIL_PASSED_SCRIPT_UNLOCKED",
+   "thumb_headline": [
+    "24 DEC",
+    "ID WALLET",
+    "(REVELATION 13)"
+   ],
+   "thumb_scene": "owner holding phone to scanner gate, giant glowing digital ID card, EU city skyline magenta sky",
+   "thumb_side": "owner_left",
+   "title": "24 December Deadline Looms Over Europe (Digital Wallet)",
+   "topic_score": 93,
+   "thumbnail": "thumbnails/REL-E06.webp",
+   "thumbnail_score": 95,
+   "likeness": "PASS"
+  },
+  {
+   "id": "REL-E07",
+   "pos": 7,
+   "series": 1,
+   "series_name": "End Times in the News",
+   "status": "THUMBNAIL_PASSED_SCRIPT_UNLOCKED",
+   "thumb_headline": [
+    "7 WARNINGS",
+    "HE SAID WATCH",
+    "(DO NOT SLEEP)"
+   ],
+   "thumb_scene": "owner holding open Bible under storm sky, lightning, war/fire/famine newspaper collage sky",
+   "thumb_side": "owner_right",
+   "title": "7 Signs Jesus Warned Would Shock The World (Final Days)",
+   "topic_score": 95,
+   "thumbnail": "thumbnails/REL-E07.webp",
+   "thumbnail_score": 94,
+   "likeness": "PASS"
+  },
+  {
+   "id": "REL-E08",
+   "pos": 8,
+   "series": 2,
+   "series_name": "Old Bible Stories",
+   "status": "THUMBNAIL_PASSED_SCRIPT_UNLOCKED",
+   "thumb_headline": [
+    "1 NIGHT",
+    "BABYLON FELL",
+    "(WRITING ON WALL)"
+   ],
+   "thumb_scene": "owner holding torch in palace hall facing glowing writing on wall, banquet table overturned",
+   "thumb_side": "owner_left",
+   "title": "1 Night Babylon Fell Without A Battle (Daniel Warning)",
+   "topic_score": 95,
+   "thumbnail": "thumbnails/REL-E08.webp",
+   "thumbnail_score": 94,
+   "likeness": "PASS"
+  },
+  {
+   "id": "REL-E09",
+   "pos": 9,
+   "series": 3,
+   "series_name": "Current Events + Prophecy",
+   "status": "THUMBNAIL_PASSED_SCRIPT_UNLOCKED",
+   "thumb_headline": [
+    "7500 LEAVE",
+    "BORDER EMPTY",
+    "(WHO FILLS IT)"
+   ],
+   "thumb_scene": "owner holding binoculars at border fence, empty watchtower, departing convoy dust road",
+   "thumb_side": "owner_right",
+   "title": "7500 Peacekeepers Leave Lebanon Border (Prophecy Watch)",
+   "topic_score": 92,
+   "thumbnail": "thumbnails/REL-E09.webp",
+   "thumbnail_score": 93,
+   "likeness": "PASS"
+  },
+  {
+   "id": "REL-E10",
+   "pos": 10,
+   "series": 1,
+   "series_name": "End Times in the News",
+   "status": "THUMBNAIL_PASSED_SCRIPT_UNLOCKED",
+   "thumb_headline": [
+    "182 TOWNS",
+    "MEGAQUAKE ALERT",
+    "(1 IN 100)"
+   ],
+   "thumb_scene": "owner holding warning map on Japan coast, huge wave wall far offshore, warning signs",
+   "thumb_side": "owner_left",
+   "title": "182 Towns Warned of Terrifying Megaquake (Japan on Alert)",
+   "topic_score": 94,
+   "thumbnail": "thumbnails/REL-E10.webp",
+   "thumbnail_score": 94,
+   "likeness": "PASS"
+  },
+  {
+   "id": "REL-E11",
+   "pos": 11,
+   "series": 2,
+   "series_name": "Old Bible Stories",
+   "status": "QUEUED_NEXT_THUMBNAIL_FIRST",
+   "thumb_headline": [
+    "2800 YEARS",
+    "CHANNEL FOUND",
+    "(CITY OF DAVID)"
+   ],
+   "thumb_scene": "owner holding trowel in ancient stone water channel excavation, Jerusalem walls above",
+   "thumb_side": "owner_right",
+   "title": "2800 Year Old Jerusalem Channel Stuns Experts (Bible Kings)",
+   "topic_score": 94
+  }
+ ],
+ "rotation": "series1 -> series2 -> series3 -> repeat",
+ "scripts_started": 1,
+ "superseded_queue_titles": [
+  "27 Nations Forced ID Shock (Deadline Is Real)",
+  "1 Prophet Ran From God (Cave Whisper Truth)",
+  "1290000000000 Debt Christmas Trap (Manger Truth)"
+ ],
+ "thumbnail_spec": "GTA template photoreal: saturated magenta/pink sunset sky, palm silhouettes + city skyline where scene allows, huge gold 3D line1, bold white line2, line3 parenthetical hook RED parentheses+words, owner (OWNER-REF-MUSCULAR-REDUCED-VEINS-2026-12-16) clothed in-scene prominent foreground facing in, gaze never camera, hands doing something, never pointing, no words over face/head/body, nothing cut off, no backing box, headline varied never repeats title, sides alternate",
+ "thumbnails_made": "10/10",
+ "thumbnails_over_90": "10/10"
+}

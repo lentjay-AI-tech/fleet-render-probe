@@ -1,0 +1,74 @@
+{
+  "template_version": "v2.1_6NB_2GEM",
+  "clone_fields": [
+    "channel_name",
+    "channel_id",
+    "niche",
+    "notebooks"
+  ],
+  "channel_name": "Written in Scripture",
+  "channel_id": "PENDING_OWNER_CREATION",
+  "niche": "current events connected to Bible stories",
+  "notebooks": {
+    "nb1_bible": "[[LINK]]",
+    "nb2_competitors": "[[LINK]]",
+    "nb3_audience": "[[LINK]]",
+    "nb4_research": "[[LINK]]",
+    "nb5_examples": "[[LINK]]",
+    "nb6_news": "[[LINK]]"
+  },
+  "gems": {
+    "gem1_topic_miner": "02_GEMS/gem1_topic_miner_prompt.md",
+    "gem2_script_writer": "02_GEMS/gem2_script_writer_prompt.md",
+    "config": "02_GEMS/gem_config.json",
+    "gem3_asset_builder": "02_GEMS/gem3_asset_builder_prompt.md"
+  },
+  "pipeline": {
+    "formats": [
+      "short_2min",
+      "long_60min"
+    ],
+    "voice": "jay2",
+    "tts_provider": "google",
+    "footage_rule": "real_footage_first",
+    "humanizer": true,
+    "qa_gate": {
+      "topic_min_citations": 3,
+      "script_banned_phrases_file": "02_GEMS/banned_phrases.json",
+      "script_max_rewrites": 3,
+      "av_length_tolerance_sec": 0.5,
+      "build_max_clip_rebuilds": 2
+    },
+    "upload_visibility": "private",
+    "publish_requires_approval": true,
+    "cleanup": "delete_intermediates_after_verify",
+    "max_scene_seconds": 6.0,
+    "asset_sources": null,
+    "audio_rules": null,
+    "min_real_share": 0.5
+  },
+  "build_hooks": {
+    "_note": "Shell commands into your EXISTING pipeline. Placeholders: {root} {run_dir} {script_json} {format}. null = stage blocks and logs 'hook not configured'.",
+    "scrape": null,
+    "script_polish": null,
+    "broll": null,
+    "voice": null,
+    "edit": null,
+    "upload": null
+  },
+  "schedule": {
+    "auto_pull_time": "23:00",
+    "timezone": "America/New_York"
+  },
+  "state_file": "06_STATE/state.json",
+  "lock_file": "06_STATE/run.lock",
+  "lock_stale_minutes": 180,
+  "logs_dir": "07_LOGS/",
+  "run_log": "07_LOGS/run_log.json",
+  "created": "2026-12-20T17:37:45-05:00",
+  "last_modified": "2026-12-20T17:37:45-05:00",
+  "topic_queue": [],
+  "_topic_queue_note": "Optional. [{code, title, format, status:'queued'|'skip'}]. Gem 1 takes the first queued item as rank 1 until the queue is used up, then picks freely.",
+  "news": null,
+  "_news_note": "Optional. {feeds:[{name,url}], keywords:[...], max_age_days:14, keep:8}. refresh_news.py rebuilds nb6 nightly from these free RSS feeds."
+}

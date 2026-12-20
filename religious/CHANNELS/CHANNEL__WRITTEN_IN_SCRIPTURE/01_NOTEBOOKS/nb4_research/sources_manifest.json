@@ -1,0 +1,49 @@
+{
+  "notebook": "nb4_research",
+  "description": "Deep Research / Whitepapers - long-form facts, studies, books",
+  "notebooklm_link": "PENDING_NOTEBOOKLM_CREATION",
+  "min_real_sources": 5,
+  "fill_prompt": "Add at least 5 real sources for: Deep Research / Whitepapers - long-form facts, studies, books. For each, export the text into /sources/ as .md or .txt and list it below with placeholder:false.",
+  "sources": [
+    {
+      "id": "nb4_research_src1",
+      "title": "Method",
+      "url": "https://videos.feedspot.com/end_times_prophecy_youtube_channels/",
+      "file": "sources/nb4_research_src1.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb4_research_src2",
+      "title": "Packaging formulas",
+      "url": "https://videos.feedspot.com/bible_youtube_channels/",
+      "file": "sources/nb4_research_src2.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb4_research_src3",
+      "title": "Copy over 90",
+      "url": "https://trendreport.com/topic/end-times/",
+      "file": "sources/nb4_research_src3.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb4_research_src4",
+      "title": "Avoid",
+      "url": "https://datesetters.org/The-Ecosystem",
+      "file": "sources/nb4_research_src4.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb4_research_src5",
+      "title": "Gates",
+      "url": "https://youstatz.com/channel/bibleproject",
+      "file": "sources/nb4_research_src5.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    }
+  ]
+}

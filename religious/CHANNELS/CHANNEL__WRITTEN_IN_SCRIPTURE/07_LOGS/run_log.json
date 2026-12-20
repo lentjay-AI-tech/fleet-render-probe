@@ -1,0 +1,12 @@
+[
+  {
+    "ts": "2026-12-20T17:38:14-05:00",
+    "channel": "Written in Scripture",
+    "cycle": 0,
+    "run_id": null,
+    "stage": "readiness",
+    "result": "NOT_READY",
+    "detail": "nb1_bible: nb1_bible_src3 is too thin (<200 chars); nb1_bible: 4/5 real sources; nb2_competitors: nb2_competitors_src2 is too thin (<200 chars); nb2_competitors: nb2_competitors_src3 is too thin (<200 chars); nb2_competitors: nb2_competitors_src4 is too thin (<200 chars); nb2_competitors: 2/5 real sources; nb3_audience: nb3_audience_src2 is too thin (<200 chars); nb3_audience: nb3_audience_src4 is too thin (<200 chars); nb3_audience: nb3_audience_src5 is too thin (<200 chars); nb3_audience: 2/5 real sources; nb4_research: nb4_research_src4 is too thin (<200 chars); nb4_research: 4/5 real sources; nb5_examples: nb5_examples_src5 is too thin (<200 chars); nb5_examples: 4/5 real sources; nb6_news: nb6_news_src2 is too thin (<200 chars); nb6_news: nb6_news_src3 is too thin (<200 chars); nb6_news: nb6_news_src5 is too thin (<200 chars); nb6_news: 2/5 real sources",
+    "fixed_itself": false
+  }
+]

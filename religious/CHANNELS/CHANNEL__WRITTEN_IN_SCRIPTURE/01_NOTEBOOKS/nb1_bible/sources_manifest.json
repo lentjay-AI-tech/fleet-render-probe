@@ -1,0 +1,49 @@
+{
+  "notebook": "nb1_bible",
+  "description": "Channel Bible / Evergreen Sources - niche rules, tone, what never to repeat",
+  "notebooklm_link": "PENDING_NOTEBOOKLM_CREATION",
+  "min_real_sources": 5,
+  "fill_prompt": "Add at least 5 real sources for: Channel Bible / Evergreen Sources - niche rules, tone, what never to repeat. For each, export the text into /sources/ as .md or .txt and list it below with placeholder:false.",
+  "sources": [
+    {
+      "id": "nb1_bible_src1",
+      "title": "Story arcs book-by-book",
+      "url": "https://youtuber.wiki/wiki/bibleproject",
+      "file": "sources/nb1_bible_src1.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb1_bible_src2",
+      "title": "Character files",
+      "url": "https://viewgoblin.com/channels/dlmchristianperspective",
+      "file": "sources/nb1_bible_src2.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb1_bible_src3",
+      "title": "Every-X catalogues",
+      "url": "https://youtuber.wiki/wiki/bible.animations",
+      "file": "sources/nb1_bible_src3.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb1_bible_src4",
+      "title": "Places and archaeology",
+      "url": "https://youtuber.wiki/wiki/expeditionbible",
+      "file": "sources/nb1_bible_src4.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb1_bible_src5",
+      "title": "Extra-biblical file, labeled",
+      "url": "https://tubeai.app/youtube/channels/endtimesproductions",
+      "file": "sources/nb1_bible_src5.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    }
+  ]
+}

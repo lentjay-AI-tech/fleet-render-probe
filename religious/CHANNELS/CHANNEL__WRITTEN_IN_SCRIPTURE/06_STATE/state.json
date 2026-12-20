@@ -1,0 +1,16 @@
+{
+  "status": "EMPTY",
+  "cycle": 0,
+  "run_id": null,
+  "topic_file": null,
+  "script_file": null,
+  "rewrite_note": null,
+  "attempts": {
+    "gem1": 0,
+    "gem2": 0
+  },
+  "build": {},
+  "publish_pending_approval": false,
+  "last_error": null,
+  "updated": "2026-12-20T17:37:45-05:00"
+}

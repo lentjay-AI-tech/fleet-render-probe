@@ -1,0 +1,14 @@
+name: religious-pipeline-watchdog
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "7 4 * * *"
+jobs:
+  entry-proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Entry proof dry-run (no spend, no upload)
+        run: python3 religious/CHANNELS/CHANNEL__WRITTEN_IN_SCRIPTURE/08_RUNNER/runner.py --root religious/CHANNELS/CHANNEL__WRITTEN_IN_SCRIPTURE --dry-run --loop

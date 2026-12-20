@@ -1,0 +1,49 @@
+{
+  "notebook": "nb3_audience",
+  "description": "Audience Questions / Comments - real questions, pain points, viewer language",
+  "notebooklm_link": "PENDING_NOTEBOOKLM_CREATION",
+  "min_real_sources": 5,
+  "fill_prompt": "Add at least 5 real sources for: Audience Questions / Comments - real questions, pain points, viewer language. For each, export the text into /sources/ as .md or .txt and list it below with placeholder:false.",
+  "sources": [
+    {
+      "id": "nb3_audience_src1",
+      "title": "Who watches",
+      "url": "https://viewgoblin.com/channels/dlmchristianperspective",
+      "file": "sources/nb3_audience_src1.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb3_audience_src2",
+      "title": "Fear to hope arc",
+      "url": "https://youstatz.com/channel/graceforpurpose",
+      "file": "sources/nb3_audience_src2.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb3_audience_src3",
+      "title": "Trust rules",
+      "url": "https://youstatz.com/channel/beholdisrael",
+      "file": "sources/nb3_audience_src3.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb3_audience_src4",
+      "title": "Appointment habit",
+      "url": "https://faithfulkids.app/blog/christian-youtubers",
+      "file": "sources/nb3_audience_src4.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    },
+    {
+      "id": "nb3_audience_src5",
+      "title": "Comments as intake",
+      "url": "https://youstatz.com/channel/thebeatagp",
+      "file": "sources/nb3_audience_src5.md",
+      "placeholder": false,
+      "selection_reason": "Reverse-engineered from top-10 competitor research 2026-12-20; see RESEARCH.md"
+    }
+  ]
+}
