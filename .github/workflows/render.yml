@@ -39,6 +39,8 @@ jobs:
             packet-result.json
             packet-workspace/**/final-candidate.mp4
             packet-workspace/**/final*.mp4
+            packet-workspace/**/*REBUILD*.mp4
+            packet-workspace/**/out/*.mp4
             packet-workspace/**/*-qc.json
             packet-workspace/**/whisper-diff.json
             packet-workspace/**/rebuild-qc.json
