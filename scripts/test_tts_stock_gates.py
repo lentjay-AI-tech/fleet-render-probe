@@ -14,3 +14,12 @@ key,model,_=p.choose("seed",probe_fn=lambda k,m: 429)
 assert key is None and model is None
 assert p.MODELS[0].startswith("gemini-2.5-flash") and "3.1" in p.MODELS[2]
 print("TESTS 3/3 PASS flash-first, pro fallback, exhausted=None")
+
+# EXECUTOR-ARITY gate (50690383321): choose() returns 3-tuple; executor unpacked 2
+# -> probe HTTP200 on 3.1 still SEND_BACK exit3. Success path + caller arity locked.
+key,model,results=p.choose("seed",probe_fn=lambda k,m: 200 if m==p.MODELS[2] else 429)
+assert key and model==p.MODELS[2] and len(results)==3,(key,model,results)
+_src=open(os.path.join(os.path.dirname(__file__),"..","packet_executor.py")).read()
+assert "_key,_model,_res=choose(" in _src and "_key,_res=choose(" not in _src
+assert 'os.environ["TTS_WORKING_MODEL"]=_model' in _src
+print("EXECUTOR-ARITY GATE PASS probe-success 3-tuple + TTS_WORKING_MODEL set")
