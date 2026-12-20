@@ -152,6 +152,7 @@ jobs:
       - if: always() && inputs.mode != 'sanitize-probe'
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: truths-walmart-${{ inputs.mode }}-${{ github.run_id }}
           path: |
             enc-out/*.enc
