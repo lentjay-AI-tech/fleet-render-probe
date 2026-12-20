@@ -48,9 +48,9 @@ jobs:
           gh release download cfb-splice-enc-20261220 -R "${{ github.repository }}" -p "packet-ep${EP}.tar.enc" -O work/packet.tar.enc
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/packet.tar.enc -out work/packet.tar
           tar -xf work/packet.tar -C work/packet && rm work/packet.tar work/packet.tar.enc
-          # infomercial from private release asset (AI-tech)
-          ASSET=$(curl -fsSL -H "Authorization: Bearer $FLEET_PAT" "https://api.github.com/repos/lentjay-AI-tech/video-pipeline/releases/tags/cfb-splice-assets-20261220" | python3 -c "import sys,json;print(next(a['url'] for a in json.load(sys.stdin)['assets'] if a['name'].endswith('.mp4')))")
-          curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$ASSET" -o work/infomercial.mp4
+          # infomercial from private packet path (lentjay-pipelines)
+          curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/vnd.github.raw+json" \
+            "https://api.github.com/repos/lentjay-pipelines/video-pipeline/contents/scripts/cfb_splice/packet/cfb-infomercial-caption-fixed-2026-12-19.mp4" -o work/infomercial.mp4
           sha256sum work/infomercial.mp4
           find master -name "*.mp4" -exec ls -lh {} \;
           ls -lh work/packet
