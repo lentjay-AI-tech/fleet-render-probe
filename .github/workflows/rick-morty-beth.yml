@@ -67,6 +67,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: rick-morty-beth-${{ inputs.mode }}-${{ github.run_id }}
           path: |
             packet-workspace/**/final*.mp4
