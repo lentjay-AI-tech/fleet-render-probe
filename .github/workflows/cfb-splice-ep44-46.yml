@@ -1,0 +1,60 @@
+name: cfb-splice-ep44-46
+# Public-repo route 2026-12-20: private Actions billing-blocked 3/3 accounts,
+# public repo Actions run. Inputs/outputs AES-256 encrypted (unreleased masters
+# never plain in public repo/logs/artifacts). Key = Actions secret only.
+on:
+  workflow_dispatch:
+    inputs:
+      episode: {description: "44|45|46", required: true, type: string}
+concurrency:
+  group: cfb-splice-${{ inputs.episode }}
+  cancel-in-progress: false
+permissions: {contents: read}
+jobs:
+  splice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && ffmpeg -version | head -1 && df -h . | tail -1
+      - name: Download + decrypt encrypted input bundle
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+        run: |
+          mkdir -p work master
+          gh release download cfb-splice-enc-20261220 -R "${{ github.repository }}" -p "ep${{ inputs.episode }}-bundle.tar.enc" -O work/bundle.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/bundle.tar.enc -out work/bundle.tar
+          tar -xf work/bundle.tar -C work
+          rm work/bundle.tar work/bundle.tar.enc
+          mv work/master.mp4 master/
+          ls -lh master work work/packet
+      - name: Splice + loudnorm + QC + judge14 packet
+        run: |
+          python3 scripts/cfb_splice/splice_ep.py --episode "${{ inputs.episode }}" \
+            --master-dir master --infomercial work/infomercial.mp4 \
+            --infomercial-sha256 305e9884b6a604321b54c5a5e8bcb9943b39fed75b1459afed573006d3fd1890 \
+            --packet-dir work/packet --out-dir "out-ep${{ inputs.episode }}"
+          cp work/packet/*-thumbnail-final.jpg "out-ep${{ inputs.episode }}/" || true
+          cat "out-ep${{ inputs.episode }}/qc.json"
+      - name: Encrypt final, remove plaintext
+        if: always()
+        env:
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+        run: |
+          for f in out-ep${{ inputs.episode }}/final-*.mp4; do
+            [ -f "$f" ] || continue
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in "$f" -out "$f.enc"
+            rm "$f"
+          done
+          rm -rf master work
+          ls -lh "out-ep${{ inputs.episode }}/" || true
+      - name: Upload encrypted spliced master + judge14 packet
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep${{ inputs.episode }}-with-infomercial-${{ github.run_id }}
+          path: out-ep${{ inputs.episode }}/
+          retention-days: 30
+          if-no-files-found: warn
