@@ -10,7 +10,7 @@ Path rewrite: /home/hatch/workspace/ -> $PACKET_ROOT (default ./packet-workspace
 Secrets: names only, read from env (GEMINI_API_KEY PIXABAY_API_KEY PEXELS_API_KEY
 COVERR_API_KEY GOOGLE_DRIVE_ACCESS_TOKEN PACKET_ASSET_BUNDLE_URL). No values logged.
 """
-import argparse, json, os, re, subprocess, sys, pathlib
+import argparse, hashlib, json, os, re, subprocess, sys, pathlib
 
 LOCAL_PREFIX="/home/hatch/workspace/"
 # Chain order law: Day95 pillar3 render -> whisper -> gates. Lower runs first.
@@ -93,6 +93,16 @@ def main():
             nt=re.sub(r"HF_HUB_OFFLINE([^0-9]{1,4})1", r"HF_HUB_OFFLINE\g<1>0", nt)
             nt=nt.replace('"HF_HUB_OFFLINE","1"','"HF_HUB_OFFLINE","0"').replace("'HF_HUB_OFFLINE','1'","'HF_HUB_OFFLINE','0'")
             if nt!=t: f.write_text(nt)
+    # TTS 429 root fix (2026-12-20): all lanes shared 1 GEMINI_API_KEY -> quota 429
+    # (Chronos ep06 x3, aiauto). Pool in GEMINI_KEYS_ENV (NAME=value lines); pick one
+    # key per intent+attempt so lanes spread across pool and a rerun gets a fresh key.
+    # Bundles implementing in-run rotation read GEMINI_KEYS_ENV themselves (aiauto).
+    _pool=[ln.split("=",1)[1].strip().strip('"').strip("'") for ln in os.environ.get("GEMINI_KEYS_ENV","").splitlines() if "=" in ln and not ln.strip().startswith("#")]
+    _pool=[k for k in dict.fromkeys(_pool) if k]
+    if _pool:
+        _seed=f"{p['intent_id']}:{os.environ.get('GITHUB_RUN_ATTEMPT','1')}"
+        os.environ["GEMINI_API_KEY"]=_pool[int(hashlib.sha256(_seed.encode()).hexdigest(),16)%len(_pool)]
+        print(f"TTS key pool: {len(_pool)} keys, per-run selection applied (value not logged)")
     env={**os.environ,"HOME":str(home),"HF_HOME":str(rootp/".cache/huggingface"),"HF_HUB_OFFLINE":"0","TRANSFORMERS_OFFLINE":"0","PACKET_ROOT":str(rootp)}
     r=subprocess.run(pl["cmd_rewritten"],cwd=pl["cwd_rewritten"],env=env)
     result.update(status="DONE" if r.returncode==0 else "FAILED",exit_code=r.returncode)
