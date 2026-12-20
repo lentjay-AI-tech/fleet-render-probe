@@ -105,13 +105,17 @@ jobs:
           GEMINI_API_KEY=$(grep "^GEMINI_API_KEY=" "$GITHUB_ENV" | tail -1 | cut -d= -f2-); export GEMINI_API_KEY
           PYTHONPATH=$PWD/scripts/tts_rotate_shim python3 packet-workspace/money-walmart-20261220/build.py "$MODE"
       - name: download render artifact
-        if: inputs.mode == 'upload'
+        if: inputs.mode == 'upload' || inputs.mode == 'qc-extract'
         uses: actions/download-artifact@v4
         with:
           name: ${{ inputs.artifact_name }}
           path: src
           run-id: ${{ inputs.source_run_id }}
           github-token: ${{ github.token }}
+      - name: qc extract (contacts + qc json only)
+        if: inputs.mode == 'qc-extract'
+        run: |
+          mkdir -p qc-out && find src -name "contact*" -o -name "money-qc.json" -o -name "sourced-manifest.json" | while read f; do cp "$f" qc-out/; done; ls -la qc-out; cat qc-out/money-qc.json
       - name: upload to youtube
         if: inputs.mode == 'upload'
         env:
@@ -147,4 +151,5 @@ jobs:
             packet-workspace/**/bg-*
             packet-workspace/**/*bg*.jpg
             upload-result.json
+            qc-out/*
           if-no-files-found: warn
