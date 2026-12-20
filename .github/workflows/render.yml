@@ -24,7 +24,7 @@ jobs:
         env: {BUNDLE_URL: "${{ inputs.asset_bundle_url }}", FLEET_PAT: "${{ secrets.FLEET_PAT }}"}
         run: |
           mkdir -p packet-workspace
-          curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.bin
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.bin
           unzip -q -o /tmp/bundle.bin -d packet-workspace || tar -xf /tmp/bundle.bin -C packet-workspace
           du -sh packet-workspace; find packet-workspace -maxdepth 2 | head -30
       - name: execute packet
@@ -34,6 +34,7 @@ jobs:
           PIXABAY_API_KEY: "${{ secrets.PIXABAY_API_KEY }}"
           COVERR_API_KEY: "${{ secrets.COVERR_API_KEY }}"
           GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
+          GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
         run: python3 packet_executor.py --packet-json "$PACKET_JSON"
       - name: upload outputs
         if: always()
