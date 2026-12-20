@@ -12,12 +12,16 @@ def pool():
     return [k for k in dict.fromkeys(ks) if k]
 MODELS=["gemini-2.5-flash-preview-tts","gemini-2.5-pro-preview-tts","gemini-3.1-flash-tts-preview","gemini-3.1-flash-preview-tts"]
 KEYS=pool(); print(f"tts pool keys={len(KEYS)} (values not logged)")
+WORKING=[]
 def tts(text, out):
     body={"contents":[{"parts":[{"text":text}]}],"generationConfig":{"responseModalities":["AUDIO"],
       "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Algenib"}}}}}
     errs=[]
-    for model in MODELS:
-        for ki,key in enumerate(KEYS):
+    order=[(m,k) for m in MODELS for k in range(len(KEYS))]
+    if WORKING: order=[WORKING[0]]+[o for o in order if o!=WORKING[0]]
+    for model,ki in order:
+        key=KEYS[ki]
+        if True:
             req=urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                 data=json.dumps(body).encode(),headers={"Content-Type":"application/json","x-goog-api-key":key})
             try:
@@ -27,13 +31,13 @@ def tts(text, out):
                 if "wav" in mime or raw[:4]==b"RIFF": open(out,"wb").write(raw)
                 else:
                     with wave.open(out,"wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(raw)
-                print(f"tts ok model={model} keyslot={ki}"); return model
+                print(f"tts ok model={model} keyslot={ki}"); WORKING[:]=[(model,ki)]; return model
             except Exception as e:
                 code=getattr(e,"code",str(e)[:40]); errs.append(f"{model}/{ki}:{code}"); print("tts fail",errs[-1])
     raise SystemExit(f"SEND_BACK TTS pool exhausted: {errs}")
 def footage(query0, out, need):
     words=query0.split()
-    for query in [query0," ".join(words[:3])," ".join(words[:2]),words[0]]:
+    for query in [query0," ".join(words[:3])," ".join(words[:2]),words[0],words[-1],"city aerial","sunrise sky","people city street"]:
         r=_footage_try(query,out,need)
         if r: r["query_full"]=query0; return r
     raise SystemExit(f"SEND_BACK no real footage FIT for query: {query0}")
@@ -61,7 +65,7 @@ def _footage_try(query, out, need):
     # Wikimedia Commons real video (no key)
     try:
         u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":f"filetype:video {query}","gsrnamespace":6,"gsrlimit":10,"prop":"imageinfo","iiprop":"url|size|mime","iiurlwidth":1280,"format":"json"})
-        req=urllib.request.Request(u,headers={"User-Agent":"WrittenInScripture/1.0"})
+        req=urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"})
         r=json.load(urllib.request.urlopen(req,timeout=60))
         for pg in (r.get("query",{}).get("pages",{}) or {}).values():
             ii=(pg.get("imageinfo") or [{}])[0]
