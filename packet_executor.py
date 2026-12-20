@@ -100,9 +100,14 @@ def main():
     _pool=[ln.split("=",1)[1].strip().strip('"').strip("'") for ln in os.environ.get("GEMINI_KEYS_ENV","").splitlines() if "=" in ln and not ln.strip().startswith("#")]
     _pool=[k for k in dict.fromkeys(_pool) if k]
     if _pool:
-        _seed=f"{p['intent_id']}:{os.environ.get('GITHUB_RUN_ATTEMPT','1')}"
-        os.environ["GEMINI_API_KEY"]=_pool[int(hashlib.sha256(_seed.encode()).hexdigest(),16)%len(_pool)]
-        print(f"TTS key pool: {len(_pool)} keys, per-run selection applied (value not logged)")
+        sys.path.insert(0,str(pathlib.Path(__file__).parent/"scripts"))
+        try:
+            from tts_key_probe import choose
+            _key,_res=choose(f"{p['intent_id']}:{os.environ.get('GITHUB_RUN_ATTEMPT','1')}")
+        except Exception as _e:
+            _key,_res=None,[str(_e)[:80]]
+        if _key: os.environ["GEMINI_API_KEY"]=_key; print(f"TTS key pool probe: working key selected from {len(_pool)} (value not logged)")
+        else: print(f"WARN TTS key pool probe: no working key {_res}, keeping GEMINI_API_KEY")
     env={**os.environ,"HOME":str(home),"HF_HOME":str(rootp/".cache/huggingface"),"HF_HUB_OFFLINE":"0","TRANSFORMERS_OFFLINE":"0","PACKET_ROOT":str(rootp)}
     r=subprocess.run(pl["cmd_rewritten"],cwd=pl["cwd_rewritten"],env=env)
     result.update(status="DONE" if r.returncode==0 else "FAILED",exit_code=r.returncode)
