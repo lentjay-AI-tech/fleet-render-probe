@@ -28,9 +28,10 @@ jobs:
           FLEET_PAT: ${{ secrets.FLEET_PAT }}
         run: |
           mkdir -p packet-workspace
-          curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.zip
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.zip
           unzip -q -o /tmp/bundle.zip -d packet-workspace
           find packet-workspace -maxdepth 2 -type f | head -20
+          test -f packet-workspace/truths-walmart-20261220/build.py || { echo "PREFLIGHT SEND_BACK bundle missing build.py"; find packet-workspace -maxdepth 3|head -40; exit 3; }
       - name: render
         if: inputs.mode != 'upload'
         env:
@@ -41,7 +42,10 @@ jobs:
           GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
           GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
           MODE: ${{ inputs.mode }}
-        run: python3 packet-workspace/truths-walmart-20261220/build.py "$MODE"
+        run: |
+          python3 scripts/tts_key_probe.py "$GITHUB_RUN_ID$GITHUB_RUN_ATTEMPT" || exit 3
+          GEMINI_API_KEY=$(grep "^GEMINI_API_KEY=" "$GITHUB_ENV" | tail -1 | cut -d= -f2-); export GEMINI_API_KEY
+          python3 packet-workspace/truths-walmart-20261220/build.py "$MODE"
       - name: encrypt outputs (public repo)
         if: inputs.mode != 'upload'
         env:
