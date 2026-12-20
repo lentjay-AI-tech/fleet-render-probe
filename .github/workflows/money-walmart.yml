@@ -9,7 +9,8 @@ on:
       video_name: {required: false, default: "final-episode.mp4", type: string}
       thumb_name: {required: false, default: "thumbnail-4k.jpg", type: string}
       meta_json: {required: false, default: "", type: string}
-permissions: {contents: read, actions: read}
+      rerun_count: {required: false, default: "0", type: string}
+permissions: {contents: read, actions: write}
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -55,8 +56,45 @@ jobs:
           unzip -q -o /tmp/bundle.zip -d packet-workspace
           find packet-workspace -maxdepth 2 -type f | head -20
           test -f packet-workspace/money-walmart-20261220/build.py || { echo "PREFLIGHT SEND_BACK bundle missing money-walmart-20261220/build.py"; find packet-workspace -maxdepth 3 | head -40; exit 3; }
+      - name: cache key (bundle hash)
+        if: inputs.mode != 'sanitize-probe' && inputs.mode != 'upload'
+        id: ck
+        env: {BUNDLE_URL: "${{ inputs.bundle_url }}"}
+        run: echo "key=money-walmart-$(printf %s "$BUNDLE_URL" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: restore narration+bg cache
+        if: inputs.mode != 'sanitize-probe' && inputs.mode != 'upload'
+        uses: actions/cache/restore@v4
+        with:
+          path: packet-workspace
+          key: ${{ steps.ck.outputs.key }}-${{ github.run_id }}
+          restore-keys: ${{ steps.ck.outputs.key }}-
+      - name: TTS preflight probe flash/pro/3.1 all keys (before render)
+        if: inputs.mode != 'sanitize-probe' && inputs.mode != 'upload'
+        id: preflight
+        env:
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+        run: |
+          if ls packet-workspace/money-walmart-20261220/ep-voice-*.wav packet-workspace/money-walmart-20261220/short-voice-reuse.wav >/dev/null 2>&1; then echo "cached Algenib narration in bundle/cache - probe skipped"; echo "working=1" >> "$GITHUB_OUTPUT";
+          elif python3 scripts/tts_key_probe.py "$GITHUB_RUN_ID$GITHUB_RUN_ATTEMPT"; then echo "working=1" >> "$GITHUB_OUTPUT";
+          else echo "working=0" >> "$GITHUB_OUTPUT"; echo "POOL_EXHAUSTED -> queue auto-rerun, no red render"; fi
+      - name: queue auto-rerun (pool exhausted)
+        if: steps.preflight.outputs.working == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_FILE: money-walmart.yml
+          RERUN_COUNT: ${{ inputs.rerun_count }}
+          INPUTS_JSON: ${{ toJSON(inputs) }}
+        run: python3 scripts/queue_rerun.py
       - name: render
-        if: inputs.mode != 'upload' && inputs.mode != 'sanitize-probe'
+        if: inputs.mode != 'upload' && inputs.mode != 'sanitize-probe' && steps.preflight.outputs.working == '1'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
@@ -64,7 +102,6 @@ jobs:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: |
-          if ls packet-workspace/money-walmart-20261220/ep-voice-*.wav >/dev/null 2>&1 && [ "$MODE" = "episode" ]; then echo "cached Algenib voice chunks in bundle - TTS probe skipped"; elif [ -f packet-workspace/money-walmart-20261220/short-voice-reuse.wav ] && [ "$MODE" = "short" ]; then echo "cached short voice - TTS probe skipped"; else python3 scripts/tts_key_probe.py "$GITHUB_RUN_ID$GITHUB_RUN_ATTEMPT" || exit 3; fi
           GEMINI_API_KEY=$(grep "^GEMINI_API_KEY=" "$GITHUB_ENV" | tail -1 | cut -d= -f2-); export GEMINI_API_KEY
           PYTHONPATH=$PWD/scripts/tts_rotate_shim python3 packet-workspace/money-walmart-20261220/build.py "$MODE"
       - name: download render artifact
@@ -90,6 +127,12 @@ jobs:
           export META_JSON
           echo "metadata sanitized clean (invalidDescription gate)"
           python3 packet-workspace/money-walmart-20261220/upload.py "$VIDEO" "$THUMB"
+      - name: save narration+bg cache
+        if: always() && steps.preflight.outputs.working == '1'
+        uses: actions/cache/save@v4
+        with:
+          path: packet-workspace
+          key: ${{ steps.ck.outputs.key }}-${{ github.run_id }}
       - if: always() && inputs.mode != 'sanitize-probe'
         uses: actions/upload-artifact@v4
         with:
@@ -101,5 +144,7 @@ jobs:
             packet-workspace/**/sourced-manifest.json
             packet-workspace/**/thumbnail-4k.jpg
             packet-workspace/**/*voice*.wav
+            packet-workspace/**/bg-*
+            packet-workspace/**/*bg*.jpg
             upload-result.json
           if-no-files-found: warn

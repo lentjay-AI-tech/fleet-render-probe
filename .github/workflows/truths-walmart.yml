@@ -9,12 +9,14 @@ on:
       video_name: {required: false, default: "final-episode.mp4", type: string}
       thumb_name: {required: false, default: "thumbnail-4k.jpg", type: string}
       meta_json: {required: false, default: "", type: string}
-permissions: {contents: read, actions: read}
+      rerun_count: {required: false, default: "0", type: string}
+permissions: {contents: read, actions: write}
 jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - name: metadata sanitizer probe (no upload, no bundle)
@@ -53,8 +55,45 @@ jobs:
           curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.zip
           unzip -q -o /tmp/bundle.zip -d packet-workspace
           find packet-workspace -maxdepth 2 -type f | head -20
+      - name: cache key (bundle hash)
+        if: inputs.mode != 'sanitize-probe' && inputs.mode != 'upload'
+        id: ck
+        env: {BUNDLE_URL: "${{ inputs.bundle_url }}"}
+        run: echo "key=truths-walmart-$(printf %s "$BUNDLE_URL" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: restore narration+bg cache
+        if: inputs.mode != 'sanitize-probe' && inputs.mode != 'upload'
+        uses: actions/cache/restore@v4
+        with:
+          path: packet-workspace
+          key: ${{ steps.ck.outputs.key }}-${{ github.run_id }}
+          restore-keys: ${{ steps.ck.outputs.key }}-
+      - name: TTS preflight probe flash/pro/3.1 all keys (before render)
+        if: inputs.mode != 'sanitize-probe' && inputs.mode != 'upload'
+        id: preflight
+        env:
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+        run: |
+          if ls packet-workspace/truths-walmart-20261220/*voice*.wav >/dev/null 2>&1; then echo "cached Algenib narration in bundle/cache - probe skipped"; echo "working=1" >> "$GITHUB_OUTPUT";
+          elif python3 scripts/tts_key_probe.py "$GITHUB_RUN_ID$GITHUB_RUN_ATTEMPT"; then echo "working=1" >> "$GITHUB_OUTPUT";
+          else echo "working=0" >> "$GITHUB_OUTPUT"; echo "POOL_EXHAUSTED -> queue auto-rerun, no red render"; fi
+      - name: queue auto-rerun (pool exhausted)
+        if: steps.preflight.outputs.working == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_FILE: truths-walmart.yml
+          RERUN_COUNT: ${{ inputs.rerun_count }}
+          INPUTS_JSON: ${{ toJSON(inputs) }}
+        run: python3 scripts/queue_rerun.py
       - name: render
-        if: inputs.mode != 'upload' && inputs.mode != 'sanitize-probe'
+        if: inputs.mode != 'upload' && inputs.mode != 'sanitize-probe' && steps.preflight.outputs.working == '1'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
@@ -65,15 +104,18 @@ jobs:
           GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
           GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
           GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           MODE: ${{ inputs.mode }}
         run: PYTHONPATH=$PWD/scripts/tts_rotate_shim python3 packet-workspace/truths-walmart-20261220/build.py "$MODE"
       - name: encrypt outputs (public repo)
-        if: inputs.mode != 'upload' && inputs.mode != 'sanitize-probe'
+        if: inputs.mode != 'upload' && inputs.mode != 'sanitize-probe' && steps.preflight.outputs.working == '1'
         env:
           TRUTHS_PACKET_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
         run: |
           mkdir -p enc-out
-          for f in $(find packet-workspace -type f \( -name "final*.mp4" -o -name "contact*.jpg" -o -name "truths-qc.json" -o -name "sourced-manifest.json" -o -name "line-starts.json" -o -name "thumbnail-4k.jpg" \)); do
+          for f in $(find packet-workspace -type f \( -name "final*.mp4" -o -name "contact*.jpg" -o -name "truths-qc.json" -o -name "sourced-manifest.json" -o -name "line-starts.json" -o -name "thumbnail-4k.jpg" -o -name "*voice*.wav" -o -name "bg-*" -o -name "*bg*.jpg" \)); do
             openssl enc -aes-256-cbc -salt -pbkdf2 -in "$f" -out "enc-out/$(basename $f).enc" -pass env:TRUTHS_PACKET_PASS
           done
           ls -la enc-out
@@ -101,6 +143,12 @@ jobs:
           export META_JSON
           echo "metadata sanitized clean (invalidDescription gate)"
           python3 packet-workspace/truths-walmart-20261220/upload.py "dec/$VIDEO_NAME" "dec/$THUMB_NAME"
+      - name: save narration+bg cache
+        if: always() && steps.preflight.outputs.working == '1'
+        uses: actions/cache/save@v4
+        with:
+          path: packet-workspace
+          key: ${{ steps.ck.outputs.key }}-${{ github.run_id }}
       - if: always() && inputs.mode != 'sanitize-probe'
         uses: actions/upload-artifact@v4
         with:
