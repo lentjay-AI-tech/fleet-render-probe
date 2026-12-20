@@ -93,7 +93,7 @@ jobs:
         with:
           name: cfb-ep${{ inputs.episode }}-captionfix-evidence-${{ github.run_id }}
           path: evidence/
-          retention-days: 30
+          retention-days: 7
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: always()
