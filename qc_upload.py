@@ -19,6 +19,14 @@ qc={"file":str(v),"sha256":sha,"bytes":v.stat().st_size,"duration_s":round(dur,2
  "black_segments":blacks,"title":meta["title"]}
 pathlib.Path("qc-out/qc.json").write_text(json.dumps(qc,indent=1)); print(json.dumps(qc,indent=1),flush=True)
 if mode!="upload": sys.exit(0)
+fixed=pathlib.Path("fixed.mp4")
+r=run(["ffmpeg","-y","-v","error","-i",str(v),"-c:v","copy","-af","loudnorm=I=-14:TP=-1.5:LRA=11","-c:a","aac","-b:a","192k",str(fixed)])
+assert r.returncode==0, r.stderr[-500:]
+v=fixed; sha=hashlib.sha256(v.read_bytes()).hexdigest()
+lr=run(["ffmpeg","-hide_banner","-i",str(v),"-af","loudnorm=print_format=json","-f","null","-"])
+m=re.findall(r'\{[^{}]*"input_i"[^{}]*\}',lr.stderr,re.S); loud=json.loads(m[-1]) if m else {}
+qc.update(sha256=sha,bytes=v.stat().st_size,loudness={"lufs":float(loud.get("input_i",0)),"tp":float(loud.get("input_tp",0))},audio_fix="loudnorm I=-14 TP=-1.5")
+pathlib.Path("qc-out/qc.json").write_text(json.dumps(qc,indent=1)); print("FIXED",json.dumps(qc["loudness"]),sha,flush=True)
 # YouTube upload
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
