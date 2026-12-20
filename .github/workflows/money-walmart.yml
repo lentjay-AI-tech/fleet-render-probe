@@ -27,13 +27,15 @@ jobs:
           FLEET_PAT: ${{ secrets.FLEET_PAT }}
         run: |
           mkdir -p packet-workspace
-          curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.zip
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.zip
           unzip -q -o /tmp/bundle.zip -d packet-workspace
           find packet-workspace -maxdepth 2 -type f | head -20
+          test -f packet-workspace/money-walmart-20261220/build.py || { echo "PREFLIGHT SEND_BACK bundle missing money-walmart-20261220/build.py - wrong bundle_url/path, do not dispatch before bundle upload verified"; find packet-workspace -maxdepth 3 | head -40; exit 3; }
       - name: render
         if: inputs.mode != 'upload'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
           MODE: ${{ inputs.mode }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
