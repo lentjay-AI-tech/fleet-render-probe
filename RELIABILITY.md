@@ -20,3 +20,10 @@ Older 15 failures (17:20-18:27Z) all superseded by later green run of same workf
 - money-walmart redispatch 50675664911 (fixed workflow)
 - aiauto 50674029828 GREEN, qc-upload 50674851475 GREEN
 - truths 50673823685, Chronos render 50673592811, cfb-shrink4k 50668256002 in progress at fix time (pre-fix dispatch; Chronos may 429 once more -> redispatch on fixed render.yml)
+
+## Update 21:35Z
+- Probe+rotate shim proof: Chronos r7 50679789286 reached group10 (r6 died group3); then ALL 9 pool keys 429/402/403 = pool quota exhausted fleet-wide.
+- Executor now fail-fast SEND_BACK if probe finds 0 working keys.
+- Chronos needs: quota reset OR new keys OR TTS voice-cache across runs (bundle re-synthesizes every group every rerun = quota burn). Cache is bundle-seat fix.
+- Green after fix: aiauto 50674029828/50677444956/50680464968/50680920814, truths 50676967481, money 50675748072, cfb-shrink 3/3, cfb-upload 3/3, qc-upload 2/2.
+- SECURITY: literal Gemini key was committed to public truths workflow (5387b0b0) by another seat; removed from HEAD 2ca9992e, still in git history -> that key must be rotated/revoked by owner seat. History purge needs exact approval (destructive).
