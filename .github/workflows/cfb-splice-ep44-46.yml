@@ -1,7 +1,9 @@
 name: cfb-splice-ep44-46
 # Public-repo route 2026-12-20: private Actions billing-blocked 3/3 accounts,
-# public repo Actions run. Inputs/outputs AES-256 encrypted (unreleased masters
-# never plain in public repo/logs/artifacts). Key = Actions secret only.
+# public repo Actions run. Masters/packet/infomercial pulled GitHub-to-GitHub
+# from private repos via FLEET_PAT secret (never printed). Final AES-256
+# encrypted before artifact upload (public repo). No plaintext master in
+# logs/artifacts/release.
 on:
   workflow_dispatch:
     inputs:
@@ -17,19 +19,41 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install ffmpeg
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && ffmpeg -version | head -1 && df -h . | tail -1
-      - name: Download + decrypt encrypted input bundle
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip && ffmpeg -version | head -1 && df -h . | tail -1
+      - name: Fetch master artifact + packet + infomercial from private repos
         env:
-          GH_TOKEN: "${{ github.token }}"
+          FLEET_PAT: "${{ secrets.FLEET_PAT }}"
           CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+          GH_TOKEN: "${{ github.token }}"
+          EP: "${{ inputs.episode }}"
         run: |
-          mkdir -p work master
-          gh release download cfb-splice-enc-20261220 -R "${{ github.repository }}" -p "ep${{ inputs.episode }}-bundle.tar.enc" -O work/bundle.tar.enc
-          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/bundle.tar.enc -out work/bundle.tar
-          tar -xf work/bundle.tar -C work
-          rm work/bundle.tar work/bundle.tar.enc
-          mv work/master.mp4 master/
-          ls -lh master work work/packet
+          set -euo pipefail
+          mkdir -p work/packet master
+          case "$EP" in
+            44) SRC=lentjay-pipelines/video-pipeline; ART=17317487587; SLUG=ep44-big-wheel;;
+            45) SRC=lentjay-AI-tech/video-pipeline; ART=17314950323; SLUG=ep45-murphys;;
+            46) SRC=lentjay-AI-tech/video-pipeline; ART=17316218754; SLUG=ep46-thrift-drug;;
+            *) echo "bad episode"; exit 1;;
+          esac
+          echo "SRC=$SRC SLUG=$SLUG" >> "$GITHUB_ENV"
+          curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$SRC/actions/artifacts/$ART/zip" -o work/master.zip
+          unzip -q work/master.zip -d master && rm work/master.zip
+          # packet (captions/ass/srt/thumb/package) from lentjay-pipelines packet dir (has all 3 eps)
+          for f in "ep${EP}-captions.srt" "ep${EP}-captions-v3-size60.ass" "infomercial-captions.srt" "${SLUG}-thumbnail-final.jpg"; do
+            curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/vnd.github.raw+json" \
+              "https://api.github.com/repos/lentjay-pipelines/video-pipeline/contents/scripts/cfb_splice/packet/$f" -o "work/packet/$f"
+          done
+          # upload package: Scorecard-fixed local manifest staged encrypted in this repo release
+          gh release download cfb-splice-enc-20261220 -R "${{ github.repository }}" -p "packet-ep${EP}.tar.enc" -O work/packet.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/packet.tar.enc -out work/packet.tar
+          tar -xf work/packet.tar -C work/packet && rm work/packet.tar work/packet.tar.enc
+          # infomercial from private release asset (AI-tech)
+          ASSET=$(curl -fsSL -H "Authorization: Bearer $FLEET_PAT" "https://api.github.com/repos/lentjay-AI-tech/video-pipeline/releases/tags/cfb-splice-assets-20261220" | python3 -c "import sys,json;print(next(a['url'] for a in json.load(sys.stdin)['assets'] if a['name'].endswith('.mp4')))")
+          curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$ASSET" -o work/infomercial.mp4
+          sha256sum work/infomercial.mp4
+          find master -name "*.mp4" -exec ls -lh {} \;
+          ls -lh work/packet
       - name: Splice + loudnorm + QC + judge14 packet
         run: |
           python3 scripts/cfb_splice/splice_ep.py --episode "${{ inputs.episode }}" \
