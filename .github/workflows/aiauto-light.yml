@@ -1,0 +1,70 @@
+name: aiauto-light
+on:
+  workflow_dispatch:
+    inputs:
+      mode: {required: true, type: string}
+      bundle_url: {required: true, type: string}
+      source_run_id: {required: false, default: "", type: string}
+      artifact_name: {required: false, default: "", type: string}
+      video_name: {required: false, default: "final-episode.mp4", type: string}
+      thumb_name: {required: false, default: "thumbnail-4k.jpg", type: string}
+      meta_json: {required: false, default: "", type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core
+          pip install -q "faster-whisper==1.1.1" "av==13.1.0" pillow numpy google-api-python-client google-auth
+      - name: fetch bundle (private release asset)
+        env:
+          BUNDLE_URL: ${{ inputs.bundle_url }}
+          FLEET_PAT: ${{ secrets.FLEET_PAT }}
+        run: |
+          mkdir -p packet-workspace
+          curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.zip
+          unzip -q -o /tmp/bundle.zip -d packet-workspace
+          find packet-workspace -maxdepth 2 -type f | head -20
+      - name: render
+        if: inputs.mode != 'upload'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MODE: ${{ inputs.mode }}
+        run: python3 packet-workspace/aiauto-light-20261220/build.py "$MODE"
+      - name: download render artifact
+        if: inputs.mode == 'upload'
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: src
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+      - name: upload to youtube
+        if: inputs.mode == 'upload'
+        env:
+          META_JSON: ${{ inputs.meta_json }}
+          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_AIAUTO_JSON }}
+          VIDEO_NAME: ${{ inputs.video_name }}
+          THUMB_NAME: ${{ inputs.thumb_name }}
+        run: |
+          VIDEO=$(find src -name "$VIDEO_NAME" | head -1)
+          THUMB=$(find src -name "$THUMB_NAME" | head -1)
+          echo "video=$VIDEO thumb=$THUMB"
+          python3 packet-workspace/aiauto-light-20261220/upload.py "$VIDEO" "$THUMB"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aiauto-light-${{ inputs.mode }}-${{ github.run_id }}
+          path: |
+            packet-workspace/**/final*.mp4
+            packet-workspace/**/contact*.jpg
+            packet-workspace/**/aiauto-qc.json
+            packet-workspace/**/sourced-manifest.json
+            packet-workspace/**/thumbnail*.jpg
+            upload-result.json
+          if-no-files-found: warn
