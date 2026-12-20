@@ -41,7 +41,7 @@ jobs:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: |
-          python3 scripts/tts_key_probe.py "$GITHUB_RUN_ID$GITHUB_RUN_ATTEMPT" || exit 3
+          if ls packet-workspace/money-walmart-20261220/ep-voice-*.wav >/dev/null 2>&1 && [ "$MODE" = "episode" ]; then echo "cached Algenib voice chunks in bundle - TTS probe skipped"; elif [ -f packet-workspace/money-walmart-20261220/short-voice-reuse.wav ] && [ "$MODE" = "short" ]; then echo "cached short voice - TTS probe skipped"; else python3 scripts/tts_key_probe.py "$GITHUB_RUN_ID$GITHUB_RUN_ATTEMPT" || exit 3; fi
           GEMINI_API_KEY=$(grep "^GEMINI_API_KEY=" "$GITHUB_ENV" | tail -1 | cut -d= -f2-); export GEMINI_API_KEY
           PYTHONPATH=$PWD/scripts/tts_rotate_shim python3 packet-workspace/money-walmart-20261220/build.py "$MODE"
       - name: download render artifact
