@@ -1,0 +1,74 @@
+name: cfb-shrink4k-ep44-46
+# Shrink (CRF28, sidecar evidence) + 4K upscale right-before-upload, GitHub only.
+# Input artifact = cfb-epNN-with-infomercial-<run> in this repo (encrypted final).
+on:
+  workflow_dispatch:
+    inputs:
+      episode: {description: "44|45|46", required: true, type: string}
+      artifact_id: {description: "splice artifact id", required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  shrink4k:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip && df -h . | tail -1
+      - name: Download splice artifact + decrypt final
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+          EP: "${{ inputs.episode }}"
+        run: |
+          set -euo pipefail
+          mkdir -p work out
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/${{ inputs.artifact_id }}/zip" -o work/a.zip
+          unzip -q work/a.zip -d work/a && rm work/a.zip
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY \
+            -in "work/a/final-ep${EP}-with-infomercial.mp4.enc" -out work/final.mp4
+          cp work/a/qc.json work/a/manifest.json "work/a/ep${EP}-captions-with-infomercial.srt" out/ || true
+          cp work/a/*-upload-package-with-infomercial.json work/a/*-thumbnail-final.jpg out/ || true
+          cp work/a/frame-*.jpg out/ || true
+          ffprobe -v error -show_entries format=duration,size,bit_rate -of csv work/final.mp4
+      - name: Shrink CRF28 + sidecar, then 4K upscale CRF28
+        env:
+          EP: "${{ inputs.episode }}"
+        run: |
+          set -euo pipefail
+          BEFORE=$(stat -c%s work/final.mp4)
+          ffmpeg -hide_banner -y -i work/final.mp4 -c:v libx264 -preset veryfast -crf 28 \
+            -pix_fmt yuv420p -c:a copy -movflags +faststart work/shrunk.mp4
+          AFTER=$(stat -c%s work/shrunk.mp4)
+          SHA=$(sha256sum work/shrunk.mp4 | cut -d' ' -f1)
+          DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 work/shrunk.mp4)
+          printf '{"crf":28,"before_bytes":%s,"after_bytes":%s,"sha256":"%s","duration_s":%s,"phase":"github-shrink-before-4k"}\n' \
+            "$BEFORE" "$AFTER" "$SHA" "$DUR" > "out/final-ep${EP}-shrunk.mp4.shrink.json"
+          cat "out/final-ep${EP}-shrunk.mp4.shrink.json"
+          ffmpeg -hide_banner -y -i work/shrunk.mp4 \
+            -vf "scale=3840:2160:force_original_aspect_ratio=decrease:flags=lanczos,pad=3840:2160:(ow-iw)/2:(oh-ih)/2,format=yuv420p" \
+            -c:v libx264 -preset veryfast -crf 28 -maxrate 8000k -bufsize 16000k \
+            -c:a copy -movflags +faststart "work/final-ep${EP}-4k.mp4"
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height -show_entries format=duration,size,bit_rate -of json "work/final-ep${EP}-4k.mp4"
+          # loudness untouched check (audio copy): measure
+          ffmpeg -hide_banner -i "work/final-ep${EP}-4k.mp4" -vn -af loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json -f null - 2>&1 | tail -15
+      - name: Encrypt 4K final, remove plaintext
+        if: always()
+        env:
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+          EP: "${{ inputs.episode }}"
+        run: |
+          for f in work/final-ep${EP}-4k.mp4; do
+            [ -f "$f" ] || continue
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in "$f" -out "out/$(basename $f).enc"
+          done
+          sha256sum work/final-ep${EP}-4k.mp4 > out/final-4k.sha256 || true
+          rm -rf work
+          ls -lh out/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cfb-ep${{ inputs.episode }}-4k-${{ github.run_id }}
+          path: out/
+          retention-days: 30
+          if-no-files-found: warn
