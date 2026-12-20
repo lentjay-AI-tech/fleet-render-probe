@@ -43,7 +43,7 @@ jobs:
         run: |
           python3 scripts/tts_key_probe.py "$GITHUB_RUN_ID$GITHUB_RUN_ATTEMPT" || exit 3
           GEMINI_API_KEY=$(grep "^GEMINI_API_KEY=" "$GITHUB_ENV" | tail -1 | cut -d= -f2-); export GEMINI_API_KEY
-          python3 packet-workspace/money-walmart-20261220/build.py "$MODE"
+          PYTHONPATH=$PWD/scripts/tts_rotate_shim python3 packet-workspace/money-walmart-20261220/build.py "$MODE"
       - name: download render artifact
         if: inputs.mode == 'upload'
         uses: actions/download-artifact@v4
