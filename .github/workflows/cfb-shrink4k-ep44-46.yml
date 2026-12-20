@@ -70,5 +70,5 @@ jobs:
         with:
           name: cfb-ep${{ inputs.episode }}-4k-${{ github.run_id }}
           path: out/
-          retention-days: 30
+          retention-days: 7
           if-no-files-found: warn
