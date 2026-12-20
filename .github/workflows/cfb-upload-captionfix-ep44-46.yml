@@ -39,6 +39,11 @@ jobs:
           WANT=$(cut -d' ' -f1 work/a/final-4k.sha256)
           echo "sha got=$GOT want=$WANT"
           [ "$GOT" = "$WANT" ] || { echo SHA_MISMATCH_ABORT; exit 1; }
+          gh release download cfb-caption-fix-20261220 -R "${{ github.repository }}" -p "packet-ep${EP}.tar.enc" -O work/packet.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/packet.tar.enc -out work/packet.tar
+          mkdir -p work/packet && tar -xf work/packet.tar -C work/packet
+          cp work/packet/*-upload-package-with-infomercial.json work/packet/*-thumbnail-final.jpg work/packet/ep${EP}-captions-FIXED2-with-infomercial.srt work/a/
+          ls -lh work/a/
       - name: Upload replacement to YouTube
         env:
           EP: "${{ inputs.episode }}"
@@ -47,7 +52,6 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          retention-days: 3
           name: cfb-captionfix-upload-result-ep${{ inputs.episode }}-${{ github.run_id }}
           path: result-ep${{ inputs.episode }}.json
           if-no-files-found: warn
