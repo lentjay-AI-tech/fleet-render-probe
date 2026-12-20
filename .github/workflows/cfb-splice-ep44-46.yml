@@ -87,5 +87,5 @@ jobs:
         with:
           name: cfb-ep${{ inputs.episode }}-with-infomercial-${{ github.run_id }}
           path: out-ep${{ inputs.episode }}/
-          retention-days: 30
+          retention-days: 7
           if-no-files-found: warn
