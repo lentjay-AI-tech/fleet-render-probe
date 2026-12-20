@@ -85,7 +85,7 @@ jobs:
           elif python3 scripts/tts_key_probe.py "$GITHUB_RUN_ID$GITHUB_RUN_ATTEMPT"; then echo "working=1" >> "$GITHUB_OUTPUT";
           else echo "working=0" >> "$GITHUB_OUTPUT"; echo "POOL_EXHAUSTED -> queue auto-rerun, no red render"; fi
       - name: queue auto-rerun (pool exhausted)
-        if: steps.preflight.outputs.working == '0'
+        if: inputs.mode != 'upload' && steps.preflight.outputs.working == '0'
         env:
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_FILE: truths-walmart.yml
