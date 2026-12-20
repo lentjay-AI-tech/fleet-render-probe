@@ -1,0 +1,52 @@
+name: cfb-upload-ep44-46
+# GitHub-side upload of spliced+4K Ep44/45/46 (local bandwidth bottleneck).
+# Finals AES-256 in artifacts; decrypt with CFB_SPLICE_KEY secret; YT token
+# from YT_TOKEN_CFB_JSON secret only. Public repo: no plaintext secrets/logs.
+on:
+  workflow_dispatch:
+    inputs:
+      episode: {description: "44|45|46", required: true, type: string}
+      artifact_id: {description: "4K artifact id", required: true, type: string}
+permissions: {contents: read, actions: read}
+concurrency: {group: cfb-upload-ep44-46, cancel-in-progress: false}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq unzip openssl
+          pip install -q google-auth requests
+      - name: Download 4K artifact + decrypt + sha verify
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+          EP: "${{ inputs.episode }}"
+        run: |
+          set -euo pipefail
+          mkdir -p work/a
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/${{ inputs.artifact_id }}/zip" -o work/a.zip
+          unzip -q work/a.zip -d work/a && rm work/a.zip
+          ls -lh work/a/
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY \
+            -in "work/a/final-ep${EP}-4k.mp4.enc" -out "work/a/final-ep${EP}-4k.mp4"
+          rm "work/a/final-ep${EP}-4k.mp4.enc"
+          GOT=$(sha256sum "work/a/final-ep${EP}-4k.mp4" | cut -d' ' -f1)
+          WANT=$(cut -d' ' -f1 work/a/final-4k.sha256)
+          echo "sha got=$GOT want=$WANT"
+          [ "$GOT" = "$WANT" ] || { echo SHA_MISMATCH_ABORT; exit 1; }
+      - name: Upload to YouTube (dedupe-guarded)
+        env:
+          EP: "${{ inputs.episode }}"
+          YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"
+        run: python3 scripts/cfb_upload_ep.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-upload-result-ep${{ inputs.episode }}-${{ github.run_id }}
+          path: result-ep${{ inputs.episode }}.json
+          if-no-files-found: warn
