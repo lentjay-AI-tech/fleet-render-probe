@@ -18,24 +18,52 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: |
+      - name: metadata sanitizer probe (no upload, no bundle)
+        if: inputs.mode == 'sanitize-probe'
+        env:
+          META_JSON: ${{ inputs.meta_json }}
+        run: |
+          python3 - <<'PYEOF'
+          import json,os,re
+          meta=json.loads(os.environ["META_JSON"] or '{"title":"Score >90 <100","description":"every part judged >90 or sent back","tags":[">90 gate"]}')
+          raw=json.dumps(meta)
+          def san(t):
+              t=str(t or "")
+              for pat,repl in [(r"\s*->\s*"," to "),(r"\s*>=\s*"," at least "),(r"\s*<=\s*"," at most "),(r">\s*(\d)",r"above \1"),(r"<\s*(\d)",r"below \1"),(r">","above"),(r"<","below")]:
+                  t=re.sub(pat,repl,t)
+              return re.sub(r"[ \t]{2,}"," ",t).strip()
+          meta["title"]=san(meta["title"])[:100]; meta["description"]=san(meta["description"])
+          meta["tags"]=[san(t) for t in meta.get("tags",[])]
+          clean=json.dumps(meta)
+          assert "<" not in clean and ">" not in clean, clean
+          assert len(meta["title"])<=100 and len(meta["description"].encode())<=5000
+          print("SANITIZER_PROBE_PASS raw_had_angle=", ("<" in raw or ">" in raw), clean)
+          PYEOF
+      - if: inputs.mode != 'sanitize-probe'
+        run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip
           pip install -q google-api-python-client google-auth
       - uses: actions/download-artifact@v4
+        if: inputs.mode != 'sanitize-probe'
         with:
           name: ${{ inputs.artifact_name }}
           path: src
           run-id: ${{ inputs.source_run_id }}
           github-token: ${{ github.token }}
       - name: thumb fetch
-        if: inputs.thumb_asset_url != ''
+        if: inputs.mode != 'sanitize-probe' && inputs.thumb_asset_url != ''
         env: {FLEET_PAT: "${{ secrets.FLEET_PAT }}", U: "${{ inputs.thumb_asset_url }}", TP: "${{ inputs.thumb_path }}"}
         run: |
           curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$U" -o /tmp/thumbs.zip
           unzip -q -o /tmp/thumbs.zip -d /tmp/thumbs && cp "/tmp/thumbs/$TP" thumb.jpg && ls -la thumb.jpg
       - name: qc/upload
+        if: inputs.mode != 'sanitize-probe'
         env: {MODE: "${{ inputs.mode }}", META_JSON: "${{ inputs.meta_json }}", YT_TOKEN_JSON: "${{ secrets.YT_TOKEN_JSON }}"}
-        run: python3 qc_upload.py
-      - if: always()
+        run: |
+          META_JSON=$(python3 -c "import json,os,re; m=json.loads(os.environ['META_JSON']); san=lambda t: re.sub(r'[ \t]{2,}',' ',__import__('functools').reduce(lambda a,p: re.sub(p[0],p[1],a),[(r'\s*->\s*',' to '),(r'\s*>=\s*',' at least '),(r'\s*<=\s*',' at most '),(r'>\s*(\d)',r'above \1'),(r'<\s*(\d)',r'below \1'),(r'>','above'),(r'<','below')],str(t or ''))).strip(); m['title']=san(m['title'])[:100]; m['description']=san(m['description'])[:5000]; m['tags']=[san(t) for t in m.get('tags',[])]; assert '<' not in m['title']+m['description']+''.join(m['tags']) and '>' not in m['title']+m['description']+''.join(m['tags']); print(json.dumps(m))")
+          export META_JSON
+          echo "metadata sanitized clean (invalidDescription gate)"
+          python3 qc_upload.py
+      - if: always() && inputs.mode != 'sanitize-probe'
         uses: actions/upload-artifact@v4
         with: {name: "qc-${{ inputs.label }}", path: qc-out/, if-no-files-found: warn}
