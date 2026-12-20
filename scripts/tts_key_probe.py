@@ -8,6 +8,7 @@ else prints chosen index only. Never logs key values."""
 import hashlib,json,os,sys,urllib.request,urllib.error
 def pool():
  ks=[ln.split("=",1)[1].strip().strip('"').strip("'") for ln in os.environ.get("GEMINI_KEYS_ENV","").splitlines() if "=" in ln and not ln.strip().startswith("#")]
+ ks+=[os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)]
  return [k for k in dict.fromkeys(ks) if k]
 def probe(key):
  body={"contents":[{"parts":[{"text":"Say: ok"}]}],
