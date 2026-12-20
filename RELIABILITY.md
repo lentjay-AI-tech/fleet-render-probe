@@ -27,3 +27,10 @@ Older 15 failures (17:20-18:27Z) all superseded by later green run of same workf
 - Chronos needs: quota reset OR new keys OR TTS voice-cache across runs (bundle re-synthesizes every group every rerun = quota burn). Cache is bundle-seat fix.
 - Green after fix: aiauto 50674029828/50677444956/50680464968/50680920814, truths 50676967481, money 50675748072, cfb-shrink 3/3, cfb-upload 3/3, qc-upload 2/2.
 - SECURITY: literal Gemini key was committed to public truths workflow (5387b0b0) by another seat; removed from HEAD 2ca9992e, still in git history -> that key must be rotated/revoked by owner seat. History purge needs exact approval (destructive).
+
+## Update 22:10Z (Gene Dodaro/Nick Bilton)
+- Shim fail-fast: 3 consecutive full-pool 402/403/429 exhaustions -> exit3, no bundle 180s backoff burn. render.yml artifact now preserves tts-cache/voice-cache/group*.wav for resume. Commit 6d4b8790.
+- tts-pool-probe 50685806330 GREEN: slot0 HTTP200 WORKING_KEY_EXISTS (2s). Duplicate Chronos render 50679908338 still in_progress at 22:10Z; no second dispatch; quota-reset cron chronos-ep06-r5-quota-reset Mon 2026-12-21 03:05 ET verified enabled as backstop.
+- Private billing spam stopped: 16/16 cron workflows disabled_manually (justjay472026 + lentjay-pipelines video-pipeline x8). Latest 6 named workflows x2 accounts all failure steps=0 artifacts=0 = billing-blocked, job never started; empty artifacts/logs page = owner-seen 'Didnt find anything here'.
+- Public equivalents fleet-health-public 50686902751 GREEN 6/6 jobs (autonomous/creator-intake/runner-bridge/pipeline-watchdog/money-books/tracker-health), schedule every 2h.
+- Law+registry+test pushed justjay472026/video-pipeline default/ commit 71565691; check_entry PASS, test 5/5. Owner-hands remaining: private Actions billing fix (both accounts), exposed Gemini key rotation (history 5387b0b0), FLEET_PAT access to justjay472026 private repo if CI must verify it.
