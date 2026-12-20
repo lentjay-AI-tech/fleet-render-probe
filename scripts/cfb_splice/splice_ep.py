@@ -93,12 +93,13 @@ def main():
     # Splice: trim master halves + infomercial, normalize all, concat. Audio 48k stereo.
     spliced = out / "spliced-pre-loudnorm.mp4"
     fc = (
-      f"[0:v]trim=0:{ins},setpts=PTS-STARTPTS,scale=1920:1080:flags=lanczos,fps={fps},format=yuv420p[v0];"
-      f"[0:a]atrim=0:{ins},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo[a0];"
+      f"[0:v]split=2[mv0][mv2];[0:a]asplit=2[ma0][ma2];"
+      f"[mv0]trim=0:{ins},setpts=PTS-STARTPTS,scale=1920:1080:flags=lanczos,fps={fps},format=yuv420p[v0];"
+      f"[ma0]atrim=0:{ins},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo[a0];"
       f"[1:v]setpts=PTS-STARTPTS,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,fps={fps},format=yuv420p[v1];"
       f"[1:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo[a1];"
-      f"[0:v]trim={ins},setpts=PTS-STARTPTS,scale=1920:1080:flags=lanczos,fps={fps},format=yuv420p[v2];"
-      f"[0:a]atrim={ins},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo[a2];"
+      f"[mv2]trim={ins},setpts=PTS-STARTPTS,scale=1920:1080:flags=lanczos,fps={fps},format=yuv420p[v2];"
+      f"[ma2]atrim={ins},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo[a2];"
       f"[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][au]")
     run(["ffmpeg","-hide_banner","-y","-i",str(master),"-i",str(info),"-filter_complex",fc,
          "-map","[v]","-map","[au]","-c:v","libx264","-preset","veryfast","-crf","18",
