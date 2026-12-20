@@ -109,7 +109,7 @@ def main():
             _key,_res=None,[str(_e)[:80]]
         if _key: os.environ["GEMINI_API_KEY"]=_key; print(f"TTS key pool probe: working key selected from {len(_pool)} (value not logged)")
         else: print(f"WARN TTS key pool probe: no working key {_res}, keeping GEMINI_API_KEY")
-    env={**os.environ,"HOME":str(home),"HF_HOME":str(rootp/".cache/huggingface"),"HF_HUB_OFFLINE":"0","TRANSFORMERS_OFFLINE":"0","PACKET_ROOT":str(rootp)}
+    env={**os.environ,"HOME":str(home),"HF_HOME":str(rootp/".cache/huggingface"),"HF_HUB_OFFLINE":"0","TRANSFORMERS_OFFLINE":"0","PACKET_ROOT":str(rootp),"PYTHONPATH":str(pathlib.Path(__file__).parent/"scripts"/"tts_rotate_shim")}
     r=subprocess.run(pl["cmd_rewritten"],cwd=pl["cwd_rewritten"],env=env)
     result.update(status="DONE" if r.returncode==0 else "FAILED",exit_code=r.returncode)
     pathlib.Path("packet-result.json").write_text(json.dumps(result,indent=1))
