@@ -28,7 +28,12 @@ jobs:
           unzip -q -o /tmp/bundle.bin -d packet-workspace || tar -xf /tmp/bundle.bin -C packet-workspace
           du -sh packet-workspace; find packet-workspace -maxdepth 2 | head -30
       - name: execute packet
-        env: {PACKET_JSON: "${{ inputs.packet_json }}"}
+        env:
+          PACKET_JSON: "${{ inputs.packet_json }}"
+          PEXELS_API_KEY: "${{ secrets.PEXELS_API_KEY }}"
+          PIXABAY_API_KEY: "${{ secrets.PIXABAY_API_KEY }}"
+          COVERR_API_KEY: "${{ secrets.COVERR_API_KEY }}"
+          GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
         run: python3 packet_executor.py --packet-json "$PACKET_JSON"
       - name: upload outputs
         if: always()
@@ -44,6 +49,7 @@ jobs:
             packet-workspace/**/*-qc.json
             packet-workspace/**/whisper-diff.json
             packet-workspace/**/rebuild-qc.json
+            packet-workspace/**/sourced-manifest.json
             packet-workspace/**/contact*.jpg
             packet-workspace/**/contact*.png
           if-no-files-found: warn
