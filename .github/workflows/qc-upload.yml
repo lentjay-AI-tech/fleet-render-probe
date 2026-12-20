@@ -1,0 +1,41 @@
+name: qc-upload
+on:
+  workflow_dispatch:
+    inputs:
+      mode: {required: true, type: string}
+      label: {required: true, type: string}
+      source_run_id: {required: true, type: string}
+      artifact_name: {required: true, type: string}
+      meta_json: {required: true, type: string}
+      thumb_asset_url: {required: false, default: "", type: string}
+      thumb_path: {required: false, default: "", type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  qc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip
+          pip install -q google-api-python-client google-auth
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: src
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+      - name: thumb fetch
+        if: inputs.thumb_asset_url != ''
+        env: {FLEET_PAT: "${{ secrets.FLEET_PAT }}", U: "${{ inputs.thumb_asset_url }}", TP: "${{ inputs.thumb_path }}"}
+        run: |
+          curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$U" -o /tmp/thumbs.zip
+          unzip -q -o /tmp/thumbs.zip -d /tmp/thumbs && cp "/tmp/thumbs/$TP" thumb.jpg && ls -la thumb.jpg
+      - name: qc/upload
+        env: {MODE: "${{ inputs.mode }}", META_JSON: "${{ inputs.meta_json }}", YT_TOKEN_JSON: "${{ secrets.YT_TOKEN_JSON }}"}
+        run: python3 qc_upload.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "qc-${{ inputs.label }}", path: qc-out/, if-no-files-found: warn}
