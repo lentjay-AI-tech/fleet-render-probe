@@ -57,7 +57,7 @@ jobs:
             "https://api.github.com/repos/lentjay-pipelines/video-pipeline/contents/scripts/cfb_splice/packet/cfb-infomercial-caption-fixed-2026-12-19.mp4" -o work/infomercial.mp4
           echo "305e9884b6a604321b54c5a5e8bcb9943b39fed75b1459afed573006d3fd1890  work/infomercial.mp4" | sha256sum -c -
           ls -lh work work/packet
-          ffprobe -v error -show_entries format=duration,size -of csv work/master.mp4 work/infomercial.mp4
+          ffprobe -v error -show_entries format=duration,size -of csv work/master.mp4; ffprobe -v error -show_entries format=duration,size -of csv work/infomercial.mp4
       - name: Caption fix + splice + QC + ASR gate + 4K
         env:
           EP: "${{ inputs.episode }}"
