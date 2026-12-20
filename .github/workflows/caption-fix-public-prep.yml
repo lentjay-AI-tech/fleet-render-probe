@@ -99,5 +99,5 @@ jobs:
         with:
           name: captionfix-public-${{ inputs.target }}-finals-${{ github.run_id }}
           path: finals/
-          retention-days: 30
+          retention-days: 7
           if-no-files-found: warn
