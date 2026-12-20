@@ -35,7 +35,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           MODE: ${{ inputs.mode }}
-        run: python3 packet-workspace/aiauto-light-20261220/build.py "$MODE"
+        run: python3 packet-workspace/aiauto-20261220/build.py "$MODE"
       - name: download render artifact
         if: inputs.mode == 'upload'
         uses: actions/download-artifact@v4
@@ -55,7 +55,7 @@ jobs:
           VIDEO=$(find src -name "$VIDEO_NAME" | head -1)
           THUMB=$(find src -name "$THUMB_NAME" | head -1)
           echo "video=$VIDEO thumb=$THUMB"
-          python3 packet-workspace/aiauto-light-20261220/upload.py "$VIDEO" "$THUMB"
+          python3 packet-workspace/aiauto-20261220/upload.py "$VIDEO" "$THUMB"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
