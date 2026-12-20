@@ -137,7 +137,7 @@ jobs:
           TRUTHS_PACKET_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
         run: |
           mkdir -p dec
-          for f in src/*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -in "$f" -out "dec/$(basename ${f%.enc})" -pass env:TRUTHS_PACKET_PASS; done
+          find src -type f | head -30; for f in $(find src -name "*.enc"); do openssl enc -d -aes-256-cbc -pbkdf2 -in "$f" -out "dec/$(basename ${f%.enc})" -pass env:TRUTHS_PACKET_PASS; done
           ls -la dec
           META_JSON=$(python3 -c "import json,os,re; m=json.loads(os.environ['META_JSON']); san=lambda t: re.sub(r'[ \t]{2,}',' ',__import__('functools').reduce(lambda a,p: re.sub(p[0],p[1],a),[(r'\s*->\s*',' to '),(r'\s*>=\s*',' at least '),(r'\s*<=\s*',' at most '),(r'>\s*(\d)',r'above \1'),(r'<\s*(\d)',r'below \1'),(r'>','above'),(r'<','below')],str(t or ''))).strip(); m['title']=san(m['title'])[:100]; m['description']=san(m['description'])[:5000]; m['tags']=[san(t) for t in m.get('tags',[])]; assert '<' not in m['title']+m['description']+''.join(m['tags']) and '>' not in m['title']+m['description']+''.join(m['tags']); print(json.dumps(m))")
           export META_JSON
