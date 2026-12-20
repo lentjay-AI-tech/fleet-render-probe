@@ -100,5 +100,5 @@ jobs:
         with:
           name: cfb-ep${{ inputs.episode }}-captionfix-finals-${{ github.run_id }}
           path: finals/
-          retention-days: 30
+          retention-days: 7
           if-no-files-found: warn
