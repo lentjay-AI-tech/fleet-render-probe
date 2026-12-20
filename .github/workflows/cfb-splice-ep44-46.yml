@@ -38,9 +38,9 @@ jobs:
           esac
           echo "SRC=$SRC SLUG=$SLUG" >> "$GITHUB_ENV"
           if [ "${{ inputs.master_source }}" = "bundle" ]; then
-            gh release download cfb-splice-enc-20261220 -R "${{ github.repository }}" -p "ep${EP}-master.tar.enc" -O work/master.tar.enc
-            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/master.tar.enc -out work/master.tar
-            tar -xf work/master.tar -C master && rm work/master.tar work/master.tar.enc
+            gh release download cfb-splice-enc-20261220 -R "${{ github.repository }}" -p "ep${EP}-master.mp4.enc" -O work/master.mp4.enc
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/master.mp4.enc -out master/master.mp4
+            rm work/master.mp4.enc
           else
             curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/vnd.github+json" \
               "https://api.github.com/repos/$SRC/actions/artifacts/$ART/zip" -o work/master.zip
