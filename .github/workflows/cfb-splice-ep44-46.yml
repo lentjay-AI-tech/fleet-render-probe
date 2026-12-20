@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       episode: {description: "44|45|46", required: true, type: string}
+      master_source: {description: "pat|bundle", required: false, default: "pat", type: string}
 concurrency:
   group: cfb-splice-${{ inputs.episode }}
   cancel-in-progress: false
@@ -36,9 +37,15 @@ jobs:
             *) echo "bad episode"; exit 1;;
           esac
           echo "SRC=$SRC SLUG=$SLUG" >> "$GITHUB_ENV"
-          curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$SRC/actions/artifacts/$ART/zip" -o work/master.zip
-          unzip -q work/master.zip -d master && rm work/master.zip
+          if [ "${{ inputs.master_source }}" = "bundle" ]; then
+            gh release download cfb-splice-enc-20261220 -R "${{ github.repository }}" -p "ep${EP}-master.tar.enc" -O work/master.tar.enc
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/master.tar.enc -out work/master.tar
+            tar -xf work/master.tar -C master && rm work/master.tar work/master.tar.enc
+          else
+            curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$SRC/actions/artifacts/$ART/zip" -o work/master.zip
+            unzip -q work/master.zip -d master && rm work/master.zip
+          fi
           # packet (captions/ass/srt/thumb/package) from lentjay-pipelines packet dir (has all 3 eps)
           for f in "ep${EP}-captions.srt" "ep${EP}-captions-v3-size60.ass" "infomercial-captions.srt" "${SLUG}-thumbnail-final.jpg"; do
             curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/vnd.github.raw+json" \
