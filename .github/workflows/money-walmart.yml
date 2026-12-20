@@ -94,7 +94,7 @@ jobs:
           INPUTS_JSON: ${{ toJSON(inputs) }}
         run: python3 scripts/queue_rerun.py
       - name: render
-        if: inputs.mode != 'upload' && inputs.mode != 'sanitize-probe' && steps.preflight.outputs.working == '1'
+        if: inputs.mode != 'upload' && inputs.mode != 'sanitize-probe' && inputs.mode != 'qc-extract' && steps.preflight.outputs.working == '1'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
