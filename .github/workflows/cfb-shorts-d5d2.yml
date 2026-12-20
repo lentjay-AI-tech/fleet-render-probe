@@ -49,7 +49,7 @@ jobs:
         if: always()
         run: |
           cd "$HOME/workspace/new-channel/shorts"
-          tar -czf /tmp/cfb-out.tgz ep38/ep38-short-D5-final.mp4 ep38/ep38-short-D5-final-4k.mp4 ep38/ep38-short-D5-final.mp4.shrink.json ep38/D5/segment.json ep38/D5/qc-results.json ep38/D5/captions.ass ep39/ep39-short-D2-final.mp4 ep39/ep39-short-D2-final-4k.mp4 ep39/ep39-short-D2-final.mp4.shrink.json ep39/D2/segment.json ep39/D2/qc-results.json ep39/D2/captions.ass 2>/dev/null || tar -czf /tmp/cfb-out.tgz ep38/D5 ep39/D2
+          tar -czf /tmp/cfb-out.tgz ep38/ep38-short-D5-final.mp4 ep38/ep38-short-D5-final-4k.mp4 ep38/ep38-short-D5-final-shrunk.mp4.shrink.json ep38/D5/segment.json ep38/D5/qc-results.json ep38/D5/captions.ass ep39/ep39-short-D2-final.mp4 ep39/ep39-short-D2-final-4k.mp4 ep39/ep39-short-D2-final-shrunk.mp4.shrink.json ep39/D2/segment.json ep39/D2/qc-results.json ep39/D2/captions.ass 2>/dev/null || tar -czf /tmp/cfb-out.tgz ep38/D5 ep39/D2
           openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/cfb-out.tgz -out /tmp/cfb-out.tgz.enc
       - uses: actions/upload-artifact@v4
         if: always()
