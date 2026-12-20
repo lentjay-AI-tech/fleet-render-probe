@@ -104,10 +104,13 @@ def main():
         sys.path.insert(0,str(pathlib.Path(__file__).parent/"scripts"))
         try:
             from tts_key_probe import choose
-            _key,_res=choose(f"{p['intent_id']}:{os.environ.get('GITHUB_RUN_ATTEMPT','1')}")
+            _key,_model,_res=choose(f"{p['intent_id']}:{os.environ.get('GITHUB_RUN_ATTEMPT','1')}")
         except Exception as _e:
-            _key,_res=None,[str(_e)[:80]]
-        if _key: os.environ["GEMINI_API_KEY"]=_key; print(f"TTS key pool probe: working key selected from {len(_pool)} (value not logged)")
+            _key,_model,_res=None,None,[str(_e)[:80]]
+        if _key:
+            os.environ["GEMINI_API_KEY"]=_key
+            if _model: os.environ["TTS_WORKING_MODEL"]=_model
+            print(f"TTS key pool probe: working key selected from {len(_pool)} model={_model} (value not logged)")
         else:
             print(f"SEND_BACK TTS key pool exhausted, all keys 402/403/429: {_res}. Wait quota reset or add keys; do not burn 30min retrying."); return 3
     env={**os.environ,"HOME":str(home),"HF_HOME":str(rootp/".cache/huggingface"),"HF_HUB_OFFLINE":"0","TRANSFORMERS_OFFLINE":"0","PACKET_ROOT":str(rootp),"PYTHONPATH":str(pathlib.Path(__file__).parent/"scripts"/"tts_rotate_shim")}
