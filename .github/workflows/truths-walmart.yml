@@ -37,7 +37,12 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
           MODE: ${{ inputs.mode }}
-        run: python3 packet-workspace/truths-walmart-20261220/build.py "$MODE"
+        run: |
+          if [ -n "$GEMINI_KEYS_ENV" ]; then
+            PICK=$(printf '%s' "$GEMINI_KEYS_ENV" | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' | cut -d= -f2- | tr -d '"' | awk -v s="$GITHUB_RUN_ID$GITHUB_RUN_ATTEMPT" 'BEGIN{h=0;for(i=1;i<=length(s);i++)h=(h*31+index("0123456789",substr(s,i,1)))%100000} {a[NR]=$0} END{if(NR)print a[(h%NR)+1]}')
+            [ -n "$PICK" ] && export GEMINI_API_KEY="$PICK" && echo "TTS key pool per-run selection applied (value not logged)"
+          fi
+          python3 packet-workspace/truths-walmart-20261220/build.py "$MODE"
       - name: encrypt outputs (public repo)
         if: inputs.mode != 'upload'
         env:
