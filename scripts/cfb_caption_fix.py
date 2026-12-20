@@ -113,6 +113,8 @@ except Exception as e:
     gate={'verdict':'ERROR','error':str(e)[:500]}
 print('GATE',json.dumps(gate)[:600],flush=True)
 json.dump(gate,open(os.path.join(a.out_dir,'word-match-gate.json'),'w'),indent=1)
+if gate.get('verdict')!='PASS':
+    raise SystemExit(f"WORD-MATCH GATE FAIL verdict={gate.get('verdict')} {str(gate)[:500]}")
 # 6) shrink CRF28 + 4K (upload route standard)
 shrunk=os.path.join(work,'shrunk.mp4')
 run(['ffmpeg','-hide_banner','-y','-i',final,'-c:v','libx264','-preset','veryfast','-crf','28','-pix_fmt','yuv420p','-c:a','copy','-movflags','+faststart',shrunk])
