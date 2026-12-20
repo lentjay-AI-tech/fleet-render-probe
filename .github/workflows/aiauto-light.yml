@@ -55,6 +55,9 @@ jobs:
           THUMB_NAME: ${{ inputs.thumb_name }}
         run: |
           VIDEO=$(find src -name "$VIDEO_NAME" | head -1)
+          ffmpeg -y -v error -i "$VIDEO" -c:v copy -af "loudnorm=I=-14:TP=-1.5:LRA=11" -c:a aac -b:a 192k -movflags +faststart /tmp/fixed.mp4
+          ffmpeg -hide_banner -i /tmp/fixed.mp4 -af loudnorm=print_format=json -f null - 2>&1 | tail -14
+          VIDEO=/tmp/fixed.mp4
           THUMB=$(find src -name "$THUMB_NAME" | head -1)
           echo "video=$VIDEO thumb=$THUMB"
           python3 packet-workspace/aiauto-20261220/upload.py "$VIDEO" "$THUMB"
