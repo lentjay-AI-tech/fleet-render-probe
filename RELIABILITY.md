@@ -41,3 +41,9 @@ Older 15 failures (17:20-18:27Z) all superseded by later green run of same workf
 - money 50683573128 exit46 bg31/50<38: PEXELS/PIXABAY secrets ABSENT on fleet-render-probe (empty env; exist only private video-pipeline repos, values unreadable) -> keyless Openverse+Wikimedia parallel-burst 429. Fix: shim stock throttle 1.1s/host serialized + descriptive UA + 429/5xx backoff Retry-After across Pexels/Pixabay/Openverse/Wikimedia; narration+bg actions/cache keyed bundle-hash + artifact voice/bg. Owner-hands optional: add PEXELS/PIXABAY secrets to this repo.
 - Already green pre-fix: money 50686016462/50686209811, truths 50686198395; truths rerun 50688782135 queued at fix time - no duplicate dispatch.
 - Tests scripts/test_tts_stock_gates.py 3/3. Propagated default law justjay472026/video-pipeline TTS-POOL-FAILFAST (21/21 pipelines pull default).
+
+## Update 22:52Z (Gene Dodaro) probe-success unpack arity
+- render 50690383321 (chronos-ep06 r7b): flash 9/9 dead, pro 9/9 dead, gemini-3.1-flash-tts-preview slot0 HTTP200, then SEND_BACK exit3 "too many values to unpack (expected 2)". Root: tts_key_probe.choose() returns 3-tuple (key,model,results); packet_executor unpacked 2 and never set TTS_WORKING_MODEL (shim model rewrite would not fire). 50690089755 (r7) exit1 HTTP401 bundle/narration-reuse auth, superseded.
+- Fix: executor unpacks 3, sets GEMINI_API_KEY + TTS_WORKING_MODEL; except-branch arity matched. Gate: scripts/test_tts_stock_gates.py EXECUTOR-ARITY (fake flash/pro dead, 3.1 HTTP200 success path + caller-source assert) run in tts-pool-probe before live probe.
+- Prevention: probe return arity changes must update every caller + arity gate in same commit; probe success must export working model, not key only.
+- Chronos Ep06 r6 50679908338 already SUCCESS: no duplicate upload/dispatch. In-progress 50690686930 (tts:false narration-reuse, skips probe) left running, not doomed by this bug.
