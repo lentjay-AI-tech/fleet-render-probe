@@ -59,6 +59,11 @@ jobs:
             packet-workspace/**/whisper-diff.json
             packet-workspace/**/rebuild-qc.json
             packet-workspace/**/sourced-manifest.json
+            packet-workspace/**/tts-cache/**
+            packet-workspace/**/voice-cache/**
+            packet-workspace/**/group*.wav
+            packet-workspace/**/group*.mp3
+            packet-workspace/**/*tts*.json
             packet-workspace/**/contact*.jpg
             packet-workspace/**/contact*.png
           if-no-files-found: warn

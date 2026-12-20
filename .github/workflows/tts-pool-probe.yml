@@ -1,0 +1,32 @@
+name: tts-pool-probe
+# Green-proof of TTS fail-fast gate: probes every pool key BEFORE any render.
+# Exit 0 either way with explicit verdict: WORKING key exists (render may go)
+# or POOL_EXHAUSTED (render must SEND_BACK fast, wait quota reset, $0 never pay).
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: probe pool keys (fail-fast gate)
+        env:
+          GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
+          GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+          GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
+          GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+          GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
+          GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
+          GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
+          GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
+          GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
+        run: |
+          start=$(date +%s)
+          set +e; python3 scripts/tts_key_probe.py "probe-$GITHUB_RUN_ID"; code=$?; set -e
+          echo "probe exit=$code elapsed=$(( $(date +%s)-start ))s"
+          if [ "$code" = "0" ]; then echo "VERDICT WORKING_KEY_EXISTS render may dispatch"; 
+          elif [ "$code" = "3" ]; then echo "VERDICT POOL_EXHAUSTED fail-fast gate correct: SEND_BACK, no render, no 180s backoff, wait quota reset";
+          else echo "VERDICT PROBE_ERROR code=$code"; exit 1; fi
