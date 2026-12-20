@@ -26,7 +26,10 @@ while True:
     if page: kw['pageToken'] = page
     d = s.get('https://www.googleapis.com/youtube/v3/playlistItems', params=kw).json()
     for it in d.get('items', []):
-        assert it['snippet']['title'] != pkg['title'], f"DUPLICATE exact title: {it['snippet']['resourceId']['videoId']}"
+        if it['snippet']['title'] == pkg['title']:
+            vid0 = it['snippet']['resourceId']['videoId']
+            assert vid0 == pkg.get('replaces_video_id'), f'DUPLICATE exact title: {vid0}'
+            print('replacement target confirmed:', vid0, flush=True)
     page = d.get('nextPageToken')
     if not page: break
 print('dedupe clean, channel ok', flush=True)
