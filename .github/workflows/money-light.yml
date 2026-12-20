@@ -20,7 +20,7 @@ jobs:
       - name: deps
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core
-          pip install -q faster-whisper pillow numpy google-api-python-client google-auth
+          pip install -q "faster-whisper==1.1.1" "av==13.1.0" pillow numpy google-api-python-client google-auth
       - name: fetch bundle (private release asset)
         env:
           BUNDLE_URL: ${{ inputs.bundle_url }}
