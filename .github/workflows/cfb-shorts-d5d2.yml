@@ -41,8 +41,8 @@ jobs:
           import shrink_gate, resolution_4k_gate as r4k
           for f in ['new-channel/shorts/ep38/ep38-short-D5-final.mp4','new-channel/shorts/ep39/ep39-short-D2-final.mp4']:
               p=os.path.expanduser('~/workspace/'+f)
-              print(shrink_gate.shrink_master(p))
-              print(r4k.ensure_4k(p, short=True))
+              ev=shrink_gate.shrink_master(p); print(ev)
+              print(r4k.ensure_4k(ev['master'], dest=p.replace('-final.mp4','-final-4k.mp4'), short=True))
           PYEOF
           ls -la "$HOME/workspace/new-channel/shorts/ep38/"*4k* "$HOME/workspace/new-channel/shorts/ep39/"*4k*
       - name: Encrypt outputs
