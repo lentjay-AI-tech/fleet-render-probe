@@ -100,7 +100,7 @@ def main():
     _pool=[ln.split("=",1)[1].strip().strip('"').strip("'") for ln in os.environ.get("GEMINI_KEYS_ENV","").splitlines() if "=" in ln and not ln.strip().startswith("#")]
     _pool+=[os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)]
     _pool=[k for k in dict.fromkeys(_pool) if k]
-    if _pool:
+    if _pool and p.get('tts') is not False:
         sys.path.insert(0,str(pathlib.Path(__file__).parent/"scripts"))
         try:
             from tts_key_probe import choose
