@@ -76,6 +76,10 @@ for label,t in [('start',30),('quarter',600),('insert-minus5',ins-5),('insert-pl
     f=os.path.join(a.out_dir,f'frame-{label}.jpg')
     run(['ffmpeg','-hide_banner','-y','-ss',str(t),'-i',final,'-frames:v','1','-q:v','3',f],check=False)
     if os.path.exists(f): frames.append(os.path.basename(f))
+for bi,(bs,be) in enumerate(blacks):
+    f=os.path.join(a.out_dir,f'frame-black{bi}-mid.jpg')
+    run(['ffmpeg','-hide_banner','-y','-ss',str((float(bs)+float(be))/2),'-i',final,'-frames:v','1','-q:v','3',f],check=False)
+    if os.path.exists(f): frames.append(os.path.basename(f))
 # 5) ASR word-match gate on final audio
 gate={'verdict':'NOT_RUN'}
 try:
@@ -115,6 +119,15 @@ print('GATE',json.dumps(gate)[:600],flush=True)
 json.dump(gate,open(os.path.join(a.out_dir,'word-match-gate.json'),'w'),indent=1)
 if gate.get('verdict')!='PASS':
     raise SystemExit(f"WORD-MATCH GATE FAIL verdict={gate.get('verdict')} {str(gate)[:500]}")
+pre_checks=dict(duration_ok=abs(fp['duration']-(mp['duration']+ip['duration']))<1.5,
+    res_1080p=(fp['width'],fp['height'])==(1920,1080),
+    lufs_ok=-15<=float(fm['input_i'])<=-13,tp_ok=float(fm['input_tp'])<=-1.0,
+    no_black=not blacks,no_long_silence=not sils)
+json.dump(dict(episode=ep,black_segments=[list(map(float,b)) for b in blacks],
+    silences_over_5s=[float(x) for x in sils],checks=pre_checks,gate=gate),
+    open(os.path.join(a.out_dir,'qc-pre4k.json'),'w'),indent=1)
+if not all(pre_checks.values()):
+    raise SystemExit(f"QC FAIL pre-4K {pre_checks} black={blacks}")
 # 6) shrink CRF28 + 4K (upload route standard)
 shrunk=os.path.join(work,'shrunk.mp4')
 run(['ffmpeg','-hide_banner','-y','-i',final,'-c:v','libx264','-preset','veryfast','-crf','28','-pix_fmt','yuv420p','-c:a','copy','-movflags','+faststart',shrunk])
