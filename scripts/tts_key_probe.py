@@ -8,8 +8,7 @@ GEMINI_API_KEY + TTS_WORKING_MODEL to $GITHUB_ENV (shim rewrites bundle
 model to working model first). Exit 3 = none working; caller queues
 auto-rerun (scripts/queue_rerun.py), never red render. No key values logged."""
 import hashlib,json,os,sys,urllib.request,urllib.error
-MODELS=["gemini-2.5-flash-preview-tts","gemini-2.5-pro-preview-tts",
-        "gemini-3.1-flash-tts-preview","gemini-3.1-flash-preview-tts"]
+MODELS=["gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts","gemini-2.5-flash-preview-tts","gemini-2.5-pro-preview-tts","gemini-3.1-flash-tts-preview"]
 def pool():
  ks=[ln.split("=",1)[1].strip().strip('"').strip("'") for ln in os.environ.get("GEMINI_KEYS_ENV","").splitlines() if "=" in ln and not ln.strip().startswith("#")]
  ks+=[os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)]
