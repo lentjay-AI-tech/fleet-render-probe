@@ -1,0 +1,53 @@
+name: cfb-shorts-ep46-d1-20261221
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_tag: {description: "Release tag holding encrypted bundle", required: true, type: string}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PACKET_PASS: ${{ secrets.CFB_EP46_D1_PASS }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q faster-whisper pillow numpy
+      - name: Fetch + decrypt bundle
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download "${{ inputs.bundle_tag }}" --repo "$GITHUB_REPOSITORY" --pattern 'cfb-packet.tgz.enc' --dir /tmp
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/cfb-packet.tgz.enc -out /tmp/cfb-packet.tgz
+          tar -xzf /tmp/cfb-packet.tgz -C "$HOME"
+          ls "$HOME/workspace/new-channel/shorts/ep46/D1"
+      - name: Build Ep46 D1
+        run: python3 "$HOME/workspace/new-channel/shorts/ep46/build_ep46_d1_20261221.py" ep46 D1
+      - name: QC Ep46 D1
+        run: python3 "$HOME/workspace/new-channel/shorts/ep46/qc_ep46_d1_20261221.py" ep46 D1
+      - name: Shrink + 4K
+        run: |
+          cd "$HOME/workspace"
+          python3 - <<'PYEOF'
+          import sys, os
+          sys.path.insert(0, os.path.expanduser('~/workspace/pipeline-core'))
+          import shrink_gate, resolution_4k_gate as r4k
+          p=os.path.expanduser('~/workspace/new-channel/shorts/ep46/ep46-short-D1-final.mp4')
+          ev=shrink_gate.shrink_master(p); print(ev)
+          print(r4k.ensure_4k(ev['master'], dest=p.replace('-final.mp4','-final-4k.mp4'), short=True))
+          PYEOF
+          ls -la "$HOME/workspace/new-channel/shorts/ep46/"*final*
+      - name: Encrypt outputs
+        if: always()
+        run: |
+          cd "$HOME/workspace/new-channel/shorts"
+          tar -czf /tmp/cfb-out.tgz ep46/ep46-short-D1-final.mp4 ep46/ep46-short-D1-final-4k.mp4 ep46/ep46-short-D1-final-shrunk.mp4.shrink.json ep46/D1/segment.json ep46/D1/qc-results.json ep46/D1/captions.ass ep46/D1/words.json 2>/dev/null || tar -czf /tmp/cfb-out.tgz ep46/D1
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/cfb-out.tgz -out /tmp/cfb-out.tgz.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cfb-shorts-ep46-d1-20261221-out
+          path: /tmp/cfb-out.tgz.enc
+          retention-days: 3
