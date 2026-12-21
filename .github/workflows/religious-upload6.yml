@@ -1,0 +1,33 @@
+name: religious-upload6
+on: {workflow_dispatch: {}}
+permissions: {contents: read, actions: read}
+concurrency: {group: religious-upload6, cancel-in-progress: false}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q google-api-python-client google-auth
+      - name: Download 6 final artifacts
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,os,subprocess
+          items=json.load(open("scripts/religious_upload6_items.json"))
+          for it in items:
+              d=f"work/{it['key']}"; os.makedirs(d,exist_ok=True)
+              subprocess.run(["curl","-fsSL","-H",f"Authorization: Bearer {os.environ['GH_TOKEN']}","-H","Accept: application/vnd.github+json",f"https://api.github.com/repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/{it['artifact']}/zip","-o",f"{d}.zip"],check=True)
+              subprocess.run(["unzip","-q","-o",f"{d}.zip","-d",d],check=True)
+              os.remove(f"{d}.zip")
+              print(it["key"],os.path.getsize(os.path.join(d,it["mp4"])))
+          PY
+      - name: Upload 6 public (dedupe + channel assert)
+        env: {YT_TOKEN_WRITTEN_JSON: "${{ secrets.YT_TOKEN_WRITTEN_JSON }}"}
+        run: python3 scripts/religious_upload6.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "religious-upload6-result-${{ github.run_id }}", path: religious-upload6-result.json, retention-days: 30, if-no-files-found: warn}
