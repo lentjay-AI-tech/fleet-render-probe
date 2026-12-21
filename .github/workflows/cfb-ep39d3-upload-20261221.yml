@@ -1,0 +1,43 @@
+name: cfb-ep39d3-upload-20261221
+on:
+  workflow_dispatch:
+    inputs:
+      mode: {description: "frames or upload", required: true, type: string}
+permissions: {actions: read, contents: read}
+jobs:
+  up:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: {PACKET_PASS: "${{ secrets.CFB_EP39_D3_PASS }}", GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q google-auth requests pillow
+          gh run download 50813475754 --repo "$GITHUB_REPOSITORY" -n cfb-ep39d3-out -D /tmp/out
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/out/cfb-out.tgz.enc -out /tmp/out.tgz
+          mkdir -p "$HOME/workspace/new-channel/shorts"
+          tar -xzf /tmp/out.tgz -C "$HOME/workspace/new-channel/shorts"
+          gh release download cfb-ep39d3-up-20261221 --repo "$GITHUB_REPOSITORY" --pattern 'cfb-packet.tgz.enc' --dir /tmp/up
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/up/cfb-packet.tgz.enc -out /tmp/up.tgz
+          tar -xzf /tmp/up.tgz -C "$HOME"
+          ls -lh "$HOME/workspace/new-channel/shorts/ep39/"*D3* "$HOME/workspace/new-channel/shorts/ep39/D3/"
+          cat "$HOME/workspace/new-channel/shorts/ep39/D3/qc-results.json"
+      - name: Frames or upload
+        run: |
+          if [ "${{ inputs.mode }}" = "upload" ]; then
+            python3 "$HOME/workspace/new-channel/shorts/ep39/D3/upload_runner.py"
+          else
+            echo frames-only
+          fi
+      - name: Encrypt small outputs
+        if: always()
+        run: |
+          cd "$HOME/workspace/new-channel/shorts"
+          tar -czf /tmp/small.tgz ep39/D3/segment.json ep39/D3/qc-results.json ep39/D3/captions.ass ep39/D3/frame-5.jpg ep39/D3/frame-50.jpg ep39/D3/frame-90.jpg
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/small.tgz -out /tmp/small.tgz.enc
+          ls -lh /tmp/small.tgz.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: cfb-ep39d3-small, path: /tmp/small.tgz.enc, retention-days: 3}
