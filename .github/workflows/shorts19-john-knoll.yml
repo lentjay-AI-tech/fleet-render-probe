@@ -1,0 +1,51 @@
+name: shorts19-john-knoll
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_tag: {required: true, type: string}
+      ids: {required: true, type: string}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      PACKET_PASS: ${{ secrets.SHORTS19_PACKET_PASS }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+      GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+      GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+      GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+      GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+      GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+      GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+      GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q yt-dlp faster-whisper pillow
+          sudo mkdir -p /home/hatch/workspace/youtube-tokens/venv /home/hatch/workspace/models
+          sudo ln -sfn $(python3 -c "import sysconfig;print(sysconfig.get_paths()['purelib'])") /home/hatch/workspace/youtube-tokens/venv/lib
+          python3 -c "from faster_whisper import WhisperModel; WhisperModel('base',device='cpu',compute_type='int8',download_root='/tmp/fw')"
+          sudo cp -r /tmp/fw/models--Systran--faster-whisper-base/snapshots/* /home/hatch/workspace/models/faster-whisper-base 2>/dev/null || sudo cp -r $(find /tmp/fw -name snapshots -type d | head -1)/* /home/hatch/workspace/models/faster-whisper-base
+          ls /home/hatch/workspace/models/faster-whisper-base
+      - name: fetch bundle
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download "${{ inputs.bundle_tag }}" --repo "$GITHUB_REPOSITORY" --pattern 'shorts19.tgz.enc' --dir /tmp
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/shorts19.tgz.enc -out /tmp/shorts19.tgz
+          mkdir -p /tmp/bundle && tar -xzf /tmp/shorts19.tgz -C /tmp/bundle
+      - name: execute
+        env: {OUTDIR: /tmp/shorts19-out}
+        run: python3 /tmp/bundle/execute.py "${{ inputs.ids }}"
+      - name: encrypt outputs
+        if: always()
+        run: |
+          tar -czf /tmp/out.tgz -C /tmp shorts19-out
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/out.tgz -out /tmp/out.tgz.enc
+          ls -lh /tmp/out.tgz.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "shorts19-out-${{ github.run_id }}", path: /tmp/out.tgz.enc, retention-days: 3}
