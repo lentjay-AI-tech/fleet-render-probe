@@ -11,14 +11,14 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - name: fetch bundle parts from this repo
+        env: {GH_TOKEN: "${{ github.token }}", EP: "${{ inputs.ep }}"}
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          pip install -q 'yt-dlp[curl-cffi]'
-      - name: fetch bundle from this repo
-        env: {GH_TOKEN: "${{ github.token }}"}
-        run: |
-          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/${{ github.repository }}/contents/doc15/bundle.tar.gz?ref=${{ github.sha }}" -o bundle.tar.gz
-          tar -xzf bundle.tar.gz && ls -la
+          for part in a b c d; do
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/${{ github.repository }}/contents/doc15/bundle-$EP-$part.tar.gz?ref=${{ github.sha }}" -o bundle-$part.tar.gz && tar -xzf bundle-$part.tar.gz || echo "no part $part"
+          done
+          ls -la; ls clips | wc -l
       - name: render
         run: python3 render_doc15.py "${{ inputs.ep }}"
       - uses: actions/upload-artifact@v4
