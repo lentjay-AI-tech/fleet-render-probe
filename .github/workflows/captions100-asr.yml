@@ -9,7 +9,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install -q "faster-whisper==1.1.1" "av==12.3.0" huggingface_hub tokenizers onnxruntime ctranslate2
+      - run: pip install -q "faster-whisper==1.1.1" "av==12.3.0" huggingface_hub tokenizers onnxruntime ctranslate2 requests
       - run: python3 captions100/audit.py
       - if: always()
         uses: actions/upload-artifact@v4
