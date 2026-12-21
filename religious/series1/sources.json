@@ -615,6 +615,22 @@
    "photo": true,
    "key": "photo:File:Watching sunrise from Golden Summit.png",
    "size": 1342481
+  },
+  "14": {
+   "source": "Wikimedia Commons photo",
+   "title": "File:Old man reading newspaper early in the morning at Basantapur-IMG 6800.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Old_man_reading_newspaper_early_in_the_morning_at_Basantapur-IMG_6800.jpg",
+   "dl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Old_man_reading_newspaper_early_in_the_morning_at_Basantapur-IMG_6800.jpg/640px-Old_man_reading_newspaper_early_in_the_morning_at_Basantapur-IMG_6800.jpg",
+   "photo": true,
+   "key": "photo:File:Old man reading newspaper early in the morning at Basantapur-IMG 6800.jpg"
+  },
+  "22": {
+   "source": "Wikimedia Commons photo",
+   "title": "File:Liat Portal for Foodie Disorder - Israeli weekday family dinner feast.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Israeli_weekday_family_dinner_feast.jpg",
+   "dl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Liat_Portal_for_Foodie_Disorder_-_Israeli_weekday_family_dinner_feast.jpg/640px-Liat_Portal_for_Foodie_Disorder_-_Israeli_weekday_family_dinner_feast.jpg",
+   "photo": true,
+   "key": "photo:File:Liat Portal for Foodie Disorder - Israeli weekday family dinner feast.jpg"
   }
  }
 }
