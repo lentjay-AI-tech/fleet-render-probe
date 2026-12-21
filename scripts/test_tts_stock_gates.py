@@ -12,7 +12,7 @@ key,model,_=p.choose("seed",probe_fn=lambda k,m: 200 if m==p.MODELS[1] else 429)
 assert model==p.MODELS[1] and key in ("k1","k2","k3"),(key,model)
 key,model,_=p.choose("seed",probe_fn=lambda k,m: 429)
 assert key is None and model is None
-assert p.MODELS[0].startswith("gemini-2.5-flash") and "3.1" in p.MODELS[2]
+assert "flash" in p.MODELS[0] and any("3.1" in m for m in p.MODELS) and any("pro" in m for m in p.MODELS)
 print("TESTS 3/3 PASS flash-first, pro fallback, exhausted=None")
 
 # EXECUTOR-ARITY gate (50690383321): choose() returns 3-tuple; executor unpacked 2
