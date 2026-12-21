@@ -13,9 +13,9 @@ from concurrent.futures import ThreadPoolExecutor
 B = "work/bundle"; OUT = "out-ep48"; os.makedirs(OUT, exist_ok=True)
 os.makedirs("work/tts", exist_ok=True); os.makedirs("work/img", exist_ok=True)
 os.makedirs("work/shots", exist_ok=True)
-MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts",
-          "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts",
-          "gemini-3.1-flash-tts-preview"]
+MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts",
+          "gemini-2.5-pro-preview-tts", "gemini-3.8-flash-tts",
+          "gemini-3.8-flash-lite-tts"]
 CH = [("Cold Open",1),("Two Brothers on Carson Street",3),("The Big Store",5),
       ("The Clock",7),("Edgar",9),("Fallingwater",11),
       ("The Store at Its Height",13),("The May Merger",16),
