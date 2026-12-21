@@ -1,0 +1,35 @@
+name: etp-render
+on:
+  workflow_dispatch:
+    inputs:
+      part: {required: true, type: string}
+      bundle_url: {required: true, type: string}
+concurrency: {group: "etp-render-${{ inputs.part }}", cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          sudo curl -sL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
+          sudo chmod +x /usr/local/bin/yt-dlp
+      - name: fetch bundle
+        env: {BUNDLE_URL: "${{ inputs.bundle_url }}"}
+        run: |
+          mkdir -p bundle && curl -fsSL --retry 3 "$BUNDLE_URL" -o /tmp/bundle.zip
+          unzip -q -o /tmp/bundle.zip -d bundle && ls -R bundle | head -50
+      - name: render
+        run: |
+          cd bundle && python3 etp_render.py "${{ inputs.part }}"
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 "final-${{ inputs.part }}.mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: "etp-final-${{ inputs.part }}"
+          path: |
+            bundle/final-${{ inputs.part }}.mp4
+            bundle/qc-${{ inputs.part }}.jpg
+            bundle/captions.ass
+          retention-days: 7
