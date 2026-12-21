@@ -6,6 +6,7 @@ on:
     inputs:
       mode: {description: "render|upload", required: true, type: string, default: "render"}
       render_run_id: {description: "render run id (upload mode)", required: false, type: string, default: ""}
+      reuse_tts_run_id: {description: "prior render run id with tts cache", required: false, type: string, default: ""}
 concurrency: {group: cfb-ep48, cancel-in-progress: false}
 permissions: {contents: read, actions: read}
 jobs:
@@ -32,6 +33,14 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip
           pip install -q "faster-whisper>=1.1" "av<14" pillow google-auth requests
           ffmpeg -version | head -1; df -h . | tail -1
+      - name: Reuse TTS cache (optional)
+        if: inputs.mode == 'render' && inputs.reuse_tts_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: cfb-ep48-render-${{ inputs.reuse_tts_run_id }}
+          run-id: ${{ inputs.reuse_tts_run_id }}
+          github-token: ${{ github.token }}
+          path: tts-cache-in
       - name: Render Ep48
         if: inputs.mode == 'render'
         env:
@@ -46,6 +55,12 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP48_PACKET_PASS -in work/bundle.tar.enc -out work/bundle.tar
           tar -xf work/bundle.tar -C work/bundle && rm work/bundle.tar work/bundle.tar.enc
           ls -R work/bundle | head -30
+          if [ -f tts-cache-in/tts-cache.tar.enc ]; then
+            mkdir -p work/tts
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in tts-cache-in/tts-cache.tar.enc -out work/tts-cache.tar
+            tar -xf work/tts-cache.tar -C work/tts && rm work/tts-cache.tar
+            ls work/tts | wc -l
+          fi
           gh release download cfb-ep48-enc-20261221 -R "${{ github.repository }}" -p "ep48-infomercial.mp4.enc" -O work/infomercial.mp4.enc
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP48_INF_PASS -in work/infomercial.mp4.enc -out work/infomercial.mp4
           rm work/infomercial.mp4.enc
@@ -61,6 +76,11 @@ jobs:
             openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in "$f" -out "$f.enc"
             rm "$f"
           done
+          if ls work/tts/*.wav >/dev/null 2>&1; then
+            mkdir -p out-ep48
+            tar -cf work/tts-cache.tar -C work/tts .
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/tts-cache.tar -out out-ep48/tts-cache.tar.enc
+          fi
           rm -rf work
           ls -lh out-ep48/ || true
       - name: Upload encrypted final + QC packet (render)
