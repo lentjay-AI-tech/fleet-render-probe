@@ -40,7 +40,7 @@ def tts(text,out):
  raise SystemExit("SEND_BACK TTS pool exhausted after backoff")
 UA={"User-Agent":"WrittenInScripturePipeline/1.0 (educational video; github lentjay-AI-tech)","Accept":"application/json"}
 def fetch_json(url,headers=None):
- for wait in [0,10,25,50]:
+ for wait in [0,15,30,60,90]:
   if wait: time.sleep(wait)
   try:
    r=json.load(urllib.request.urlopen(urllib.request.Request(url,headers=headers or UA),timeout=60))
@@ -66,9 +66,10 @@ def fit_score(q0,title):
  return sum(1 for w in qw if w in tw or (len(w)>4 and any(t.startswith(w[:5]) for t in tw))),len(qw)
 OV_FAIL=[0]
 used=set()
+ALTS={"calculator bills desk stressed":["calculator money","paying bills calculator","calculator finance desk"],"nativity manger straw stable":["nativity scene christmas","manger nativity","christmas nativity scene"],"shepherd sheep night field":["shepherd sheep field","sheep night field"],"hand waving checkout store":["contactless payment hand","checkout payment hand"],"train station commuters sweden":["stockholm train station commuters","train station commuters"],"microchip circuit board close":["microchip circuit board","computer chip circuit"],"old manuscript text candle":["old manuscript candle","ancient manuscript text"],"coins hand ancient":["ancient coins hand","old coins hand"],"person typing phone chat":["person typing smartphone","hands typing phone"],"smartphone notifications close up":["smartphone notifications","phone notification screen"],"video call family smiling phone":["video call family","family video call phone"],"truck driver night road lights":["truck night road","truck driver cab night"],"grain wheat harvest field":["wheat harvest field","grain field harvest"],"oil jar pouring kitchen":["pouring oil jar","olive oil pouring"],"writing list notebook pen":["writing notebook pen","hand writing list"],"highway traffic night city":["highway traffic night","city traffic night"],"coins hands giving":["giving coins hands","coins in hand"],"person putting credit card wallet":["credit card wallet hand","wallet credit card"],"stock chart screen graph":["stock chart graph screen","stock market chart"],"man standing mountain wind":["man mountain summit wind","man standing mountain"],"person hand terminal thinking":["hand payment terminal","contactless payment terminal hand"],"open bible hand payment blurred":["open bible hand","bible and hand"]}
 def footage(q0,out):
  words=q0.split()
- for q in dict.fromkeys([q0," ".join(words[:3])," ".join(words[-3:])," ".join(words[:2])]):
+ for q in dict.fromkeys([q0]+ALTS.get(q0,[])+[" ".join(words[:3])," ".join(words[-3:])," ".join(words[:2])]):
   r=_try(q,out,q0)
   if r: r["query_full"]=q0; return r
  raise SystemExit(f"SEND_BACK no real footage FIT {q0}")
@@ -105,7 +106,7 @@ def _try(query,out,q0=None):
   cands=sorted((r.get("query",{}).get("pages",{}) or {}).values(),key=lambda pg:-fit_score(q0,pg.get("title",""))[0])
   for pg in cands:
    ii=(pg.get("imageinfo") or [{}])[0]; sc,nw=fit_score(q0,pg.get("title",""))
-   if sc<min(2,nw): continue
+   if sc<min(3,nw): continue
    if ii.get("mime","").startswith("video") and 200000 < ii.get("size",0) < 120000000 and ("wm",pg.get("pageid")) not in used:
     used.add(("wm",pg.get("pageid"))); fetch_file(ii["url"],out); return {"source":"Wikimedia Commons","title":pg.get("title"),"url":ii.get("descriptionurl"),"query":query,"fit":sc}
  except Exception as e: print("commons fail",query,e,flush=True)
