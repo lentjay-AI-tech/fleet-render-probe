@@ -198,6 +198,18 @@ ln=f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={meas.get('input_i','-20')}:measur
 run(["ffmpeg","-y","-v","error","-i",f"{OUT}/joined.mp4","-f","lavfi","-i",f"sine=frequency=110:duration={t:.1f}",
      "-filter_complex",mix+f",{ln}[a];[0:v]ass={OUT}/captions.ass[v]",
      "-map","[v]","-map","[a]","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-b:a","192k",f"{OUT}/final.mp4"])
+# iterative loudness correction: gain + true-peak limiter until -14+-1 / TP<=-1
+for attempt in range(4):
+    p=subprocess.run(["ffmpeg","-i",f"{OUT}/final.mp4","-af","loudnorm=print_format=json","-f","null","-"],capture_output=True,text=True)
+    m=re.search(r'\{\s*"input_i".*?\}',p.stderr,re.S); cur=json.loads(m.group(0)) if m else {}
+    ci=float(cur.get("input_i","-14")); ctp=float(cur.get("input_tp","-1"))
+    print(f"audio attempt{attempt} I={ci} TP={ctp}")
+    if abs(ci+14)<=0.7 and ctp<=-1.1: break
+    gain=max(min(-14-ci,6),-6)
+    run(["ffmpeg","-y","-v","error","-i",f"{OUT}/final.mp4","-map","0:v","-map","0:a",
+         "-af",f"volume={gain:.2f}dB,aresample=192000,alimiter=limit=0.68:attack=1:release=50:level=false,aresample=48000",
+         "-c:v","copy","-c:a","aac","-b:a","192k",f"{OUT}/final-fix.mp4"])
+    os.replace(f"{OUT}/final-fix.mp4",f"{OUT}/final.mp4")
 # 4K upscale pre-upload
 run(["ffmpeg","-y","-v","error","-i",f"{OUT}/final.mp4","-vf","scale=3840:2160:flags=lanczos","-c:v","libx264","-preset","veryfast","-crf","26","-c:a","copy",f"{OUT}/final-4k.mp4"])
 final=f"{OUT}/final-4k.mp4"; manifest["duration"]=round(dur(final),2)
