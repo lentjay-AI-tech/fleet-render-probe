@@ -1,0 +1,26 @@
+name: stoic-capture
+on:
+  workflow_dispatch:
+    inputs:
+      only: {required: false, type: string, default: ""}
+      skip_ids: {required: false, type: string, default: "[]"}
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+      PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+      ONLY: ${{ inputs.only }}
+      SKIP_IDS: ${{ inputs.skip_ids }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q Pillow && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - run: python3 stoic-capture/capture.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stoic-bundle-${{ github.run_id }}
+          retention-days: 14
+          path: bundle/
