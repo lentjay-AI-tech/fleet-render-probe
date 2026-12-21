@@ -5,7 +5,12 @@ import base64,hashlib,json,os,re,subprocess,sys,time,urllib.request,urllib.parse
 EP=sys.argv[1]; OUT=f"out/{EP}"; os.makedirs(OUT,exist_ok=True)
 data=json.load(open("religious/series3/episodes.json"))[EP]
 def run(cmd): print("+"," ".join(cmd[:6]),flush=True); subprocess.run(cmd,check=True)
-def dur(f): return float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",f]))
+def dur(f):
+ try: return float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",f]))
+ except Exception:
+  if f.endswith(".wav"):
+   w=wave.open(f); return w.getnframes()/w.getframerate()
+  p=subprocess.run(["ffmpeg","-i",f],capture_output=True,text=True); m=re.search(r"Duration: (\d+):(\d+):([\d.]+)",p.stderr); return int(m.group(1))*3600+int(m.group(2))*60+float(m.group(3))
 def pool():
  ks=[ln.split("=",1)[1].strip().strip('"').strip("'") for ln in os.environ.get("GEMINI_KEYS_ENV","").splitlines() if "=" in ln and not ln.strip().startswith("#")]
  ks+=[os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)]; ks+=[os.environ.get("GEMINI_API_KEY","")]
