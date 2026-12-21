@@ -175,6 +175,20 @@ def _normalize_spans(toks):
                     i += 1
                 continue
         out.append((t,i,i+1)); i += 1
+    # ASR digit splits: magnitude 4 5 == 4.5; at 12 54 / 9 54 utc == 1254/954
+    merged, i = [], 0
+    while i < len(out):
+        if i+1 < len(out) and out[i][0].isdigit() and out[i+1][0].isdigit():
+            a, b = out[i][0], out[i+1][0]
+            prev = merged[-1][0] if merged else ""
+            nxt = out[i+2][0] if i+2 < len(out) else ""
+            if prev == "magnitude" and len(a) == 1 and len(b) == 1:
+                merged.append((f"{a}.{b}", out[i][1], out[i+1][2])); i += 2; continue
+            if len(b) == 2 and int(a) <= 23 and int(b) <= 59 and \
+                    (prev in ("at", "by", "from") or nxt in ("utc", "am", "pm")):
+                merged.append((a+b, out[i][1], out[i+1][2])); i += 2; continue
+        merged.append(out[i]); i += 1
+    out = merged
     # join spelled acronyms: u t c == utc (never a/i articles)
     joined, i = [], 0
     while i < len(out):
