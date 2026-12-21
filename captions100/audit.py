@@ -40,7 +40,9 @@ def align(a, b):
     return edits, deltas, res
 
 report = {"model": MODEL, "episodes": {}}
+EPS=os.environ.get("EPS","").split(",")
 for srt in sorted(glob.glob("captions100/srt/*.srt")):
+    if EPS[0] and os.path.basename(srt)[:-4] not in EPS: continue
     ep = os.path.basename(srt)[:-4]
     cues = srt_cues(srt)
     cap_timed = []
@@ -72,7 +74,7 @@ for srt in sorted(glob.glob("captions100/srt/*.srt")):
            "raw_edits": raw_edits, "edits": edits,
            "match_pct": round(100*(1-edits/max(len(asr),1)), 2),
            "sync_median_s": med, "sync_p95_s": p95, "sync_points": len(deltas),
-           "residuals": res}
+           "residuals": res, "asr_words": asr, "cap_words_timed": cap}
     report["episodes"][ep] = row
     print(ep, row["match_pct"], f"edits={edits}/{len(asr)}",
           f"sync med={med} p95={p95}", flush=True)
