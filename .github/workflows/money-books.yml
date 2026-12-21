@@ -144,7 +144,7 @@ jobs:
           THUMB_NAME: ${{ inputs.thumb_name }}
         run: |
           mkdir -p dec
-          for f in src/*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -in "$f" -out "dec/$(basename ${f%.enc})" -pass env:PACKET_PASS; done
+          for f in $(find src -name "*.enc"); do openssl enc -d -aes-256-cbc -pbkdf2 -in "$f" -out "dec/$(basename ${f%.enc})" -pass env:PACKET_PASS; done
           ls -la dec
           python3 packet-workspace/money-books-pkg/upload.py "dec/$VIDEO_NAME" "dec/$THUMB_NAME"
       - if: always() && inputs.mode != 'probe'
