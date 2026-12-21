@@ -1,5 +1,28 @@
 import os,json,subprocess,hashlib,pathlib,re,sys
 mode=os.environ["MODE"]; meta=json.loads(os.environ["META_JSON"])
+if mode=="thumb-playlist":
+    from google.oauth2.credentials import Credentials
+    from googleapiclient.discovery import build
+    from googleapiclient.http import MediaFileUpload
+    tok=json.loads(os.environ["YT_TOKEN_JSON"])
+    creds=Credentials(token=tok.get("token"),refresh_token=tok["refresh_token"],token_uri=tok["token_uri"],client_id=tok["client_id"],client_secret=tok["client_secret"],scopes=tok.get("scopes"))
+    yt=build("youtube","v3",credentials=creds); vid=meta["video_id"]; out={"video_id":vid}
+    # idempotency: check playlist membership first (quota-cheap list)
+    try:
+        items=yt.playlistItems().list(part="snippet",playlistId=meta["playlist"],videoId=vid,maxResults=5).execute().get("items",[])
+        out["playlist_existing"]=len(items)
+    except Exception as e:
+        out["playlist_existing"]=f"FAIL {e}"[:300]; items=[]
+    thumb=pathlib.Path("thumb.jpg")
+    if thumb.exists():
+        try: yt.thumbnails().set(videoId=vid,media_body=MediaFileUpload(str(thumb))).execute(); out["thumb"]="set"
+        except Exception as e: out["thumb"]=f"FAIL {e}"[:300]
+    else: out["thumb"]="MISSING"
+    if meta.get("playlist") and not items:
+        try: yt.playlistItems().insert(part="snippet",body={"snippet":{"playlistId":meta["playlist"],"resourceId":{"kind":"youtube#video","videoId":vid}}}).execute(); out["playlist"]="added"
+        except Exception as e: out["playlist"]=f"FAIL {e}"[:300]
+    elif items: out["playlist"]="already"
+    pathlib.Path("qc-out").mkdir(exist_ok=True); pathlib.Path("qc-out/upload.json").write_text(json.dumps(out,indent=1)); print(json.dumps(out,indent=1),flush=True); sys.exit(0)
 mp4s=sorted(pathlib.Path("src").rglob("*.mp4"),key=lambda p:p.stat().st_size,reverse=True)
 cand=[p for p in mp4s if ("final" in p.name or "REBUILD" in p.name)]
 v=cand[0] if cand else mp4s[0]
