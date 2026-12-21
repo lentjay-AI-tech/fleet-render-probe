@@ -48,7 +48,7 @@ jobs:
         if: steps.preflight.outputs.working == '1'
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          pip install -q faster-whisper || echo WARN-whisper
+          pip install -q "faster-whisper==1.1.1" "huggingface-hub==0.25.2" "ctranslate2==4.4.0" || echo WARN-whisper
       - name: render
         if: steps.preflight.outputs.working == '1'
         id: render
@@ -76,12 +76,18 @@ jobs:
       - if: always() && steps.preflight.outputs.working == '1' && steps.render.outputs.pool_dead != '1'
         uses: actions/upload-artifact@v4
         with:
+          name: rel-qc-${{ inputs.episode }}
+          retention-days: 7
+          path: |
+            out/**/manifest.json
+            out/**/contact.jpg
+            out/**/captions.ass
+            out/**/whisper.txt
+      - if: always() && steps.preflight.outputs.working == '1' && steps.render.outputs.pool_dead != '1'
+        uses: actions/upload-artifact@v4
+        with:
           name: rel-${{ inputs.episode }}
           retention-days: 7
           path: |
             out/**/final-4k.mp4
             out/**/final.mp4
-            out/**/manifest.json
-            out/**/contact.jpg
-            out/**/captions.ass
-            out/**/whisper.txt
