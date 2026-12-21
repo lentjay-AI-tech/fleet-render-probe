@@ -94,8 +94,18 @@ ass=["[Script Info]","ScriptType: v4.00+","PlayResX: 1920","PlayResY: 1080","[V4
  "Format: Layer,Start,End,Style,Text"]
 def ts(s): return f"{int(s//3600)}:{int(s%3600//60):02d}:{s%60:05.2f}"
 clips=[]; t=0.0
+# TTS in 6-scene chunks (quota: 1 working key/model; per-scene calls exhaust it)
+chunk_audio={}
+for ci in range(0,len(scenes),6):
+    grp=scenes[ci:ci+6]; cw=f"{OUT}/chunk{ci:02d}.wav"
+    model=tts(" ".join(g[1] for g in grp),cw); cd=dur(cw)
+    tot=sum(len(g[1].split()) for g in grp); off=0.0
+    for j,g in enumerate(grp):
+        sd=cd*len(g[1].split())/tot; sw=f"{OUT}/v{ci+j:02d}.wav"
+        run(["ffmpeg","-y","-v","error","-ss",f"{off:.2f}","-i",cw,"-t",f"{sd:.2f}",sw])
+        chunk_audio[ci+j]=(model,sd); off+=sd
 for i,(tag,text,query) in enumerate(scenes):
-    wav=f"{OUT}/v{i:02d}.wav"; model=tts(text,wav); d=dur(wav)
+    wav=f"{OUT}/v{i:02d}.wav"; model,d=chunk_audio[i]
     raw=f"{OUT}/f{i:02d}.mp4"; src=footage(query,raw,d)
     clip=f"{OUT}/c{i:02d}.mp4"
     run(["ffmpeg","-y","-v","error","-stream_loop","-1","-i",raw,"-i",wav,"-t",f"{d:.2f}",
