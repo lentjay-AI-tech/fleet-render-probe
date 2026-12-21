@@ -1,0 +1,57 @@
+name: cfb-shorts-ep39d3-20261221
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_tag: {description: "Release tag holding encrypted bundle", required: true, type: string}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PACKET_PASS: ${{ secrets.CFB_EP39_D3_PASS }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q faster-whisper pillow numpy
+      - name: Fetch + decrypt bundle
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download "${{ inputs.bundle_tag }}" --repo "$GITHUB_REPOSITORY" --pattern 'cfb-packet.tgz.enc' --dir /tmp
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/cfb-packet.tgz.enc -out /tmp/cfb-packet.tgz
+          tar -xzf /tmp/cfb-packet.tgz -C "$HOME"
+          ls "$HOME/workspace/new-channel/shorts/ep39/D3"
+      - name: Build Ep39 D3
+        run: python3 "$HOME/workspace/new-channel/shorts/ep39/build_ep39_d3.py" ep39 D3
+      - name: QC Ep39 D3
+        run: python3 "$HOME/workspace/new-channel/shorts/ep39/qc_ep39_d3.py" ep39 D3
+      - name: Shrink + 4K
+        run: |
+          cd "$HOME/workspace"
+          python3 - <<'PYEOF'
+          import sys, os
+          sys.path.insert(0, os.path.expanduser('~/workspace/pipeline-core'))
+          import shrink_gate, resolution_4k_gate as r4k
+          p=os.path.expanduser('~/workspace/new-channel/shorts/ep39/ep39-short-D3-final.mp4')
+          ev=shrink_gate.shrink_master(p); print(ev)
+          print(r4k.ensure_4k(ev['master'], dest=p.replace('-final.mp4','-final-4k.mp4'), short=True))
+          PYEOF
+          ls -la "$HOME/workspace/new-channel/shorts/ep39/"*D3*
+      - name: Frames for judge
+        run: |
+          F="$HOME/workspace/new-channel/shorts/ep39/ep39-short-D3-final.mp4"
+          for t in 5 50 90; do ffmpeg -y -v error -ss $t -i "$F" -frames:v 1 "$HOME/workspace/new-channel/shorts/ep39/D3/frame-$t.jpg"; done
+      - name: Encrypt outputs
+        if: always()
+        run: |
+          cd "$HOME/workspace/new-channel/shorts"
+          tar -czf /tmp/cfb-out.tgz ep39/ep39-short-D3-final.mp4 ep39/ep39-short-D3-final-4k.mp4 ep39/ep39-short-D3-final-shrunk.mp4.shrink.json ep39/D3/segment.json ep39/D3/qc-results.json ep39/D3/captions.ass ep39/D3/frame-5.jpg ep39/D3/frame-50.jpg ep39/D3/frame-90.jpg 2>/dev/null || tar -czf /tmp/cfb-out.tgz ep39/D3
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/cfb-out.tgz -out /tmp/cfb-out.tgz.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cfb-ep39d3-out
+          path: /tmp/cfb-out.tgz.enc
+          retention-days: 3
