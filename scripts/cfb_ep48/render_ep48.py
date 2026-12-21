@@ -67,41 +67,49 @@ for pi, p in enumerate(spoken):
 print(f"paras 42 spoken, tts chunks {len(jobs)}", flush=True)
 
 working = [None]; lock = threading.Lock()
+import time
 def tts_one(job, attempt=0):
     pi, ci, text = job
     out = f"work/tts/p{pi+1:02d}c{ci}.wav"
+    if os.path.exists(out) and os.path.getsize(out) > 10000:
+        try:
+            if dur(out) > 1.0:
+                print(f"tts p{pi+1:02d}c{ci} cached {dur(out):.1f}s", flush=True)
+                return out
+        except Exception: pass
     body = {"contents":[{"parts":[{"text":text}]}],
             "generationConfig":{"responseModalities":["AUDIO"],
             "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":
             {"voiceName":"Algenib"}}}}}
-    with lock: w = working[0]
-    order = [(m,k) for m in MODELS for k in range(len(KEYS))]
-    if w: order = [w] + [o for o in order if o != w]
-    if attempt: order = order[attempt:] + order[:attempt]
-    for model, ki in order:
-        req = urllib.request.Request(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-            data=json.dumps(body).encode(),
-            headers={"Content-Type":"application/json","x-goog-api-key":KEYS[ki]})
-        try:
-            r = json.load(urllib.request.urlopen(req, timeout=240))
-            raw = base64.b64decode(r["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
-            if raw[:4] == b"RIFF": open(out,"wb").write(raw)
-            else:
-                with wave.open(out,"wb") as wf:
-                    wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(24000)
-                    wf.writeframes(raw)
-            if dur(out) < 1.0: raise ValueError("short")
-            with lock: working[0] = (model, ki)
-            print(f"tts p{pi+1:02d}c{ci} ok {model} slot{ki} {dur(out):.1f}s", flush=True)
-            return out
-        except Exception as e:
-            print(f"tts p{pi+1:02d}c{ci} fail {model}/{ki}:{getattr(e,'code',type(e).__name__)}", flush=True)
+    for rnd in range(8):
+        models = MODELS[:1] if rnd < 3 else MODELS
+        for model in models:
+            for ki in range(len(KEYS)):
+                req = urllib.request.Request(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                    data=json.dumps(body).encode(),
+                    headers={"Content-Type":"application/json","x-goog-api-key":KEYS[(ki+attempt+rnd) % len(KEYS)]})
+                try:
+                    r = json.load(urllib.request.urlopen(req, timeout=240))
+                    raw = base64.b64decode(r["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
+                    if raw[:4] == b"RIFF": open(out,"wb").write(raw)
+                    else:
+                        with wave.open(out,"wb") as wf:
+                            wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(24000)
+                            wf.writeframes(raw)
+                    if dur(out) < 1.0: raise ValueError("short")
+                    with lock: working[0] = (model, ki)
+                    print(f"tts p{pi+1:02d}c{ci} ok {model} slot{ki} {dur(out):.1f}s", flush=True)
+                    return out
+                except Exception as e:
+                    print(f"tts p{pi+1:02d}c{ci} fail r{rnd} {model}/{ki}:{getattr(e,'code',type(e).__name__)}", flush=True)
+        wait = 45 * (rnd + 1)
+        print(f"tts p{pi+1:02d}c{ci} cooldown {wait}s", flush=True); time.sleep(wait)
     return None
 
 first = tts_one(jobs[0])
 assert first, "SEND_BACK tts first chunk all models/keys failed"
-with ThreadPoolExecutor(max_workers=4) as ex:
+with ThreadPoolExecutor(max_workers=3) as ex:
     results = list(ex.map(tts_one, jobs[1:]))
 assert all(results), f"SEND_BACK tts {sum(bool(r) for r in results)+1}/{len(jobs)}"
 print(f"TTS DONE {len(jobs)}/{len(jobs)} model={working[0][0]}", flush=True)
