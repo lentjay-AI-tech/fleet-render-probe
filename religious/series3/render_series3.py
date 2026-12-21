@@ -36,7 +36,7 @@ def tts(text,out):
 used=set()
 def footage(q0,out):
  words=q0.split()
- for q in [q0," ".join(words[:3])," ".join(words[:2]),words[0]]:
+ for q in [q0," ".join(words[:3])," ".join(words[:2])," ".join(words[-2:]),words[0],words[-1],"contactless payment","payment terminal","credit card payment","people church","open bible","city night","sunrise desert"]:
   r=_try(q,out)
   if r: r["query_full"]=q0; return r
  raise SystemExit(f"SEND_BACK no real footage FIT {q0}")
