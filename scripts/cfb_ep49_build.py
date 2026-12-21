@@ -42,6 +42,9 @@ def tts(text,out):
 para_files={}
 for i,p in enumerate(paras):
     if i==PLUG: continue
+    pre=f"bundle/audio/para{i+1:02d}.mp3"
+    if os.path.exists(pre) and os.path.getsize(pre)>10000:
+        para_files[i]=pre; print(f"para{i+1:02d} bundle-audio {probe(pre):.1f}s words={len(p.split())}",flush=True); continue
     out=f"{W}/audio/para{i+1:02d}.wav"; m=tts(p,out); para_files[i]=out
     print(f"para{i+1:02d} ok {m} {probe(out):.1f}s words={len(p.split())}",flush=True)
 # ---------- whisper timings + adjudicated match ----------
