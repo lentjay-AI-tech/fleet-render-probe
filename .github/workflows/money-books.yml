@@ -122,12 +122,19 @@ jobs:
           ls -la enc-out; test -n "$(ls enc-out)"
       - name: download render artifact
         if: inputs.mode == 'upload'
-        uses: actions/download-artifact@v4
-        with:
-          name: ${{ inputs.artifact_name }}
-          path: src
-          run-id: ${{ inputs.source_run_id }}
-          github-token: ${{ secrets.FLEET_PAT || github.token }}
+        env:
+          FLEET_PAT: ${{ secrets.FLEET_PAT }}
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          mkdir -p src
+          TOKEN="${FLEET_PAT:-$GH_TOKEN}"
+          AID=$(curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${{ github.repository }}/actions/runs/$SOURCE_RUN_ID/artifacts" | python3 -c "import json,sys,os; d=json.load(sys.stdin); print(next(a['id'] for a in d['artifacts'] if a['name']==os.environ['ARTIFACT_NAME']))")
+          echo "artifact id $AID"
+          curl -fsSL --retry 3 --retry-delay 10 -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/$AID/zip" -o /tmp/artifact.zip
+          unzip -q -o /tmp/artifact.zip -d src
+          find src -type f | head -20
       - name: decrypt + upload to youtube
         if: inputs.mode == 'upload'
         env:
