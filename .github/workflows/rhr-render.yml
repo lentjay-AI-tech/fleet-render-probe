@@ -1,0 +1,32 @@
+name: rhr-render
+# Public repo = free unlimited Actions minutes. Bundle = private release asset (audio+footage+manifest+script).
+on:
+  workflow_dispatch:
+    inputs:
+      video_id: {required: true, type: string}
+      asset_bundle_url: {required: true, type: string}
+concurrency: {group: "rhr-render-${{ inputs.video_id }}", cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - name: fetch bundle
+        env: {BUNDLE_URL: "${{ inputs.asset_bundle_url }}", FLEET_PAT: "${{ secrets.BUNDLE_PAT }}"}
+        run: |
+          mkdir -p bundle && curl -fsSL --retry 3 -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.bin
+          unzip -q -o /tmp/bundle.bin -d bundle || tar -xf /tmp/bundle.bin -C bundle
+          du -sh bundle
+      - name: validate + render
+        run: |
+          cd bundle
+          python3 rhr_hybrid_render.py validate --manifest manifest.json
+          python3 rhr_hybrid_render.py render --manifest manifest.json --out final.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 final.mp4
+          ffmpeg -v info -i final.mp4 -af loudnorm=print_format=json -vn -f null - 2>&1 | tail -15
+      - uses: actions/upload-artifact@v4
+        with: {name: "rhr-final-${{ inputs.video_id }}", path: "bundle/final.mp4", retention-days: 7}
