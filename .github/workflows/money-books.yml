@@ -68,7 +68,7 @@ jobs:
           PYEOF
           ffmpeg -version | head -1
           if [ -n "$BUNDLE_URL" ]; then
-            curl -fsSL ${FLEET_PAT:+-H "Authorization: Bearer $FLEET_PAT"} -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/probe-bundle.bin
+            curl -fsSL -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/probe-bundle.bin || curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/probe-bundle.bin
             ls -la /tmp/probe-bundle.bin
             if [ "${{ inputs.bundle_enc }}" = "true" ]; then
               openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/probe-bundle.bin -out /tmp/probe-bundle.dec -pass env:PACKET_PASS
@@ -85,9 +85,8 @@ jobs:
         run: |
           mkdir -p packet-workspace
           if [ -n "$FLEET_PAT" ]; then AUTH="-H Authorization:Bearer\ $FLEET_PAT"; else AUTH=""; fi
-          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors \
-            ${FLEET_PAT:+-H "Authorization: Bearer $FLEET_PAT"} \
-            -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.bin
+          curl -fsSL --retry 3 --retry-delay 10 -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.bin || \
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.bin
           if [ "$BUNDLE_ENC" = "true" ]; then
             openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.bin -out /tmp/bundle.zip -pass env:PACKET_PASS
           else
