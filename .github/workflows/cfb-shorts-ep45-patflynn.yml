@@ -10,6 +10,7 @@ jobs:
     env:
       PACKET_PASS: ${{ secrets.CFB_PACKET_PASS }}
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - name: Install deps
@@ -64,8 +65,10 @@ jobs:
           for t in 2 15 30 45 60 75; do ffmpeg -y -v error -ss $t -i "$V" -frames:v 1 -vf scale=360:640 "$HOME/workspace/new-channel/shorts/ep45/D20261221/frames/f$t.jpg"; done
           ls -la "$HOME/workspace/new-channel/shorts/ep45/D20261221/frames"
       - name: Upload PUBLIC + thumb + playlist + readback
-        env: {YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"}
-        run: python3 "$HOME/workspace/new-channel/shorts/ep45/upload_gh_patflynn.py"
+        env: {YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download cfb-ep45-patflynn-thumb --repo "$GITHUB_REPOSITORY" --pattern 'ep45-short-D20261221-thumb.jpg' --dir "$HOME/workspace/new-channel/shorts/ep45"
+          python3 scripts/upload_gh_patflynn.py
       - name: Encrypt outputs
         if: always()
         run: |
