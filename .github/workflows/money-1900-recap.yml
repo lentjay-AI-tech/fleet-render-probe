@@ -115,7 +115,7 @@ jobs:
           unzip -q -o /tmp/bundle.zip -d packet-workspace
           find packet-workspace -maxdepth 3 -type f | head -40
       - name: restore TTS chunk cache
-        if: env.MODE == 'episode'
+        if: env.MODE == 'episode' || env.MODE == 'episode_upload'
         uses: actions/cache/restore@v4
         with:
           path: packet-workspace/money-recap-pkg/cache
@@ -123,7 +123,7 @@ jobs:
           restore-keys: |
             money-recap-tts-v2-
       - name: render episode
-        if: env.MODE == 'episode'
+        if: env.MODE == 'episode' || env.MODE == 'episode_upload'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
@@ -140,13 +140,13 @@ jobs:
           test -f packet-workspace/money-recap-pkg/build.py || { echo "PREFLIGHT SEND_BACK bundle missing money-recap-pkg/build.py"; exit 3; }
           cd packet-workspace/money-recap-pkg && python3 build.py episode
       - name: save TTS chunk cache (always, resume missing only)
-        if: always() && env.MODE == 'episode'
+        if: always() && (env.MODE == 'episode' || env.MODE == 'episode_upload')
         uses: actions/cache/save@v4
         with:
           path: packet-workspace/money-recap-pkg/cache
           key: money-recap-tts-v2-${{ github.run_id }}
       - name: encrypt outputs (public repo)
-        if: env.MODE == 'episode'
+        if: env.MODE == 'episode' || env.MODE == 'episode_upload'
         run: |
           mkdir -p enc-out
           find packet-workspace -type f \( -name "final*.mp4" -o -name "contact*.jpg" -o -name "*qc*.json" -o -name "sourced-manifest.json" -o -name "thumbnail*.jpg" -o -name "meta*.json" \) | while read -r f; do
@@ -162,7 +162,7 @@ jobs:
           run-id: ${{ inputs.source_run_id }}
           github-token: ${{ secrets.FLEET_PAT || github.token }}
       - name: decrypt + upload to youtube
-        if: env.MODE == 'upload'
+        if: env.MODE == 'upload' || env.MODE == 'episode_upload'
         env:
           META_JSON: ${{ inputs.meta_json }}
           YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_MONEY_JSON }}
