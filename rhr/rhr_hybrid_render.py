@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""RHR hybrid render lane (2026-12-21). Fail-closed.
+Montage: hybrid cue windows (LITERAL clip_file / CONCEPT footage-pool), footage MUTED.
+Audio: own source-audio only, loudnorm I=-14 TP=-1.5 (infomercial audio same).
+Captions: cue text chunked <=42 chars, proportional timing, ASS 1-line bottom size60 MarginV80.
+Infomercial: spliced at cue boundary nearest midpoint; captions after splice shifted.
+Credits: manifest credits[] -> description block (upload step) + credits.txt sidecar.
+Gate: LITERAL status VERIFIED_LITERAL score100; CONCEPT labeled + score>90 (CONCEPT_ASSIGNED
+unscored = SEND_BACK); thumbnail file+score>90; infomercial choice+file+fit>90; coverage>=95%.
+Usage: validate|render --manifest M [--out F]
+"""
+import argparse, hashlib, html, json, os, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
+ROOT=os.path.expanduser('~/workspace/rabbit-hole-radio'); WS=os.path.expanduser('~/workspace')
+def run(c): return subprocess.run(c,capture_output=True,text=True)
+def dur(p):
+    r=run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',p])
+    return float(r.stdout.strip() or 0)
+def resolve(p):
+    if not p: return p
+    if os.path.isabs(p): return p
+    for base in (ROOT,WS,os.getcwd()):
+        q=os.path.join(base,p)
+        if os.path.exists(q): return q
+    return os.path.join(ROOT,p)
+def cue_file(m,c):
+    if c.get('clip_file'): return resolve(c['clip_file'])
+    sid=c.get('footage_source')
+    for cand in (f"rebuild/footage-pool/{m['video_id']}/{sid}.mp4",f"rebuild/footage-pool/{m['video_id']}/{sid}.webm"):
+        if os.path.exists(resolve(cand)): return resolve(cand)
+    return resolve(f"rebuild/footage-pool/{m['video_id']}/{sid}.mp4")
+def validate(m):
+    b=[]
+    for k in ('video_id','title','source_audio','cue_sheet','infomercial','thumbnail','metadata','credits'):
+        if not m.get(k): b.append(f'missing manifest field: {k}')
+    if b: return b
+    for k in ('source_audio','cue_sheet'):
+        if not os.path.exists(resolve(m[k])): b.append(f'{k} not found: {m[k]}')
+    inf=m['infomercial']
+    if inf.get('choice') not in ('CFB','Reggie','AI Innovations'): b.append(f"infomercial choice unset/invalid: {inf.get('choice')}")
+    if not inf.get('file') or not os.path.exists(resolve(inf['file'])): b.append(f"infomercial file missing: {inf.get('file')}")
+    if not (inf.get('fit_score') or 0)>90: b.append(f"infomercial fit_score not >90: {inf.get('fit_score')}")
+    th=m['thumbnail']
+    if not th.get('file') or not os.path.exists(resolve(th['file'])): b.append(f"thumbnail file missing: {th.get('file')}")
+    if not (th.get('score') or 0)>90: b.append(f"thumbnail score not >90: {th.get('score')}")
+    cs=json.load(open(resolve(m['cue_sheet']))); cues=cs['cues']
+    bad={'literal':0,'concept':0,'missing_file':0,'short_window':0}
+    for c in cues:
+        if c['label']=='LITERAL':
+            if not (c.get('status')=='VERIFIED_LITERAL' and c.get('frame_fit_score')==100): bad['literal']+=1
+        else:
+            if not ((c.get('frame_fit_score') or 0)>90 and c.get('labeled',True) is True and c.get('status') in ('VERIFIED_CONCEPT','CONCEPT_ASSIGNED') and (c.get('frame_fit_score') or 0)>90): bad['concept']+=1
+        if not os.path.exists(cue_file(m,c)): bad['missing_file']+=1
+        if (c.get('source_out_s') or 0)-(c.get('source_in_s') or 0) < (c['end_s']-c['start_s'])-0.05: bad['short_window']+=1
+    for k,v in bad.items():
+        if v: b.append(f'cues failing {k}: {v}/{len(cues)}')
+    cov=sum(c['end_s']-c['start_s'] for c in cues); ad=dur(resolve(m['source_audio']))
+    if ad and cov<0.95*ad: b.append(f'cue coverage {cov:.0f}s < 95% audio {ad:.0f}s')
+    return b
+def chunk_captions(cues,splice,shift):
+    out=[]
+    for c in cues:
+        words=html.unescape(c['text']).replace('>>','').split(); chunks=[]; cur=''
+        for w in words:
+            if len(cur)+1+len(w)>42 and cur: chunks.append(cur); cur=w
+            else: cur=(cur+' '+w).strip()
+        if cur: chunks.append(cur)
+        total=max(1,sum(len(x) for x in chunks)); t=c['start_s']; span=c['end_s']-c['start_s']
+        for x in chunks:
+            d=span*len(x)/total; s,e=t,t+d; t=e
+            if s>=splice: s,e=s+shift,e+shift
+            elif e>splice: e=splice
+            out.append((s,e,x))
+    return out
+def write_ass(caps,path):
+    def ts(t): return f"{int(t//3600)}:{int(t%3600//60):02d}:{t%60:05.2f}"
+    head=("[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\n[V4+ Styles]\n"
+          "Format: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BackColour,Bold,Alignment,MarginL,MarginR,MarginV,Outline,Shadow\n"
+          "Style: Cap,Arial,60,&H00FFFFFF,&H00000000,&H80000000,-1,2,60,60,80,3,1\n[Events]\nFormat: Layer,Start,End,Style,Text\n")
+    open(path,'w').write(head+'\n'.join(f"Dialogue: 0,{ts(s)},{ts(e)},Cap,{x}" for s,e,x in caps)+'\n')
+def render(m,out):
+    blockers=validate(m)
+    if blockers: raise SystemExit('SEND_BACK render blocked:\n- '+'\n- '.join(blockers))
+    cs=json.load(open(resolve(m['cue_sheet']))); cues=cs['cues']
+    work=os.path.join(os.path.dirname(os.path.abspath(out)),'render-work'); os.makedirs(work,exist_ok=True)
+    total=dur(resolve(m['source_audio'])); splice=min(cues,key=lambda c:abs(c['start_s']-total/2))['start_s']
+    inf_f=resolve(m['infomercial']['file']); inf_d=dur(inf_f); segs=[]
+    def make_seg(ic):
+        i,c=ic; seg=f'{work}/seg{i:04d}.mp4'; d=c['end_s']-c['start_s']; t0=time.time()
+        vf='scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=30,setpts=N/(30*TB),format=yuv420p'
+        cmds=[['ffmpeg','-nostdin','-y','-v','error','-stream_loop','-1','-ss',str(c['source_in_s']),'-i',cue_file(m,c),'-t',str(d),'-vf',vf,'-an','-c:v','libx264','-preset','ultrafast','-crf','20','-threads','1','-video_track_timescale','30000',seg],
+              ['ffmpeg','-nostdin','-y','-v','error','-stream_loop','-1','-i',cue_file(m,c),'-ss',str(c['source_in_s']),'-t',str(d),'-vf',vf,'-an','-c:v','libx264','-preset','ultrafast','-crf','20','-threads','1','-video_track_timescale','30000',seg]]
+        err=''
+        for ci,cmd in enumerate(cmds):
+            try:
+                r=subprocess.run(cmd,capture_output=True,text=True,timeout=240)
+                if r.returncode==0 and dur(seg)>=d-0.6:
+                    print(f'seg {i} ok try{ci} {time.time()-t0:.0f}s',flush=True); return (c['start_s'],seg)
+                err=f'rc{r.returncode} dur{dur(seg):.1f}/{d:.1f} {r.stderr[-200:]}'
+            except subprocess.TimeoutExpired: err=f'timeout try{ci}'
+            print(f'seg {i} retry: {err}',flush=True)
+        raise SystemExit(f'segment {i} failed: {err}')
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        segs=list(ex.map(make_seg, enumerate(cues)))
+    inf_seg=f'{work}/infomercial.mp4'
+    r=run(['ffmpeg','-y','-v','error','-i',inf_f,'-vf','scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=30,setpts=N/(30*TB),format=yuv420p','-an','-c:v','libx264','-preset','ultrafast','-crf','20','-video_track_timescale','30000',inf_seg])
+    if r.returncode: raise SystemExit('infomercial normalize failed')
+    order=[s for t,s in segs if t<splice]+[inf_seg]+[s for t,s in segs if t>=splice]
+    lst=f'{work}/concat.txt'; open(lst,'w').write('\n'.join(f"file '{s}'" for s in order))
+    body=f'{work}/body.mp4'
+    r=run(['ffmpeg','-y','-v','error','-f','concat','-safe','0','-i',lst,'-c','copy',body])
+    if r.returncode: raise SystemExit('concat failed: '+r.stderr[-400:])
+    ass=f'{work}/captions.ass'; write_ass(chunk_captions(cues,splice,inf_d),ass)
+    # Prebuild audio separately: loudnorm+concat in final mux graph stalls
+    # (frame frozen, 2026-12-21 runs hung 4-5h). Audio-only graph proven.
+    audio=f'{work}/audio.wav'
+    afc=(f"[0:a]atrim=0:{splice},asetpts=PTS-STARTPTS,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,asetpts=PTS-STARTPTS[a1];"
+        f"[0:a]atrim={splice},asetpts=PTS-STARTPTS,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,asetpts=PTS-STARTPTS[a2];"
+        f"[1:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,asetpts=PTS-STARTPTS[ai];[a1][ai][a2]concat=n=3:v=0:a=1[aout]")
+    print(f'segments+concat done body_dur={dur(body):.0f}s, audio prebuild start',flush=True); t0=time.time()
+    r=run(['ffmpeg','-nostdin','-y','-v','error','-i',resolve(m['source_audio']),'-i',inf_f,
+           '-filter_complex',afc,'-map','[aout]','-c:a','pcm_s16le',audio])
+    if r.returncode: raise SystemExit('audio prebuild failed: '+r.stderr[-400:])
+    print(f'audio prebuild done {time.time()-t0:.0f}s dur={dur(audio):.0f}s, final encode start',flush=True); t0=time.time()
+    p=subprocess.Popen(['ffmpeg','-nostdin','-y','-v','error','-stats','-stats_period','30','-i',body,'-i',audio,
+           '-filter_complex',f'[0:v]ass={ass},scale=3840:2160:flags=bilinear[vout]','-map','[vout]','-map','1:a','-c:v','libx264','-preset','ultrafast','-crf','27',
+           '-c:a','aac','-b:a','192k','-movflags','+faststart',out],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+    tail=[]
+    for line in p.stdout:
+        tail.append(line); tail=tail[-20:]
+        if 'time=' in line: print(f'final {time.time()-t0:.0f}s',line.strip()[-120:],flush=True)
+    p.wait()
+    if p.returncode: raise SystemExit('final encode failed: '+''.join(tail)[-600:])
+    print(f'final encode done {time.time()-t0:.0f}s',flush=True)
+    open(os.path.splitext(out)[0]+'.credits.txt','w').write('\n'.join(m['credits'])+'\n')
+    return {'out':out,'splice_s':splice,'infomercial_s':inf_d,'duration_s':dur(out),
+            'sha256':hashlib.sha256(open(out,'rb').read()).hexdigest()}
+if __name__=='__main__':
+    ap=argparse.ArgumentParser(); ap.add_argument('cmd',choices=['validate','render'])
+    ap.add_argument('--manifest',required=True); ap.add_argument('--out')
+    a=ap.parse_args(); m=json.load(open(a.manifest))
+    if a.cmd=='validate':
+        b=validate(m); print(json.dumps({'video_id':m.get('video_id'),'render_ready':not b,'blockers':b},indent=1)); sys.exit(1 if b else 0)
+    print(json.dumps(render(m,a.out),indent=1))
