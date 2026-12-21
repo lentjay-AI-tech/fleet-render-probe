@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Series1 render on GitHub public lane: Algenib TTS (key pool rotate), Pexels real footage,
 captions 1-line bottom size60, -14 LUFS, whisper word-diff QC, contact sheet."""
+import socket; socket.setdefaulttimeout(90)
 import base64, hashlib, json, os, re, subprocess, sys, urllib.request, urllib.parse, wave
 EP = sys.argv[1]; OUT = f"out/{EP}"; os.makedirs(OUT, exist_ok=True)
 data = json.load(open("religious/series1/episodes.json"))[EP]
@@ -69,7 +70,7 @@ def _footage_try(query, out, need):
         r=json.load(urllib.request.urlopen(req,timeout=60))
         for pg in (r.get("query",{}).get("pages",{}) or {}).values():
             ii=(pg.get("imageinfo") or [{}])[0]
-            if ii.get("mime","").startswith("video") and 200000 < ii.get("size",0) < 120000000:
+            if ii.get("mime","").startswith("video") and 200000 < ii.get("size",0) < 40000000:
                 urllib.request.urlretrieve(ii["url"],out)
                 return {"source":"Wikimedia Commons","title":pg.get("title"),"url":ii.get("descriptionurl"),"query":query}
     except Exception as e: print("commons fail",query,e)
@@ -80,7 +81,7 @@ def _footage_try(query, out, need):
         for doc in r["response"]["docs"]:
             meta=json.load(urllib.request.urlopen(f"https://archive.org/metadata/{doc['identifier']}",timeout=60))
             for f in meta.get("files",[]):
-                if f["name"].lower().endswith(".mp4") and 200000 < int(f.get("size",0)) < 120000000:
+                if f["name"].lower().endswith(".mp4") and 200000 < int(f.get("size",0)) < 40000000:
                     urllib.request.urlretrieve(f"https://archive.org/download/{doc['identifier']}/{urllib.parse.quote(f['name'])}",out)
                     return {"source":"archive.org","id":doc["identifier"],"file":f["name"],"query":query}
     except Exception as e: print("archive fail",query,e)
@@ -127,7 +128,7 @@ run(["ffmpeg","-y","-v","error","-i",f"{OUT}/joined.mp4","-f","lavfi","-i",f"sin
      "-filter_complex",f"[1:a]volume=0.012,afade=t=in:d=2,afade=t=out:st={max(t-3,0):.1f}:d=3[bed];[0:a][bed]amix=inputs=2:duration=first:dropout_transition=0,loudnorm=I=-14:TP=-1:LRA=11[a];[0:v]ass={OUT}/captions.ass[v]",
      "-map","[v]","-map","[a]","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-b:a","192k",f"{OUT}/final.mp4"])
 # 4K upscale pre-upload
-run(["ffmpeg","-y","-v","error","-i",f"{OUT}/final.mp4","-vf","scale=3840:2160:flags=lanczos","-c:v","libx264","-preset","veryfast","-crf","20","-c:a","copy",f"{OUT}/final-4k.mp4"])
+run(["ffmpeg","-y","-v","error","-i",f"{OUT}/final.mp4","-vf","scale=3840:2160:flags=lanczos","-c:v","libx264","-preset","ultrafast","-crf","22","-c:a","copy",f"{OUT}/final-4k.mp4"])
 final=f"{OUT}/final-4k.mp4"; manifest["duration"]=round(dur(final),2)
 manifest["sha256"]=hashlib.sha256(open(final,"rb").read()).hexdigest()
 # loudness proof
@@ -136,7 +137,7 @@ m=re.search(r'\{\s*"input_i".*?\}',p.stderr,re.S); manifest["loudnorm"]=json.loa
 # whisper word-diff
 try:
     from faster_whisper import WhisperModel
-    segs,_=WhisperModel("base",device="cpu",compute_type="int8").transcribe(final)
+    segs,_=WhisperModel("tiny",device="cpu",compute_type="int8").transcribe(final)
     heard=" ".join(s.text for s in segs)
     norm=lambda s: re.findall(r"[a-z0-9']+",s.lower())
     want=norm(" ".join(s[1] for s in scenes)); got=norm(heard)
