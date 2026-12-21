@@ -57,6 +57,9 @@ jobs:
           GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
           GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
           GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          COVERR_API_KEY: ${{ secrets.COVERR_API_KEY }}
         run: cd work && python3 money_shorts.py "${{ inputs.mode }}"
       - name: encrypt outputs
         if: always()
