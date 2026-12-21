@@ -75,15 +75,13 @@ def _try(query,out):
     used.add(("wm",pg.get("pageid"))); urllib.request.urlretrieve(ii["url"],out); return {"source":"Wikimedia Commons","title":pg.get("title"),"url":ii.get("descriptionurl"),"query":query}
  except Exception as e: print("commons fail",query,e,flush=True)
  try:
-  u="https://archive.org/advancedsearch.php?"+urllib.parse.urlencode({"q":f"({query}) AND mediatype:movies","fl[]":"identifier","rows":5,"output":"json"})
-  r=json.load(urllib.request.urlopen(u,timeout=60))
-  for doc in r["response"]["docs"]:
-   if ("ar",doc["identifier"]) in used: continue
-   meta=json.load(urllib.request.urlopen(f"https://archive.org/metadata/{doc['identifier']}",timeout=60))
-   for f in meta.get("files",[]):
-    if f["name"].lower().endswith(".mp4") and 200000 < int(f.get("size",0)) < 80000000:
-     used.add(("ar",doc["identifier"])); urllib.request.urlretrieve(f"https://archive.org/download/{doc['identifier']}/{urllib.parse.quote(f['name'])}",out); return {"source":"archive.org","id":doc["identifier"],"file":f["name"],"query":query}
- except Exception as e: print("archive fail",query,e,flush=True)
+  u="https://api.openverse.org/v1/images/?"+urllib.parse.urlencode({"q":query,"license_type":"all","size":"large","per_page":20})
+  r=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0"}),timeout=60))
+  for im in r.get("results",[]):
+   if ("ov",im["id"]) in used or (im.get("width") or 0)<1200 or (im.get("height") or 0)<600: continue
+   if (im.get("width") or 0)<(im.get("height") or 1)*1.3: continue
+   used.add(("ov",im["id"])); urllib.request.urlretrieve(im["url"],out+".jpg"); return {"source":"Openverse photo","id":im["id"],"url":im.get("foreign_landing_url"),"query":query,"photo":out+".jpg"}
+ except Exception as e: print("openverse fail",query,e,flush=True)
  return None
 scenes=data["scenes"]; manifest={"episode":EP,"title":data["title"],"sources":data["sources"],"scenes":[],"words":0}
 ass=["[Script Info]","ScriptType: v4.00+","PlayResX: 1920","PlayResY: 1080","[V4+ Styles]",
@@ -103,7 +101,10 @@ for ci in range(0,len(scenes),6):
 clips=[]; t=0.0
 for i,(tag,text,query,overlay,sfx) in enumerate(scenes):
  wav=f"{OUT}/v{i:02d}.wav"; model,d=chunk_audio[i]; raw=f"{OUT}/f{i:02d}.mp4"; src=footage(query,raw); clip=f"{OUT}/c{i:02d}.mp4"
- run(["ffmpeg","-y","-v","error","-stream_loop","-1","-i",raw,"-i",wav,"-t",f"{d:.2f}","-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-b:a","192k","-shortest",clip])
+ if src.get("photo"):
+  run(["ffmpeg","-y","-v","error","-loop","1","-i",src["photo"],"-i",wav,"-t",f"{d:.2f}","-vf",f"scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,zoompan=z='min(zoom+0.0006,1.10)':d={int(d*30)}:s=1920x1080:fps=30,format=yuv420p","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-b:a","192k","-shortest",clip])
+ else:
+  run(["ffmpeg","-y","-v","error","-stream_loop","-1","-i",raw,"-i",wav,"-t",f"{d:.2f}","-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-b:a","192k","-shortest",clip])
  words=text.split(); manifest["words"]+=len(words); chunks=[" ".join(words[j:j+7]) for j in range(0,len(words),7)]; ct=t
  for ch in chunks:
   cd=d*len(ch.split())/len(words); ass.append(f"Dialogue: 0,{ts(ct)},{ts(ct+cd)},Cap,{ch}"); ct+=cd
@@ -113,20 +114,27 @@ for i,(tag,text,query,overlay,sfx) in enumerate(scenes):
  clips.append(clip); t+=d; print(f"scene {i} dur={d:.1f} total={t:.1f} {src}",flush=True)
 # end hold 20s reuse last footage silent + overlay via ass
 end=f"{OUT}/cend.mp4"
-run(["ffmpeg","-y","-v","error","-stream_loop","-1","-i",f"{OUT}/f{len(scenes)-1:02d}.mp4","-f","lavfi","-i","anullsrc=r=48000:cl=stereo","-t","20","-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-shortest",end])
+run(["ffmpeg","-y","-v","error","-stream_loop","-1","-i",clips[-1],"-f","lavfi","-i","anullsrc=r=48000:cl=stereo","-t","20","-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-shortest",end])
 ass.append(f"Dialogue: 1,{ts(t)},{ts(t+20)},Ov,NEXT EPISODE - SUBSCRIBE")
 clips.append(end); total=t+20
 open(f"{OUT}/captions.ass","w").write("\n".join(ass))
 open(f"{OUT}/concat.txt","w").write("".join(f"file '{os.path.basename(c)}'\n" for c in clips))
 run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i",f"{OUT}/concat.txt","-c","copy",f"{OUT}/joined.mp4"])
 run(["ffmpeg","-y","-v","error","-i",f"{OUT}/joined.mp4","-f","lavfi","-i",f"sine=frequency=110:duration={total:.1f}","-filter_complex",f"[1:a]volume=0.012,afade=t=in:d=2,afade=t=out:st={max(total-3,0):.1f}:d=3[bed];[0:a][bed]amix=inputs=2:duration=first:dropout_transition=0,loudnorm=I=-14:TP=-1:LRA=11[a];[0:v]ass={OUT}/captions.ass[v]","-map","[v]","-map","[a]","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-b:a","192k",f"{OUT}/final.mp4"])
+# loudness correction to -14 LUFS TP<=-1
+for _ in range(2):
+ p=subprocess.run(["ffmpeg","-i",f"{OUT}/final.mp4","-af","loudnorm=print_format=json","-f","null","-"],capture_output=True,text=True)
+ m=re.search(r'\{\s*"input_i".*?\}',p.stderr,re.S); ln=json.loads(m.group(0)) if m else {}
+ gain=-14.0-float(ln.get("input_i",-14)); print("loudnorm pass",ln.get("input_i"),ln.get("input_tp"),"gain",round(gain,2),flush=True)
+ if abs(gain)<0.4 and float(ln.get("input_tp",0))<=-1: break
+ run(["ffmpeg","-y","-v","error","-i",f"{OUT}/final.mp4","-c:v","copy","-af",f"volume={gain:.2f}dB,alimiter=limit=0.89","-c:a","aac","-b:a","192k",f"{OUT}/final-fix.mp4"]); os.replace(f"{OUT}/final-fix.mp4",f"{OUT}/final.mp4")
 run(["ffmpeg","-y","-v","error","-i",f"{OUT}/final.mp4","-vf","scale=3840:2160:flags=lanczos","-c:v","libx264","-preset","veryfast","-crf","20","-c:a","copy",f"{OUT}/final-4k.mp4"])
 final=f"{OUT}/final-4k.mp4"; manifest["duration"]=round(dur(final),2); manifest["sha256"]=hashlib.sha256(open(final,"rb").read()).hexdigest()
 p=subprocess.run(["ffmpeg","-i",final,"-af","loudnorm=print_format=json","-f","null","-"],capture_output=True,text=True)
 m=re.search(r'\{\s*"input_i".*?\}',p.stderr,re.S); manifest["loudnorm"]=json.loads(m.group(0)) if m else {}
 try:
  from faster_whisper import WhisperModel
- segs,_=WhisperModel("base",device="cpu",compute_type="int8").transcribe(f"{OUT}/final.mp4")
+ segs,_=WhisperModel("tiny",device="cpu",compute_type="int8").transcribe(f"{OUT}/final.mp4")
  heard=" ".join(s.text for s in segs); norm=lambda s: re.findall(r"[a-z0-9']+",s.lower())
  want=norm(" ".join(s[1] for s in scenes)); got=norm(heard)
  import difflib; manifest["whisper"]={"want":len(want),"got":len(got),"ratio":round(difflib.SequenceMatcher(None,want,got).ratio(),4)}
