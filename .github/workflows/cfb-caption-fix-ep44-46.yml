@@ -39,31 +39,24 @@ jobs:
             *) echo bad episode; exit 1;;
           esac
           echo "INS=$INS" >> "$GITHUB_ENV"
-          if [ "$EP" = "44" ]; then
-            curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/lentjay-pipelines/video-pipeline/actions/artifacts/17317487587/zip" -o work/master.zip
-            unzip -q work/master.zip -d master && rm work/master.zip
-            MASTER=$(find master -name "*.mp4" -printf "%s %p\n" | sort -rn | head -1 | cut -d" " -f2-)
-            mv "$MASTER" work/master.mp4
-          else
-            gh release download cfb-splice-enc-20261220 -R "${{ github.repository }}" -p "ep${EP}-master.mp4.enc" -O work/master.mp4.enc
-            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/master.mp4.enc -out work/master.mp4
-            rm work/master.mp4.enc
-          fi
+          case "$EP" in
+            44) PREV=50683138011;; 45) PREV=50683510033;; 46) PREV=50683517022;;
+          esac
+          gh run download "$PREV" -R "${{ github.repository }}" -p "*captionfix-finals-*" -D work/prev
+          ENC=$(find work/prev -name "final-ep${EP}-captionfix.mp4.enc" | head -1)
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in "$ENC" -out work/master.mp4
+          rm -rf work/prev
           gh release download cfb-caption-fix-20261220 -R "${{ github.repository }}" -p "packet-ep${EP}.tar.enc" -O work/packet.tar.enc
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/packet.tar.enc -out work/packet.tar
           tar -xf work/packet.tar -C work/packet && rm work/packet.tar work/packet.tar.enc
-          curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/vnd.github.raw+json" \
-            "https://api.github.com/repos/lentjay-pipelines/video-pipeline/contents/scripts/cfb_splice/packet/cfb-infomercial-caption-fixed-2026-12-19.mp4" -o work/infomercial.mp4
-          echo "305e9884b6a604321b54c5a5e8bcb9943b39fed75b1459afed573006d3fd1890  work/infomercial.mp4" | sha256sum -c -
           ls -lh work work/packet
-          ffprobe -v error -show_entries format=duration,size -of csv work/master.mp4; ffprobe -v error -show_entries format=duration,size -of csv work/infomercial.mp4
+          ffprobe -v error -show_entries format=duration,size -of csv work/master.mp4
       - name: Caption fix + splice + QC + ASR gate + 4K
         env:
           EP: "${{ inputs.episode }}"
         run: |
           python3 scripts/cfb_caption_fix.py --episode "$EP" --insert "$INS" \
-            --master work/master.mp4 --infomercial work/infomercial.mp4 \
+            --master work/master.mp4 --infomercial work/master.mp4 --prev-final \
             --packet-dir work/packet --out-dir out
           cp -n work/packet/*-upload-package-with-infomercial.json work/packet/*-thumbnail-final.jpg \
              work/packet/ep${EP}-captions-FIXED2-with-infomercial.srt out/ || true
