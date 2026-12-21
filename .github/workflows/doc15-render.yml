@@ -1,0 +1,30 @@
+name: doc15-render
+on:
+  workflow_dispatch:
+    inputs:
+      ep: {required: true, type: string}
+concurrency: {group: "doc15-${{ inputs.ep }}", cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q yt-dlp
+      - name: fetch bundle from this repo
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/${{ github.repository }}/contents/doc15/bundle.tar.gz?ref=${{ github.sha }}" -o bundle.tar.gz
+          tar -xzf bundle.tar.gz && ls -la
+      - name: render
+        run: python3 render_doc15.py "${{ inputs.ep }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: "doc15-${{ inputs.ep }}"
+          path: |
+            ${{ inputs.ep }}-main.mp4
+            ${{ inputs.ep }}-qc-sheet.jpg
+          retention-days: 7
