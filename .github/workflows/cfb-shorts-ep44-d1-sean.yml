@@ -69,6 +69,18 @@ jobs:
           cd "$HOME/workspace/new-channel/shorts"
           tar -czf /tmp/cfb-out.tgz ep44/ep44-short-D1-final.mp4 ep44/ep44-short-D1-final-4k.mp4 ep44/ep44-short-D1-final-shrunk.mp4.shrink.json ep44/D1/segment.json ep44/D1/qc-results.json ep44/D1/captions.ass ep44/D1/tts-log.json ep44/D1/narration-raw.mp3 ep44/D1/frame-5.jpg ep44/D1/frame-35.jpg ep44/D1/frame-65.jpg ep44/D1/frame-95.jpg 2>/dev/null || tar -czf /tmp/cfb-out.tgz ep44/D1
           openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/cfb-out.tgz -out /tmp/cfb-out.tgz.enc
+      - name: Encrypt small judge packet
+        if: always()
+        run: |
+          cd "$HOME/workspace/new-channel/shorts"
+          tar -czf /tmp/small.tgz ep44/D1/segment.json ep44/D1/qc-results.json ep44/D1/captions.ass ep44/D1/frame-5.jpg ep44/D1/frame-35.jpg ep44/D1/frame-65.jpg ep44/D1/frame-95.jpg 2>/dev/null || tar -czf /tmp/small.tgz ep44/D1/qc-results.json
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/small.tgz -out /tmp/small.tgz.enc; ls -la /tmp/small.tgz.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cfb-shorts-ep44-d1-small
+          path: /tmp/small.tgz.enc
+          retention-days: 3
       - uses: actions/upload-artifact@v4
         if: always()
         with:
