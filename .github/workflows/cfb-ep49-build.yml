@@ -31,7 +31,13 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/infomercial.mp4.enc -out work/infomercial.mp4
           rm work/infomercial.mp4.enc
           echo "305e9884b6a604321b54c5a5e8bcb9943b39fed75b1459afed573006d3fd1890  work/infomercial.mp4" | sha256sum -c -
-          ls bundle
+          mkdir -p bundle/audio
+          for b in 1 2 3 4 5 6 7 8; do
+            gh release download cfb-ep49-enc-20261221 -R "${{ github.repository }}" -p "audio-batch${b}.tar.enc" -O "audio-batch${b}.tar.enc"
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in "audio-batch${b}.tar.enc" -out "audio-batch${b}.tar"
+            tar -xf "audio-batch${b}.tar" -C bundle/audio && rm "audio-batch${b}.tar" "audio-batch${b}.tar.enc"
+          done
+          ls bundle bundle/audio | head -n 50
       - name: Build Ep49
         env:
           GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
