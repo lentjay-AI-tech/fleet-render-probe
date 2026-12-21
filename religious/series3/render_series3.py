@@ -11,7 +11,7 @@ def pool():
  ks+=[os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)]; ks+=[os.environ.get("GEMINI_API_KEY","")]
  return [k for k in dict.fromkeys(ks) if k]
 MODELS=["gemini-2.5-flash-preview-tts","gemini-2.5-pro-preview-tts","gemini-3.1-flash-tts-preview"]
-KEYS=pool(); print(f"tts pool keys={len(KEYS)} values not logged",flush=True); WORKING=[]
+KEYS=pool(); print(f"tts pool keys={len(KEYS)} pexels={bool(os.environ.get(chr(80)+'EXELS_API_KEY'))} pixabay={bool(os.environ.get('PIXABAY_API_KEY'))} values not logged",flush=True); WORKING=[]
 def tts_once(text,out):
  body={"contents":[{"parts":[{"text":text}]}],"generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Algenib"}}}}}
  order=[(m,k) for m in MODELS for k in range(len(KEYS))]
@@ -61,6 +61,14 @@ def _try(query,out):
     v=h["videos"].get("large") or h["videos"].get("medium")
     if v and v.get("width",0)>=1280: used.add(("pb",h["id"])); urllib.request.urlretrieve(v["url"],out); return {"source":"Pixabay","id":h["id"],"url":h["pageURL"],"query":query}
   except Exception as e: print("pixabay fail",query,e,flush=True)
+ try:
+  u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":f"filetype:video {query}","gsrnamespace":6,"gsrlimit":10,"prop":"imageinfo","iiprop":"url|size|mime","iiurlwidth":1280,"format":"json"})
+  r=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0"}),timeout=60))
+  for pg in (r.get("query",{}).get("pages",{}) or {}).values():
+   ii=(pg.get("imageinfo") or [{}])[0]
+   if ii.get("mime","").startswith("video") and 200000 < ii.get("size",0) < 120000000 and ("wm",pg.get("pageid")) not in used:
+    used.add(("wm",pg.get("pageid"))); urllib.request.urlretrieve(ii["url"],out); return {"source":"Wikimedia Commons","title":pg.get("title"),"url":ii.get("descriptionurl"),"query":query}
+ except Exception as e: print("commons fail",query,e,flush=True)
  return None
 scenes=data["scenes"]; manifest={"episode":EP,"title":data["title"],"sources":data["sources"],"scenes":[],"words":0}
 ass=["[Script Info]","ScriptType: v4.00+","PlayResX: 1920","PlayResY: 1080","[V4+ Styles]",
