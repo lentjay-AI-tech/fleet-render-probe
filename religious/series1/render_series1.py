@@ -36,56 +36,87 @@ def tts(text, out):
             except Exception as e:
                 code=getattr(e,"code",str(e)[:40]); errs.append(f"{model}/{ki}:{code}"); print("tts fail",errs[-1])
     raise SystemExit(f"SEND_BACK TTS pool exhausted: {errs}")
-def footage(query0, out, need):
-    words=query0.split()
-    for query in [query0," ".join(words[:3])," ".join(words[:2]),words[0],words[-1],"city aerial","sunrise sky","people city street"]:
-        r=_footage_try(query,out,need)
-        if r: r["query_full"]=query0; return r
-    raise SystemExit(f"SEND_BACK no real footage FIT for query: {query0}")
-def _footage_try(query, out, need):
-    key=os.environ.get("PEXELS_API_KEY","")
-    if key:
-        u="https://api.pexels.com/videos/search?"+urllib.parse.urlencode({"query":query,"per_page":8,"orientation":"landscape"})
+UA={"User-Agent":"WrittenInScripture/1.0 (justjay472026@gmail.com) python-urllib"}
+USED=set()
+STOP=set("the a an of in on at to and or with from by for".split())
+JUNK=("album","playlist","tik tok","tiktok","cookies","recipe","backward","full album","music video","anthem","schoolyard","colic","shaytanic","tentacles")
+def terms(q): return [w for w in re.findall(r"[a-z0-9]+",q.lower()) if w not in STOP and len(w)>2]
+def score(q,title,desc=""):
+    t=terms(q); tt=set(terms(title)); dd=set(terms(desc))
+    if any(j in title.lower() for j in JUNK): return -1,0,len(t)
+    hit=sum(1 for w in t if w in tt); hitd=sum(1 for w in t if w in dd)
+    return hit*3+hitd, hit, len(t)
+def _get(u,timeout=60):
+    return urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=timeout)
+def candidates(query0):
+    """Scored real candidates: Commons video, archive.org video, Commons photo. No generic fallback."""
+    out=[]; t=terms(query0)
+    for query in [query0," ".join(t[:3])," ".join(t[:2])]:
+        if not query: continue
+        # Wikimedia Commons video
         try:
-            r=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"Authorization":key}),timeout=60))
-            for v in r.get("videos",[]):
-                files=sorted([f for f in v["video_files"] if f.get("width",0)>=1280],key=lambda f:f["width"])
-                if files:
-                    urllib.request.urlretrieve(files[0]["link"],out)
-                    return {"source":"Pexels","id":v["id"],"url":v["url"],"query":query}
-        except Exception as e: print("pexels fail",query,e)
-    key=os.environ.get("PIXABAY_API_KEY","")
-    if key:
-        u="https://pixabay.com/api/videos/?"+urllib.parse.urlencode({"key":key,"q":query,"per_page":8})
+            u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":f"filetype:video {query}","gsrnamespace":6,"gsrlimit":15,"prop":"imageinfo","iiprop":"url|size|mime","format":"json"})
+            r=json.load(_get(u))
+            for pg in (r.get("query",{}).get("pages",{}) or {}).values():
+                ii=(pg.get("imageinfo") or [{}])[0]; title=pg.get("title","")
+                sc,hit,n=score(query0,title)
+                if ii.get("mime","").startswith("video") and 200000 < ii.get("size",0) < 60000000 and hit>=2 and sc>=6:
+                    fn=title[5:] if title.startswith("File:") else title
+                    dl="https://commons.wikimedia.org/wiki/Special:FilePath/"+urllib.parse.quote(fn)+"?width=1280"
+                    out.append({"source":"Wikimedia Commons","title":title,"url":ii.get("descriptionurl"),"dl":dl,"query":query,"score":sc,"hit":hit,"key":"commons:"+title})
+        except Exception as e: print("commons fail",query,e)
+        # archive.org, relevance + title/desc scoring
         try:
-            r=json.load(urllib.request.urlopen(u,timeout=60))
-            for h in r.get("hits",[]):
-                v=h["videos"].get("large") or h["videos"].get("medium")
-                if v: urllib.request.urlretrieve(v["url"],out); return {"source":"Pixabay","id":h["id"],"url":h["pageURL"],"query":query}
-        except Exception as e: print("pixabay fail",query,e)
-    # Wikimedia Commons real video (no key)
-    try:
-        u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":f"filetype:video {query}","gsrnamespace":6,"gsrlimit":10,"prop":"imageinfo","iiprop":"url|size|mime","iiurlwidth":1280,"format":"json"})
-        req=urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"})
-        r=json.load(urllib.request.urlopen(req,timeout=60))
-        for pg in (r.get("query",{}).get("pages",{}) or {}).values():
-            ii=(pg.get("imageinfo") or [{}])[0]
-            if ii.get("mime","").startswith("video") and 200000 < ii.get("size",0) < 40000000:
-                urllib.request.urlretrieve(ii["url"],out)
-                return {"source":"Wikimedia Commons","title":pg.get("title"),"url":ii.get("descriptionurl"),"query":query}
-    except Exception as e: print("commons fail",query,e)
-    # archive.org real video (no key)
-    try:
-        u="https://archive.org/advancedsearch.php?"+urllib.parse.urlencode({"q":f"({query}) AND mediatype:movies","fl[]":"identifier","rows":5,"output":"json"})
-        r=json.load(urllib.request.urlopen(u,timeout=60))
-        for doc in r["response"]["docs"]:
-            meta=json.load(urllib.request.urlopen(f"https://archive.org/metadata/{doc['identifier']}",timeout=60))
-            for f in meta.get("files",[]):
-                if f["name"].lower().endswith(".mp4") and 200000 < int(f.get("size",0)) < 40000000:
-                    urllib.request.urlretrieve(f"https://archive.org/download/{doc['identifier']}/{urllib.parse.quote(f['name'])}",out)
-                    return {"source":"archive.org","id":doc["identifier"],"file":f["name"],"query":query}
-    except Exception as e: print("archive fail",query,e)
-    return None
+            u="https://archive.org/advancedsearch.php?"+urllib.parse.urlencode({"q":f"({query}) AND mediatype:movies","fl[]":["identifier","title","description"],"rows":20,"output":"json"})
+            r=json.load(_get(u))
+            for doc in r["response"]["docs"]:
+                title=str(doc.get("title","")); desc=str(doc.get("description",""))
+                sc,hit,n=score(query0,title,desc)
+                if hit>=2 and sc>=6 and not doc["identifier"].startswith("youtube-"):
+                    out.append({"source":"archive.org","id":doc["identifier"],"title":title,"query":query,"score":sc,"hit":hit,"key":"archive:"+doc["identifier"]})
+        except Exception as e: print("archive fail",query,e)
+        if out: break
+    if not out:
+        # Exact real photo (Commons) with Ken Burns beats mismatch video
+        for query in [query0," ".join(t[:3])," ".join(t[:2])]:
+            try:
+                u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":f"filetype:bitmap {query}","gsrnamespace":6,"gsrlimit":15,"prop":"imageinfo","iiprop":"url|size|mime","iiurlwidth":1920,"format":"json"})
+                r=json.load(_get(u))
+                for pg in (r.get("query",{}).get("pages",{}) or {}).values():
+                    ii=(pg.get("imageinfo") or [{}])[0]; title=pg.get("title","")
+                    sc,hit,n=score(query0,title)
+                    if ii.get("mime","").startswith("image") and ii.get("thumburl") and hit>=2 and sc>=6:
+                        out.append({"source":"Wikimedia Commons photo","title":title,"url":ii.get("descriptionurl"),"dl":ii["thumburl"],"query":query,"score":sc,"hit":hit,"key":"photo:"+title,"photo":True})
+            except Exception as e: print("commons photo fail",query,e)
+            if out: break
+    out.sort(key=lambda c:(-c["score"],c.get("photo",False)))
+    seen=set(); uniq=[]
+    for c in out:
+        if c["key"] in seen or c["key"] in USED: continue
+        seen.add(c["key"]); uniq.append(c)
+    return uniq
+def download(c,out):
+    if c["source"]=="archive.org":
+        meta=json.load(_get(f"https://archive.org/metadata/{c['id']}"))
+        files=[f for f in meta.get("files",[]) if f["name"].lower().endswith((".mp4",".webm",".ogv")) and 200000 < int(f.get("size",0) or 0) < 40000000]
+        if not files: return False
+        files.sort(key=lambda f:int(f.get("size",0)))
+        f=files[len(files)//2]
+        urllib.request.urlretrieve(f"https://archive.org/download/{c['id']}/{urllib.parse.quote(f['name'])}",out)
+        c["file"]=f["name"]
+    else:
+        req=urllib.request.Request(c["dl"],headers=UA)
+        with urllib.request.urlopen(req,timeout=120) as r, open(out,"wb") as fh:
+            while True:
+                b=r.read(1<<20)
+                if not b: break
+                fh.write(b)
+                if fh.tell()>60000000: return False
+    return os.path.getsize(out)>50000
+def black_ratio(clip):
+    p=subprocess.run(["ffmpeg","-i",clip,"-vf","blackdetect=d=0.5:pix_th=0.10","-an","-f","null","-"],capture_output=True,text=True)
+    tot=sum(float(x) for x in re.findall(r"black_duration:([0-9.]+)",p.stderr))
+    return tot/max(dur(clip),0.1)
 scenes=data["scenes"]; manifest={"episode":EP,"title":data["title"],"scenes":[],"words":0}
 # captions ASS: 1 line bottom size60 word-for-word (chunked <=7 words, timed by scene audio)
 ass=["[Script Info]","ScriptType: v4.00+","PlayResX: 1920","PlayResY: 1080","[V4+ Styles]",
@@ -105,13 +136,36 @@ for ci in range(0,len(scenes),6):
         sd=cd*len(g[1].split())/tot; sw=f"{OUT}/v{ci+j:02d}.wav"
         run(["ffmpeg","-y","-v","error","-ss",f"{off:.2f}","-i",cw,"-t",f"{sd:.2f}",sw])
         chunk_audio[ci+j]=(model,sd); off+=sd
+OVERRIDES={}
+try: OVERRIDES=json.load(open("religious/series1/sources.json")).get(EP,{})
+except Exception: pass
 for i,(tag,text,query) in enumerate(scenes):
     wav=f"{OUT}/v{i:02d}.wav"; model,d=chunk_audio[i]
-    raw=f"{OUT}/f{i:02d}.mp4"; src=footage(query,raw,d)
-    clip=f"{OUT}/c{i:02d}.mp4"
-    run(["ffmpeg","-y","-v","error","-stream_loop","-1","-i",raw,"-i",wav,"-t",f"{d:.2f}",
-         "-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p",
-         "-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-b:a","192k","-shortest",clip])
+    clip=f"{OUT}/c{i:02d}.mp4"; src=None
+    cands=[]
+    if str(i) in OVERRIDES: cands=[OVERRIDES[str(i)]]
+    cands+=candidates(query)
+    for ci,c in enumerate(cands[:6]):
+        if c["key"] in USED and str(i) not in OVERRIDES: continue
+        raw=f"{OUT}/f{i:02d}.{'jpg' if c.get('photo') else 'mp4'}"
+        try:
+            if not download(c,raw): print(f"scene {i} cand{ci} download fail {c.get('title','')[:60]}"); continue
+        except Exception as e: print(f"scene {i} cand{ci} download err {e}"); continue
+        if c.get("photo"):
+            frames=int(d*30)
+            vf=f"scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,zoompan=z='min(1+0.0006*on,1.18)':d={frames}:s=1920x1080:fps=30,format=yuv420p"
+            cmd=["ffmpeg","-y","-v","error","-loop","1","-i",raw,"-i",wav,"-t",f"{d:.2f}","-vf",vf,"-map","0:v:0","-map","1:a:0","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-b:a","192k",clip]
+        else:
+            cmd=["ffmpeg","-y","-v","error","-stream_loop","-1","-i",raw,"-i",wav,"-t",f"{d:.2f}",
+             "-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p",
+             "-map","0:v:0","-map","1:a:0","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-b:a","192k",clip]
+        try: run(cmd)
+        except Exception as e: print(f"scene {i} cand{ci} render err {e}"); continue
+        br=black_ratio(clip); c=dict(c); c["black_ratio"]=round(br,3); c.pop("dl",None)
+        print(f"scene {i} cand{ci} black={br:.2f} {c['source']} {str(c.get('title',''))[:70]}")
+        if br>0.45: continue
+        src=c; USED.add(c["key"]); break
+    if src is None: raise SystemExit(f"SEND_BACK FIT no exact real candidate scene {i} query={query} cands={len(cands)}")
     words=text.split(); manifest["words"]+=len(words)
     chunks=[" ".join(words[j:j+7]) for j in range(0,len(words),7)]; ct=t
     for ch in chunks:
@@ -124,11 +178,16 @@ open(f"{OUT}/captions.ass","w").write("\n".join(ass))
 open(f"{OUT}/concat.txt","w").write("".join(f"file '{os.path.basename(c)}'\n" for c in clips))
 run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i",f"{OUT}/concat.txt","-c","copy",f"{OUT}/joined.mp4"])
 # music bed: low sine pad generated, -22dB under voice via sidechain-free mix + loudnorm -14
+mix=f"[1:a]volume=0.012,afade=t=in:d=2,afade=t=out:st={max(t-3,0):.1f}:d=3[bed];[0:a][bed]amix=inputs=2:duration=first:dropout_transition=0"
+p1=subprocess.run(["ffmpeg","-i",f"{OUT}/joined.mp4","-f","lavfi","-i",f"sine=frequency=110:duration={t:.1f}","-filter_complex",mix+",loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json[a]","-map","[a]","-f","null","-"],capture_output=True,text=True)
+mm=re.search(r'\{\s*"input_i".*?\}',p1.stderr,re.S); meas=json.loads(mm.group(0)) if mm else {}
+print("loudnorm measure",meas)
+ln=f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={meas.get('input_i','-20')}:measured_TP={meas.get('input_tp','-3')}:measured_LRA={meas.get('input_lra','11')}:measured_thresh={meas.get('input_thresh','-30')}:offset={meas.get('target_offset','0')}:linear=true,alimiter=limit=0.708:level=false"
 run(["ffmpeg","-y","-v","error","-i",f"{OUT}/joined.mp4","-f","lavfi","-i",f"sine=frequency=110:duration={t:.1f}",
-     "-filter_complex",f"[1:a]volume=0.012,afade=t=in:d=2,afade=t=out:st={max(t-3,0):.1f}:d=3[bed];[0:a][bed]amix=inputs=2:duration=first:dropout_transition=0,loudnorm=I=-14:TP=-1:LRA=11[a];[0:v]ass={OUT}/captions.ass[v]",
+     "-filter_complex",mix+f",{ln}[a];[0:v]ass={OUT}/captions.ass[v]",
      "-map","[v]","-map","[a]","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-b:a","192k",f"{OUT}/final.mp4"])
 # 4K upscale pre-upload
-run(["ffmpeg","-y","-v","error","-i",f"{OUT}/final.mp4","-vf","scale=3840:2160:flags=lanczos","-c:v","libx264","-preset","ultrafast","-crf","22","-c:a","copy",f"{OUT}/final-4k.mp4"])
+run(["ffmpeg","-y","-v","error","-i",f"{OUT}/final.mp4","-vf","scale=3840:2160:flags=lanczos","-c:v","libx264","-preset","veryfast","-crf","26","-c:a","copy",f"{OUT}/final-4k.mp4"])
 final=f"{OUT}/final-4k.mp4"; manifest["duration"]=round(dur(final),2)
 manifest["sha256"]=hashlib.sha256(open(final,"rb").read()).hexdigest()
 # loudness proof
@@ -149,3 +208,12 @@ except Exception as e: manifest["whisper"]={"error":str(e)[:200]}
 run(["ffmpeg","-y","-v","error","-i",final,"-vf",f"fps=1/{max(int(t//24),5)},scale=480:270,tile=6x4","-frames:v","1",f"{OUT}/contact.jpg"])
 json.dump(manifest,open(f"{OUT}/manifest.json","w"),indent=1)
 print(json.dumps({k:manifest[k] for k in ("episode","duration","words","sha256","loudnorm","whisper")},indent=1))
+
+ln2=manifest.get("loudnorm",{}); wh=manifest.get("whisper",{})
+qc={"lufs_ok":abs(float(ln2.get("input_i","-99"))+14)<=1,"tp_ok":float(ln2.get("input_tp","99"))<=-1,
+    "whisper_ok":wh.get("ratio",0)>=0.90,"duration_ok":abs(manifest["duration"]-t)<=2,
+    "distinct_sources":len({sc["src"]["key"] for sc in manifest["scenes"]}),"scenes":len(scenes)}
+qc["pass"]=qc["lufs_ok"] and qc["tp_ok"] and qc["whisper_ok"] and qc["duration_ok"] and qc["distinct_sources"]==len(scenes)
+manifest["qc"]=qc; json.dump(manifest,open(f"{OUT}/manifest.json","w"),indent=1)
+print("QC",json.dumps(qc))
+if not qc["pass"]: raise SystemExit(f"SEND_BACK QC {qc}")
