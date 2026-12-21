@@ -1,0 +1,16 @@
+name: rhr-render-probe
+on: [workflow_dispatch, push]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: ffmpeg render probe
+        run: |
+          ffmpeg -version | head -1 || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          ffmpeg -y -v error -f lavfi -i testsrc2=size=1920x1080:rate=30:duration=10 -f lavfi -i sine=frequency=440:duration=10 -filter_complex "[1:a]loudnorm=I=-14:TP=-1.5:LRA=11[a]" -map 0:v -map "[a]" -c:v libx264 -preset ultrafast -crf 20 -c:a aac probe.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 probe.mp4
+          df -h .; nproc; free -m | head -2
+      - uses: actions/upload-artifact@v4
+        with: {name: rhr-probe, path: probe.mp4}
