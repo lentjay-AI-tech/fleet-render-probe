@@ -129,7 +129,7 @@ jobs:
           SOURCE_RUN_ID: ${{ inputs.source_run_id }}
         run: |
           mkdir -p src
-          TOKEN="${FLEET_PAT:-$GH_TOKEN}"
+          TOKEN="${GH_TOKEN:-$FLEET_PAT}"
           AID=$(curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${{ github.repository }}/actions/runs/$SOURCE_RUN_ID/artifacts" | python3 -c "import json,sys,os; d=json.load(sys.stdin); print(next(a['id'] for a in d['artifacts'] if a['name']==os.environ['ARTIFACT_NAME']))")
           echo "artifact id $AID"
           curl -fsSL --retry 3 --retry-delay 10 -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/$AID/zip" -o /tmp/artifact.zip
