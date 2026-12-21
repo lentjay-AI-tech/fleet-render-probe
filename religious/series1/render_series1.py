@@ -55,9 +55,11 @@ def candidates(query0):
         if not query: continue
         # Wikimedia Commons video
         try:
-            u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":f"filetype:video {query}","gsrnamespace":6,"gsrlimit":15,"prop":"imageinfo","iiprop":"url|size|mime","format":"json"})
-            r=json.load(_get(u))
-            for pg in (r.get("query",{}).get("pages",{}) or {}).values():
+            u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","list":"search","srsearch":f"filetype:video {query}","srnamespace":6,"srlimit":15,"format":"json"})
+            r=json.load(_get(u)); titles=[x["title"] for x in r.get("query",{}).get("search",[])]
+            u2="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","titles":"|".join(titles),"prop":"imageinfo","iiprop":"url|size|mime","format":"json"})
+            r2=json.load(_get(u2)) if titles else {}
+            for pg in (r2.get("query",{}).get("pages",{}) or {}).values():
                 ii=(pg.get("imageinfo") or [{}])[0]; title=pg.get("title","")
                 sc,hit,n=score(query0,title)
                 if ii.get("mime","").startswith("video") and 200000 < ii.get("size",0) < 60000000 and hit>=2 and sc>=6:
@@ -80,9 +82,11 @@ def candidates(query0):
         # Exact real photo (Commons) with Ken Burns beats mismatch video
         for query in [query0," ".join(t[:3])," ".join(t[:2])]:
             try:
-                u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":f"filetype:bitmap {query}","gsrnamespace":6,"gsrlimit":15,"prop":"imageinfo","iiprop":"url|size|mime","iiurlwidth":1920,"format":"json"})
-                r=json.load(_get(u))
-                for pg in (r.get("query",{}).get("pages",{}) or {}).values():
+                u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","list":"search","srsearch":f"filetype:bitmap {query}","srnamespace":6,"srlimit":15,"format":"json"})
+                r=json.load(_get(u)); titles=[x["title"] for x in r.get("query",{}).get("search",[])]
+                u2="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","titles":"|".join(titles),"prop":"imageinfo","iiprop":"url|size|mime","iiurlwidth":1920,"format":"json"})
+                r2=json.load(_get(u2)) if titles else {}
+                for pg in (r2.get("query",{}).get("pages",{}) or {}).values():
                     ii=(pg.get("imageinfo") or [{}])[0]; title=pg.get("title","")
                     sc,hit,n=score(query0,title)
                     if ii.get("mime","").startswith("image") and ii.get("thumburl") and hit>=2 and sc>=6:
