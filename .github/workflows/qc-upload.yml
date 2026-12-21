@@ -44,7 +44,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip
           pip install -q google-api-python-client google-auth
       - uses: actions/download-artifact@v4
-        if: inputs.mode != 'sanitize-probe'
+        if: inputs.mode != 'sanitize-probe' && inputs.mode != 'thumb-playlist'
         with:
           name: ${{ inputs.artifact_name }}
           path: src
