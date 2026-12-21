@@ -86,9 +86,7 @@ def sh(c,timeout=600):
     r=subprocess.run(c,capture_output=True,text=True,timeout=timeout)
     return r
 def candidates(query):
-    r=sh(["yt-dlp","--flat-playlist","-J","--no-warnings",
-          "--extractor-args","youtube:player_client=tv,ios,android,web",
-          f"ytsearch10:{query}"],timeout=180)
+    r=sh(["yt-dlp","--flat-playlist","-J","--no-warnings",f"ytsearch10:{query}"],timeout=180)
     if r.returncode: print("search fail",query,r.stderr[-300:],flush=True); return []
     try: return json.loads(r.stdout).get("entries") or []
     except Exception: return []
@@ -116,16 +114,16 @@ def fetch(line):
         dur=e.get("duration") or 300; start=int(min(60,max(5,dur*0.12))); end=start+55
         raw=FOOT/f".raw{line:03d}.mp4"
         for p in (raw,): p.unlink(missing_ok=True)
+        # default client only: tv/ios clients return DRM formats (proven 0/67).
+        # Full download (fast https) then trim; sections via ffmpeg HLS is throttled.
         r=sh(["yt-dlp","--no-warnings","--no-playlist","--retries","3","--fragment-retries","3",
-              "--extractor-args","youtube:player_client=tv,ios,android,web",
-              "-f","bv*[height<=720][ext=mp4]/bv*[height<=720]/b[height<=720]/b",
-              "--download-sections",f"*{start}-{end}","--force-keyframes-at-cuts",
+              "-f","bv*[height<=720][ext=mp4]/b[height<=720][ext=mp4]/bv*[height<=720]/b[height<=720]/b",
               "--merge-output-format","mp4","-o",str(raw),
               f"https://www.youtube.com/watch?v={vid}"],timeout=420)
         if r.returncode or not raw.exists() or raw.stat().st_size<100000:
             errs.append(f"{vid}:{(r.stderr or '')[-160:]}"); continue
         # normalize: 720p, 45s loop-pad, silent, real motion preserved
-        r2=sh(["ffmpeg","-y","-v","error","-stream_loop","-1","-i",str(raw),"-an",
+        r2=sh(["ffmpeg","-y","-v","error","-ss",str(start),"-stream_loop","-1","-i",str(raw),"-an",
                "-vf","scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=30",
                "-t","45","-c:v","libx264","-preset","veryfast","-crf","23","-pix_fmt","yuv420p",str(out)],timeout=300)
         raw.unlink(missing_ok=True)
@@ -148,7 +146,7 @@ def main():
         try: old={m["line"]:m for m in json.loads(mf.read_text()) if isinstance(m,dict) and "line" in m}
         except Exception: old={}
     results={}
-    with ThreadPoolExecutor(max_workers=4) as ex:
+    with ThreadPoolExecutor(max_workers=int(os.environ.get('WORKERS','4'))) as ex:
         futs={ex.submit(fetch,i):i for i in range(1,68)}
         for f in as_completed(futs):
             line,status,meta=f.result(); results[line]=(status,meta)
