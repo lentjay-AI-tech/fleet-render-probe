@@ -12,7 +12,8 @@ if mode=="yt-probe":
     except Exception as e: out["mine_playlists"]=f"FAIL {e}"[:300]
     try: out["target_playlist"]=[(c["id"],c["snippet"]["title"],c["snippet"]["channelId"],c["status"]["privacyStatus"]) for c in yt.playlists().list(part="snippet,status",id=meta["playlist"]).execute().get("items",[])]
     except Exception as e: out["target_playlist"]=f"FAIL {e}"[:300]
-    try: _v=yt.videos().list(part="snippet,status",id=meta["video_id"]).execute().get("items",[])
+    try:
+        _v=yt.videos().list(part="snippet,status",id=meta["video_id"]).execute().get("items",[])
         out["video"]=[(c["id"],c["snippet"]["channelId"],c["snippet"]["channelTitle"],c["status"]["privacyStatus"]) for c in _v]
         if _v: out["snippet"]={"title":_v[0]["snippet"]["title"],"description":_v[0]["snippet"]["description"],"tags":_v[0]["snippet"].get("tags",[]),"categoryId":_v[0]["snippet"].get("categoryId")}
     except Exception as e: out["video"]=f"FAIL {e}"[:300]
