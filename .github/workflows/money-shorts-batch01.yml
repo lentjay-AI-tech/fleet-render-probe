@@ -16,6 +16,7 @@ jobs:
     env:
       PACKET_PASS: ${{ secrets.MONEY_SHORTS_PACKET_PASS }}
       ONLY_ID: ${{ inputs.only_id }}
+      TTS_IDS: "hyZy-2IGgk0,-gz-R4Hzx-Y,qtGubMvm088"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,7 +32,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/bundle.tgz.enc -out /tmp/bundle.tgz
           mkdir -p work && tar -xzf /tmp/bundle.tgz -C work && ls work
       - name: tts probe (Algenib pool, flash-first)
-        if: inputs.mode == 'assets'
+        if: inputs.mode == 'assets' || inputs.mode == 'montage_tts'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
