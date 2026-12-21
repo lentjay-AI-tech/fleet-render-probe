@@ -69,6 +69,16 @@ def _try(query,out):
    if ii.get("mime","").startswith("video") and 200000 < ii.get("size",0) < 120000000 and ("wm",pg.get("pageid")) not in used:
     used.add(("wm",pg.get("pageid"))); urllib.request.urlretrieve(ii["url"],out); return {"source":"Wikimedia Commons","title":pg.get("title"),"url":ii.get("descriptionurl"),"query":query}
  except Exception as e: print("commons fail",query,e,flush=True)
+ try:
+  u="https://archive.org/advancedsearch.php?"+urllib.parse.urlencode({"q":f"({query}) AND mediatype:movies","fl[]":"identifier","rows":5,"output":"json"})
+  r=json.load(urllib.request.urlopen(u,timeout=60))
+  for doc in r["response"]["docs"]:
+   if ("ar",doc["identifier"]) in used: continue
+   meta=json.load(urllib.request.urlopen(f"https://archive.org/metadata/{doc['identifier']}",timeout=60))
+   for f in meta.get("files",[]):
+    if f["name"].lower().endswith(".mp4") and 200000 < int(f.get("size",0)) < 80000000:
+     used.add(("ar",doc["identifier"])); urllib.request.urlretrieve(f"https://archive.org/download/{doc['identifier']}/{urllib.parse.quote(f['name'])}",out); return {"source":"archive.org","id":doc["identifier"],"file":f["name"],"query":query}
+ except Exception as e: print("archive fail",query,e,flush=True)
  return None
 scenes=data["scenes"]; manifest={"episode":EP,"title":data["title"],"sources":data["sources"],"scenes":[],"words":0}
 ass=["[Script Info]","ScriptType: v4.00+","PlayResX: 1920","PlayResY: 1080","[V4+ Styles]",
