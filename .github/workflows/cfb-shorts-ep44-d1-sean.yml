@@ -24,6 +24,11 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/cfb-packet.tgz.enc -out /tmp/cfb-packet.tgz
           tar -xzf /tmp/cfb-packet.tgz -C "$HOME"
           ls "$HOME/workspace/new-channel/shorts/ep44/D1"
+      - name: Fetch delta (upload parts)
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download "${{ inputs.bundle_tag }}" --repo "$GITHUB_REPOSITORY" --pattern 'delta.tgz.enc' --dir /tmp || echo no-delta
+          if [ -f /tmp/delta.tgz.enc ]; then openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/delta.tgz.enc -out /tmp/delta.tgz && tar -xzf /tmp/delta.tgz -C "$HOME" && echo delta-applied; fi
       - name: Reuse narration from previous run if available
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
