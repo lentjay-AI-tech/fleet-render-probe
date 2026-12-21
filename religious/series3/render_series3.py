@@ -68,15 +68,23 @@ def _try(query,out):
   except Exception as e: print("pixabay fail",query,e,flush=True)
  try:
   u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":f"filetype:video {query}","gsrnamespace":6,"gsrlimit":10,"prop":"imageinfo","iiprop":"url|size|mime","iiurlwidth":1280,"format":"json"})
-  r=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0"}),timeout=60))
+  r=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"WrittenInScripturePipeline/1.0 (educational video; github lentjay-AI-tech)","Accept":"application/json"}),timeout=60))
   for pg in (r.get("query",{}).get("pages",{}) or {}).values():
    ii=(pg.get("imageinfo") or [{}])[0]
    if ii.get("mime","").startswith("video") and 200000 < ii.get("size",0) < 120000000 and ("wm",pg.get("pageid")) not in used:
     used.add(("wm",pg.get("pageid"))); urllib.request.urlretrieve(ii["url"],out); return {"source":"Wikimedia Commons","title":pg.get("title"),"url":ii.get("descriptionurl"),"query":query}
  except Exception as e: print("commons fail",query,e,flush=True)
  try:
+  u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":f"filetype:bitmap {query}","gsrnamespace":6,"gsrlimit":15,"prop":"imageinfo","iiprop":"url|size|mime","iiurlwidth":1920,"format":"json"})
+  r=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"WrittenInScripturePipeline/1.0 (educational video; github lentjay-AI-tech)"}),timeout=60))
+  for pg in (r.get("query",{}).get("pages",{}) or {}).values():
+   ii=(pg.get("imageinfo") or [{}])[0]
+   if ii.get("mime","").startswith("image") and (ii.get("width") or 0)>=1200 and (ii.get("width") or 0)>(ii.get("height") or 1)*1.25 and ("wmp",pg.get("pageid")) not in used:
+    used.add(("wmp",pg.get("pageid"))); urllib.request.urlretrieve(ii.get("thumburl") or ii["url"],out+".jpg"); return {"source":"Wikimedia Commons photo","title":pg.get("title"),"url":ii.get("descriptionurl"),"query":query,"photo":out+".jpg"}
+ except Exception as e: print("commons photo fail",query,e,flush=True)
+ try:
   u="https://api.openverse.org/v1/images/?"+urllib.parse.urlencode({"q":query,"license_type":"all","size":"large","per_page":20})
-  r=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0"}),timeout=60))
+  r=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"WrittenInScripturePipeline/1.0 (educational video; github lentjay-AI-tech)","Accept":"application/json"}),timeout=60))
   for im in r.get("results",[]):
    if ("ov",im["id"]) in used or (im.get("width") or 0)<1200 or (im.get("height") or 0)<600: continue
    if (im.get("width") or 0)<(im.get("height") or 1)*1.3: continue
