@@ -38,22 +38,42 @@ def tts(text,out):
   m=tts_once(text,out)
   if m: return m
  raise SystemExit("SEND_BACK TTS pool exhausted after backoff")
+UA={"User-Agent":"WrittenInScripturePipeline/1.0 (educational video; github lentjay-AI-tech)","Accept":"application/json"}
 def fetch_json(url,headers=None):
- for wait in [0,15,30,60,90]:
+ for wait in [0,10,25,50]:
   if wait: time.sleep(wait)
-  try: return json.load(urllib.request.urlopen(urllib.request.Request(url,headers=headers or {}),timeout=60))
+  try:
+   r=json.load(urllib.request.urlopen(urllib.request.Request(url,headers=headers or UA),timeout=60))
+   if isinstance(r,dict) and (r.get("error") or {}).get("code")=="cirrussearch-too-busy-error":
+    print("commons search busy retry",flush=True); continue
+   return r
   except Exception as e:
    if getattr(e,"code",0) not in (403,429): raise
    print("fetch retry",getattr(e,"code",e),url[:70],flush=True)
  raise RuntimeError("fetch rate limited "+url[:70])
+def fetch_file(url,out):
+ req=urllib.request.Request(url,headers={"User-Agent":UA["User-Agent"]})
+ with urllib.request.urlopen(req,timeout=180) as r, open(out,"wb") as f:
+  while True:
+   b=r.read(1<<20)
+   if not b: break
+   f.write(b)
+ if os.path.getsize(out)<20000: raise RuntimeError("download too small "+url[:80])
+STOP={"person","people","close","up","light","night","morning","dark","turning","beside","blurred","thinking","peaceful","stressed"}
+def fit_score(q0,title):
+ qw=[w for w in re.findall(r"[a-z]+",q0.lower()) if w not in STOP]
+ tw=set(re.findall(r"[a-z]+",(title or "").lower()))
+ return sum(1 for w in qw if w in tw or (len(w)>4 and any(t.startswith(w[:5]) for t in tw))),len(qw)
+OV_FAIL=[0]
 used=set()
 def footage(q0,out):
  words=q0.split()
- for q in [q0," ".join(words[:3])," ".join(words[:2])," ".join(words[-2:]),words[0],words[-1],"contactless payment","payment terminal","credit card payment","people church","open bible","city night","sunrise desert"]:
-  r=_try(q,out)
+ for q in dict.fromkeys([q0," ".join(words[:3])," ".join(words[-3:])," ".join(words[:2])]):
+  r=_try(q,out,q0)
   if r: r["query_full"]=q0; return r
  raise SystemExit(f"SEND_BACK no real footage FIT {q0}")
-def _try(query,out):
+def _try(query,out,q0=None):
+ q0=q0 or query
  time.sleep(2)
  key=os.environ.get("PEXELS_API_KEY","")
  if key:
@@ -63,7 +83,9 @@ def _try(query,out):
    for v in r.get("videos",[]):
     if ("px",v["id"]) in used: continue
     files=sorted([f for f in v["video_files"] if f.get("width",0)>=1280],key=lambda f:f["width"])
-    if files: used.add(("px",v["id"])); urllib.request.urlretrieve(files[0]["link"],out); return {"source":"Pexels","id":v["id"],"url":v["url"],"query":query}
+    if files: sc,_=fit_score(q0,v.get("url",""))
+    if sc<1: continue
+    used.add(("px",v["id"])); fetch_file(files[0]["link"],out); return {"source":"Pexels","id":v["id"],"url":v["url"],"query":query,"fit":sc}
   except Exception as e: print("pexels fail",query,e,flush=True)
  key=os.environ.get("PIXABAY_API_KEY","")
  if key:
@@ -73,32 +95,41 @@ def _try(query,out):
    for h in r.get("hits",[]):
     if ("pb",h["id"]) in used: continue
     v=h["videos"].get("large") or h["videos"].get("medium")
-    if v and v.get("width",0)>=1280: used.add(("pb",h["id"])); urllib.request.urlretrieve(v["url"],out); return {"source":"Pixabay","id":h["id"],"url":h["pageURL"],"query":query}
+    if v and v.get("width",0)>=1280: sc,_=fit_score(q0,h.get("tags","")+" "+h.get("pageURL",""))
+    if sc<1: continue
+    used.add(("pb",h["id"])); fetch_file(v["url"],out); return {"source":"Pixabay","id":h["id"],"url":h["pageURL"],"query":query,"fit":sc}
   except Exception as e: print("pixabay fail",query,e,flush=True)
  try:
-  u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":f"filetype:video {query}","gsrnamespace":6,"gsrlimit":10,"prop":"imageinfo","iiprop":"url|size|mime","iiurlwidth":1280,"format":"json"})
+  u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":f"filetype:video {query}","gsrnamespace":6,"gsrlimit":20,"prop":"imageinfo","iiprop":"url|size|mime","iiurlwidth":1280,"format":"json"})
   r=fetch_json(u,{"User-Agent":"WrittenInScripturePipeline/1.0 (educational video; github lentjay-AI-tech)","Accept":"application/json"})
-  for pg in (r.get("query",{}).get("pages",{}) or {}).values():
-   ii=(pg.get("imageinfo") or [{}])[0]
+  cands=sorted((r.get("query",{}).get("pages",{}) or {}).values(),key=lambda pg:-fit_score(q0,pg.get("title",""))[0])
+  for pg in cands:
+   ii=(pg.get("imageinfo") or [{}])[0]; sc,nw=fit_score(q0,pg.get("title",""))
+   if sc<min(2,nw): continue
    if ii.get("mime","").startswith("video") and 200000 < ii.get("size",0) < 120000000 and ("wm",pg.get("pageid")) not in used:
-    used.add(("wm",pg.get("pageid"))); urllib.request.urlretrieve(ii["url"],out); return {"source":"Wikimedia Commons","title":pg.get("title"),"url":ii.get("descriptionurl"),"query":query}
+    used.add(("wm",pg.get("pageid"))); fetch_file(ii["url"],out); return {"source":"Wikimedia Commons","title":pg.get("title"),"url":ii.get("descriptionurl"),"query":query,"fit":sc}
  except Exception as e: print("commons fail",query,e,flush=True)
  try:
-  u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":f"filetype:bitmap {query}","gsrnamespace":6,"gsrlimit":15,"prop":"imageinfo","iiprop":"url|size|mime","iiurlwidth":1920,"format":"json"})
+  u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":f"filetype:bitmap {query}","gsrnamespace":6,"gsrlimit":25,"prop":"imageinfo","iiprop":"url|size|mime","iiurlwidth":1920,"format":"json"})
   r=fetch_json(u,{"User-Agent":"WrittenInScripturePipeline/1.0 (educational video; github lentjay-AI-tech)"})
-  for pg in (r.get("query",{}).get("pages",{}) or {}).values():
-   ii=(pg.get("imageinfo") or [{}])[0]
+  cands=sorted((r.get("query",{}).get("pages",{}) or {}).values(),key=lambda pg:-fit_score(q0,pg.get("title",""))[0])
+  for pg in cands:
+   ii=(pg.get("imageinfo") or [{}])[0]; sc,nw=fit_score(q0,pg.get("title",""))
+   if sc<min(2,nw): continue
    if ii.get("mime","").startswith("image") and (ii.get("width") or 0)>=1200 and (ii.get("width") or 0)>(ii.get("height") or 1)*1.25 and ("wmp",pg.get("pageid")) not in used:
-    used.add(("wmp",pg.get("pageid"))); urllib.request.urlretrieve(ii.get("thumburl") or ii["url"],out+".jpg"); return {"source":"Wikimedia Commons photo","title":pg.get("title"),"url":ii.get("descriptionurl"),"query":query,"photo":out+".jpg"}
+    used.add(("wmp",pg.get("pageid"))); fetch_file(ii.get("thumburl") or ii["url"],out+".jpg"); return {"source":"Wikimedia Commons photo","title":pg.get("title"),"url":ii.get("descriptionurl"),"query":query,"photo":out+".jpg","fit":sc}
  except Exception as e: print("commons photo fail",query,e,flush=True)
+ if OV_FAIL[0]>=3: return None
  try:
   u="https://api.openverse.org/v1/images/?"+urllib.parse.urlencode({"q":query,"license_type":"all","size":"large","per_page":20})
   r=fetch_json(u,{"User-Agent":"WrittenInScripturePipeline/1.0 (educational video; github lentjay-AI-tech)","Accept":"application/json"})
-  for im in r.get("results",[]):
+  for im in sorted(r.get("results",[]),key=lambda im:-fit_score(q0,(im.get("title") or "")+" "+(im.get("foreign_landing_url") or ""))[0]):
    if ("ov",im["id"]) in used or (im.get("width") or 0)<1200 or (im.get("height") or 0)<600: continue
    if (im.get("width") or 0)<(im.get("height") or 1)*1.3: continue
-   used.add(("ov",im["id"])); urllib.request.urlretrieve(im["url"],out+".jpg"); return {"source":"Openverse photo","id":im["id"],"url":im.get("foreign_landing_url"),"query":query,"photo":out+".jpg"}
- except Exception as e: print("openverse fail",query,e,flush=True)
+   sc,nw=fit_score(q0,(im.get("title") or "")+" "+(im.get("foreign_landing_url") or ""))
+   if sc<min(2,nw): continue
+   used.add(("ov",im["id"])); fetch_file(im["url"],out+".jpg"); return {"source":"Openverse photo","id":im["id"],"url":im.get("foreign_landing_url"),"query":query,"photo":out+".jpg","fit":sc}
+ except Exception as e: OV_FAIL[0]+=1; print("openverse fail",query,e,"ov_fail",OV_FAIL[0],flush=True)
  return None
 scenes=data["scenes"]; manifest={"episode":EP,"title":data["title"],"sources":data["sources"],"scenes":[],"words":0}
 ass=["[Script Info]","ScriptType: v4.00+","PlayResX: 1920","PlayResY: 1080","[V4+ Styles]",
@@ -130,8 +161,15 @@ for i,(tag,text,query,overlay,sfx) in enumerate(scenes):
  manifest["scenes"].append({"i":i,"tag":tag,"query":query,"src":src,"dur":round(d,2),"model":model,"words":len(words),"sfx":sfx,"overlay":overlay})
  clips.append(clip); t+=d; print(f"scene {i} dur={d:.1f} total={t:.1f} {src}",flush=True)
 # end hold 20s reuse last footage silent + overlay via ass
-end=f"{OUT}/cend.mp4"
-run(["ffmpeg","-y","-v","error","-stream_loop","-1","-i",clips[-1],"-f","lavfi","-i","anullsrc=r=48000:cl=stereo","-t","20","-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-shortest",end])
+end=f"{OUT}/cend.mp4"; end_src=None
+try:
+ end_src=footage("open bible sunrise hills",f"{OUT}/fend.mp4")
+except SystemExit: end_src=None
+manifest["end_src"]=end_src
+if end_src and end_src.get("photo"):
+ run(["ffmpeg","-y","-v","error","-loop","1","-i",end_src["photo"],"-f","lavfi","-i","anullsrc=r=48000:cl=stereo","-t","20","-vf",f"scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,zoompan=z='min(zoom+0.0006,1.10)':d=600:s=1920x1080:fps=30,format=yuv420p","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-shortest",end])
+else:
+ run(["ffmpeg","-y","-v","error","-stream_loop","-1","-i",(f"{OUT}/fend.mp4" if end_src else clips[-1]),"-f","lavfi","-i","anullsrc=r=48000:cl=stereo","-t","20","-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-shortest",end])
 ass.append(f"Dialogue: 1,{ts(t)},{ts(t+20)},Ov,NEXT EPISODE - SUBSCRIBE")
 clips.append(end); total=t+20
 open(f"{OUT}/captions.ass","w").write("\n".join(ass))
@@ -143,8 +181,8 @@ for _ in range(2):
  p=subprocess.run(["ffmpeg","-i",f"{OUT}/final.mp4","-af","loudnorm=print_format=json","-f","null","-"],capture_output=True,text=True)
  m=re.search(r'\{\s*"input_i".*?\}',p.stderr,re.S); ln=json.loads(m.group(0)) if m else {}
  gain=-14.0-float(ln.get("input_i",-14)); print("loudnorm pass",ln.get("input_i"),ln.get("input_tp"),"gain",round(gain,2),flush=True)
- if abs(gain)<0.4 and float(ln.get("input_tp",0))<=-1: break
- run(["ffmpeg","-y","-v","error","-i",f"{OUT}/final.mp4","-c:v","copy","-af",f"volume={gain:.2f}dB,alimiter=limit=0.89","-c:a","aac","-b:a","192k",f"{OUT}/final-fix.mp4"]); os.replace(f"{OUT}/final-fix.mp4",f"{OUT}/final.mp4")
+ if abs(gain)<0.3 and float(ln.get("input_tp",0))<=-1.1: break
+ run(["ffmpeg","-y","-v","error","-i",f"{OUT}/final.mp4","-c:v","copy","-af",f"volume={gain:.2f}dB,alimiter=limit=0.84","-c:a","aac","-b:a","192k",f"{OUT}/final-fix.mp4"]); os.replace(f"{OUT}/final-fix.mp4",f"{OUT}/final.mp4")
 run(["ffmpeg","-y","-v","error","-i",f"{OUT}/final.mp4","-vf","scale=3840:2160:flags=lanczos","-c:v","libx264","-preset","veryfast","-crf","20","-c:a","copy",f"{OUT}/final-4k.mp4"])
 final=f"{OUT}/final-4k.mp4"; manifest["duration"]=round(dur(final),2); manifest["sha256"]=hashlib.sha256(open(final,"rb").read()).hexdigest()
 p=subprocess.run(["ffmpeg","-i",final,"-af","loudnorm=print_format=json","-f","null","-"],capture_output=True,text=True)
@@ -158,5 +196,9 @@ try:
  open(f"{OUT}/whisper.txt","w").write(heard)
 except Exception as e: manifest["whisper"]={"error":str(e)[:200]}
 run(["ffmpeg","-y","-v","error","-i",final,"-vf",f"fps=1/{max(int(total//24),5)},scale=480:270,tile=6x4","-frames:v","1",f"{OUT}/contact.jpg"])
+ln=manifest.get("loudnorm") or {}; wh=manifest.get("whisper") or {}
+qc={"lufs_ok":bool(ln) and -15.0<=float(ln.get("input_i",-99))<=-13.0,"tp_ok":bool(ln) and float(ln.get("input_tp",99))<=-1.0,"whisper_ok":wh.get("ratio",0)>=0.90,"distinct":len(used),"scenes":len(scenes),"photo_scenes":sum(1 for x in manifest["scenes"] if x["src"].get("photo"))}
+manifest["qc"]=qc
 json.dump(manifest,open(f"{OUT}/manifest.json","w"),indent=1)
-print(json.dumps({k:manifest[k] for k in ("episode","duration","words","sha256","loudnorm","whisper")},indent=1))
+print(json.dumps({k:manifest[k] for k in ("episode","duration","words","sha256","loudnorm","whisper","qc")},indent=1))
+if not (qc["lufs_ok"] and qc["tp_ok"] and qc["whisper_ok"]): print("SEND_BACK QC gate",qc,flush=True); sys.exit(3)
