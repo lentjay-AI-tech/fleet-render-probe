@@ -18,8 +18,8 @@ jobs:
         run: |
           mkdir -p bundle
           curl -fsSL --retry 3 -H "Authorization: Bearer $BUNDLE_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.enc
-          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:RHR_BUNDLE_PASS -in /tmp/bundle.enc -out /tmp/bundle.zip
-          unzip -q -o /tmp/bundle.zip -d bundle && du -sh bundle
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:RHR_BUNDLE_PASS -in /tmp/bundle.enc -out /tmp/bundle.bin
+          (tar -xf /tmp/bundle.bin -C bundle || unzip -q -o /tmp/bundle.bin -d bundle) && du -sh bundle
       - name: validate + render
         run: |
           cd bundle
