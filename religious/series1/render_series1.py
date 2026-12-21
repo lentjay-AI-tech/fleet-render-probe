@@ -224,14 +224,20 @@ try:
     for fn in ["config.json","model.bin","tokenizer.json","vocabulary.txt"]:
         if not os.path.exists(f"{md}/{fn}"):
             urllib.request.urlretrieve(f"https://huggingface.co/Systran/faster-whisper-tiny/resolve/main/{fn}",f"{md}/{fn}")
-    segs,_=WhisperModel(md,device="cpu",compute_type="int8").transcribe(final)
-    heard=" ".join(s.text for s in segs)
+    try:
+        segs,_=WhisperModel(md,device="cpu",compute_type="int8").transcribe(final)
+        heard=" ".join(s.text for s in segs)
+    except Exception as e:
+        print("faster-whisper fail, openai-whisper fallback",repr(e))
+        import whisper as _w
+        heard=_w.load_model("tiny").transcribe(final)["text"]
     norm=lambda s: re.findall(r"[a-z0-9']+",s.lower())
     want=norm(" ".join(s[1] for s in scenes)); got=norm(heard)
     import difflib; sm=difflib.SequenceMatcher(None,want,got)
     manifest["whisper"]={"want":len(want),"got":len(got),"ratio":round(sm.ratio(),4)}
     open(f"{OUT}/whisper.txt","w").write(heard)
-except Exception as e: manifest["whisper"]={"error":str(e)[:200]}
+except Exception as e:
+    import traceback; traceback.print_exc(); manifest["whisper"]={"error":str(e)[:200]}
 # contact sheet full-watch evidence
 run(["ffmpeg","-y","-v","error","-i",final,"-vf",f"fps=1/{max(int(t//24),5)},scale=480:270,tile=6x4","-frames:v","1",f"{OUT}/contact.jpg"])
 json.dump(manifest,open(f"{OUT}/manifest.json","w"),indent=1)
