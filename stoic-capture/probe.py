@@ -1,22 +1,10 @@
-import subprocess,json,urllib.request,urllib.parse
-def t(name,fn):
- try: print(name,fn())
- except Exception as e: print(name,'ERR',str(e)[:300])
-def yt():
- r=subprocess.run(['yt-dlp','--no-warnings','-f','bv*[height<=720]+ba/b[height<=720]','--download-sections','*0-4','-o','/tmp/yt.%(ext)s','ytsearch1:man writing journal vertical'],capture_output=True,text=True,timeout=120)
- return r.returncode, r.stderr[-300:]
-t('YTDLP',yt)
-def wiki():
- u='https://commons.wikimedia.org/w/api.php?'+urllib.parse.urlencode({'action':'query','format':'json','generator':'search','gsrsearch':'filetype:video man writing journal','gsrnamespace':6,'gsrlimit':3,'prop':'imageinfo','iiprop':'url|size|mime'})
- d=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'stoic-capture'}),timeout=30))
- return [p['title'] for p in d.get('query',{}).get('pages',{}).values()]
-t('WIKI',wiki)
-def ov():
- u='https://api.openverse.org/v1/videos/?'+urllib.parse.urlencode({'q':'man writing journal','page_size':3})
- d=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'stoic-capture'}),timeout=30))
- return d.get('result_count'),[r.get('foreign_landing_url') for r in d.get('results',[])]
-t('OPENVERSE',ov)
-def arch():
- u='https://archive.org/advancedsearch.php?'+urllib.parse.urlencode({'q':'man writing journal AND mediatype:movies','fl[]':'identifier','rows':3,'output':'json'})
- d=json.load(urllib.request.urlopen(u,timeout=30)); return d['response']['numFound']
-t('ARCHIVE',arch)
+import json,urllib.request,urllib.parse
+def wiki(q):
+ u='https://commons.wikimedia.org/w/api.php?'+urllib.parse.urlencode({'action':'query','format':'json','generator':'search','gsrsearch':q+' filetype:video','gsrnamespace':6,'gsrlimit':20,'prop':'imageinfo','iiprop':'url|size|mime|extmetadata'})
+ d=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'stoic-capture/1.0'}),timeout=30))
+ pages=d.get('query',{}).get('pages',{}).values()
+ vids=[p for p in pages if p.get('imageinfo') and 'video' in p['imageinfo'][0]['mime']]
+ return len(vids),[(p['title'][:60],p['imageinfo'][0]['width'],p['imageinfo'][0]['height']) for p in vids[:3]]
+for q in ['marcus aurelius rome','man writing','squat exercise','man walking street','sunrise','boxing training','couple arguing','phone scrolling']:
+ try: print(q,wiki(q))
+ except Exception as e: print(q,'ERR',e)
