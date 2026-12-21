@@ -19,6 +19,8 @@ jobs:
           python-version: "3.12"
       - run: pip install -q "faster-whisper==1.2.1" "av==17.1.0"
       - run: python captions100/asr.py ${{ matrix.ep }}
+        env:
+          HF_ENDPOINT: https://hf-mirror.com
       - uses: actions/upload-artifact@v4
         with:
           name: asr-${{ matrix.ep }}
