@@ -24,6 +24,11 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/cfb-packet.tgz.enc -out /tmp/cfb-packet.tgz
           tar -xzf /tmp/cfb-packet.tgz -C "$HOME"
           ls "$HOME/workspace/new-channel/shorts/ep44/D1"
+      - name: Reuse narration from previous run if available
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p /tmp/reuse && gh run download 50820360180 --repo "$GITHUB_REPOSITORY" -n cfb-shorts-ep44-d1-sean-out -D /tmp/reuse || echo no-reuse-artifact
+          if [ -f /tmp/reuse/cfb-out.tgz.enc ]; then openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/reuse/cfb-out.tgz.enc -out /tmp/reuse/cfb-out.tgz && mkdir -p /tmp/reuse/x && tar -xzf /tmp/reuse/cfb-out.tgz -C /tmp/reuse/x && find /tmp/reuse/x -name narration-raw.mp3 -exec cp {} "$HOME/workspace/new-channel/shorts/ep44/D1/narration-raw.mp3" \; && ls -la "$HOME/workspace/new-channel/shorts/ep44/D1/narration-raw.mp3" || echo reuse-extract-failed; fi
       - name: TTS Algenib banked pool
         env:
           GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
