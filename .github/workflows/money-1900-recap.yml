@@ -1,0 +1,224 @@
+name: money-1900-recap
+# FREE public-repo lane ($0 Actions) - ported from private billing-blocked
+# justjay472026/video-pipeline + lentjay-AI-tech/video-pipeline (disabled_manually).
+# Proven pattern: money-books.yml in this repo. Bundle = private release asset
+# (FLEET_PAT) or AES-256 encrypted zip at a public URL. Outputs AES-256 encrypted.
+# No secrets in repo; secret NAMES only. Modes: probe | episode | upload
+# Schedule: 7 0 UTC = 19:07 EST (shift 1h at DST). Scheduled run renders episode
+# only if repo var MONEY_RECAP_BUNDLE_URL is set; otherwise daily probe/preflight
+# (package seat dispatches episode with bundle_url). Never renders without bundle.
+on:
+  schedule:
+    - cron: "7 0 * * *"
+  workflow_dispatch:
+    inputs:
+      mode: {required: true, default: "probe", type: string}
+      bundle_url: {required: false, default: "", type: string}
+      bundle_enc: {required: false, default: "false", type: string}
+      source_run_id: {required: false, default: "", type: string}
+      artifact_name: {required: false, default: "", type: string}
+      video_name: {required: false, default: "final-episode.mp4", type: string}
+      thumb_name: {required: false, default: "thumbnail-4k.jpg", type: string}
+      meta_json: {required: false, default: "", type: string}
+concurrency: {group: money-1900-recap, cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      PACKET_PASS: ${{ secrets.MONEY_PACKET_PASS || secrets.TRUTHS_PACKET_PASS }}
+      CHANNEL_ID: UC6egXoPpiEqbMCVSc29o6RA
+    steps:
+      - name: resolve mode
+        env:
+          IN_MODE: ${{ inputs.mode }}
+          IN_BUNDLE: ${{ inputs.bundle_url }}
+          VAR_BUNDLE: ${{ vars.MONEY_RECAP_BUNDLE_URL }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          BUNDLE_URL="${IN_BUNDLE:-$VAR_BUNDLE}"
+          if [ -n "$IN_MODE" ]; then MODE="$IN_MODE";
+          elif [ -n "$BUNDLE_URL" ]; then MODE="episode";
+          else MODE="probe"; fi
+          echo "event=$EVENT mode=$MODE bundle_url_set=$([ -n "$BUNDLE_URL" ] && echo yes || echo no)"
+          echo "MODE=$MODE" >> "$GITHUB_ENV"
+          echo "BUNDLE_URL=$BUNDLE_URL" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core openssl
+          pip install -q "faster-whisper==1.1.1" "av==13.1.0" pillow numpy google-api-python-client google-auth yt-dlp
+      - name: probe (no render, no upload, secret NAMES only)
+        if: env.MODE == 'probe'
+        env:
+          FLEET_PAT: ${{ secrets.FLEET_PAT }}
+          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_MONEY_JSON }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+        run: |
+          python3 - <<'PYEOF'
+          import json, os
+          for n in ["FLEET_PAT","YT_TOKEN_JSON","GEMINI_KEY_1","GEMINI_KEY_2","GEMINI_KEY_3",
+                    "GEMINI_KEY_4","GEMINI_KEY_5","GEMINI_KEY_6","GEMINI_KEY_7","GEMINI_KEY_8",
+                    "GEMINI_KEYS_ENV","PACKET_PASS"]:
+              print(n, "PRESENT" if os.environ.get(n) else "MISSING")
+          gem = sum(1 for i in range(1,9) if os.environ.get(f"GEMINI_KEY_{i}"))
+          print("gemini_rotation_keys", gem)
+          assert gem >= 1, "no Gemini TTS keys"
+          assert os.environ.get("PACKET_PASS"), "packet pass missing"
+          tok = json.loads(os.environ["YT_TOKEN_JSON"])
+          from google.oauth2.credentials import Credentials
+          from googleapiclient.discovery import build
+          creds = Credentials(token=tok.get("token"), refresh_token=tok["refresh_token"],
+              token_uri=tok["token_uri"], client_id=tok["client_id"],
+              client_secret=tok["client_secret"])
+          yt = build("youtube","v3",credentials=creds)
+          ch = yt.channels().list(part="snippet", mine=True).execute()
+          chan = ch["items"][0]["id"] if ch.get("items") else None
+          print("yt_channel", chan)
+          assert chan == os.environ["CHANNEL_ID"], f"channel mismatch {chan}"
+          print("PROBE_PASS")
+          PYEOF
+          ffmpeg -version | head -1
+          if [ -n "$BUNDLE_URL" ]; then
+            curl -fsSL -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/probe-bundle.bin || curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/probe-bundle.bin
+            ls -la /tmp/probe-bundle.bin
+            if [ "${{ inputs.bundle_enc }}" = "true" ]; then
+              openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/probe-bundle.bin -out /tmp/probe-bundle.dec -pass env:PACKET_PASS
+              ls -la /tmp/probe-bundle.dec; echo "BUNDLE_DECRYPT_PASS"
+            fi
+            echo "BUNDLE_FETCH_PASS"
+          fi
+      - name: fetch bundle
+        if: env.MODE != 'probe' && env.BUNDLE_URL != ''
+        env:
+          BUNDLE_ENC: ${{ inputs.bundle_enc }}
+          FLEET_PAT: ${{ secrets.FLEET_PAT }}
+        run: |
+          mkdir -p packet-workspace
+          curl -fsSL --retry 3 --retry-delay 10 -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.bin || \
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.bin
+          if [ "$BUNDLE_ENC" = "true" ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.bin -out /tmp/bundle.zip -pass env:PACKET_PASS
+          else
+            mv /tmp/bundle.bin /tmp/bundle.zip
+          fi
+          unzip -q -o /tmp/bundle.zip -d packet-workspace
+          find packet-workspace -maxdepth 3 -type f | head -40
+      - name: render episode
+        if: env.MODE == 'episode'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+        run: |
+          test -n "$BUNDLE_URL" || { echo "SEND_BACK episode needs bundle_url (or repo var MONEY_RECAP_BUNDLE_URL)"; exit 3; }
+          test -f packet-workspace/money-recap-pkg/build.py || { echo "PREFLIGHT SEND_BACK bundle missing money-recap-pkg/build.py"; exit 3; }
+          cd packet-workspace/money-recap-pkg && python3 build.py episode
+      - name: encrypt outputs (public repo)
+        if: env.MODE == 'episode'
+        run: |
+          mkdir -p enc-out
+          find packet-workspace -type f \( -name "final*.mp4" -o -name "contact*.jpg" -o -name "*qc*.json" -o -name "sourced-manifest.json" -o -name "thumbnail*.jpg" -o -name "meta*.json" \) | while read -r f; do
+            openssl enc -aes-256-cbc -salt -pbkdf2 -in "$f" -out "enc-out/$(basename "$f").enc" -pass env:PACKET_PASS
+          done
+          ls -la enc-out; test -n "$(ls enc-out)"
+      - name: download render artifact
+        if: env.MODE == 'upload' && inputs.artifact_name != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: src
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ secrets.FLEET_PAT || github.token }}
+      - name: decrypt + upload to youtube
+        if: env.MODE == 'upload'
+        env:
+          META_JSON: ${{ inputs.meta_json }}
+          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_MONEY_JSON }}
+          VIDEO_NAME: ${{ inputs.video_name }}
+          THUMB_NAME: ${{ inputs.thumb_name }}
+        run: |
+          mkdir -p dec
+          for f in src/*.enc; do [ -e "$f" ] || continue; openssl enc -d -aes-256-cbc -pbkdf2 -in "$f" -out "dec/$(basename "${f%.enc}")" -pass env:PACKET_PASS; done
+          ls -la dec || true
+          python3 - <<'PYEOF'
+          import glob, json, os, sys
+          def find(name, pats):
+              for c in [f"dec/{name}"] + [p for pat in pats for p in sorted(glob.glob(pat, recursive=True))]:
+                  if os.path.isfile(c): return c
+              return None
+          video = find(os.environ["VIDEO_NAME"], ["dec/final*.mp4","packet-workspace/**/final*.mp4"])
+          thumb = find(os.environ["THUMB_NAME"], ["dec/thumbnail*.jpg","packet-workspace/**/thumbnail*.jpg"])
+          assert video, "SEND_BACK no final mp4 (artifact or bundle)"
+          meta = {}
+          if os.environ.get("META_JSON"): meta = json.loads(os.environ["META_JSON"])
+          else:
+              mf = find("meta.json", ["dec/meta*.json","packet-workspace/**/meta*.json"])
+              if mf: meta = json.load(open(mf))
+          assert meta.get("title"), "SEND_BACK meta_json/meta.json with title required"
+          tok = json.loads(os.environ["YT_TOKEN_JSON"])
+          from google.oauth2.credentials import Credentials
+          from googleapiclient.discovery import build
+          from googleapiclient.http import MediaFileUpload
+          creds = Credentials(token=tok.get("token"), refresh_token=tok["refresh_token"],
+              token_uri=tok["token_uri"], client_id=tok["client_id"],
+              client_secret=tok["client_secret"])
+          yt = build("youtube","v3",credentials=creds)
+          ch = yt.channels().list(part="snippet", mine=True).execute()
+          chan = ch["items"][0]["id"] if ch.get("items") else None
+          assert chan == os.environ["CHANNEL_ID"], f"channel mismatch {chan}"
+          status = {"privacyStatus": meta.get("privacyStatus","private"),
+                    "containsSyntheticMedia": True, "selfDeclaredMadeForKids": False}
+          if meta.get("publishAt"): status["publishAt"] = meta["publishAt"]
+          body = {"snippet": {"title": meta["title"][:100],
+                              "description": meta.get("description",""),
+                              "tags": meta.get("tags",[]),
+                              "categoryId": str(meta.get("categoryId","27"))},
+                  "status": status}
+          req = yt.videos().insert(part="snippet,status", body=body,
+              media_body=MediaFileUpload(video, chunksize=8*1024*1024, resumable=True))
+          resp = None
+          while resp is None:
+              _, resp = req.next_chunk()
+          vid = resp["id"]; print("video_id", vid)
+          if thumb:
+              yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(thumb)).execute()
+              print("thumbnail_set", thumb)
+          playlist = meta.get("playlistId") or meta.get("playlist_id")
+          if playlist:
+              yt.playlistItems().insert(part="snippet", body={"snippet":{
+                  "playlistId": playlist,
+                  "resourceId": {"kind":"youtube#video","videoId":vid}}}).execute()
+              print("playlist_added", playlist)
+          json.dump({"video_id":vid,"channel_id":chan,
+                     "url":f"https://www.youtube.com/watch?v={vid}",
+                     "privacyStatus":status["privacyStatus"],
+                     "containsSyntheticMedia":True,"playlist":playlist},
+                    open("upload-result.json","w"), indent=2)
+          print("UPLOAD_PASS")
+          PYEOF
+      - if: always() && env.MODE != 'probe'
+        uses: actions/upload-artifact@v4
+        with:
+          name: money-1900-recap-${{ env.MODE }}-${{ github.run_id }}
+          path: |
+            enc-out/*.enc
+            upload-result.json
+          if-no-files-found: warn
