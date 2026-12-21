@@ -220,17 +220,17 @@ m=re.search(r'\{\s*"input_i".*?\}',p.stderr,re.S); manifest["loudnorm"]=json.loa
 # whisper word-diff
 try:
     from faster_whisper import WhisperModel
-    md=f"{OUT}/whisper-tiny"; os.makedirs(md,exist_ok=True)
+    md=f"{OUT}/whisper-base"; os.makedirs(md,exist_ok=True)
     for fn in ["config.json","model.bin","tokenizer.json","vocabulary.txt"]:
         if not os.path.exists(f"{md}/{fn}"):
-            urllib.request.urlretrieve(f"https://huggingface.co/Systran/faster-whisper-tiny/resolve/main/{fn}",f"{md}/{fn}")
+            urllib.request.urlretrieve(f"https://huggingface.co/Systran/faster-whisper-base/resolve/main/{fn}",f"{md}/{fn}")
     try:
         segs,_=WhisperModel(md,device="cpu",compute_type="int8").transcribe(final)
         heard=" ".join(s.text for s in segs)
     except Exception as e:
         print("faster-whisper fail, openai-whisper fallback",repr(e))
         import whisper as _w
-        heard=_w.load_model("tiny").transcribe(final)["text"]
+        heard=_w.load_model("base").transcribe(final)["text"]
     norm=lambda s: re.findall(r"[a-z0-9']+",s.lower())
     want=norm(" ".join(s[1] for s in scenes)); got=norm(heard)
     import difflib; sm=difflib.SequenceMatcher(None,want,got)
