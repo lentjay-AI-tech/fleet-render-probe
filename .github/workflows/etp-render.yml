@@ -12,10 +12,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: deps
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          sudo curl -sL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
-          sudo chmod +x /usr/local/bin/yt-dlp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
       - name: fetch bundle
         env: {BUNDLE_URL: "${{ inputs.bundle_url }}"}
         run: |
@@ -23,13 +20,12 @@ jobs:
           unzip -q -o /tmp/bundle.zip -d bundle && ls -R bundle | head -50
       - name: render
         run: |
-          cd bundle && python3 etp_render.py "${{ inputs.part }}"
-          ffprobe -v error -show_entries format=duration,size -of default=nw=1 "final-${{ inputs.part }}.mp4"
+          cd bundle
+          python3 render.py ${{ inputs.part }}
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 final-${{ inputs.part }}.mp4
+          for t in 30 200 400 600 800 855; do ffmpeg -v error -y -ss $t -i final-${{ inputs.part }}.mp4 -frames:v 1 -vf scale=426:240 frame-$t.jpg; done
+          ffmpeg -v error -y -i frame-30.jpg -i frame-200.jpg -i frame-400.jpg -i frame-600.jpg -i frame-800.jpg -i frame-855.jpg -filter_complex "hstack=inputs=6" contact.jpg
       - uses: actions/upload-artifact@v4
-        with:
-          name: "etp-final-${{ inputs.part }}"
-          path: |
-            bundle/final-${{ inputs.part }}.mp4
-            bundle/qc-${{ inputs.part }}.jpg
-            bundle/captions.ass
-          retention-days: 7
+        with: {name: "etp-final-${{ inputs.part }}", path: "bundle/final-${{ inputs.part }}.mp4", retention-days: 7}
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-contact-${{ inputs.part }}", path: "bundle/contact.jpg", retention-days: 7}
