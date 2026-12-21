@@ -11,8 +11,8 @@ def pool():
     ks=[ln.split("=",1)[1].strip().strip('"').strip("'") for ln in os.environ.get("GEMINI_KEYS_ENV","").splitlines() if "=" in ln and not ln.strip().startswith("#")]
     ks+=[os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)]; ks+=[os.environ.get("GEMINI_API_KEY","")]
     return [k for k in dict.fromkeys(ks) if k]
-MODELS=["gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts","gemini-2.5-flash-preview-tts","gemini-2.5-pro-preview-tts","gemini-3.1-flash-tts-preview"]
-KEYS=pool(); print(f"tts pool keys={len(KEYS)} (values not logged)")
+MODELS=["gemini-2.5-flash-preview-tts","gemini-2.5-pro-preview-tts","gemini-3.1-flash-tts-preview","gemini-3.1-flash-preview-tts"]
+KEYS=pool(); _wk=os.environ.get("GEMINI_API_KEY",""); KEYS=([_wk]+[k for k in KEYS if k!=_wk]) if _wk in KEYS else KEYS; _wm=os.environ.get("TTS_WORKING_MODEL",""); MODELS=([_wm]+[m for m in MODELS if m!=_wm]) if _wm in MODELS else MODELS; print(f"tts working-first model={_wm or MODELS[0]}"); print(f"tts pool keys={len(KEYS)} (values not logged)")
 WORKING=[]
 def tts(text, out):
     body={"contents":[{"parts":[{"text":text}]}],"generationConfig":{"responseModalities":["AUDIO"],
@@ -99,7 +99,7 @@ clips=[]; t=0.0
 chunk_audio={}
 for ci in range(0,len(scenes),6):
     grp=scenes[ci:ci+6]; cw=f"{OUT}/chunk{ci:02d}.wav"
-    model=tts(" ".join(g[1] for g in grp),cw); cd=dur(cw)
+    model="cached-Algenib" if os.path.exists(cw) and os.path.getsize(cw)>1000 else tts(" ".join(g[1] for g in grp),cw); print(f"narration chunk{ci:02d} {model}"); cd=dur(cw)
     tot=sum(len(g[1].split()) for g in grp); off=0.0
     for j,g in enumerate(grp):
         sd=cd*len(g[1].split())/tot; sw=f"{OUT}/v{ci+j:02d}.wav"
