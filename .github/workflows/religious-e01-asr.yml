@@ -1,0 +1,19 @@
+name: religious-e01-asr
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  asr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q faster-whisper
+      - name: download voice artifact from run 50704426386
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: gh run download 50704426386 -R lentjay-AI-tech/fleet-render-probe -n rel-e01-voice -D voice
+      - run: python3 religious/rel-e01/asr_check.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: rel-e01-asr, retention-days: 7, path: asr-report.json}
