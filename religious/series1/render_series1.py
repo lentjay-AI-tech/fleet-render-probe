@@ -109,13 +109,21 @@ def download(c,out):
         urllib.request.urlretrieve(f"https://archive.org/download/{c['id']}/{urllib.parse.quote(f['name'])}",out)
         c["file"]=f["name"]
     else:
-        req=urllib.request.Request(c["dl"],headers=UA)
-        with urllib.request.urlopen(req,timeout=120) as r, open(out,"wb") as fh:
-            while True:
-                b=r.read(1<<20)
-                if not b: break
-                fh.write(b)
-                if fh.tell()>60000000: return False
+        urls=[c["dl"]]
+        if c.get("photo"): urls=[c["dl"].replace("/640px-","/1920px-"),c["dl"]]
+        elif "?width=1280" in c["dl"]: urls.append(c["dl"].split("?")[0])
+        for u in urls:
+            try:
+                req=urllib.request.Request(u,headers=UA)
+                with urllib.request.urlopen(req,timeout=120) as r, open(out,"wb") as fh:
+                    while True:
+                        b=r.read(1<<20)
+                        if not b: break
+                        fh.write(b)
+                        if fh.tell()>60000000: break
+                if os.path.getsize(out)>50000: return True
+            except Exception as e: print("download fallback",u[:80],e)
+        return False
     return os.path.getsize(out)>50000
 def black_ratio(clip):
     p=subprocess.run(["ffmpeg","-i",clip,"-vf","blackdetect=d=0.5:pix_th=0.10","-an","-f","null","-"],capture_output=True,text=True)
