@@ -114,6 +114,14 @@ jobs:
           fi
           unzip -q -o /tmp/bundle.zip -d packet-workspace
           find packet-workspace -maxdepth 3 -type f | head -40
+      - name: restore TTS chunk cache
+        if: env.MODE == 'episode'
+        uses: actions/cache/restore@v4
+        with:
+          path: packet-workspace/money-recap-pkg/cache
+          key: money-recap-tts-v2-${{ github.run_id }}
+          restore-keys: |
+            money-recap-tts-v2-
       - name: render episode
         if: env.MODE == 'episode'
         env:
@@ -131,6 +139,12 @@ jobs:
           test -n "$BUNDLE_URL" || { echo "SEND_BACK episode needs bundle_url (or repo var MONEY_RECAP_BUNDLE_URL)"; exit 3; }
           test -f packet-workspace/money-recap-pkg/build.py || { echo "PREFLIGHT SEND_BACK bundle missing money-recap-pkg/build.py"; exit 3; }
           cd packet-workspace/money-recap-pkg && python3 build.py episode
+      - name: save TTS chunk cache (always, resume missing only)
+        if: always() && env.MODE == 'episode'
+        uses: actions/cache/save@v4
+        with:
+          path: packet-workspace/money-recap-pkg/cache
+          key: money-recap-tts-v2-${{ github.run_id }}
       - name: encrypt outputs (public repo)
         if: env.MODE == 'episode'
         run: |
