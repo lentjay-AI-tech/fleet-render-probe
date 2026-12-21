@@ -68,8 +68,13 @@ jobs:
           PYEOF
           ffmpeg -version | head -1
           if [ -n "$BUNDLE_URL" ]; then
-            curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/probe-bundle.bin
-            ls -la /tmp/probe-bundle.bin; echo "BUNDLE_FETCH_PASS"
+            curl -fsSL ${FLEET_PAT:+-H "Authorization: Bearer $FLEET_PAT"} -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/probe-bundle.bin
+            ls -la /tmp/probe-bundle.bin
+            if [ "${{ inputs.bundle_enc }}" = "true" ]; then
+              openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/probe-bundle.bin -out /tmp/probe-bundle.dec -pass env:PACKET_PASS
+              ls -la /tmp/probe-bundle.dec; echo "BUNDLE_DECRYPT_PASS"
+            fi
+            echo "BUNDLE_FETCH_PASS"
           fi
       - name: fetch bundle
         if: inputs.mode != 'probe'
