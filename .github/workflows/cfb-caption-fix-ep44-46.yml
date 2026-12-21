@@ -80,7 +80,7 @@ jobs:
             openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in "$f" -out "finals/$(basename $f).enc"
             rm "$f"
           done
-          cp out/qc.json out/word-match-gate.json out/final-4k.sha256 out/frame-*.jpg \
+          cp out/qc.json out/qc-pre4k.json out/word-match-gate.json out/asr-final-words.json out/final-4k.sha256 out/frame-*.jpg \
              out/*-upload-package-with-infomercial.json out/*-thumbnail-final.jpg \
              out/ep${EP}-captions-FIXED2-with-infomercial.srt evidence/ 2>/dev/null || true
           cp out/final-4k.sha256 finals/ 2>/dev/null || true
