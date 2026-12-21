@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Series3 render GitHub public lane: Algenib chunked TTS rotate+backoff, real footage dedupe,
+overlay+tag, captions 1-line bottom size60, -14 LUFS, whisper QC, contact, hash, 4K."""
+import base64,hashlib,json,os,re,subprocess,sys,time,urllib.request,urllib.parse,wave
+EP=sys.argv[1]; OUT=f"out/{EP}"; os.makedirs(OUT,exist_ok=True)
+data=json.load(open("religious/series3/episodes.json"))[EP]
+def run(cmd): print("+"," ".join(cmd[:6]),flush=True); subprocess.run(cmd,check=True)
+def dur(f): return float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",f]))
+def pool():
+ ks=[ln.split("=",1)[1].strip().strip('"').strip("'") for ln in os.environ.get("GEMINI_KEYS_ENV","").splitlines() if "=" in ln and not ln.strip().startswith("#")]
+ ks+=[os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)]; ks+=[os.environ.get("GEMINI_API_KEY","")]
+ return [k for k in dict.fromkeys(ks) if k]
+MODELS=["gemini-2.5-flash-preview-tts","gemini-2.5-pro-preview-tts","gemini-3.1-flash-tts-preview"]
+KEYS=pool(); print(f"tts pool keys={len(KEYS)} values not logged",flush=True); WORKING=[]
+def tts_once(text,out):
+ body={"contents":[{"parts":[{"text":text}]}],"generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Algenib"}}}}}
+ order=[(m,k) for m in MODELS for k in range(len(KEYS))]
+ if WORKING: order=[WORKING[0]]+[o for o in order if o!=WORKING[0]]
+ errs=[]
+ for model,ki in order:
+  req=urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",data=json.dumps(body).encode(),headers={"Content-Type":"application/json","x-goog-api-key":KEYS[ki]})
+  try:
+   r=json.load(urllib.request.urlopen(req,timeout=180)); part=r["candidates"][0]["content"]["parts"][0]["inlineData"]; raw=base64.b64decode(part["data"])
+   if "wav" in part.get("mimeType","") or raw[:4]==b"RIFF": open(out,"wb").write(raw)
+   else:
+    with wave.open(out,"wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(raw)
+   print(f"tts ok {model} slot={ki}",flush=True); WORKING[:]=[(model,ki)]; return model
+  except Exception as e: errs.append(f"{model}/{ki}:{getattr(e,'code',str(e)[:40])}")
+ print("tts pool fail",errs,flush=True); return None
+def tts(text,out):
+ for attempt,wait in enumerate([0,60,120,240,300,300,300,300]):
+  if wait: print(f"tts backoff {wait}s attempt{attempt}",flush=True); time.sleep(wait)
+  m=tts_once(text,out)
+  if m: return m
+ raise SystemExit("SEND_BACK TTS pool exhausted after backoff")
+used=set()
+def footage(q0,out):
+ words=q0.split()
+ for q in [q0," ".join(words[:3])," ".join(words[:2]),words[0]]:
+  r=_try(q,out)
+  if r: r["query_full"]=q0; return r
+ raise SystemExit(f"SEND_BACK no real footage FIT {q0}")
+def _try(query,out):
+ key=os.environ.get("PEXELS_API_KEY","")
+ if key:
+  try:
+   u="https://api.pexels.com/videos/search?"+urllib.parse.urlencode({"query":query,"per_page":15,"orientation":"landscape"})
+   r=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"Authorization":key}),timeout=60))
+   for v in r.get("videos",[]):
+    if ("px",v["id"]) in used: continue
+    files=sorted([f for f in v["video_files"] if f.get("width",0)>=1280],key=lambda f:f["width"])
+    if files: used.add(("px",v["id"])); urllib.request.urlretrieve(files[0]["link"],out); return {"source":"Pexels","id":v["id"],"url":v["url"],"query":query}
+  except Exception as e: print("pexels fail",query,e,flush=True)
+ key=os.environ.get("PIXABAY_API_KEY","")
+ if key:
+  try:
+   u="https://pixabay.com/api/videos/?"+urllib.parse.urlencode({"key":key,"q":query,"per_page":15})
+   r=json.load(urllib.request.urlopen(u,timeout=60))
+   for h in r.get("hits",[]):
+    if ("pb",h["id"]) in used: continue
+    v=h["videos"].get("large") or h["videos"].get("medium")
+    if v and v.get("width",0)>=1280: used.add(("pb",h["id"])); urllib.request.urlretrieve(v["url"],out); return {"source":"Pixabay","id":h["id"],"url":h["pageURL"],"query":query}
+  except Exception as e: print("pixabay fail",query,e,flush=True)
+ return None
+scenes=data["scenes"]; manifest={"episode":EP,"title":data["title"],"sources":data["sources"],"scenes":[],"words":0}
+ass=["[Script Info]","ScriptType: v4.00+","PlayResX: 1920","PlayResY: 1080","[V4+ Styles]",
+ "Format: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BackColour,Bold,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV",
+ "Style: Cap,DejaVu Sans,60,&H00FFFFFF,&H00000000,&H64000000,1,1,3,1,2,80,80,60",
+ "Style: Tag,DejaVu Sans,44,&H0000FFFF,&H00000000,&H64000000,1,1,3,1,7,60,60,50",
+ "Style: Ov,DejaVu Sans,52,&H00FFFFFF,&H00000000,&H64000000,1,1,3,1,8,60,60,110","[Events]","Format: Layer,Start,End,Style,Text"]
+def ts(s): return f"{int(s//3600)}:{int(s%3600//60):02d}:{s%60:05.2f}"
+# chunked TTS 6 scenes/call = 4 calls
+chunk_audio={}
+for ci in range(0,len(scenes),6):
+ grp=scenes[ci:ci+6]; cw=f"{OUT}/chunk{ci:02d}.wav"; model=tts(" ".join(g[1] for g in grp),cw); cd=dur(cw)
+ tot=sum(len(g[1].split()) for g in grp); off=0.0
+ for j,g in enumerate(grp):
+  sd=cd*len(g[1].split())/tot; sw=f"{OUT}/v{ci+j:02d}.wav"
+  run(["ffmpeg","-y","-v","error","-ss",f"{off:.2f}","-i",cw,"-t",f"{sd:.2f}",sw]); chunk_audio[ci+j]=(model,sd); off+=sd
+clips=[]; t=0.0
+for i,(tag,text,query,overlay,sfx) in enumerate(scenes):
+ wav=f"{OUT}/v{i:02d}.wav"; model,d=chunk_audio[i]; raw=f"{OUT}/f{i:02d}.mp4"; src=footage(query,raw); clip=f"{OUT}/c{i:02d}.mp4"
+ run(["ffmpeg","-y","-v","error","-stream_loop","-1","-i",raw,"-i",wav,"-t",f"{d:.2f}","-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-b:a","192k","-shortest",clip])
+ words=text.split(); manifest["words"]+=len(words); chunks=[" ".join(words[j:j+7]) for j in range(0,len(words),7)]; ct=t
+ for ch in chunks:
+  cd=d*len(ch.split())/len(words); ass.append(f"Dialogue: 0,{ts(ct)},{ts(ct+cd)},Cap,{ch}"); ct+=cd
+ ass.append(f"Dialogue: 1,{ts(t)},{ts(t+min(d,5))},Tag,{tag}  |  Written in Scripture")
+ ass.append(f"Dialogue: 1,{ts(t)},{ts(t+min(d,6))},Ov,{overlay}")
+ manifest["scenes"].append({"i":i,"tag":tag,"query":query,"src":src,"dur":round(d,2),"model":model,"words":len(words),"sfx":sfx,"overlay":overlay})
+ clips.append(clip); t+=d; print(f"scene {i} dur={d:.1f} total={t:.1f} {src}",flush=True)
+# end hold 20s reuse last footage silent + overlay via ass
+end=f"{OUT}/cend.mp4"
+run(["ffmpeg","-y","-v","error","-stream_loop","-1","-i",f"{OUT}/f{len(scenes)-1:02d}.mp4","-f","lavfi","-i","anullsrc=r=48000:cl=stereo","-t","20","-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-shortest",end])
+ass.append(f"Dialogue: 1,{ts(t)},{ts(t+20)},Ov,NEXT EPISODE - SUBSCRIBE")
+clips.append(end); total=t+20
+open(f"{OUT}/captions.ass","w").write("\n".join(ass))
+open(f"{OUT}/concat.txt","w").write("".join(f"file '{os.path.basename(c)}'\n" for c in clips))
+run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i",f"{OUT}/concat.txt","-c","copy",f"{OUT}/joined.mp4"])
+run(["ffmpeg","-y","-v","error","-i",f"{OUT}/joined.mp4","-f","lavfi","-i",f"sine=frequency=110:duration={total:.1f}","-filter_complex",f"[1:a]volume=0.012,afade=t=in:d=2,afade=t=out:st={max(total-3,0):.1f}:d=3[bed];[0:a][bed]amix=inputs=2:duration=first:dropout_transition=0,loudnorm=I=-14:TP=-1:LRA=11[a];[0:v]ass={OUT}/captions.ass[v]","-map","[v]","-map","[a]","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-b:a","192k",f"{OUT}/final.mp4"])
+run(["ffmpeg","-y","-v","error","-i",f"{OUT}/final.mp4","-vf","scale=3840:2160:flags=lanczos","-c:v","libx264","-preset","veryfast","-crf","20","-c:a","copy",f"{OUT}/final-4k.mp4"])
+final=f"{OUT}/final-4k.mp4"; manifest["duration"]=round(dur(final),2); manifest["sha256"]=hashlib.sha256(open(final,"rb").read()).hexdigest()
+p=subprocess.run(["ffmpeg","-i",final,"-af","loudnorm=print_format=json","-f","null","-"],capture_output=True,text=True)
+m=re.search(r'\{\s*"input_i".*?\}',p.stderr,re.S); manifest["loudnorm"]=json.loads(m.group(0)) if m else {}
+try:
+ from faster_whisper import WhisperModel
+ segs,_=WhisperModel("base",device="cpu",compute_type="int8").transcribe(f"{OUT}/final.mp4")
+ heard=" ".join(s.text for s in segs); norm=lambda s: re.findall(r"[a-z0-9']+",s.lower())
+ want=norm(" ".join(s[1] for s in scenes)); got=norm(heard)
+ import difflib; manifest["whisper"]={"want":len(want),"got":len(got),"ratio":round(difflib.SequenceMatcher(None,want,got).ratio(),4)}
+ open(f"{OUT}/whisper.txt","w").write(heard)
+except Exception as e: manifest["whisper"]={"error":str(e)[:200]}
+run(["ffmpeg","-y","-v","error","-i",final,"-vf",f"fps=1/{max(int(total//24),5)},scale=480:270,tile=6x4","-frames:v","1",f"{OUT}/contact.jpg"])
+json.dump(manifest,open(f"{OUT}/manifest.json","w"),indent=1)
+print(json.dumps({k:manifest[k] for k in ("episode","duration","words","sha256","loudnorm","whisper")},indent=1))
