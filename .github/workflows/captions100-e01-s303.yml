@@ -1,5 +1,9 @@
 name: captions100-e01-s303
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [captions100-e01-s303]
+    paths: ['captions100/**']
 permissions:
   contents: write
 jobs:
