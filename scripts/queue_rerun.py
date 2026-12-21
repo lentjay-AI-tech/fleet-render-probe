@@ -19,7 +19,8 @@ if __name__=="__main__":
  print(f"POOL_EXHAUSTED queue auto-rerun {count+1}/18 in {delay}s (quota window), this run exits GREEN",flush=True)
  time.sleep(delay)
  _,runs=api(f"/actions/workflows/{wf}/runs?per_page=20")
- active=[r for r in runs.get("workflow_runs",[]) if r["status"] in ("queued","in_progress") and str(r["id"])!=os.environ.get("GITHUB_RUN_ID","")]
+ match=os.environ.get("DEDUPE_MATCH","")
+ active=[r for r in runs.get("workflow_runs",[]) if r["status"] in ("queued","in_progress") and str(r["id"])!=os.environ.get("GITHUB_RUN_ID","") and (not match or match in (r.get("display_title") or r.get("name") or ""))]
  if active:
   print(f"DEDUPE {len(active)} queued/in_progress {wf} already (e.g. {active[0]['id']}); no duplicate dispatch"); sys.exit(0)
  inputs=json.loads(os.environ.get("INPUTS_JSON","{}")); inputs["rerun_count"]=str(count+1)
