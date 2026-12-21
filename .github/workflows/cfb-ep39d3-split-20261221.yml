@@ -1,0 +1,16 @@
+name: cfb-ep39d3-split-20261221
+on: workflow_dispatch
+permissions: {actions: read, contents: read}
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    env: {GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - run: |
+          gh run download 50813475754 --repo "$GITHUB_REPOSITORY" -n cfb-ep39d3-out -D /tmp/out
+          ls -lh /tmp/out
+          mkdir -p /tmp/parts
+          split -b 3M /tmp/out/cfb-out.tgz.enc /tmp/parts/part-
+          ls -lh /tmp/parts
+      - uses: actions/upload-artifact@v4
+        with: {name: cfb-ep39d3-parts, path: /tmp/parts, retention-days: 3}
