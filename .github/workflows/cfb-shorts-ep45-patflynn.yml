@@ -23,7 +23,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/cfb-packet.tgz.enc -out /tmp/cfb-packet.tgz
           tar -xzf /tmp/cfb-packet.tgz -C "$HOME"
           ls "$HOME/workspace/new-channel/shorts/ep45/D20261221"
-      - name: TTS Algenib banked rotation
+      - name: TTS+Build+QC loop (fresh take on gate fail, max 4)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
@@ -35,11 +35,16 @@ jobs:
           GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
           GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
           GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
-        run: python3 "$HOME/workspace/new-channel/shorts/ep45/tts_ep45_patflynn.py" ep45 D20261221
-      - name: Build Ep45 D20261221
-        run: python3 "$HOME/workspace/new-channel/shorts/ep45/build_ep45_patflynn.py" ep45 D20261221
-      - name: QC Ep45 D20261221
-        run: python3 "$HOME/workspace/new-channel/shorts/ep45/qc_ep45_patflynn.py" ep45 D20261221
+        run: |
+          B="$HOME/workspace/new-channel/shorts/ep45/D20261221"
+          for attempt in 1 2 3 4; do
+            echo "TAKE $attempt"
+            rm -rf "$B/clips" "$B/words.json" "$B/narration-raw.mp3" "$B/narration-48k.wav" "$B/video-silent.mp4" "$HOME/workspace/new-channel/shorts/ep45/ep45-short-D20261221-final.mp4"
+            python3 "$HOME/workspace/new-channel/shorts/ep45/tts_ep45_patflynn.py" ep45 D20261221 || continue
+            python3 "$HOME/workspace/new-channel/shorts/ep45/build_ep45_patflynn.py" ep45 D20261221 || continue
+            python3 "$HOME/workspace/new-channel/shorts/ep45/qc_ep45_patflynn.py" ep45 D20261221 && exit 0
+          done
+          echo "ALL TAKES FAILED QC"; exit 4
       - name: Shrink + 4K
         run: |
           cd "$HOME/workspace"
