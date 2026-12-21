@@ -179,12 +179,13 @@ ap=argparse.ArgumentParser(); ap.add_argument('--episode',required=True)
 ap.add_argument('--insert',type=float,required=True)
 ap.add_argument('--master',required=True); ap.add_argument('--infomercial',required=True)
 ap.add_argument('--packet-dir',required=True); ap.add_argument('--out-dir',required=True)
+ap.add_argument('--prev-final',action='store_true',help='master=prev caption-fixed spliced final; trim/freeze only')
 a=ap.parse_args(); ep=a.episode; ins=a.insert
 os.makedirs(a.out_dir,exist_ok=True); work=os.path.join(a.out_dir,'work'); os.makedirs(work,exist_ok=True)
 ass=os.path.join(a.packet_dir,f'ep{ep}-captions-FIXED2-burn.ass')
 srt=os.path.join(a.packet_dir,f'ep{ep}-captions-FIXED2-with-infomercial.srt')
 for p in (a.master,a.infomercial,ass,srt): assert os.path.exists(p),p
-mp=probe(a.master); ip=probe(a.infomercial)
+mp=probe(a.master); ip={'duration':81.51} if a.prev_final else probe(a.infomercial)
 print('master',mp,'infomercial',ip,'insert',ins,flush=True)
 assert (mp['width'],mp['height'])==(1920,1080)
 blacks_master=blackdetect(a.master); print('master blacks',blacks_master,flush=True)
@@ -200,29 +201,32 @@ pkg_shifted=os.path.join(a.out_dir,os.path.basename(pkg_src)); shift_pkg(pkg_src
 # 1) delogo old caption band (y928..1076) + burn fixed ASS, audio copy
 ass_e=os.path.abspath(ass).replace(':','\\:').replace("'","\\'")
 reburned=os.path.join(work,'reburned.mp4')
-fc=f"[0:v]trim=start={trim_head},setpts=PTS-STARTPTS,delogo=x=2:y=928:w=1916:h=148,subtitles='{ass_e}'"
+fc=("[0:v]trim=start=%s,setpts=PTS-STARTPTS"%trim_head) if a.prev_final else f"[0:v]trim=start={trim_head},setpts=PTS-STARTPTS,delogo=x=2:y=928:w=1916:h=148,subtitles='{ass_e}'"
 if fill:
  fc+=f",split={len(fill)+1}[main]"+"".join(f"[fz{i}]" for i in range(len(fill)))+";"
  cur='main'
  for i,(bs,be) in enumerate(fill):
   src_t=be+0.2 if bs<0.1 else max(0.0,bs-0.3)
-  fc+=f"[fz{i}]trim=start={src_t:.3f}:end={src_t+0.04:.3f},setpts=PTS-STARTPTS,loop=loop=-1:size=1:start=0,trim=duration={be-bs:.3f},setpts=PTS+{bs:.3f}/TB[fr{i}];"
+  fc+=f"[fz{i}]trim=start={src_t:.3f}:end={src_t+0.04:.3f},setpts=PTS-STARTPTS,loop=loop=-1:size=1:start=0,trim=duration={be-bs:.3f},setpts=PTS+{bs:.3f}/TB"+(f",delogo=x=2:y=928:w=1916:h=148,subtitles='{ass_e}'" if a.prev_final else "")+f"[fr{i}];"
   fc+=f"[{cur}][fr{i}]overlay=enable='between(t,{bs:.3f},{be:.3f})'[ov{i}];";cur=f'ov{i}'
  fc+=f"[{cur}]null[v]"
 else:fc+="[v]"
 fc+=f";[0:a]atrim=start={trim_head},asetpts=PTS-STARTPTS[a]"
 run(['ffmpeg','-hide_banner','-y','-i',a.master,'-filter_complex',fc,'-map','[v]','-map','[a]','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-ar','48000','-ac','2',reburned])
 # 2) splice infomercial at insert: segment encodes + concat (splice_ep.py method)
-segs=[]
-for name,src,start,dur in [('pre',reburned,0,ins),('info',a.infomercial,0,ip['duration']),('post',reburned,ins,master_dur-ins)]:
-    out=os.path.join(work,f'seg-{name}.mp4')
-    run(['ffmpeg','-hide_banner','-y','-ss',str(start),'-i',src,'-t',str(dur),
-         '-vf','scale=1920:1080,fps=30,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','18',
-         '-c:a','aac','-b:a','192k','-ar','48000','-ac','2',out])
-    segs.append(out)
-lst=os.path.join(work,'concat.txt'); open(lst,'w').write(''.join(f"file '{os.path.abspath(s)}'\n" for s in segs))
-spliced=os.path.join(work,'spliced.mp4')
-run(['ffmpeg','-hide_banner','-y','-f','concat','-safe','0','-i',lst,'-c','copy',spliced])
+if a.prev_final:
+    spliced=reburned
+else:
+  segs=[]
+  for name,src,start,dur in [('pre',reburned,0,ins),('info',a.infomercial,0,ip['duration']),('post',reburned,ins,master_dur-ins)]:
+      out=os.path.join(work,f'seg-{name}.mp4')
+      run(['ffmpeg','-hide_banner','-y','-ss',str(start),'-i',src,'-t',str(dur),
+           '-vf','scale=1920:1080,fps=30,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','18',
+           '-c:a','aac','-b:a','192k','-ar','48000','-ac','2',out])
+      segs.append(out)
+  lst=os.path.join(work,'concat.txt'); open(lst,'w').write(''.join(f"file '{os.path.abspath(s)}'\n" for s in segs))
+  spliced=os.path.join(work,'spliced.mp4')
+  run(['ffmpeg','-hide_banner','-y','-f','concat','-safe','0','-i',lst,'-c','copy',spliced])
 # 3) loudnorm 2-pass, video copy
 meas=loud(spliced); print('loudnorm pass1',meas,flush=True)
 af=(f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}"
@@ -308,7 +312,7 @@ except Exception as e:
     gate={'verdict':'ERROR','error':str(e)[:500]}
 print('GATE',json.dumps(gate)[:600],flush=True)
 json.dump(gate,open(os.path.join(a.out_dir,'word-match-gate.json'),'w'),indent=1)
-pre_checks=dict(duration_ok=abs(fp['duration']-(master_dur+ip['duration']))<1.5,
+pre_checks=dict(duration_ok=abs(fp['duration']-(master_dur if a.prev_final else master_dur+ip['duration']))<1.5,
     res_1080p=(fp['width'],fp['height'])==(1920,1080),
     lufs_ok=-15<=float(fm['input_i'])<=-13,tp_ok=float(fm['input_tp'])<=-1.0,
     no_black=not blacks,no_long_silence=not sils)
@@ -326,7 +330,7 @@ final4k=os.path.join(a.out_dir,f'final-ep{ep}-4k.mp4')
 run(['ffmpeg','-hide_banner','-y','-i',shrunk,'-vf','scale=3840:2160:force_original_aspect_ratio=decrease:flags=lanczos,pad=3840:2160:(ow-iw)/2:(oh-ih)/2,format=yuv420p',
      '-c:v','libx264','-preset','veryfast','-crf','28','-maxrate','8000k','-bufsize','16000k','-c:a','copy','-movflags','+faststart',final4k])
 qc=dict(episode=ep,insert_s=ins,master=mp,infomercial_dur=ip['duration'],final=fp,
-        expected_duration=round(master_dur+ip['duration'],2),trim_head_s=trim_head,master_blacks=blacks_master,freeze_filled=fill,
+        expected_duration=round(master_dur if a.prev_final else master_dur+ip['duration'],2),trim_head_s=trim_head,master_blacks=blacks_master,freeze_filled=fill,
         lufs=float(fm['input_i']),true_peak_dbtp=float(fm['input_tp']),
         black_segments=[list(map(float,b)) for b in blacks],silences_over_5s=[float(s) for s in sils],
         frames=frames,gate=gate,final_sha256=sha(final),final4k_sha256=sha(final4k),
