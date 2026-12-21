@@ -1,5 +1,4 @@
 name: rhr-render
-# Public repo = free unlimited Actions minutes. Bundle = private release asset (audio+footage+manifest+script).
 on:
   workflow_dispatch:
     inputs:
@@ -12,21 +11,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
-      - uses: actions/checkout@v4
       - name: deps
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-      - name: fetch bundle
-        env: {BUNDLE_URL: "${{ inputs.asset_bundle_url }}", FLEET_PAT: "${{ secrets.BUNDLE_PAT }}"}
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core && pip install -q requests google-auth
+      - name: fetch bundle (encrypted release asset)
+        env: {BUNDLE_URL: "${{ inputs.asset_bundle_url }}", BUNDLE_PAT: "${{ secrets.BUNDLE_PAT }}", RHR_BUNDLE_PASS: "${{ secrets.RHR_BUNDLE_PASS }}"}
         run: |
-          mkdir -p bundle && curl -fsSL --retry 3 -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.bin
-          unzip -q -o /tmp/bundle.bin -d bundle || tar -xf /tmp/bundle.bin -C bundle
-          du -sh bundle
+          mkdir -p bundle
+          curl -fsSL --retry 3 -H "Authorization: Bearer $BUNDLE_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:RHR_BUNDLE_PASS -in /tmp/bundle.enc -out /tmp/bundle.zip
+          unzip -q -o /tmp/bundle.zip -d bundle && du -sh bundle
       - name: validate + render
         run: |
           cd bundle
           python3 rhr_hybrid_render.py validate --manifest manifest.json
           python3 rhr_hybrid_render.py render --manifest manifest.json --out final.mp4
           ffprobe -v error -show_entries format=duration,size -of default=nw=1 final.mp4
-          ffmpeg -v info -i final.mp4 -af loudnorm=print_format=json -vn -f null - 2>&1 | tail -15
+      - name: QC + upload + thumbnail + verify + delete old
+        env: {YT_TOKEN_RHR_JSON: "${{ secrets.YT_TOKEN_RHR_JSON }}"}
+        run: cd bundle && python3 runner_finish.py --manifest manifest.json --final final.mp4
       - uses: actions/upload-artifact@v4
-        with: {name: "rhr-final-${{ inputs.video_id }}", path: "bundle/final.mp4", retention-days: 7}
+        if: always()
+        with: {name: "rhr-result-${{ inputs.video_id }}", path: "bundle/result.json\nbundle/sheet.jpg", retention-days: 14, if-no-files-found: ignore}
