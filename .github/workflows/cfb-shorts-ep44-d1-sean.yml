@@ -16,7 +16,7 @@ jobs:
       - name: Install deps
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          pip install -q faster-whisper pillow numpy
+          pip install -q faster-whisper pillow numpy google-auth requests
       - name: Fetch + decrypt bundle
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
@@ -58,6 +58,11 @@ jobs:
           print(r4k.ensure_4k(ev['master'], dest=p.replace('-final.mp4','-final-4k.mp4'), short=True))
           PYEOF
           ls -la "$HOME/workspace/new-channel/shorts/ep44/"*4k*
+      - name: Inject judge + likeness
+        run: python3 "$HOME/workspace/new-channel/shorts/ep44/inject_judge.py"
+      - name: Upload PUBLIC + thumb + playlist
+        env: {YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"}
+        run: python3 "$HOME/workspace/new-channel/shorts/ep44/upload_ep44_d1.py" ep44 D1
       - name: Frames for full-watch judge
         run: |
           cd "$HOME/workspace/new-channel/shorts/ep44"
