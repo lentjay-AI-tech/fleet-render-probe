@@ -9,7 +9,7 @@ os.makedirs("captions100/out",exist_ok=True)
 import sys as _s
 _items=[(k,v) for k,v in PROMPTS.items() if len(_s.argv)<2 or k==_s.argv[1]]
 for ep,prompt in _items:
- segments,info=model.transcribe(f"captions100/{ep}.mp3",beam_size=1,word_timestamps=True,initial_prompt=prompt,language="en",vad_filter=False,temperature=0)
+ segments,info=model.transcribe(f"captions100/{ep}.mp3",beam_size=5,word_timestamps=True,initial_prompt=prompt,language="en",vad_filter=False,temperature=0)
  words=[]
  for seg in segments:
   for w in seg.words or []:
