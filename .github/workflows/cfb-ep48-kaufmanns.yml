@@ -35,8 +35,8 @@ jobs:
       - name: Render Ep48
         if: inputs.mode == 'render'
         env:
-          FLEET_PAT: "${{ secrets.FLEET_PAT }}"
           EP48_PACKET_PASS: "${{ secrets.EP48_PACKET_PASS }}"
+          EP48_INF_PASS: "${{ secrets.EP48_INF_PASS }}"
           CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
           GH_TOKEN: "${{ github.token }}"
         run: |
@@ -46,8 +46,9 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP48_PACKET_PASS -in work/bundle.tar.enc -out work/bundle.tar
           tar -xf work/bundle.tar -C work/bundle && rm work/bundle.tar work/bundle.tar.enc
           ls -R work/bundle | head -30
-          curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/vnd.github.raw+json" \
-            "https://api.github.com/repos/lentjay-pipelines/video-pipeline/contents/scripts/cfb_splice/packet/cfb-infomercial-caption-fixed-2026-12-19.mp4" -o work/infomercial.mp4
+          gh release download cfb-ep48-enc-20261221 -R "${{ github.repository }}" -p "ep48-infomercial.mp4.enc" -O work/infomercial.mp4.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP48_INF_PASS -in work/infomercial.mp4.enc -out work/infomercial.mp4
+          rm work/infomercial.mp4.enc
           echo "305e9884b6a604321b54c5a5e8bcb9943b39fed75b1459afed573006d3fd1890  work/infomercial.mp4" | sha256sum -c -
           python3 scripts/cfb_ep48/render_ep48.py
       - name: Encrypt final, remove plaintext (render)
