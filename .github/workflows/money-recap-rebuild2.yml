@@ -1,0 +1,120 @@
+name: money-recap-rebuild2
+# Public repo: contact sheets/credits/QC plaintext; footage+final AES-encrypted
+# with existing packet pass pattern. Modes: footage | full
+on:
+  workflow_dispatch:
+    inputs:
+      mode: {required: true, default: "footage", type: string}
+      force_lines: {required: false, default: "", type: string}
+concurrency: {group: money-recap-rebuild2, cancel-in-progress: false}
+permissions: {contents: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      PACKET_PASS: ${{ secrets.MONEY_PACKET_PASS || secrets.TRUTHS_PACKET_PASS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core openssl zip
+          pip install -q yt-dlp pillow "faster-whisper==1.1.1" "av==13.1.0" numpy
+          yt-dlp --version; ffmpeg -version | head -1
+      - name: restore footage cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            money-recap-rebuild/footage
+            money-recap-rebuild/footage-manifest.json
+            money-recap-rebuild/footage-credits.md
+          key: money-recap-footage-${{ github.run_id }}
+          restore-keys: money-recap-footage-
+      - name: source 67 real clips
+        env: {FORCE_LINES: "${{ inputs.force_lines }}"}
+        run: cd money-recap-rebuild && python3 source_footage.py
+      - name: save footage cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            money-recap-rebuild/footage
+            money-recap-rebuild/footage-manifest.json
+            money-recap-rebuild/footage-credits.md
+          key: money-recap-footage-${{ github.run_id }}
+      - name: restore TTS cache
+        if: inputs.mode == 'full'
+        uses: actions/cache/restore@v4
+        with:
+          path: money-recap-rebuild/cache
+          key: money-recap-tts-v2-${{ github.run_id }}
+          restore-keys: money-recap-tts-v2-
+      - name: render rebuild
+        if: inputs.mode == 'full'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+        run: cd money-recap-rebuild && python3 build2.py
+      - name: save TTS cache
+        if: always() && inputs.mode == 'full'
+        uses: actions/cache/save@v4
+        with:
+          path: money-recap-rebuild/cache
+          key: money-recap-tts-v2-${{ github.run_id }}
+      - name: final contact sheets (render QC frames)
+        if: inputs.mode == 'full'
+        run: |
+          cd money-recap-rebuild
+          python3 - <<'PY'
+          import subprocess, json
+          from PIL import Image, ImageDraw
+          dur=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0","final-rebuild.mp4"]))
+          print("duration_s",dur)
+          for s in range(7):
+              sheet=Image.new("RGB",(960,1500),(20,20,20)); d=ImageDraw.Draw(sheet)
+              for j in range(10):
+                  idx=s*10+j
+                  if idx>=67: break
+                  t=dur*(idx+0.5)/67; fr=f"/tmp/ff{idx}.jpg"
+                  subprocess.run(["ffmpeg","-y","-v","error","-ss",str(t),"-i","final-rebuild.mp4","-frames:v","1","-vf","scale=480:270",fr])
+                  x,y=(j%2)*480,(j//2)*300
+                  try: sheet.paste(Image.open(fr).convert("RGB"),(x,y+30))
+                  except Exception: pass
+                  d.text((x+8,y+8),f"line~{idx+1:03d} t={int(t//60)}:{int(t%60):02d}",fill=(255,255,0))
+              sheet.save(f"final-contact-{s+1}.jpg",quality=82)
+          PY
+      - name: encrypt footage + final (public repo)
+        if: always()
+        run: |
+          mkdir -p enc-out
+          if [ -d money-recap-rebuild/footage ]; then
+            (cd money-recap-rebuild && zip -qr /tmp/footage.zip footage footage-credits.md footage-manifest.json)
+            openssl enc -aes-256-cbc -salt -pbkdf2 -in /tmp/footage.zip -out enc-out/footage.zip.enc -pass env:PACKET_PASS
+          fi
+          if [ -f money-recap-rebuild/final-rebuild.mp4 ]; then
+            openssl enc -aes-256-cbc -salt -pbkdf2 -in money-recap-rebuild/final-rebuild.mp4 -out enc-out/final-rebuild.mp4.enc -pass env:PACKET_PASS
+          fi
+          ls -la enc-out || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: money-recap-rebuild2-${{ inputs.mode }}
+          path: |
+            money-recap-rebuild/contact-*.jpg
+            money-recap-rebuild/final-contact-*.jpg
+            money-recap-rebuild/footage-credits.md
+            money-recap-rebuild/footage-manifest.json
+            money-recap-rebuild/rebuild-qc.json
+            money-recap-rebuild/metadata-rebuild.json
+            enc-out/
+          if-no-files-found: warn

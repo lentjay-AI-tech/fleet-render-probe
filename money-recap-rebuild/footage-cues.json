@@ -1,0 +1,672 @@
+[
+ {
+  "line": 1,
+  "section": "Hook: the week money got more expensive everywhere",
+  "speaker": "HOST",
+  "visual_cue": "Central bank buildings montage, rate arrows up, clock under 10",
+  "spoken_first_words": "Good evening, and welcome to Money Moves, the 7 PM Eastern recap",
+  "words": 251,
+  "footage_file": "footage/001.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 2,
+  "section": "Why central banks are hiking into Christmas",
+  "speaker": "HOST",
+  "visual_cue": "Inflation chart 3.8%, PCE gauge, grocery and fuel prices",
+  "spoken_first_words": "Start with the why, because the why is inflation that refuses to",
+  "words": 256,
+  "footage_file": "footage/002.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 3,
+  "section": "The Fed December 9 hike, in plain English",
+  "speaker": "HOST",
+  "visual_cue": "Fed building, 4.00-4.25% graphic, prime rate 7.25%",
+  "spoken_first_words": "The December 9 Fed decision was the 2nd increase of 2026, after",
+  "words": 294,
+  "footage_file": "footage/003.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 4,
+  "section": "What 4.25% does to a household budget",
+  "speaker": "HOST",
+  "visual_cue": "Credit card statement, mortgage calculator, savings account",
+  "spoken_first_words": "Translate the policy rate into a kitchen table. A variable credit card",
+  "words": 289,
+  "footage_file": "footage/004.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 5,
+  "section": "Oil above $90 and the Hormuz risk premium",
+  "speaker": "HOST",
+  "visual_cue": "Oil tanker Strait of Hormuz, Brent $90.02 chart",
+  "spoken_first_words": "Now the accelerant. Brent crude settled Friday at $90.02 a barrel, up",
+  "words": 262,
+  "footage_file": "footage/005.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 6,
+  "section": "Friday stocks roared anyway",
+  "speaker": "HOST",
+  "visual_cue": "NYSE floor, S&P 7301, Nasdaq 24888, Dow 49574 tickers",
+  "spoken_first_words": "Here is the plot twist. Despite hikes on 3 continents and oil",
+  "words": 278,
+  "footage_file": "footage/006.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 7,
+  "section": "Caller 1 (scripted, labeled honestly, never fake live)",
+  "speaker": "CALLER",
+  "visual_cue": "phone graphic SCRIPTED CALLER SEGMENT, waveform",
+  "spoken_first_words": "Scripted caller segment 1, written for this show and labeled as scripted,",
+  "words": 38,
+  "footage_file": "footage/007.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 8,
+  "section": "Caller 1 (scripted, labeled honestly, never fake live)",
+  "speaker": "HOST",
+  "visual_cue": "phone graphic SCRIPTED CALLER SEGMENT, waveform",
+  "spoken_first_words": "Great question, and the honest answer is: only if you make them.",
+  "words": 90,
+  "footage_file": "footage/008.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 9,
+  "section": "Prime CTA 1",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Before the next quarter, a word from our sponsor link. Amazon Prime's",
+  "words": 86,
+  "footage_file": "footage/009.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 10,
+  "section": "Anthropic enters the Nasdaq-100 Monday",
+  "speaker": "HOST",
+  "visual_cue": "Nasdaq tower, ANT ticker, index fund flows diagram",
+  "spoken_first_words": "Monday morning, December 21, before the open, the Nasdaq-100 changes its lineup,",
+  "words": 276,
+  "footage_file": "footage/010.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 11,
+  "section": "Christmas week: 3.5 trading days, 1 huge Wednesday",
+  "speaker": "HOST",
+  "visual_cue": "Calendar Dec 21-25, PCE and GDP Wednesday, early close Thursday",
+  "spoken_first_words": "The calendar this week is short and loaded. Monday through Wednesday trade",
+  "words": 261,
+  "footage_file": "footage/011.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 12,
+  "section": "Banks: prime at 7.25% and the deposit gap",
+  "speaker": "HOST",
+  "visual_cue": "Bank branch, prime rate sign, deposit rates board",
+  "spoken_first_words": "Turn to banks, because banks are where the Fed hike becomes personal.",
+  "words": 270,
+  "footage_file": "footage/012.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 13,
+  "section": "Private credit stress under the surface",
+  "speaker": "HOST",
+  "visual_cue": "Private credit office, default rate chart 6.6%",
+  "spoken_first_words": "Under the calm surface, private credit is showing strain, and the numbers",
+  "words": 296,
+  "footage_file": "footage/013.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 14,
+  "section": "Gold fell while oil rose: the yield story",
+  "speaker": "HOST",
+  "visual_cue": "Gold bars, $3,657 chart, dollar index 106",
+  "spoken_first_words": "A quick detour to gold, because gold's week explains the whole regime.",
+  "words": 205,
+  "footage_file": "footage/014.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 15,
+  "section": "Caller 2 (scripted, labeled honestly, never fake live)",
+  "speaker": "CALLER",
+  "visual_cue": "phone graphic SCRIPTED CALLER SEGMENT, waveform",
+  "spoken_first_words": "Scripted caller segment 2, written for this show and labeled as scripted,",
+  "words": 34,
+  "footage_file": "footage/015.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 16,
+  "section": "Caller 2 (scripted, labeled honestly, never fake live)",
+  "speaker": "HOST",
+  "visual_cue": "phone graphic SCRIPTED CALLER SEGMENT, waveform",
+  "spoken_first_words": "You are missing nothing; you are seeing 2 forces at once. Friday's",
+  "words": 80,
+  "footage_file": "footage/016.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 17,
+  "section": "Prime CTA 2",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Quarter break, sponsor minute. If Prime's standard price is the obstacle, Prime",
+  "words": 68,
+  "footage_file": "footage/017.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 18,
+  "section": "Bitcoin under $47,000 on a Sunday",
+  "speaker": "HOST",
+  "visual_cue": "Bitcoin coin, $46,400 chart, ETF outflow arrows",
+  "spoken_first_words": "Crypto trades while Wall Street sleeps, and this Sunday it traded lower.",
+  "words": 204,
+  "footage_file": "footage/018.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 19,
+  "section": "Why expensive money hurts crypto first",
+  "speaker": "HOST",
+  "visual_cue": "Rate chart versus crypto chart, liquidity diagram",
+  "spoken_first_words": "There is a mechanical reason crypto feels rate hikes first. Bitcoin produces",
+  "words": 226,
+  "footage_file": "footage/019.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 20,
+  "section": "Europe hikes: ECB to 2.75%",
+  "speaker": "HOST",
+  "visual_cue": "ECB Frankfurt, euro notes, Euribor chart",
+  "spoken_first_words": "Across the Atlantic, the European Central Bank raised all 3 key rates",
+  "words": 217,
+  "footage_file": "footage/020.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 21,
+  "section": "Japan hikes to 1.50%: a 31-year high",
+  "speaker": "HOST",
+  "visual_cue": "Bank of Japan, yen notes, 1.50% graphic",
+  "spoken_first_words": "The most historic move of the week came from Tokyo. On Friday,",
+  "words": 219,
+  "footage_file": "footage/021.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 22,
+  "section": "Britain holds 5 to 4, and the dollar rules",
+  "speaker": "HOST",
+  "visual_cue": "Bank of England, pound notes, dollar index chart",
+  "spoken_first_words": "Britain supplied the divergence. The Bank of England voted 5 to 4",
+  "words": 235,
+  "footage_file": "footage/022.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 23,
+  "section": "Caller 3 (scripted, labeled honestly, never fake live)",
+  "speaker": "CALLER",
+  "visual_cue": "phone graphic SCRIPTED CALLER SEGMENT, waveform",
+  "spoken_first_words": "Scripted caller segment 3, written for this show and labeled as scripted,",
+  "words": 34,
+  "footage_file": "footage/023.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 24,
+  "section": "Caller 3 (scripted, labeled honestly, never fake live)",
+  "speaker": "HOST",
+  "visual_cue": "phone graphic SCRIPTED CALLER SEGMENT, waveform",
+  "spoken_first_words": "Historically in this cycle, crypto moves with liquidity, not fear. Gold fell",
+  "words": 72,
+  "footage_file": "footage/024.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 25,
+  "section": "Prime CTA 3",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Sponsor minute 3, and this one is for the younger crowd. Prime",
+  "words": 58,
+  "footage_file": "footage/025.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 26,
+  "section": "Sunday night futures: the first verdict",
+  "speaker": "HOST",
+  "visual_cue": "CME Globex screens, 6 PM ET reopen, oil futures",
+  "spoken_first_words": "As this show airs at 7 PM Eastern on Sunday, index and",
+  "words": 220,
+  "footage_file": "footage/026.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 27,
+  "section": "Watch tomorrow: Monday December 21 checklist",
+  "speaker": "HOST",
+  "visual_cue": "Monday checklist graphic, Anthropic, Strategy, BOJ effective",
+  "spoken_first_words": "Here is Monday's checklist, in order. Before the open, Anthropic, General Motors,",
+  "words": 177,
+  "footage_file": "footage/027.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 28,
+  "section": "Wednesday decides: PCE, GDP, and the January Fed",
+  "speaker": "HOST",
+  "visual_cue": "PCE report, GDP 4.3%, FOMC January calendar",
+  "spoken_first_words": "Everything this week bends toward Wednesday, December 23, at 8:30 AM Eastern.",
+  "words": 217,
+  "footage_file": "footage/028.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 29,
+  "section": "The household playbook for expensive money",
+  "speaker": "HOST",
+  "visual_cue": "Household budget worksheet, emergency fund, debt list",
+  "spoken_first_words": "Bring it home without advice, because this show does not give personalized",
+  "words": 226,
+  "footage_file": "footage/029.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 30,
+  "section": "Close: the week in 1 sentence",
+  "speaker": "HOST",
+  "visual_cue": "Studio wide, Money Moves logo, subscribe graphic",
+  "spoken_first_words": "The week in 1 sentence: 3 central banks raised rates, oil reclaimed",
+  "words": 199,
+  "footage_file": "footage/030.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 31,
+  "section": "Caller 4 (scripted, labeled honestly, never fake live)",
+  "speaker": "CALLER",
+  "visual_cue": "phone graphic SCRIPTED CALLER SEGMENT, waveform",
+  "spoken_first_words": "Scripted caller segment 4, written for this show and labeled as scripted,",
+  "words": 33,
+  "footage_file": "footage/031.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 32,
+  "section": "Caller 4 (scripted, labeled honestly, never fake live)",
+  "speaker": "HOST",
+  "visual_cue": "phone graphic SCRIPTED CALLER SEGMENT, waveform",
+  "spoken_first_words": "Wednesday, December 23, at 8:30 AM Eastern: November PCE inflation. Consensus is",
+  "words": 71,
+  "footage_file": "footage/032.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 33,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Final sponsor minute. Every Prime option from tonight, the standard free trial",
+  "words": 76,
+  "footage_file": "footage/033.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 34,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "One more number for the notebook: the 2-year Treasury at 4.81% is",
+  "words": 42,
+  "footage_file": "footage/034.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 35,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "And one more date: January 13 brings the next CPI report and",
+  "words": 38,
+  "footage_file": "footage/035.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 36,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Energy remains the wildcard in both directions, because a quiet week in",
+  "words": 33,
+  "footage_file": "footage/036.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 37,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Consumer confidence on Tuesday, forecast near 101.5 against 103.3 in November, will",
+  "words": 33,
+  "footage_file": "footage/037.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 38,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "New home sales Wednesday complete the housing picture next to the 7.15%",
+  "words": 31,
+  "footage_file": "footage/038.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 39,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Durable goods orders Wednesday tell us whether businesses are still buying equipment",
+  "words": 29,
+  "footage_file": "footage/039.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 40,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Jobless claims Thursday at 8:30 AM Eastern, in a shortened session closing",
+  "words": 32,
+  "footage_file": "footage/040.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 41,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Gold futures reopen Sunday at 6 PM Eastern with spot near $3,657.90,",
+  "words": 29,
+  "footage_file": "footage/041.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 42,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "The dollar near 106.28 after 8 straight weekly gains is stretched by",
+  "words": 30,
+  "footage_file": "footage/042.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 43,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Anthropic's January 5 partial lockup release, up to about 303 million shares",
+  "words": 26,
+  "footage_file": "footage/043.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 44,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Notebook entry on savings discipline: a 4.15% reserve rate at the Fed",
+  "words": 49,
+  "footage_file": "footage/044.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 45,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Notebook entry on card math: prime at 7.25% means a variable APR",
+  "words": 42,
+  "footage_file": "footage/045.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 46,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Notebook entry on Europe: the ECB deposit rate at 2.75% from December",
+  "words": 39,
+  "footage_file": "footage/046.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 47,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Notebook entry on Japan: 1.50% sounds small until you remember a generation",
+  "words": 40,
+  "footage_file": "footage/047.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 48,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Notebook entry on oil insurance: war-risk cover near 7% of a vessel's",
+  "words": 34,
+  "footage_file": "footage/048.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 49,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Notebook entry on index flows: when over $800 billion tracks 1 index,",
+  "words": 36,
+  "footage_file": "footage/049.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 50,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Notebook entry on private credit: 6.6% defaults among the smallest borrowers is",
+  "words": 34,
+  "footage_file": "footage/050.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 51,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Notebook entry on gold: $3,657.90 with tankers hit tells you real yields",
+  "words": 33,
+  "footage_file": "footage/051.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 52,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Notebook entry on Bitcoin: near $46,400 on a Sunday with thin books",
+  "words": 35,
+  "footage_file": "footage/052.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 53,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Notebook entry on mortgages: 7.15% falling while the Fed hikes is not",
+  "words": 36,
+  "footage_file": "footage/053.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 54,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Notebook entry on Wednesday: consensus core PCE at 3.3% year over year",
+  "words": 37,
+  "footage_file": "footage/054.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 55,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Notebook entry on the dollar: 106.28 after 8 straight weekly gains stretches",
+  "words": 33,
+  "footage_file": "footage/055.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 56,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Notebook entry on holiday liquidity: 3.5 trading days, an early 1 PM",
+  "words": 35,
+  "footage_file": "footage/056.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 57,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Final notebook rule for the week ahead: write every rate you pay",
+  "words": 37,
+  "footage_file": "footage/057.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 58,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "A final check on bank plumbing before we close the notebook: reserves",
+  "words": 51,
+  "footage_file": "footage/058.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 59,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Watch the spread between the 2-year at 4.81% and the 10-year at",
+  "words": 49,
+  "footage_file": "footage/059.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 60,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "For anyone tracking the Santa Claus rally, remember it is a calendar",
+  "words": 46,
+  "footage_file": "footage/060.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 61,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "The ECB rate taking effect December 23 and Japan's taking effect December",
+  "words": 42,
+  "footage_file": "footage/061.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 62,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "If Wednesday PCE core prints above 3.3% year over year, expect the",
+  "words": 37,
+  "footage_file": "footage/062.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 63,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "If PCE prints soft instead, the relief trade runs through mortgage quotes",
+  "words": 41,
+  "footage_file": "footage/063.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 64,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Either outcome, the household homework does not change: rates in digits, reset",
+  "words": 36,
+  "footage_file": "footage/064.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 65,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "That is the discipline this channel exists for, 1 hour at 7",
+  "words": 35,
+  "footage_file": "footage/065.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 66,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Tomorrow we grade tonight's checklist against Monday's tape, Anthropic's debut, the yen",
+  "words": 37,
+  "footage_file": "footage/066.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ },
+ {
+  "line": 67,
+  "section": "Prime CTA 4",
+  "speaker": "HOST",
+  "visual_cue": "Prime logo card, link in description/pinned, disclosure super",
+  "spoken_first_words": "Until then, Money Moves signs off for Sunday, December 20, 2026, with",
+  "words": 28,
+  "footage_file": "footage/067.mp4",
+  "requirement": "real fair-use/news/B-roll clip matching cue words; credit source in footage-credits.md; no PIL slide, no AI image, no generic mismatch; clip trimmed/looped to line audio, cut at sentence boundaries in edit"
+ }
+]
