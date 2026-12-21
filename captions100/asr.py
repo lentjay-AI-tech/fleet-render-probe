@@ -6,7 +6,9 @@ PROMPTS={"REL-E01":"Hokkaido Betsukai Nemuro Sanriku Shikotan Kuril Matthew USGS
 "REL-S3-03":"Elijah Jezebel Carmel Horeb Baal Elisha Gethsemane APA chatbot Scripture prophecy"}
 model=WhisperModel("medium.en",device="cpu",compute_type="int8",cpu_threads=4)
 os.makedirs("captions100/out",exist_ok=True)
-for ep,prompt in PROMPTS.items():
+import sys as _s
+_items=[(k,v) for k,v in PROMPTS.items() if len(_s.argv)<2 or k==_s.argv[1]]
+for ep,prompt in _items:
  segments,info=model.transcribe(f"captions100/{ep}.mp3",beam_size=5,word_timestamps=True,initial_prompt=prompt,language="en",vad_filter=False,temperature=0)
  words=[]
  for seg in segments:
