@@ -13,4 +13,16 @@ jobs:
           split -b 3M /tmp/out/cfb-out.tgz.enc /tmp/parts/part-
           ls -lh /tmp/parts
       - uses: actions/upload-artifact@v4
-        with: {name: cfb-ep39d3-parts, path: /tmp/parts, retention-days: 3}
+        with: {name: part-aa, path: /tmp/parts/part-aa, retention-days: 3}
+      - uses: actions/upload-artifact@v4
+        with: {name: part-ab, path: /tmp/parts/part-ab, retention-days: 3}
+      - uses: actions/upload-artifact@v4
+        with: {name: part-ac, path: /tmp/parts/part-ac, retention-days: 3}
+      - uses: actions/upload-artifact@v4
+        with: {name: part-ad, path: /tmp/parts/part-ad, retention-days: 3}
+      - uses: actions/upload-artifact@v4
+        with: {name: part-ae, path: /tmp/parts/part-ae, retention-days: 3}
+      - uses: actions/upload-artifact@v4
+        with: {name: part-af, path: /tmp/parts/part-af, retention-days: 3}
+      - uses: actions/upload-artifact@v4
+        with: {name: part-ag, path: /tmp/parts/part-ag, retention-days: 3}
