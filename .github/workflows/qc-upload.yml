@@ -52,7 +52,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: thumb fetch
         if: inputs.mode != 'sanitize-probe' && inputs.thumb_asset_url != ''
-        env: {FLEET_PAT: "${{ secrets.FLEET_PAT }}", U: "${{ inputs.thumb_asset_url }}", TP: "${{ inputs.thumb_path }}"}
+        env: {FLEET_PAT: "${{ secrets.BUNDLE_PAT }}", U: "${{ inputs.thumb_asset_url }}", TP: "${{ inputs.thumb_path }}"}
         run: |
           curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" "$U" -o /tmp/thumbs.zip
           unzip -q -o /tmp/thumbs.zip -d /tmp/thumbs && cp "/tmp/thumbs/$TP" thumb.jpg && ls -la thumb.jpg
