@@ -175,18 +175,20 @@ def _normalize_spans(toks):
                     i += 1
                 continue
         out.append((t,i,i+1)); i += 1
-    # ASR digit splits: magnitude 4 5 == 4.5; at 12 54 / 9 54 utc == 1254/954
+    # adjacent digit tokens: ASR splits decimals/times/years
+    # (4 5 == 4.5, 12 54 == 1254, 19 80 == 1980); same both sides
     merged, i = [], 0
     while i < len(out):
-        if i+1 < len(out) and out[i][0].isdigit() and out[i+1][0].isdigit():
+        if i+1 < len(out) and re.fullmatch(r"\d+", out[i][0]) \
+                and re.fullmatch(r"\d+", out[i+1][0]):
             a, b = out[i][0], out[i+1][0]
-            prev = merged[-1][0] if merged else ""
-            nxt = out[i+2][0] if i+2 < len(out) else ""
-            if prev == "magnitude" and len(a) == 1 and len(b) == 1:
-                merged.append((f"{a}.{b}", out[i][1], out[i+1][2])); i += 2; continue
-            if len(b) == 2 and int(a) <= 23 and int(b) <= 59 and \
-                    (prev in ("at", "by", "from") or nxt in ("utc", "am", "pm")):
-                merged.append((a+b, out[i][1], out[i+1][2])); i += 2; continue
+            if b == "0" and int(a) >= 7:
+                v = a + "000"  # ASR split thousands: 185 0 == 185,000
+            elif len(b) == 1 and len(a) <= 2:
+                v = f"{a}.{b}".rstrip("0").rstrip(".")
+            else:
+                v = a + b
+            merged.append((v, out[i][1], out[i+1][2])); i += 2; continue
         merged.append(out[i]); i += 1
     out = merged
     # join spelled acronyms: u t c == utc (never a/i articles)
@@ -212,11 +214,19 @@ def _normalize_timed(pairs):
     return [(t, pairs[a][1]) for t, a, _ in
             _normalize_spans([w for w, _ in pairs])]
 
+_SPELL = {"kilometres":"kilometers","kilometre":"kilometer",
+  "organised":"organized","organise":"organize","realised":"realized",
+  "favourite":"favorite","behaviour":"behavior","centre":"center",
+  "metres":"meters","metre":"meter","litres":"liters",
+  "labelled":"labeled","travelled":"traveled","ploughing":"plowing",
+  "fulfilment":"fulfillment","catalogues":"catalogs",
+  "totalling":"totaling","southwest":"southwest"}
 def _raw_tokens(text):
     t = str(text or "").lower().replace("\u2019", "'")
     for k, v in _CONTRACT.items(): t = t.replace(k, v)
     t = re.sub(r"(\d),(\d)", r"\1\2", t)
-    return re.findall(r"[a-z0-9]+(?:\.[0-9]+)?", t)
+    return [_SPELL.get(w, w) for w in
+            re.findall(r"[a-z0-9]+(?:\.[0-9]+)?", t)]
 
 def tokens(text):
     return _normalize_numbers(_raw_tokens(text))
@@ -279,16 +289,30 @@ def caption_reasons(p):
                 "caption_cues required; declared word_for_word/whisper "
                 "score is not evidence) SEND_BACK caption_word_mismatch"]
     a, c = [t for t, _ in asr], [t for t, _ in cap]
-    sm = difflib.SequenceMatcher(a=a, b=c, autojunk=False)
-    edits, deltas = 0, []
-    for tag, i1, i2, j1, j2 in sm.get_opcodes():
-        if tag == "equal":
-            for k in range(i2 - i1):
-                sa, sc = asr[i1 + k][1], cap[j1 + k][1]
+    # true Levenshtein (SequenceMatcher misaligns repeated phrases)
+    n, m = len(a), len(c)
+    prev = list(range(m + 1)); back = []
+    for i in range(1, n + 1):
+        cur = [i] + [0] * m; brow = bytearray(m + 1); ai = a[i - 1]
+        for j in range(1, m + 1):
+            sub = prev[j - 1] + (ai != c[j - 1])
+            dele, ins = prev[j] + 1, cur[j - 1] + 1
+            if sub <= dele and sub <= ins: cur[j] = sub; brow[j] = 0
+            elif dele <= ins: cur[j] = dele; brow[j] = 1
+            else: cur[j] = ins; brow[j] = 2
+        back.append(brow); prev = cur
+    edits, deltas = prev[m], []
+    i, j = n, m
+    while i > 0 and j > 0:
+        b = back[i - 1][j]
+        if b == 0:
+            if a[i - 1] == c[j - 1]:
+                sa, sc = asr[i - 1][1], cap[j - 1][1]
                 if sa is not None and sc is not None:
                     deltas.append(abs(sc - sa))
-        else:
-            edits += max(i2 - i1, j2 - j1)
+            i -= 1; j -= 1
+        elif b == 1: i -= 1
+        else: j -= 1
     wer = edits / max(len(a), 1)
     r = []
     if wer > MAX_WER:
