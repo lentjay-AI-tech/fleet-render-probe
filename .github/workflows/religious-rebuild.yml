@@ -50,7 +50,7 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
           path: |
-            bundle/out/**/*.mp4
+            bundle/out/*/*-rebuild.mp4
             bundle/out/**/qc.json
             bundle/out/**/manifest.json
             bundle/out/**/captions.ass
