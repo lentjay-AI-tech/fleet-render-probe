@@ -65,8 +65,8 @@ jobs:
           python3 scripts/cfb_caption_fix.py --episode "$EP" --insert "$INS" \
             --master work/master.mp4 --infomercial work/infomercial.mp4 \
             --packet-dir work/packet --out-dir out
-          cp work/packet/*-upload-package-with-infomercial.json work/packet/*-thumbnail-final.jpg \
-             work/packet/ep${EP}-captions-FIXED2-with-infomercial.srt out/
+          cp -n work/packet/*-upload-package-with-infomercial.json work/packet/*-thumbnail-final.jpg \
+             work/packet/ep${EP}-captions-FIXED2-with-infomercial.srt out/ || true
           cat out/qc.json; cat out/word-match-gate.json
       - name: Encrypt finals, remove plaintext
         if: always()
@@ -80,7 +80,7 @@ jobs:
             openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in "$f" -out "finals/$(basename $f).enc"
             rm "$f"
           done
-          cp out/qc.json out/qc-pre4k.json out/word-match-gate.json out/asr-final-words.json out/final-4k.sha256 out/frame-*.jpg \
+          cp out/qc.json out/qc-pre4k.json out/word-match-gate.json out/gate-normalization.json out/asr-final-words.json out/final-4k.sha256 out/frame-*.jpg \
              out/*-upload-package-with-infomercial.json out/*-thumbnail-final.jpg \
              out/ep${EP}-captions-FIXED2-with-infomercial.srt evidence/ 2>/dev/null || true
           cp out/final-4k.sha256 finals/ 2>/dev/null || true
