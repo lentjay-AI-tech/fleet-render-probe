@@ -57,11 +57,20 @@ jobs:
           print(r4k.ensure_4k(ev['master'], dest=p.replace('-final.mp4','-final-4k.mp4'), short=True))
           PYEOF
           ls -la "$HOME/workspace/new-channel/shorts/ep45/"*final*
+      - name: Frames for judge
+        run: |
+          V="$HOME/workspace/new-channel/shorts/ep45/ep45-short-D20261221-final.mp4"
+          mkdir -p "$HOME/workspace/new-channel/shorts/ep45/D20261221/frames"
+          for t in 2 15 30 45 60 75; do ffmpeg -y -v error -ss $t -i "$V" -frames:v 1 -vf scale=360:640 "$HOME/workspace/new-channel/shorts/ep45/D20261221/frames/f$t.jpg"; done
+          ls -la "$HOME/workspace/new-channel/shorts/ep45/D20261221/frames"
+      - name: Upload PUBLIC + thumb + playlist + readback
+        env: {YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"}
+        run: python3 "$HOME/workspace/new-channel/shorts/ep45/upload_gh_patflynn.py"
       - name: Encrypt outputs
         if: always()
         run: |
           cd "$HOME/workspace/new-channel/shorts/ep45"
-          tar -czf /tmp/cfb-out.tgz ep45-short-D20261221-final.mp4 ep45-short-D20261221-final-4k.mp4 ep45-short-D20261221-final-shrunk.mp4.shrink.json D20261221/segment.json D20261221/qc-results.json D20261221/captions.ass D20261221/tts-log.json D20261221/narration-raw.mp3 2>/dev/null || tar -czf /tmp/cfb-out.tgz D20261221
+          tar -czf /tmp/cfb-out.tgz ep45-short-D20261221-final.mp4 ep45-short-D20261221-final-4k.mp4 ep45-short-D20261221-final-shrunk.mp4.shrink.json D20261221/segment.json D20261221/qc-results.json D20261221/captions.ass D20261221/tts-log.json D20261221/narration-raw.mp3 D20261221/frames 2>/dev/null || tar -czf /tmp/cfb-out.tgz D20261221
           openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/cfb-out.tgz -out /tmp/cfb-out.tgz.enc
       - uses: actions/upload-artifact@v4
         if: always()
