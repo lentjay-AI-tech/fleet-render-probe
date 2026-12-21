@@ -74,7 +74,7 @@ TENS={'twenty':20,'thirty':30,'forty':40,'fifty':50,'sixty':60,'seventy':70,'eig
 DECADE={'twenties':20,'thirties':30,'forties':40,'fifties':50,'sixties':60,'seventies':70,'eighties':80,'nineties':90}
 ORD={'first':1,'second':2,'third':3,'fourth':4,'fifth':5,'sixth':6,'seventh':7,'eighth':8,'ninth':9,'tenth':10,'eleventh':11,'twelfth':12,'thirteenth':13,'fourteenth':14,'fifteenth':15,'sixteenth':16,'seventeenth':17,'eighteenth':18,'nineteenth':19,'twentieth':20,'thirtieth':30,'fortieth':40,'fiftieth':50,'sixtieth':60,'seventieth':70,'eightieth':80,'ninetieth':90}
 SCALE={'hundred':100,'thousand':1000,'million':1000000,'billion':1000000000,'trillion':1000000000000}
-HOMO={'their':'there','theyre':'there','its':'it is','your':'you are','youre':'you are','too':'to','than':'then','passed':'past','lose':'loose'}
+HOMO={'won':'one','bi':'buy','centre':'center','cheques':'checks','judgement':'judgment','ageing':'aging','towards':'toward','their':'there','theyre':'there','its':'it is','your':'you are','youre':'you are','too':'to','than':'then','passed':'past','lose':'loose'}
 DROP={'dollar','dollars','cent','cents','percent','percentage','uh','um','erm','s'}
 def soundex(w):
  w=re.sub(r'[^a-z]','',w.lower())
@@ -92,9 +92,10 @@ def _numval(toks,i):
  """parse number phrase at i -> (value_str,next_i,kind) or None"""
  t=toks[i][0]
  # digit forms
- m=re.fullmatch(r'(\d+)(?:st|nd|rd|th|s)?',t)
+ m=re.fullmatch(r'(\d+)(st|nd|rd|th|s)?',t)
  if m:
   v=int(m.group(1));j=i+1
+  if m.group(2)=='s' and v%10==0:return str(v%100),j,'decade-digit'
   # digit + scale (5 million / 5 thousand), digit hundred
   if j<len(toks) and toks[j][0] in SCALE and SCALE[toks[j][0]]>=100:
    return str(v*SCALE[toks[j][0]]),j+1,'digit-scale'
@@ -106,7 +107,7 @@ def _numval(toks,i):
   # year-pair: nineteen ninety four / nineteen seventies / twenty oh five
   if t in ONES and 10<=ONES[t]<=20 and i+1<len(toks):
    n=toks[i+1][0]
-   if n in DECADE:return str(ONES[t]*100+DECADE[n]),i+2,'year-decade'
+   if n in DECADE:return str(DECADE[n]),i+2,'year-decade'
    if n in TENS:
     v=ONES[t]*100+TENS[n];j=i+2
     if j<len(toks) and toks[j][0] in ONES and ONES[toks[j][0]]<10:v+=ONES[toks[j][0]];j+=1
@@ -140,6 +141,8 @@ def normalize(rows,proper,stats):
   if tok in HOMO:
    for x in HOMO[tok].split():toks.append((x,st))
    stats['homophone:'+tok]+=1;continue
+  if re.match(r'^(wr|kn|gn)',tok):tok=tok[1:];stats['silent-initial']+=1
+  if len(tok)>4 and tok.endswith('s') and not tok.endswith(('ss','us','is')) and tok not in DECADE and tok not in ONES and tok not in TENS:tok=tok[:-1];stats['plural-stem']+=1
   toks.append((tok,st))
  # merge single letters
  merged=[];i=0
@@ -165,16 +168,31 @@ def proper_map(out_asr,out_cap,proper,stats):
  capvocab={t for t,_ in out_cap}
  by_sx={}
  for p in proper:
-  if len(p)>=4:by_sx.setdefault(soundex(p),set()).add(p)
+  if len(p)>=4:by_sx.setdefault(soundex(p)[1:],set()).add(p)
  res=[]
  for tok,st in out_asr:
   if tok not in capvocab and len(tok)>=4 and tok.isalpha():
-   cand=by_sx.get(soundex(tok),set())
-   if len(cand)==1:
-    p=list(cand)[0];stats[f'proper-asr-variant:{tok}->{p}']+=1;res.append((p,st));continue
+   cand=by_sx.get(soundex(tok)[1:],set())
+   def _lev(x,y):
+    d=list(range(len(y)+1))
+    for i,cx in enumerate(x,1):
+     nd=[i]
+     for j,cy in enumerate(y,1):nd.append(min(nd[-1]+1,d[j]+1,d[j-1]+(cx!=cy)))
+     d=nd
+    return d[-1]
+   cand=sorted((_lev(tok,c),c) for c in cand)
+   if cand and cand[0][0]<=2 and (len(cand)==1 or cand[0][0]<cand[1][0]):
+    p=cand[0][1];stats[f'proper-asr-variant:{tok}->{p}']+=1;res.append((p,st));continue
   res.append((tok,st))
  return res
 
+def merge_compounds(rows,vocab,stats):
+ out=[];i=0
+ while i<len(rows):
+  if i+1<len(rows) and rows[i][0]+rows[i+1][0] in vocab and len(rows[i][0])>=2 and len(rows[i+1][0])>=2:
+   out.append((rows[i][0]+rows[i+1][0],rows[i][1]));stats['compound-merge:'+rows[i][0]+'+'+rows[i+1][0]]+=1;i+=2;continue
+  out.append(rows[i]);i+=1
+ return out
 ap=argparse.ArgumentParser(); ap.add_argument('--episode',required=True)
 ap.add_argument('--insert',type=float,required=True)
 ap.add_argument('--master',required=True); ap.add_argument('--infomercial',required=True)
@@ -201,18 +219,30 @@ pkg_shifted=os.path.join(a.out_dir,os.path.basename(pkg_src)); shift_pkg(pkg_src
 # 1) delogo old caption band (y928..1076) + burn fixed ASS, audio copy
 ass_e=os.path.abspath(ass).replace(':','\\:').replace("'","\\'")
 reburned=os.path.join(work,'reburned.mp4')
-fc=("[0:v]trim=start=%s,setpts=PTS-STARTPTS"%trim_head) if a.prev_final else f"[0:v]trim=start={trim_head},setpts=PTS-STARTPTS,delogo=x=2:y=928:w=1916:h=148,subtitles='{ass_e}'"
-if fill:
- fc+=f",split={len(fill)+1}[main]"+"".join(f"[fz{i}]" for i in range(len(fill)))+";"
- cur='main'
- for i,(bs,be) in enumerate(fill):
-  src_t=be+0.2 if bs<0.1 else max(0.0,bs-0.3)
-  fc+=f"[fz{i}]trim=start={src_t:.3f}:end={src_t+0.04:.3f},setpts=PTS-STARTPTS,loop=loop=-1:size=1:start=0,trim=duration={be-bs:.3f},setpts=PTS+{bs:.3f}/TB"+(f",delogo=x=2:y=928:w=1916:h=148,subtitles='{ass_e}'" if a.prev_final else "")+f"[fr{i}];"
-  fc+=f"[{cur}][fr{i}]overlay=enable='between(t,{bs:.3f},{be:.3f})'[ov{i}];";cur=f'ov{i}'
- fc+=f"[{cur}]null[v]"
-else:fc+="[v]"
-fc+=f";[0:a]atrim=start={trim_head},asetpts=PTS-STARTPTS[a]"
-run(['ffmpeg','-hide_banner','-y','-i',a.master,'-filter_complex',fc,'-map','[v]','-map','[a]','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-ar','48000','-ac','2',reburned])
+pieces=[];cursor=0.0
+for bs,be in fill:
+ if bs>cursor+0.05:pieces.append(('norm',cursor,bs-cursor,None))
+ pieces.append(('freeze',bs,be-bs,be+0.2 if bs<0.1 else max(0.0,bs-0.3)));cursor=be
+if master_dur>cursor+0.05:pieces.append(('norm',cursor,master_dur-cursor,None))
+print('pieces',pieces,flush=True)
+seg_files=[]
+for pi,(kind,st,dur,src_t) in enumerate(pieces):
+ out=os.path.join(work,f'piece-{pi}.mp4');seg_files.append(out)
+ if kind=='norm':
+  vf=f"setpts=PTS+{st:.3f}/TB"+("" if a.prev_final else f",delogo=x=2:y=928:w=1916:h=148,subtitles='{ass_e}'")+",setpts=PTS-STARTPTS,scale=1920:1080,fps=30,format=yuv420p"
+  run(['ffmpeg','-hide_banner','-y','-ss',str(trim_head+st),'-i',a.master,'-t',str(dur),'-vf',vf,
+       '-c:v','libx264','-preset','veryfast','-crf','18','-c:a','aac','-b:a','192k','-ar','48000','-ac','2',out])
+ else:
+  img=os.path.join(work,f'freeze-{pi}.jpg')
+  run(['ffmpeg','-hide_banner','-y','-ss',str(trim_head+src_t),'-i',a.master,'-frames:v','1','-q:v','2',img])
+  vf=f"scale=1920:1080,setpts=PTS+{st:.3f}/TB,delogo=x=2:y=928:w=1916:h=148,subtitles='{ass_e}',setpts=PTS-STARTPTS,fps=30,format=yuv420p"
+  run(['ffmpeg','-hide_banner','-y','-loop','1','-framerate','30','-i',img,
+       '-ss',str(trim_head+st),'-i',a.master,'-t',str(dur),'-map','0:v','-map','1:a','-vf',vf,
+       '-c:v','libx264','-preset','veryfast','-crf','18','-c:a','aac','-b:a','192k','-ar','48000','-ac','2',out])
+lst=os.path.join(work,'pieces.txt');open(lst,'w').write(''.join(f"file '{os.path.abspath(x)}'\n" for x in seg_files))
+run(['ffmpeg','-hide_banner','-y','-f','concat','-safe','0','-i',lst,'-c','copy',reburned])
+rp=probe(reburned);print('reburned',rp,flush=True)
+assert abs(rp['duration']-master_dur)<2.0,f"reburned duration {rp['duration']} vs {master_dur}"
 # 2) splice infomercial at insert: segment encodes + concat (splice_ep.py method)
 if a.prev_final:
     spliced=reburned
@@ -282,7 +312,7 @@ try:
     cap_rows=[];proper=set()
     for c in cues:
         for w in re.findall(r"[A-Za-z][A-Za-z'\-]*",c['text']):
-            if w[0].isupper() and len(w)>=3:proper.add(w.lower().strip("'"))
+            if w[0].isupper() and len(w)>=3:proper.add(re.sub(r"'s$",'',w.lower()))
         for i,t in enumerate(g.tokens(c['text'])):
             cap_rows.append((t,c['start_s'] if i==0 else None))
     asr_rows=[(x['word'],x['start_s']) for x in asr]
@@ -293,6 +323,8 @@ try:
     raw_wer,raw_ed,_=_wer(asr_rows,cap_rows)
     stats=collections.Counter()
     cap_n=normalize(cap_rows,proper,stats);asr_n=proper_map(normalize(asr_rows,proper,stats),cap_n,proper,stats)
+    _vocab={t for t,_ in cap_n}|{t for t,_ in asr_n}
+    cap_n=merge_compounds(cap_n,_vocab,stats);asr_n=merge_compounds(asr_n,_vocab,stats)
     norm_wer,norm_ed,sm=_wer(asr_n,cap_n)
     diffs=[{'asr':[x[0] for x in asr_n[i1:i2]],'caption':[x[0] for x in cap_n[j1:j2]],
             'asr_start_s':asr_n[i1][1] if i1<len(asr_n) else None}
