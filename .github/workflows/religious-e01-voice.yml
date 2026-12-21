@@ -1,6 +1,10 @@
-name: religious-e01-voice
-on: workflow_dispatch
-concurrency: {group: "rel-e01-voice", cancel-in-progress: false}
+name: religious-voice
+on:
+  workflow_dispatch:
+    inputs:
+      ep_name: {required: false, type: string, default: "REL-E01"}
+      ep_dir: {required: false, type: string, default: "religious/rel-e01"}
+concurrency: {group: "rel-voice-${{ inputs.ep_name }}", cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
   voice:
@@ -22,9 +26,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: python3 religious/rel-e01/voice.py
+        env: {EP_NAME: "${{ inputs.ep_name }}", EP_DIR: "${{ inputs.ep_dir }}"}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rel-e01-voice
+          name: rel-voice-${{ inputs.ep_name }}
           retention-days: 7
-          path: out/REL-E01/voice/
+          path: out/${{ inputs.ep_name }}/voice/

@@ -13,11 +13,12 @@ def pool():
     ks+=[os.environ.get("GEMINI_API_KEY","")]
     return [k for k in dict.fromkeys(ks) if k]
 KEYS=pool(); print(f"tts pool keys={len(KEYS)} (values not logged)",flush=True)
-chunks=json.load(open("religious/rel-e01/chunks.json"))
-os.makedirs("out/REL-E01/voice",exist_ok=True)
+EP=os.environ.get("EP_NAME","REL-E01"); EP_DIR=os.environ.get("EP_DIR","religious/rel-e01")
+chunks=json.load(open(f"{EP_DIR}/chunks.json"))
+os.makedirs(f"out/{EP}/voice",exist_ok=True)
 done=[]; working=None
 for i,text in enumerate(chunks,1):
-    out=f"out/REL-E01/voice/scene{i:02d}.wav"
+    out=f"out/{EP}/voice/scene{i:02d}.wav"
     body={"contents":[{"parts":[{"text":text}]}],
           "generationConfig":{"responseModalities":["AUDIO"],
           "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Algenib"}}}}}
@@ -43,7 +44,7 @@ for i,text in enumerate(chunks,1):
         except Exception as e:
             print(f"scene{i:02d} fail {model}/{ki}:{getattr(e,'code',str(e)[:40])}",flush=True)
     done.append({"scene":i,"ok":ok,"model":working[0] if ok else None})
-    json.dump(done,open("out/REL-E01/voice/manifest.json","w"),indent=1)
+    json.dump(done,open(f"out/{EP}/voice/manifest.json","w"),indent=1)
     if not ok:
-        print(f"SEND_BACK voice {sum(d['ok'] for d in done)}/29",flush=True); sys.exit(1)
-print(f"VOICE DONE {sum(d['ok'] for d in done)}/29",flush=True)
+        print(f"SEND_BACK voice {sum(d['ok'] for d in done)}/{len(chunks)}",flush=True); sys.exit(1)
+print(f"VOICE DONE {sum(d['ok'] for d in done)}/{len(chunks)}",flush=True)
