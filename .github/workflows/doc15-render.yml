@@ -15,7 +15,7 @@ jobs:
       - name: fetch bundle parts from this repo
         env: {GH_TOKEN: "${{ github.token }}", EP: "${{ inputs.ep }}"}
         run: |
-          for part in a b c d; do
+          for part in a b c d e f g h; do
             curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/${{ github.repository }}/contents/doc15/bundle-$EP-$part.tar.gz?ref=${{ github.sha }}" -o bundle-$part.tar.gz && tar -xzf bundle-$part.tar.gz || echo "no part $part"
           done
           ls -la; ls clips | wc -l
