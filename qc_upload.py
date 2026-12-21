@@ -1,5 +1,20 @@
 import os,json,subprocess,hashlib,pathlib,re,sys
 mode=os.environ["MODE"]; meta=json.loads(os.environ["META_JSON"])
+if mode=="yt-probe":
+    from google.oauth2.credentials import Credentials
+    from googleapiclient.discovery import build
+    tok=json.loads(os.environ["YT_TOKEN_JSON"])
+    creds=Credentials(token=tok.get("token"),refresh_token=tok["refresh_token"],token_uri=tok["token_uri"],client_id=tok["client_id"],client_secret=tok["client_secret"],scopes=tok.get("scopes"))
+    yt=build("youtube","v3",credentials=creds); out={}
+    try: out["mine_channel"]=[(c["id"],c["snippet"]["title"]) for c in yt.channels().list(part="snippet",mine=True).execute().get("items",[])]
+    except Exception as e: out["mine_channel"]=f"FAIL {e}"[:300]
+    try: out["mine_playlists"]=[(c["id"],c["snippet"]["title"],c["snippet"]["channelId"],c["status"]["privacyStatus"]) for c in yt.playlists().list(part="snippet,status",mine=True,maxResults=50).execute().get("items",[])]
+    except Exception as e: out["mine_playlists"]=f"FAIL {e}"[:300]
+    try: out["target_playlist"]=[(c["id"],c["snippet"]["title"],c["snippet"]["channelId"],c["status"]["privacyStatus"]) for c in yt.playlists().list(part="snippet,status",id=meta["playlist"]).execute().get("items",[])]
+    except Exception as e: out["target_playlist"]=f"FAIL {e}"[:300]
+    try: out["video"]=[(c["id"],c["snippet"]["channelId"],c["snippet"]["channelTitle"],c["status"]["privacyStatus"]) for c in yt.videos().list(part="snippet,status",id=meta["video_id"]).execute().get("items",[])]
+    except Exception as e: out["video"]=f"FAIL {e}"[:300]
+    pathlib.Path("qc-out").mkdir(exist_ok=True); pathlib.Path("qc-out/upload.json").write_text(json.dumps(out,indent=1)); print(json.dumps(out,indent=1),flush=True); sys.exit(0)
 if mode=="thumb-playlist":
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
