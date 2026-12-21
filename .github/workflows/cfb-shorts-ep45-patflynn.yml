@@ -23,7 +23,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/cfb-packet.tgz.enc -out /tmp/cfb-packet.tgz
           tar -xzf /tmp/cfb-packet.tgz -C "$HOME"
           ls "$HOME/workspace/new-channel/shorts/ep45/D20261221"
-      - name: TTS+Build+QC loop (fresh take on gate fail, max 4)
+      - name: TTS+Build+QC loop (fresh take on gate fail, max 8)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
@@ -37,7 +37,7 @@ jobs:
           GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
         run: |
           B="$HOME/workspace/new-channel/shorts/ep45/D20261221"
-          for attempt in 1 2 3 4; do
+          for attempt in 1 2 3 4 5 6 7 8; do
             echo "TAKE $attempt"
             rm -rf "$B/clips" "$B/words.json" "$B/narration-raw.mp3" "$B/narration-48k.wav" "$B/video-silent.mp4" "$HOME/workspace/new-channel/shorts/ep45/ep45-short-D20261221-final.mp4"
             python3 "$HOME/workspace/new-channel/shorts/ep45/tts_ep45_patflynn.py" ep45 D20261221 || continue
