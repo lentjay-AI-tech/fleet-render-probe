@@ -1,0 +1,69 @@
+name: money-shorts-batch01
+# Robert Rodriguez seat. FREE public-repo lane ($0). Encrypted bundle in,
+# encrypted outputs out. Modes: assets | render
+on:
+  workflow_dispatch:
+    inputs:
+      mode: {required: true, type: string}
+      bundle_tag: {required: true, type: string}
+      only_id: {required: false, default: "", type: string}
+permissions: {contents: read, actions: read}
+concurrency: {group: money-shorts-batch01, cancel-in-progress: false}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      PACKET_PASS: ${{ secrets.MONEY_SHORTS_PACKET_PASS }}
+      ONLY_ID: ${{ inputs.only_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core openssl
+          pip install -q "faster-whisper==1.1.1" "av==13.1.0" pillow numpy yt-dlp
+      - name: fetch + decrypt bundle
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download "${{ inputs.bundle_tag }}" --repo "$GITHUB_REPOSITORY" --pattern 'bundle.tgz.enc' --dir /tmp
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/bundle.tgz.enc -out /tmp/bundle.tgz
+          mkdir -p work && tar -xzf /tmp/bundle.tgz -C work && ls work
+      - name: tts probe (Algenib pool, flash-first)
+        if: inputs.mode == 'assets'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+        run: python3 scripts/tts_key_probe.py money-shorts-batch01 || echo TTS_PROBE_FAIL_CONTINUE_ROTATE
+      - name: run mode
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+        run: cd work && python3 money_shorts.py "${{ inputs.mode }}"
+      - name: encrypt outputs
+        if: always()
+        run: |
+          cd work && tar -czf /tmp/out.tgz out && openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/out.tgz -out /tmp/out.tgz.enc && ls -la /tmp/out.tgz.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: money-shorts-batch01-${{ inputs.mode }}-${{ github.run_id }}
+          path: /tmp/out.tgz.enc
+          retention-days: 3
