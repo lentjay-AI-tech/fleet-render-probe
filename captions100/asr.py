@@ -34,7 +34,8 @@ for ep,prompt in PROMPTS.items():
   b=back[i-1][j]
   if b==0:
    if a[i-1]!=c[j-1]: ops.append(("SUB",a[i-1],c[j-1],asr[i-1][1]," ".join(c[max(0,j-6):j+5])))
-   cue_start[cap[j-1][1]]=min(cue_start.get(cap[j-1][1],1e9),asr[i-1][1]); i-=1; j-=1
+   st=asr[i-1][1]
+   if st is not None: cue_start[cap[j-1][1]]=min(cue_start.get(cap[j-1][1],1e9),st); i-=1; j-=1
   elif b==1: ops.append(("ASR-ONLY",a[i-1],"",asr[i-1][1]," ".join(c[max(0,j-5):j+5]))); i-=1
   else: ops.append(("CAP-ONLY","",c[j-1],None," ".join(c[max(0,j-6):j+5]))); j-=1
  ops.reverse(); starts=[]; last=0.0
