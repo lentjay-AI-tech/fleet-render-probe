@@ -1,0 +1,76 @@
+name: cfb-ep49-build
+# Ep49 Horne's full build GitHub-side. Public repo: bundle/final AES-256
+# encrypted (CFB_SPLICE_KEY secret), no plaintext secrets/masters in logs.
+on: workflow_dispatch
+concurrency: {group: cfb-ep49-build, cancel-in-progress: false}
+permissions: {contents: read}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q faster-whisper pillow
+          df -h . | tail -1
+      - name: Fetch encrypted bundle + infomercial
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          FLEET_PAT: "${{ secrets.FLEET_PAT }}"
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+        run: |
+          set -euo pipefail
+          mkdir -p bundle work
+          gh release download cfb-ep49-enc-20261221 -R "${{ github.repository }}" -p "ep49-bundle.tar.enc" -O bundle.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in bundle.tar.enc -out bundle.tar
+          tar -xf bundle.tar -C bundle && rm bundle.tar bundle.tar.enc
+          curl -fsSL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/vnd.github.raw+json" \
+            "https://api.github.com/repos/lentjay-pipelines/video-pipeline/contents/scripts/cfb_splice/packet/cfb-infomercial-caption-fixed-2026-12-19.mp4" -o work/infomercial.mp4
+          echo "305e9884b6a604321b54c5a5e8bcb9943b39fed75b1459afed573006d3fd1890  work/infomercial.mp4" | sha256sum -c -
+          ls bundle
+      - name: Build Ep49
+        env:
+          GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
+          GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
+          GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+          GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
+          GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+          GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
+          GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
+          GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
+          GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
+          GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
+        run: python3 scripts/cfb_ep49_build.py
+      - name: Encrypt final, stage packet
+        if: always()
+        env:
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+        run: |
+          set -euo pipefail
+          cp bundle/ep49-hornes-thumbnail-final.jpg out/ || true
+          if [ -f out/final-ep49-4k.mp4 ]; then
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in out/final-ep49-4k.mp4 -out out/final-ep49-4k.mp4.enc
+            rm out/final-ep49-4k.mp4
+          fi
+          ls -lh out/ || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep49-qc-${{ github.run_id }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            out/qc.json
+            out/contact-sheet.jpg
+            out/ep49-upload-package-with-infomercial.json
+            out/ep49-captions-with-infomercial.srt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep49-final-${{ github.run_id }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: out/
