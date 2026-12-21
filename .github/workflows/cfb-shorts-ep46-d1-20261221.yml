@@ -43,7 +43,7 @@ jobs:
         if: always()
         run: |
           cd "$HOME/workspace/new-channel/shorts"
-          tar -czf /tmp/cfb-out.tgz ep46/ep46-short-D1-final.mp4 ep46/ep46-short-D1-final-4k.mp4 ep46/ep46-short-D1-final-shrunk.mp4.shrink.json ep46/D1/segment.json ep46/D1/qc-results.json ep46/D1/captions.ass ep46/D1/words.json 2>/dev/null || tar -czf /tmp/cfb-out.tgz ep46/D1
+          tar -czf /tmp/cfb-out.tgz ep46/ep46-short-D1-final.mp4 ep46/ep46-short-D1-final-4k.mp4 ep46/ep46-short-D1-final.mp4.shrink.json ep46/D1/segment.json ep46/D1/qc-results.json ep46/D1/captions.ass ep46/D1/words.json 2>/dev/null || tar -czf /tmp/cfb-out.tgz ep46/D1
           openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/cfb-out.tgz -out /tmp/cfb-out.tgz.enc
       - uses: actions/upload-artifact@v4
         if: always()
