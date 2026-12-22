@@ -41,7 +41,7 @@ jobs:
                   e1 = min(e0, nxt)
                   if e1 > s0 + 0.01: _fixed.append((s0,e1,t0))
                   elif _fixed and t0 not in _fixed[-1][2]:
-                      _fixed[-1]=(_fixed[-1][0], max(_fixed[-1][1], s0+0.05), t0)
+                      _fixed[-1]=(_fixed[-1][0], _fixed[-1][1], t0)
               evs=_fixed
               _ov"""
           assert old in s, 'patch anchor missing'
