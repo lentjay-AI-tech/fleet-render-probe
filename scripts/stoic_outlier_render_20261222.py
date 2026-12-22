@@ -164,8 +164,10 @@ swaps=[]
 for c in cues:
     src=c["verified_source"]; p=fetched[src["source_id"]][0]
     if p.endswith((".jpg",".png")) and _blank(p):
-        for cand in pool.get(c["beat"],[]):
-            if cand["source_id"] in used: continue
+        cands=sorted(pool.get(c["beat"],[]),key=lambda x:x["source_id"] in used)
+        cands+= [x for b,v in pool.items() if b.startswith("artifact") and b!=c["beat"] for x in sorted(v,key=lambda x:x["source_id"] in used)]
+        for cand in cands:
+            if cand["source_id"]==src["source_id"]: continue
             sid2,p2,u2,st2=fetch(cand)
             if p2 and not _blank(p2):
                 swaps.append({"cue":c["cue_id"],"from":src["source_id"],"to":cand["source_id"]})
