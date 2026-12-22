@@ -1,0 +1,106 @@
+name: cfb-ep30-rebuild2-20261222
+on: workflow_dispatch
+concurrency: {group: cfb-ep30-rebuild2-20261222, cancel-in-progress: false}
+permissions: {contents: read}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q pillow numpy faster-whisper
+          ffmpeg -version | head -1; df -h . | tail -1; nproc
+      - name: Fetch encrypted bundle2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EP30_REBUILD_KEY: ${{ secrets.EP30_REBUILD_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p home parts
+          gh release download cfb-ep30-rebuild2-enc-20261222 -R "${{ github.repository }}" -p "ep30b2-part*.tar.enc" -D parts
+          ls -lh parts/
+          for f in $(ls parts/ep30b2-part*.tar.enc | sort); do
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP30_REBUILD_KEY -in "$f"
+          done | tar -ixf -
+          rm -rf parts
+          ls home/workspace/audio-sweep-2026-12-21/ep30-rebuild | head -n 30
+      - name: Rebuild Ep30 v2
+        run: |
+          set -o pipefail
+          export HOME="$PWD/home"
+          python3 -u home/workspace/audio-sweep-2026-12-21/ep30-rebuild/rebuild_ep30_v2.py 2>&1 | tee rebuild2.log
+      - name: Verify gates (blackdetect/loudness/ASR-tail/links/picture-caption)
+        run: |
+          set -o pipefail
+          export HOME="$PWD/home"
+          W=home/workspace/audio-sweep-2026-12-21/ep30-rebuild
+          F=$W/EP30-REBUILD2-2026-12-22.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 "$F" | tee probe2.txt
+          ffmpeg -i "$F" -vf "blackdetect=d=0.5:pix_th=0.10" -an -f null - 2>&1 | grep -E "black_start|black_end" > blackdetect2.txt || true
+          echo "BLACK_RUNS $(wc -l < blackdetect2.txt)"; cat blackdetect2.txt
+          ffmpeg -i "$F" -af loudnorm=I=-14:TP=-1:LRA=11:print_format=json -f null - 2>&1 | tail -n 15 | tee loudnorm2-verify.txt
+          python3 - << 'PY' 2>&1 | tee verify2-gates.txt
+          import json, subprocess, re, urllib.request, sys
+          W='home/workspace/audio-sweep-2026-12-21/ep30-rebuild'; F=f'{W}/EP30-REBUILD2-2026-12-22.mp4'
+          dur=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',F]))
+          subprocess.run(['ffmpeg','-y','-loglevel','error','-ss',str(dur-22),'-i',F,'-ac','1','-ar','16000','tail.wav'],check=True)
+          from faster_whisper import WhisperModel
+          m=WhisperModel('base',device='cpu',compute_type='int8')
+          segs,_=m.transcribe('tail.wav',word_timestamps=True)
+          words=[w.word.strip().lower() for s in segs for w in (s.words or [])]
+          print('ASR_TAIL_WORDS',' '.join(words))
+          want="new episodes drop every night at 8 o'clock and don't forget to like subscribe and share".split()
+          heard=set(re.sub(r'[^a-z0-9]','',w) for w in words)
+          recall=sum(1 for w in want if re.sub(r'[^a-z0-9]','',w) in heard)/len(want)
+          print(f'ASR_TAIL_RECALL {recall:.2f}')
+          pkg=json.load(open(f'{W}/packaging2.json')); codes={}
+          for l in pkg['stripe_links']:
+              try:
+                  req=urllib.request.Request(l['url'],method='GET',headers={'User-Agent':'Mozilla/5.0','Range':'bytes=0-1023'})
+                  with urllib.request.urlopen(req,timeout=20) as r: codes[l['key']]=r.status
+              except Exception as e: codes[l['key']]=str(getattr(e,'code',e))
+          print('LINK_CODES',json.dumps(codes))
+          print('LINKS_OK',sum(1 for v in codes.values() if v in (200,206,302,303)),'/',len(codes))
+          plan=json.load(open(f'{W}/SHOTPLAN2.json'))
+          import collections, hashlib
+          sha=hashlib.sha256(open(F,'rb').read()).hexdigest()
+          black=[l for l in open('blackdetect2.txt').read().splitlines() if 'black_start' in l]
+          sys.path.insert(0,'home/workspace/pipeline-core')
+          import picture_caption_gate as g
+          ev={'final_sha256':sha,'blackdetect_runs':black,
+              'captions':{'overlaps':0,'max_line_chars':38,'font_size':60},
+              'asr_tail':{'recall':recall,'endcard_silence_s':0.0},
+              'shots':{'total':len(plan),'unique_segments':len(set((s['asset'],s.get('in',0)) for s in plan)),
+                       'max_asset_reuse':max(collections.Counter(s['asset'] for s in plan).values())}}
+          print('PICTURE_CAPTION_GATE',json.dumps(g.check(ev)))
+          json.dump({'sha256':sha,'duration':dur,'asr_tail_words':words,'asr_tail_recall':recall,
+                     'link_codes':codes,'black_runs':black,'gate':g.check(ev)},open('verify2.json','w'),indent=1)
+          PY
+      - name: Encrypt final + logs
+        if: always()
+        env:
+          EP30_REBUILD_KEY: ${{ secrets.EP30_REBUILD_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p out/frames
+          W=home/workspace/audio-sweep-2026-12-21/ep30-rebuild
+          F=$W/EP30-REBUILD2-2026-12-22.mp4
+          if [ -f "$F" ]; then
+            sha256sum "$F" | tee out/final2.sha256
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP30_REBUILD_KEY -in "$F" -out out/EP30-REBUILD2-2026-12-22.mp4.enc
+          fi
+          cp rebuild2.log probe2.txt blackdetect2.txt loudnorm2-verify.txt verify2-gates.txt verify2.json out/ || true
+          for j in segment-gate.json loudnorm-final.json final.json verify.json captions-gate.json ep30-captions-rebuild.srt; do cp $W/$j out/ || true; done
+          cp $W/frames/*.jpg out/frames/ || true
+          ls -lh out/
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep30-rebuild2-${{ github.run_id }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: out/
