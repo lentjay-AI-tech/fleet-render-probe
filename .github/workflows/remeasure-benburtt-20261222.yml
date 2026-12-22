@@ -1,0 +1,114 @@
+name: remeasure-benburtt-20261222
+# Ben Burtt seat re-measure/ear-confirm ONLY. No fixes/uploads/deletes.
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  lufs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        vid: [GepWlmbbldE, nMIScClY4T4, QoAvU27sY2k, hm-esZXzIG4, rKfn85qR_I4, 1HrLQ9r3kOk, E7pUYQrF4bc, R0vwheHll_s]
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q yt-dlp numpy
+      - name: Re-measure ${{ matrix.vid }}
+        env: {VID: "${{ matrix.vid }}"}
+        run: |
+          mkdir -p out subs audio
+          cat > analyze.py <<'PY'
+          import subprocess,os,json,re,glob,sys
+          import numpy as np
+          vid=os.environ['VID']
+          def run(c): return subprocess.run(c,capture_output=True,text=True)
+          r=run(['yt-dlp','--no-check-certificates','--js-runtimes','node','--no-playlist','--skip-download','--write-auto-subs','--write-subs','--sub-lang','en-orig,en','--sub-format','json3','-o','subs/%(id)s.%(ext)s',f'https://www.youtube.com/watch?v={vid}'])
+          print('subs rc',r.returncode,(r.stderr or '')[-300:])
+          r=run(['yt-dlp','--no-check-certificates','--js-runtimes','node','--no-playlist','-f','140/bestaudio','-o',f'audio/{vid}.%(ext)s',f'https://www.youtube.com/watch?v={vid}'])
+          files=[f for f in glob.glob(f'audio/{vid}.*') if not f.endswith('.part')]
+          if not files:
+              json.dump({'video_id':vid,'error':'download_failed','stderr':(r.stderr or '')[-800:]},open(f'out/results-{vid}.json','w')); sys.exit(0)
+          src=files[0]
+          r=run(['ffmpeg','-nostdin','-i',src,'-vn','-af','ebur128=peak=true','-f','null','-'])
+          m=re.findall(r'I:\s+(-?[\d.]+) LUFS',r.stderr); lufs=float(m[-1]) if m else None
+          m=re.findall(r'Peak:\s+(-?[\d.]+) dBFS',r.stderr); tp=float(m[-1]) if m else None
+          p=subprocess.Popen(['ffmpeg','-nostdin','-v','error','-i',src,'-vn','-ac','1','-ar','16000','-f','s16le','-'],stdout=subprocess.PIPE)
+          data=p.stdout.read(); p.wait()
+          x=np.frombuffer(data,dtype=np.int16).astype(np.float32)/32768.0
+          dur=len(x)/16000; w=160; n=len(x)//w
+          win=np.abs(x[:n*w].reshape(n,w)).max(axis=1); quiet=win<0.001
+          holes=[]; i=0
+          while i<n:
+              if quiet[i]:
+                  j=i
+                  while j<n and quiet[j]: j+=1
+                  if (j-i)>=50 and i>0 and j<n: holes.append([round(i*0.01,2),round(j*0.01,2)])
+                  i=j
+              else: i+=1
+          clip=int((np.abs(x)>=0.999).sum())
+          d=np.abs(np.diff(x)); cand=np.where(d>0.5)[0]; clicks=[]
+          for c in cand:
+              lo=max(0,c-800); hi=min(len(x),c+800)
+              surr=np.concatenate([x[lo:max(lo,c-1)],x[c+2:hi]])
+              if len(surr) and np.abs(surr).max()<0.05: clicks.append(round(int(c)/16000,2))
+          w2=800; n2=len(x)//w2; seg=x[:n2*w2].reshape(n2,w2)
+          rms=np.sqrt((seg.astype(np.float64)**2).mean(axis=1)+1e-12); db=20*np.log10(rms)
+          inband=(db>=-55)&(db<=-30); drone=[]; i=0
+          while i<n2:
+              if inband[i]:
+                  j=i
+                  while j<n2 and inband[j]: j+=1
+                  if (j-i)>=14 and i>0 and j<n2 and db[i-1]>-30 and db[j]>-30 and db[i:j].std()<3:
+                      drone.append([round(i*0.05,2),round(j*0.05,2)])
+                  i=j
+              else: i+=1
+          res={'video_id':vid,'duration_s':round(dur,1),'lufs':lufs,'true_peak_dbtp':tp,'holes_n':len(holes),'holes_s':round(sum(b-a for a,b in holes),2),'holes':holes,'clipped_samples':clip,'clicks_n':len(clicks),'clicks':clicks[:50],'drone_gaps_n':len(drone),'drone_gaps':drone[:50]}
+          json.dump(res,open(f'out/results-{vid}.json','w'),indent=1); print(res)
+          os.remove(src)
+          PY
+          python3 analyze.py
+          cp subs/*.json3 out/ 2>/dev/null || true
+          ls -lh out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "remeasure-${{ matrix.vid }}", retention-days: 7, if-no-files-found: warn, path: "out/*"}
+  subs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q yt-dlp faster-whisper
+      - name: Captions instr24+asr7, whisper fallback shorts
+        run: |
+          mkdir -p out
+          IDS="-_npA-tCHnA 0x1WPFAsgh8 4WVh2r2W4Yg 4b4Ja_3-SE0 BIzNN2IPOcU CaRUEvzkiFs DiGoSRffksY F-wnjhZbH5k QzIZJOiJbDI T5Dc7bzTAGQ _rA4DMjdGsA bThlkHEhDO0 urlV9Af9W1E 6VJCON19K2g 9S1xlwmMzds CvozPcZluaE RPVams-tz4o dq0Qp3dtyP8 iluV16UyDkI zGO7aLE_1k4 IvH_brP9Z_A R0vwheHll_s cxq_OXej0AQ IvJepR6ouSE BwIgEpkZ0Zc fgYYU8yGGzI mjHYE0zejc4 p3T16rIER-k s7226p3Z_Vc lyOxQ9l_laU"
+          for vid in $IDS; do
+            echo "== $vid"
+            yt-dlp --no-check-certificates --js-runtimes node --no-playlist --skip-download --write-auto-subs --write-subs --sub-lang "en-orig,en" --sub-format json3 -o "out/%(id)s.%(ext)s" "https://www.youtube.com/watch?v=$vid" 2>&1 | tail -2 || true
+          done
+          ls -lh out
+          cat > whisper_shorts.py <<'PY'
+          import subprocess,glob,json,os
+          shorts=['BwIgEpkZ0Zc','fgYYU8yGGzI','mjHYE0zejc4','p3T16rIER-k','s7226p3Z_Vc','lyOxQ9l_laU']
+          need=[v for v in shorts if not glob.glob(f'out/{v}*.json3')]
+          print('whisper need',need)
+          if need:
+              from faster_whisper import WhisperModel
+              model=WhisperModel('tiny',device='cpu',compute_type='int8')
+              for vid in need:
+                  subprocess.run(['yt-dlp','--no-check-certificates','--js-runtimes','node','--no-playlist','-f','140/bestaudio','-o',f'/tmp/{vid}.%(ext)s',f'https://www.youtube.com/watch?v={vid}'])
+                  f=[x for x in glob.glob(f'/tmp/{vid}.*') if not x.endswith('.part')]
+                  if not f:
+                      json.dump({'video_id':vid,'error':'dl_failed'},open(f'out/whisper-{vid}.json','w')); continue
+                  segs,info=model.transcribe(f[0],language='en',vad_filter=False)
+                  out={'video_id':vid,'duration':info.duration,'segments':[{'start':s.start,'end':s.end,'text':s.text} for s in segs]}
+                  json.dump(out,open(f'out/whisper-{vid}.json','w'),indent=1); print(vid,out)
+                  os.remove(f[0])
+          PY
+          python3 whisper_shorts.py || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "remeasure-subs", retention-days: 7, if-no-files-found: warn, path: "out/*"}
