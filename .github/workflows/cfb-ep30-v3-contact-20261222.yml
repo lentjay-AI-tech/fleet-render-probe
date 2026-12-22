@@ -1,0 +1,52 @@
+name: cfb-ep30-v3-contact-20261222
+on: workflow_dispatch
+concurrency: {group: cfb-ep30-v3-contact-20261222, cancel-in-progress: false}
+permissions: {contents: read}
+jobs:
+  contact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q pillow yt-dlp
+      - name: Fetch plan
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -euo pipefail
+          gh release download cfb-ep30-v3-20261222 -R "${{ github.repository }}" -p "SHOTPLAN3.json" -p "sources3.json" -p "contact3.py"
+          ls -lh
+      - name: Download whitelist sources 720p
+        run: |
+          set -uo pipefail
+          mkdir -p src
+          python3 - <<'PYEOF'
+          import json,subprocess,os
+          plan=json.load(open('SHOTPLAN3.json'))
+          ids=sorted({s['yt_id'] for s in plan})
+          print('sources',len(ids),flush=True)
+          ok=fail=0
+          for vid in ids:
+              dst=f'src/{vid}.mp4'
+              if os.path.exists(dst): ok+=1; continue
+              r=subprocess.run(['yt-dlp','--no-playlist','-f','bv*[height<=720][ext=mp4]/bv*[height<=720]/b[height<=720]/b','--merge-output-format','mp4','-o',dst,f'https://www.youtube.com/watch?v={vid}'],capture_output=True,text=True)
+              good=os.path.exists(dst) and os.path.getsize(dst)>50000
+              print(vid,'OK' if good else 'FAIL',os.path.getsize(dst) if os.path.exists(dst) else 0,flush=True)
+              if not good: print(r.stderr[-400:],flush=True)
+              ok+=good; fail+=not good
+          print(f'DOWNLOAD ok={ok} fail={fail}',flush=True)
+          PYEOF
+          du -sh src; ls src | wc -l
+      - name: Contact sheets frame verify
+        run: |
+          set -euo pipefail
+          python3 contact3.py
+          ls -lh sheets/
+      - uses: actions/upload-artifact@v4
+        with: {name: "cfb-ep30-v3-contact-${{ github.run_id }}", path: "sheets/", retention-days: 14}
+      - uses: actions/upload-artifact@v4
+        with: {name: "cfb-ep30-v3-contactmeta-${{ github.run_id }}", path: "contact-fails.json", retention-days: 14}
