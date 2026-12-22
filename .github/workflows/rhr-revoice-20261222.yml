@@ -40,7 +40,7 @@ jobs:
         with:
           path: bundle/tts-cache
           key: rhr-revoice-tts-${{ inputs.old_id }}-${{ hashFiles('bundle/script.json') }}
-          restore-keys: rhr-revoice-tts-${{ inputs.old_id }}-
+          restore-keys: rhr-revoice-tts-${{ inputs.old_id }}-${{ hashFiles('bundle/script.json') }}-
       - name: revoice (Gemini TTS + ASR WER + word captions)
         env:
           GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"

@@ -55,8 +55,9 @@ def main():
  # chunk0 style-leak probe
  plain=True; wavs=[]; log=[]  # style prompt leaks on flash-lite (2026-12-22 proof); voice+punctuation+atempo carry pacing
  for i,ch in enumerate(script['chunks']):
-  wav=f"tts-cache/chunk{i:03d}.wav"
-  if os.path.exists(wav) and dur(wav)>2:
+  wav=f"tts-cache/chunk{i:03d}.wav"; side=f"tts-cache/chunk{i:03d}.sha"
+  want=hashlib.sha256(ch['text'].encode()).hexdigest()
+  if os.path.exists(wav) and dur(wav)>2 and os.path.exists(side) and open(side).read().strip()==want:
    print(f"chunk{i} cache reuse {dur(wav):.1f}s",flush=True)
   else:
    raw,model,slot=synth(ch['text'],voice,plain=plain)
@@ -87,6 +88,7 @@ def main():
      raw,model,slot=synth(ch['text'],voice,plain=True); open('tts-cache/tmp.pcm','wb').write(raw)
      run(['ffmpeg','-y','-v','error','-f','s16le','-ar','24000','-ac','1','-i','tts-cache/tmp.pcm',
           '-af','silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,aresample=48000',wav])
+  open(side,'w').write(want)
   wavs.append(wav)
  # join with breathing pauses: 0.45s chunk, 1.2s section
  parts=[]
