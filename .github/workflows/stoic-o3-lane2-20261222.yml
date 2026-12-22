@@ -8,9 +8,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          pip install -q pillow yt-dlp
+          pip install -q pillow yt-dlp curl-cffi bgutil-ytdlp-pot-provider
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
-          python3 lane2b.py || true
+          python3 lane2c.py || true
           ls out | head -80; du -sh out frames yt 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         with:
