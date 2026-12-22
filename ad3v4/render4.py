@@ -435,6 +435,7 @@ rch=[]
 for line in rd['description'].splitlines():
  m=re.match(r'(\d+):(\d\d) (.+)',line)
  if m: rch.append((int(m.group(1))*60+int(m.group(2)),m.group(3)))
+rch=[(s,t[:24].rstrip()) for s,t in rch]
 pkg('0rKk5W-VasQ','Rabbit Hole Radio — the history they skipped. Subscribe!',
  'Reconstruction 1865-1877: freedom, voting, schools — and how it was taken apart.',rch or [(0,'Reconstruction')],
  '#Reconstruction #AmericanHistory #CivilWar',{'rebuild_note':'B-roll 16/16 staged v3; podcast audio owed Becky/browser; explainer audio NOT reused'})
