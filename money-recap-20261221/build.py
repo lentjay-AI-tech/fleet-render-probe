@@ -120,21 +120,25 @@ def main():
           "-filter_complex","[0:v]fps=30,scale=1920:1080,setsar=1[v0];[1:v]fps=30,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1[v1];[0:a]aresample=48000[a0];[1:a]aresample=48000,volume=3dB[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]",
           "-map","[v]","-map","[a]","-c:v","libx264","-preset","veryfast","-crf","21","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k",str(withcta)])
         import shutil; shutil.copy(withcta,final); print("REGINALD_CTA_APPENDED",flush=True)
-    m2=measure(final); fixed=HERE/"final-lufs.mp4"
-    run(["ffmpeg","-y","-v","error","-i",str(final),"-c:v","copy","-af",
-      f"loudnorm=I=-13.6:TP=-3.5:LRA=11:measured_I={m2['input_i']}:measured_TP={m2['input_tp']}:measured_LRA={m2['input_lra']}:measured_thresh={m2['input_thresh']}:offset={m2['target_offset']}:linear=false",
-      "-c:a","aac","-b:a","192k",str(fixed)])
-    fixed.replace(final)
-    for attempt in range(3):
-        v=measure(final); lufs=float(v["input_i"]); tp=float(v["input_tp"])
-        print(f"LUFS attempt {attempt}: {lufs} TP {tp}",flush=True)
+    m2=measure(final); fixed=HERE/"final-lufs.mp4"; src_final=HERE/"final-pre-lufs.mp4"
+    import shutil; shutil.copy(final,src_final)
+    chains=[
+      f"loudnorm=I=-14:TP=-2:LRA=11:measured_I={m2['input_i']}:measured_TP={m2['input_tp']}:measured_LRA={m2['input_lra']}:measured_thresh={m2['input_thresh']}:offset={m2['target_offset']}:linear=false,alimiter=limit=0.7",
+      f"acompressor=threshold=-20dB:ratio=4:attack=5:release=200:makeup=4dB,loudnorm=I=-14:TP=-2:LRA=11:linear=false",
+      f"loudnorm=I=-13.2:TP=-3:LRA=11:measured_I={m2['input_i']}:measured_TP={m2['input_tp']}:measured_LRA={m2['input_lra']}:measured_thresh={m2['input_thresh']}:offset={m2['target_offset']}:linear=false",
+      f"dynaudnorm=f=250:g=15:p=0.9:m=10,loudnorm=I=-14:TP=-2:LRA=11:linear=false",
+      f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={m2['input_i']}:measured_TP={m2['input_tp']}:measured_LRA={m2['input_lra']}:measured_thresh={m2['input_thresh']}:offset={m2['target_offset']}:linear=false,volume=-0.8dB",
+    ]
+    best=None
+    for ci,chain in enumerate(chains):
+        run(["ffmpeg","-y","-v","error","-i",str(src_final),"-c:v","copy","-af",chain,"-c:a","aac","-b:a","192k",str(fixed)])
+        v=measure(fixed); lufs=float(v["input_i"]); tp=float(v["input_tp"])
+        print(f"LUFS chain {ci}: {lufs} TP {tp}",flush=True)
+        score=abs(lufs+14)+(10 if tp>-1.0 else 0)
+        if best is None or score<best[0]: best=(score,ci,lufs,tp); shutil.copy(fixed,final)
         if abs(lufs+14)<=0.4 and tp<=-1.2: break
-        gain=max(-2.0,min(-14.0-lufs,-1.3-tp))
-        if abs(gain)<0.05: break
-        run(["ffmpeg","-y","-v","error","-i",str(final),"-c:v","copy","-af",f"volume={gain:.2f}dB","-c:a","aac","-b:a","192k",str(fixed)])
-        fixed.replace(final)
     v=measure(final); lufs=float(v["input_i"]); tp=float(v["input_tp"])
-    assert abs(lufs+14)<=0.5 and tp<=-1.0, f"LUFS gate {lufs} TP {tp}"
+    assert abs(lufs+14)<=0.5 and tp<=-1.0, f"LUFS gate {lufs} TP {tp} best={best}"
     qc={"duration_s":dur(final),"lufs":lufs,"true_peak":tp,"host_voice":"Algenib","caller_voice":"Charon",
         "caption_words_aligned":f"{min(len(words),len(script_words))}/{len(script_words)}",
         "chapters":[{"time":ass_t(t),"title":q} for t,q in chapters],"timeline":timeline}
