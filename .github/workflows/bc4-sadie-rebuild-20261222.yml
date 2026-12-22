@@ -13,7 +13,7 @@ jobs:
           set -euo pipefail
           mkdir -p dl out build
           gh release download bc4-sadie-20261222 -R "${{ github.repository }}" -D dl
-          echo "557bdd52fa61cd5cbc153481676723822c2f7cba4d5b51e13d8fe6401dcdbe40  dl/bc4-sadie-bundle.tar.enc" | sha256sum -c -
+          echo "eb7a863a7aa28953342e48d463e48779fe5c7cf293b344974f3f6bf33aa12dff  dl/bc4-sadie-bundle.tar.enc" | sha256sum -c -
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in dl/bc4-sadie-bundle.tar.enc | tar -xf - -C build
           cd build && python3 build.py
           ls -lh
