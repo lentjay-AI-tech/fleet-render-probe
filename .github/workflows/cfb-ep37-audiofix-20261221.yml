@@ -1,0 +1,41 @@
+name: cfb-ep37-audiofix-20261221
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: actions/download-artifact@v4
+        with:
+          name: cfb-ep37-rebuild-50939587298
+          path: art
+          run-id: 50939587298
+          github-token: "${{ github.token }}"
+      - name: Audio fix loudness TP, video copy
+        env:
+          EP37_REBUILD_KEY: "${{ secrets.EP37_REBUILD_KEY }}"
+        run: |
+          set -euo pipefail
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP37_REBUILD_KEY -in art/EP37-REBUILD-2026-12-21.mp4.enc -out in.mp4
+          ffmpeg -y -loglevel error -i in.mp4 -map 0:v -map 0:a -c:v copy \
+            -af "volume=0.9dB,alimiter=limit=0.708:attack=5:release=50:level=false,aresample=48000" \
+            -c:a aac -b:a 192k -ar 48000 -ac 2 -movflags +faststart EP37-REBUILD-2026-12-21.mp4
+          sha256sum EP37-REBUILD-2026-12-21.mp4 | tee final.sha256
+          python3 scripts/ep37_verify.py EP37-REBUILD-2026-12-21.mp4 | tee verify.log
+          mkdir -p out
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP37_REBUILD_KEY -in EP37-REBUILD-2026-12-21.mp4 -out out/EP37-REBUILD-2026-12-21.mp4.enc
+          cp final.sha256 verify.json verify.log out/
+          cp -r frames out/ || true
+          ls -lh out/
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep37-final-${{ github.run_id }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: out/
