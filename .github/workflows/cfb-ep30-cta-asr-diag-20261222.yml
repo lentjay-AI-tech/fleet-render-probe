@@ -1,0 +1,37 @@
+name: cfb-ep30-cta-asr-diag-20261222
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q "faster-whisper==1.0.3"
+      - name: ASR variants on rebuild6 final
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EP30_REBUILD_KEY: ${{ secrets.EP30_REBUILD_KEY }}
+        run: |
+          set -euo pipefail
+          gh run download 51112392836 -R "${{ github.repository }}" -n cfb-ep30-rebuild6-51112392836 -D art
+          ls -lh art
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP30_REBUILD_KEY -in art/EP30-REBUILD6-2026-12-22.mp4.enc -out final.mp4
+          sha256sum final.mp4
+          ffmpeg -y -loglevel error -i final.mp4 -ac 1 -ar 16000 full16k.wav
+          ffprobe -v error -show_entries format=duration -of csv=p=0 full16k.wav
+          python3 - << 'PY'
+          from faster_whisper import WhisperModel
+          m=WhisperModel('small',device='cpu',compute_type='int8')
+          def run(label,**kw):
+              segs,info=m.transcribe('full16k.wav',word_timestamps=True,**kw)
+              aw=[(w.start,w.end,w.word) for s in segs for w in (s.words or [])]
+              print(label,'words',len(aw),'last_end',aw[-1][1] if aw else None,'tail',' '.join(w for s,e,w in aw[-30:]),flush=True)
+          run('FULL_default')
+          run('FULL_no_cond_prev',condition_on_previous_text=False)
+          run('FULL_vad',vad_filter=True)
+          PY
