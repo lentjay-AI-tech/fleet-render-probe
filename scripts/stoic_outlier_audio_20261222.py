@@ -66,18 +66,18 @@ def synth(text, label):
             except urllib.error.HTTPError as e:
                 last = f"HTTP{e.code}"
                 print(f"{label} {model} slot={slot} HTTP{e.code}", flush=True)
-                if e.code in (401, 403):
+                if e.code in (401, 402, 403):
                     DEAD.add(slot); continue
                 if e.code in (400, 404, 422):
                     break  # next model
                 ra = e.headers.get("Retry-After") if e.headers else None
-                delay = min(float(ra), 90) if ra and ra.replace(".", "").isdigit() \
-                    else min(5 * 2 ** min(attempts, 4), 60) + random.uniform(0, 3)
+                delay = min(float(ra), 20) if ra and ra.replace(".", "").isdigit() \
+                    else min(2 * attempts, 12) + random.uniform(0, 2)
                 time.sleep(delay); continue
             except Exception as e:
                 last = type(e).__name__
                 print(f"{label} {model} slot={slot} ERR {last}", flush=True)
-                time.sleep(min(5 * attempts, 30)); continue
+                time.sleep(min(2 * attempts, 10)); continue
     raise RuntimeError(f"{label} pool exhausted last={last} dead={sorted(DEAD)}")
 
 def run(cmd):
@@ -152,6 +152,7 @@ for ep in ("O1", "O2", "O3"):
                         "gap_after_s": c["gap_after_s"], **st,
                         "sha256": sha(raw_wav)})
         LOG["chunks_ok"] += 1
+        (OUT/"audio-log.json").write_text(json.dumps(LOG,indent=1))
     ok = [e for e in entries if e["status"] == "OK"]
     ep_log = {"plan_chunks": len(chunks), "ok": len(ok), "chunks": entries}
     if len(ok) == len(chunks):
