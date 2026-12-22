@@ -1,0 +1,113 @@
+{
+ "old_id": "lyOxQ9l_laU",
+ "old_link": "https://www.youtube.com/shorts/lyOxQ9l_laU",
+ "channel": "Stoic Focus",
+ "pipeline": "stoic-focus",
+ "new_title": "12 Books He Never Published (Marcus)",
+ "hook_le_2s": "The emperor wrote twelve books to himself and published none of them.",
+ "script_lines": [
+  "The emperor wrote twelve books to himself and published none of them.",
+  "One. Meditations was a private journal, not a performance.",
+  "Two. He wrote at night, on campaign, to correct himself.",
+  "Three. No audience. No applause. Just honest accounting.",
+  "Four. Write your own page tonight. Nobody has to see it.",
+  "Five. Self-command starts where nobody is watching.",
+  "The most powerful man alive talked to himself like a student. So should you."
+ ],
+ "spoken_words": 71,
+ "est_seconds_at_150wpm": 28,
+ "captions": {
+  "spoken": "FS110 upper-middle word-by-word",
+  "list": "FS80 accumulating numbered list"
+ },
+ "audio": "Algenib TTS own, -14 LUFS",
+ "cues": [
+  {
+   "i": 0,
+   "spoken": "The emperor wrote twelve books to himself and published none of them.",
+   "visual_capture_spec": "fair-use best-match real footage: exact subject+action in line; credited in desc; source muted; no watermark; vertical crop",
+   "list_overlay_fs80": null
+  },
+  {
+   "i": 1,
+   "spoken": "One. Meditations was a private journal, not a performance.",
+   "visual_capture_spec": "fair-use best-match real footage: exact subject+action in line; credited in desc; source muted; no watermark; vertical crop",
+   "list_overlay_fs80": "One. Meditations was a private journal, not a performance."
+  },
+  {
+   "i": 2,
+   "spoken": "Two. He wrote at night, on campaign, to correct himself.",
+   "visual_capture_spec": "fair-use best-match real footage: exact subject+action in line; credited in desc; source muted; no watermark; vertical crop",
+   "list_overlay_fs80": "Two. He wrote at night, on campaign, to correct himself."
+  },
+  {
+   "i": 3,
+   "spoken": "Three. No audience. No applause. Just honest accounting.",
+   "visual_capture_spec": "fair-use best-match real footage: exact subject+action in line; credited in desc; source muted; no watermark; vertical crop",
+   "list_overlay_fs80": "Three. No audience. No applause. Just honest accounting."
+  },
+  {
+   "i": 4,
+   "spoken": "Four. Write your own page tonight. Nobody has to see it.",
+   "visual_capture_spec": "fair-use best-match real footage: exact subject+action in line; credited in desc; source muted; no watermark; vertical crop",
+   "list_overlay_fs80": "Four. Write your own page tonight. Nobody has to see it."
+  },
+  {
+   "i": 5,
+   "spoken": "Five. Self-command starts where nobody is watching.",
+   "visual_capture_spec": "fair-use best-match real footage: exact subject+action in line; credited in desc; source muted; no watermark; vertical crop",
+   "list_overlay_fs80": "Five. Self-command starts where nobody is watching."
+  },
+  {
+   "i": 6,
+   "spoken": "The most powerful man alive talked to himself like a student. So should you.",
+   "visual_capture_spec": "fair-use best-match real footage: exact subject+action in line; credited in desc; source muted; no watermark; vertical crop",
+   "list_overlay_fs80": null
+  }
+ ],
+ "thumbnail_spec": {
+  "ruling": "A real muscular owner in-scene GTA interacting, never pasted, no words over face/head/body",
+  "scene": "owner writing in leather journal by oil lamp in tent",
+  "text": "12 BOOKS. UNPUBLISHED.",
+  "sha_bound_pixel_view_required": true
+ },
+ "metadata": {
+  "title": "12 Books He Never Published (Marcus)",
+  "description": "The emperor wrote twelve books to himself and published none of them. The most powerful man alive talked to himself like a student. So should you. Fair-use footage credited per source. #Shorts #Stoic",
+  "tags": [
+   "stoic",
+   "marcus aurelius",
+   "seneca",
+   "epictetus",
+   "discipline"
+  ]
+ },
+ "seats": {
+  "script": "Akira Kurosawa",
+  "sourcing_capture": "Ken Burns",
+  "thumbnail": "Saul Bass",
+  "audio_algenib": "Ben Burtt",
+  "captions": "Agn\u00e8s Varda",
+  "editing": "Walter Murch",
+  "judge14_pre": "Thelma Schoonmaker",
+  "full_watch_post": "Errol Morris",
+  "metadata": "David Ogilvy",
+  "render_github": "Ridley Scott",
+  "upload_studio": "parent-browser-route"
+ },
+ "judge14_pre": {
+  "script": 92,
+  "hook": 93,
+  "metadata_title": 91,
+  "thumbnail": "PENDING_PIXEL",
+  "visuals": "PENDING_CAPTURE",
+  "captions": "PENDING_RENDER",
+  "audio": "PENDING_TTS",
+  "editing": "PENDING_RENDER",
+  "retention": "PENDING_FULLWATCH",
+  "cta_related": "PENDING_STUDIO",
+  "overall": "HELD_NOT_90_CLAIMED"
+ },
+ "status": "SCRIPT_STAGED_AWAITING_CAPTURE_THUMB_TTS_RENDER",
+ "sha256": "d83eec8d63976e80c2740960739c9fcc716ac5e52083a8bad0110915c483817e"
+}
