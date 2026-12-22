@@ -1,6 +1,6 @@
 import base64,hashlib,json,os,re,shutil,subprocess,sys,urllib.request,urllib.error,wave,array,math
 FONT="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-MODELS=["gemini-2.5-flash-preview-tts","gemini-3.1-flash-tts-preview","gemini-2.5-pro-preview-tts"]
+MODELS=["gemini-3.8-flash-lite-tts","gemini-3.8-flash-tts","gemini-3.1-flash-tts-preview","gemini-2.5-flash-preview-tts","gemini-2.5-pro-preview-tts"]
 VOICES=["Algenib","Charon","Sadaltager"]
 def run(cmd):
     r=subprocess.run(cmd,capture_output=True,text=True)
