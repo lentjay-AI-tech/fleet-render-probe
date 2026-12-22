@@ -1,0 +1,18 @@
+name: bc5-sadie-frames-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - env: {GH_TOKEN: "${{ github.token }}", K: "${{ secrets.BC5_SADIE_KEY }}"}
+        run: |
+          set -euo pipefail
+          mkdir -p dl out x
+          gh run download 51062416425 -R "${{ github.repository }}" -n bc5-sadie-rebuild -D dl
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in dl/bc5-sadie-out.tar.enc | tar -xf - -C x contact-sheet.jpg thumbnail.jpg frame-cue1.jpg frame-cue4.jpg packaging.json
+          sha256sum x/*
+          cp x/contact-sheet.jpg x/thumbnail.jpg x/frame-cue1.jpg x/frame-cue4.jpg x/packaging.json out/
+      - uses: actions/upload-artifact@v4
+        with: {name: bc5-sadie-frames, retention-days: 14, path: "out/*"}
