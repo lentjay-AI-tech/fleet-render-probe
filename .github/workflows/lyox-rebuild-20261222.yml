@@ -1,0 +1,46 @@
+name: lyox-rebuild-20261222
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [capture-only, full]
+        default: capture-only
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          pip install -q faster-whisper pillow
+          ffmpeg -version | head -1
+      - name: build
+        env:
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          cd lyox-rebuild-20261222
+          if [ "${{ inputs.mode }}" = "capture-only" ]; then python3 build.py --capture-only; else python3 build.py; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lyox-${{ inputs.mode }}-${{ github.run_id }}
+          path: |
+            lyox-rebuild-20261222/out/final-*.mp4
+            lyox-rebuild-20261222/out/rebuild-qc.json
+            lyox-rebuild-20261222/out/contact-sheet.jpg
+            lyox-rebuild-20261222/out/captions.ass
+            lyox-rebuild-20261222/out/frame*.jpg
+          retention-days: 3
+          if-no-files-found: warn
