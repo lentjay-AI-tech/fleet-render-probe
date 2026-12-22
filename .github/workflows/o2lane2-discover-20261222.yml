@@ -1,0 +1,185 @@
+name: o2lane2-discover-20261222
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  stock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - run: pip install -q requests pillow
+      - run: |
+          cat > discover.py << 'PYEOF'
+          import requests,re,os,json,subprocess,time,urllib.parse,collections
+          from PIL import Image,ImageDraw
+          os.makedirs('out/sheets',exist_ok=True); os.makedirs('work/frames',exist_ok=True)
+          H={'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36','Accept-Language':'en-US'}
+          S=requests.Session(); S.headers.update(H)
+          QUERIES=["sand through fingers hand","anchor dropping sea boat","man cold shower","man waking up alarm clock morning","hourglass sand falling","man marking calendar","hand drawing line paper","hand writing list notebook close up","man dropping heavy backpack","angry boss office arguing","stock market chart falling screen","signing contract pen close up","man eating plain bread","fortress stone wall sea waves","athlete weights back training","man sleeping bed night","couple sleeping bed lamp","donuts sugar plate pushing away","man couch watching tv lazy","man running snow cold","man writing journal night lamp","timer stopwatch close up","man scrolling phone night bed","fire embers burning out","man deep breathing eyes closed","deleting text message phone","phone notifications many","rock sea waves storm","sticky note mirror","graveyard tombstones walking","clock noon alarm set","man checking watch meeting office","crowd people faces street","man shaking head no refusing","man pushing phone away desk","man walking through office door","quiet house dawn morning","hands letting go releasing","man lifting heavy boxes strain","exhausted man desk office tired","man gym morning workout dawn","man looking mirror bathroom","counting fingers hand","old manuscript book pages","roman statue museum","storm sea ship waves","couple arguing home","handshake apology office","man phone call mother smiling","clearing desk organizing","calendar days crossing off","man deleting apps phone","sunrise window man morning","waves crashing fortress","man walking street errand bag","old book reading candle","statue weathered ancient","man sitting head down defeated","weights gym man training hard"]
+          manifest=[]; seen=set()
+          def frame_of(url,key):
+              p=f'work/{key}.mp4'
+              try:
+                  r=S.get(url,timeout=40,stream=True); 
+                  if r.status_code!=200: return None
+                  n=0
+                  with open(p,'wb') as f:
+                      for ch in r.iter_content(262144):
+                          f.write(ch); n+=len(ch)
+                          if n>9000000: break
+                  d=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',p]).decode().strip())
+                  fr=f'work/frames/{key}.jpg'
+                  subprocess.run(['ffmpeg','-v','error','-y','-ss',str(d/2),'-i',p,'-frames:v','1','-vf','scale=320:-2',fr],check=True)
+                  os.remove(p); return d,fr
+              except Exception as e:
+                  print('DLFAIL',key,e); 
+                  try: os.remove(p)
+                  except: pass
+                  return None
+          def sheet(items,name):
+              if not items: return
+              cols=4; cw,ch=330,235; rows=(len(items)+cols-1)//cols
+              im=Image.new('RGB',(cols*cw,rows*ch),'white'); dr=ImageDraw.Draw(im)
+              for i,it in enumerate(items):
+                  x,y=(i%cols)*cw,(i//cols)*ch
+                  try:
+                      t=Image.open(it['frame']).convert('RGB'); t.thumbnail((320,180)); im.paste(t,(x+5,y+5))
+                  except: pass
+                  label=f"{it['provider']} {it['id']} {it.get('slug','')}"[:52]
+                  dr.text((x+5,y+190),label,fill='black'); dr.text((x+5,y+205),f"q={it['query']} dur={it.get('duration_s')}"[:52],fill='black')
+              im.save(f'out/sheets/{name}.jpg',quality=78)
+          for qi,q in enumerate(QUERIES):
+              items=[]
+              # Pexels
+              try:
+                  r=S.get('https://www.pexels.com/search/videos/'+urllib.parse.quote(q)+'/',timeout=30)
+                  print('PEX',q,r.status_code,len(r.text))
+                  slugs=dict(re.findall(r'/video/([a-z0-9\-]+)-(\d+)/',r.text))
+                  slug_by_id={v:k for k,v in slugs.items()}
+                  files=collections.defaultdict(list)
+                  for m in re.finditer(r'https://videos\.pexels\.com/video-files/(\d+)/[^\s"\'\\]+\.mp4',r.text):
+                      files[m.group(1)].append(m.group(0))
+                  cnt=0
+                  for vid,urls in files.items():
+                      if cnt>=3: break
+                      key=f'pexels-{vid}'
+                      if key in seen: continue
+                      # smallest width >=360 else smallest
+                      def wdt(u):
+                          m=re.search(r'_(\d+)_\d+_',u); return int(m.group(1)) if m else 9999
+                      urls=sorted(set(urls),key=wdt); pick=next((u for u in urls if 360<=wdt(u)<=960),urls[0])
+                      seen.add(key); res=frame_of(pick,key)
+                      if not res: continue
+                      it={'provider':'Pexels','id':vid,'slug':slug_by_id.get(vid,''),'query':q,'direct_url':pick,'page_url':f"https://www.pexels.com/video/{slug_by_id.get(vid,'video')}-{vid}/",'duration_s':round(res[0],2),'frame':res[1]}
+                      manifest.append(it); items.append(it); cnt+=1
+              except Exception as e: print('PEXERR',q,e)
+              # Pixabay
+              try:
+                  r=S.get('https://pixabay.com/videos/search/'+urllib.parse.quote(q)+'/',timeout=30)
+                  print('PIX',q,r.status_code,len(r.text))
+                  slug_by_id={}
+                  for slug,vid in re.findall(r'/videos/([a-z0-9\-]+)-(\d+)/',r.text): slug_by_id[vid]=slug
+                  files=collections.defaultdict(list)
+                  for m in re.finditer(r'https://cdn\.pixabay\.com/video/[^\s"\'\\]+\.mp4',r.text):
+                      mm=re.search(r'/(\d+)-[a-f0-9]+_',m.group(0))
+                      if mm: files[mm.group(1)].append(m.group(0))
+                  cnt=0
+                  for vid,urls in files.items():
+                      if cnt>=3: break
+                      key=f'pixabay-{vid}'
+                      if key in seen: continue
+                      def sz(u):
+                          m=re.search(r'_(\d+)\.mp4',u); return int(m.group(1)) if m else 9999
+                      urls=sorted(set(urls),key=sz); pick=urls[0]
+                      seen.add(key); res=frame_of(pick,key)
+                      if not res: continue
+                      it={'provider':'Pixabay','id':vid,'slug':slug_by_id.get(vid,''),'query':q,'direct_url':pick,'page_url':f"https://pixabay.com/videos/{slug_by_id.get(vid,'video')}-{vid}/",'duration_s':round(res[0],2),'frame':res[1]}
+                      manifest.append(it); items.append(it); cnt+=1
+              except Exception as e: print('PIXERR',q,e)
+              sheet(items,f'q{qi:02d}')
+              json.dump(manifest,open('out/manifest-stock.json','w'),indent=1)
+          print('STOCK',len(manifest))
+          # Openverse stills named philosopher/manuscript only
+          ov=[]
+          for q in ['Marcus Aurelius statue','Seneca statue','Epictetus bust','Meditations Marcus Aurelius manuscript','Seneca letters manuscript','Enchiridion Epictetus book']:
+              try:
+                  r=S.get('https://api.openverse.org/v1/images/',params={'q':q,'page_size':10,'license_type':'all'},timeout=30)
+                  print('OV',q,r.status_code,r.text[:200])
+                  if r.status_code==200:
+                      for it in r.json().get('results',[]):
+                          url=it.get('url') or ''
+                          if 'wikimedia' in url or 'wikimedia' in (it.get('foreign_landing_url') or ''): continue
+                          key='ov-'+str(it['id'])[:8]
+                          if key in seen: continue
+                          seen.add(key)
+                          try:
+                              rr=S.get(url,timeout=30); 
+                              if rr.status_code!=200 or len(rr.content)>6000000: continue
+                              fr=f'work/frames/{key}.jpg'; open(fr,'wb').write(rr.content)
+                              Image.open(fr).convert('RGB').save(fr,quality=80)
+                              rec={'provider':'Openverse','id':it['id'],'slug':(it.get('title') or '')[:80],'query':q,'direct_url':url,'page_url':it.get('foreign_landing_url'),'license':it.get('license'),'license_version':it.get('license_version'),'creator':it.get('creator'),'frame':fr}
+                              ov.append(rec); manifest.append(rec)
+                          except Exception as e: print('OVDL',e)
+                          if len([x for x in ov if x['query']==q])>=4: break
+                  time.sleep(13)
+              except Exception as e: print('OVERR',q,e)
+          sheet(ov,'openverse')
+          json.dump(manifest,open('out/manifest-stock.json','w'),indent=1)
+          print('TOTAL',len(manifest))
+          PYEOF
+          python3 discover.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: o2lane2-stock, retention-days: 7, path: "out/**"}
+  yt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - run: pip install -q yt-dlp pillow
+      - run: |
+          cat > yt.py << 'PYEOF'
+          import subprocess,json,os,re
+          from PIL import Image,ImageDraw
+          os.makedirs('out/yt',exist_ok=True); os.makedirs('work',exist_ok=True)
+          QS=['Marcus Aurelius documentary statue Rome','Seneca Stoicism documentary','Epictetus Enchiridion documentary','Stoicism documentary ancient Rome statue']
+          meta=[]; seen=set()
+          for q in QS:
+              r=subprocess.run(['yt-dlp','--flat-playlist','-J',f'ytsearch6:{q}'],capture_output=True,text=True,timeout=300)
+              try: entries=json.loads(r.stdout).get('entries',[])
+              except: print('SEARCHFAIL',q,r.stderr[-500:]); continue
+              cnt=0
+              for e in entries:
+                  if cnt>=2: break
+                  vid=e.get('id'); dur=e.get('duration') or 0
+                  if not vid or vid in seen or dur<180 or dur>1800: continue
+                  seen.add(vid); cnt+=1
+                  print('YTDL',q,vid,e.get('title'),dur)
+                  out=f'work/{vid}.%(ext)s'
+                  d=subprocess.run(['yt-dlp','-f','best[height<=360][ext=mp4]/best[height<=360]','--no-playlist','-o',out,f'https://www.youtube.com/watch?v={vid}'],capture_output=True,text=True,timeout=600)
+                  print(d.stdout[-300:],d.stderr[-300:])
+                  files=[f for f in os.listdir('work') if f.startswith(vid+'.')]
+                  if not files: continue
+                  path='work/'+files[0]
+                  info={'query':q,'id':vid,'title':e.get('title'),'channel':e.get('channel') or e.get('uploader'),'duration_s':dur,'url':f'https://www.youtube.com/watch?v={vid}'}
+                  # frames every 20s
+                  os.makedirs(f'work/{vid}f',exist_ok=True)
+                  subprocess.run(['ffmpeg','-v','error','-y','-i',path,'-vf','fps=1/20,scale=240:-2',f'work/{vid}f/%04d.jpg'],check=False)
+                  frs=sorted(os.listdir(f'work/{vid}f'))
+                  cols=6; cw,ch=250,175; rows=(len(frs)+cols-1)//cols
+                  im=Image.new('RGB',(cols*cw,rows*ch+30),'white'); dr=ImageDraw.Draw(im)
+                  dr.text((5,5),f"{info['channel']} | {info['title']}"[:150],fill='black')
+                  for i,fn in enumerate(frs):
+                      x,y=(i%cols)*cw,30+(i//cols)*ch
+                      try:
+                          t=Image.open(f'work/{vid}f/{fn}').convert('RGB'); im.paste(t,(x+5,y+5))
+                      except: pass
+                      ts=i*20; dr.text((x+5,y+145),f"{ts//60}:{ts%60:02d} ({ts}s)",fill='black')
+                  im.save(f'out/yt/{vid}.jpg',quality=75)
+                  info['frames_every_s']=20; info['frame_count']=len(frs); meta.append(info)
+                  os.remove(path)
+                  json.dump(meta,open('out/yt-meta.json','w'),indent=1)
+          print('YT',len(meta))
+          PYEOF
+          python3 yt.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: o2lane2-yt, retention-days: 7, path: "out/**"}
