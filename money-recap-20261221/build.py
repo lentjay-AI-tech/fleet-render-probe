@@ -114,14 +114,14 @@ def main():
       "-c:a","aac","-b:a","192k",str(final)])
     cta=HERE/"reginald-cta.mp4"
     if cta.exists():
-        withcta=HERE/"final-with-cta.mp4"
-        run(["ffmpeg","-y","-v","error","-i",str(final),"-i",str(cta),
-         "-filter_complex","[0:v]fps=30,scale=1920:1080,setsar=1[v0];[1:v]fps=30,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1[v1];[0:a]aresample=48000[a0];[1:a]aresample=48000,volume=3dB[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]",
-         "-map","[v]","-map","[a]","-c:v","libx264","-preset","veryfast","-crf","21","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k",str(withcta)])
-        withcta.replace(final); print("REGINALD_CTA_APPENDED",flush=True)
+        withcta=CACHE/"final-with-cta.mp4"
+        if not withcta.exists(): run(["ffmpeg","-y","-v","error","-i",str(final),"-i",str(cta),
+          "-filter_complex","[0:v]fps=30,scale=1920:1080,setsar=1[v0];[1:v]fps=30,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1[v1];[0:a]aresample=48000[a0];[1:a]aresample=48000,volume=3dB[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]",
+          "-map","[v]","-map","[a]","-c:v","libx264","-preset","veryfast","-crf","21","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k",str(withcta)])
+        import shutil; shutil.copy(withcta,final); print("REGINALD_CTA_APPENDED",flush=True)
     m2=measure(final); fixed=HERE/"final-lufs.mp4"
     run(["ffmpeg","-y","-v","error","-i",str(final),"-c:v","copy","-af",
-      f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={m2['input_i']}:measured_TP={m2['input_tp']}:measured_LRA={m2['input_lra']}:measured_thresh={m2['input_thresh']}:offset={m2['target_offset']}:linear=false",
+      f"loudnorm=I=-14:TP=-2:LRA=11:measured_I={m2['input_i']}:measured_TP={m2['input_tp']}:measured_LRA={m2['input_lra']}:measured_thresh={m2['input_thresh']}:offset={m2['target_offset']}:linear=false,alimiter=limit=0.708:level=false",
       "-c:a","aac","-b:a","192k",str(fixed)])
     fixed.replace(final)
     v=measure(final); lufs=float(v["input_i"]); tp=float(v["input_tp"])
