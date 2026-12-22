@@ -35,6 +35,7 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/rhr_hybrid_render.py -o bundle/rhr_hybrid_render.py
           curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/runner_finish.py -o bundle/runner_finish.py
       - name: validate + render
+        if: inputs.mode != 'upload-final'
         run: |
           cd bundle
           python3 rhr_hybrid_render.py validate --manifest manifest.json
@@ -44,9 +45,9 @@ jobs:
         env: {YT_TOKEN_RHR_JSON: "${{ secrets.YT_TOKEN_RHR_JSON }}"}
         run: |
           cd bundle
-          if [ "${{ inputs.mode }}" = "upload" ]; then python3 runner_finish.py --manifest manifest.json --final final.mp4; else python3 runner_finish.py --manifest manifest.json --final final.mp4 --render-only; fi
+          if [ "${{ inputs.mode }}" = "upload" ]; then python3 runner_finish.py --manifest manifest.json --final final.mp4; elif [ "${{ inputs.mode }}" = "upload-final" ]; then python3 runner_finish.py --manifest manifest.json --final final.mp4 --skip-qc; else python3 runner_finish.py --manifest manifest.json --final final.mp4 --render-only; fi
       - name: store final.mp4 encrypted release asset (downloadable)
-        if: success()
+        if: success() && inputs.mode != 'upload-final'
         env: {BUNDLE_PAT: "${{ secrets.BUNDLE_PAT }}", RHR_BUNDLE_PASS: "${{ secrets.RHR_BUNDLE_PASS }}", GH_TOKEN: "${{ secrets.BUNDLE_PAT }}"}
         run: |
           cd bundle
