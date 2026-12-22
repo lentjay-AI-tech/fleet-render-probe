@@ -1,0 +1,41 @@
+name: cfb-ep30-asr-20261221
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  asr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q requests "faster-whisper==1.0.3" "av==12.3.0"
+      - env:
+          GH_TOKEN: "${{ github.token }}"
+          EP30_REBUILD_KEY: "${{ secrets.EP30_REBUILD_KEY }}"
+        run: |
+          set -euo pipefail
+          gh run download 50986371197 -R "${{ github.repository }}" -n cfb-ep30-final-50986371197 -D art
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP30_REBUILD_KEY -in art/EP30-REBUILD-2026-12-21.mp4.enc -out final.mp4
+          sha256sum final.mp4
+          ffmpeg -y -loglevel error -i final.mp4 -vn -ac 1 -ar 16000 audio16k.wav
+          python3 - << 'PY'
+          from faster_whisper import WhisperModel
+          import json, re
+          m=WhisperModel('base',device='cpu',compute_type='int8')
+          segs,info=m.transcribe('audio16k.wav',word_timestamps=True)
+          words=[]
+          for s in segs:
+              for w in (s.words or []):
+                  words.append({'w':w.word.strip(),'s':round(w.start,3),'e':round(w.end,3)})
+          json.dump(words,open('asr-words.json','w'))
+          print('asr_words',len(words))
+          print(' '.join(w['w'] for w in words[:60]))
+          PY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep30-asr-${{ github.run_id }}
+          retention-days: 14
+          path: asr-words.json
