@@ -1,0 +1,80 @@
+name: cfb-audioscan-ep44-46-20261221
+# Ben Burtt seat scan only: exact digital zero-run >0.30s on the exact
+# uploaded captionfix 4K final artifact. No upload/delete/rebuild.
+on:
+  workflow_dispatch:
+    inputs:
+      episode: {description: "44|45|46", required: true, type: string}
+      artifact_id: {description: "uploaded finals artifact id", required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip
+      - name: Download + decrypt exact uploaded final
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+          EP: "${{ inputs.episode }}"
+          AID: "${{ inputs.artifact_id }}"
+        run: |
+          set -euo pipefail
+          mkdir -p work/a
+          gh api "repos/${{ github.repository }}/actions/artifacts/${AID}/zip" > work/a.zip
+          unzip -q work/a.zip -d work/a && rm work/a.zip
+          ls -lh work/a
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY \
+            -in "work/a/final-ep${EP}-4k.mp4.enc" -out "work/final-ep${EP}-4k.mp4"
+          GOT=$(sha256sum "work/final-ep${EP}-4k.mp4" | cut -d' ' -f1)
+          WANT=$(cut -d' ' -f1 work/a/final-4k.sha256)
+          echo "sha got=$GOT want=$WANT" | tee scan-ep${EP}.txt
+          [ "$GOT" = "$WANT" ] || { echo SHA_MISMATCH_ABORT; exit 1; }
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_type,codec_name,sample_rate,channels -of default=nw=1 "work/final-ep${EP}-4k.mp4" | tee -a scan-ep${EP}.txt
+      - name: Zero-run scan >0.30s + loudness
+        env: {EP: "${{ inputs.episode }}"}
+        run: |
+          set -euo pipefail
+          cat > /tmp/zerorun.py <<'PY'
+          import sys, array, json, os
+          sr=44100; thresh=int(0.30*sr); idx=0; run=None; holes=[]
+          while True:
+              data=sys.stdin.buffer.read(1<<20)
+              if not data: break
+              a=array.array('h'); a.frombytes(data[:len(data)//4*4])
+              for i in range(0,len(a),2):
+                  if a[i]==0 and a[i+1]==0:
+                      if run is None: run=idx
+                  else:
+                      if run is not None and idx-run>thresh: holes.append((run/sr,idx/sr))
+                      run=None
+                  idx+=1
+          if run is not None and idx-run>thresh: holes.append((run/sr,idx/sr))
+          dur=idx/sr
+          real=[(s,e) for s,e in holes if s>=1.0 and e<=dur-1.0]
+          out={"episode":os.environ["EP"],"duration_s":round(dur,2),
+               "runs_gt_0.30":len(holes),
+               "holes":[{"start_s":round(s,2),"end_s":round(e,2),"dur_s":round(e-s,2),
+                          "start":f"{int(s//60)}:{s%60:05.2f}","end":f"{int(e//60)}:{e%60:05.2f}"} for s,e in real],
+               "hole_count":len(real),"muted_s":round(sum(e-s for s,e in real),2),
+               "lead_tail_runs":[[round(s,2),round(e,2)] for s,e in holes if (s,e) not in real]}
+          print(json.dumps(out,indent=1))
+          json.dump(out,open(f"scan-ep{os.environ['EP']}.json","w"),indent=1)
+          PY
+          ffmpeg -v error -i "work/final-ep${EP}-4k.mp4" -map 0:a:0 -f s16le -ac 2 -ar 44100 pipe:1 \
+            | python3 /tmp/zerorun.py | tee -a scan-ep${EP}.txt
+          ffmpeg -i "work/final-ep${EP}-4k.mp4" -map 0:a:0 -af loudnorm=print_format=json -f null - 2>&1 \
+            | tail -n 15 | tee -a scan-ep${EP}.txt
+          cat scan-ep${EP}.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-audioscan-ep${{ inputs.episode }}-${{ github.run_id }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            scan-ep*.txt
+            scan-ep*.json
