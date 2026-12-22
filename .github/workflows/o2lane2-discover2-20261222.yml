@@ -6,7 +6,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
-      - run: pip install -q requests pillow
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q requests pillow
       - run: |
           cat > ddg.json << 'JSONEOF'
           {
@@ -1101,7 +1101,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
-      - run: pip install -q yt-dlp pillow
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q yt-dlp pillow
       - run: |
           cat > yt.py << 'PYEOF'
           import subprocess,json,os,re
@@ -1121,7 +1121,7 @@ jobs:
                   seen.add(vid); cnt+=1
                   print('YTDL',q,vid,e.get('title'),dur)
                   out=f'work/{vid}.%(ext)s'
-                  d=subprocess.run(['yt-dlp','-f','best[height<=360][ext=mp4]/best[height<=360]','--no-playlist','--extractor-args','youtube:player_client=tv_embedded,web_safari,mweb,android_vr','-o',out,f'https://www.youtube.com/watch?v={vid}'],capture_output=True,text=True,timeout=600)
+                  d=subprocess.run(['yt-dlp','-f','best[height<=360][ext=mp4]/best[height<=360]/sb2/sb1/sb0','--no-playlist','--extractor-args','youtube:player_client=tv_embedded,web_safari,mweb,android_vr','-o',out,f'https://www.youtube.com/watch?v={vid}'],capture_output=True,text=True,timeout=600)
                   print(d.stdout[-300:],d.stderr[-300:])
                   files=[f for f in os.listdir('work') if f.startswith(vid+'.')]
                   if not files: continue
