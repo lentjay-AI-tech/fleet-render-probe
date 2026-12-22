@@ -71,13 +71,13 @@ jobs:
           CUES: ${{ inputs.cues }}
         run: |
           cd packet-workspace/money-recap-pkg && python3 source_footage2.py
+          ls footage/ | wc -l; du -sh footage; head -n 70 footage-credits.md
       - name: save footage cache (always)
         if: always()
         uses: actions/cache/save@v4
         with:
           path: packet-workspace/money-recap-pkg/footage
           key: money-recap-footage-v2-${{ github.run_id }}
-          ls footage/ | wc -l; du -sh footage; head -n 70 footage-credits.md
       - name: frame QC artifact (contact sheets + manifest + credits)
         if: always()
         uses: actions/upload-artifact@v4
