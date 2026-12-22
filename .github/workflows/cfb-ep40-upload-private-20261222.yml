@@ -1,0 +1,85 @@
+name: cfb-ep40-upload-private-20261222
+on: workflow_dispatch
+concurrency: {group: cfb-ep40-upload-private-20261222, cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests google-auth
+      - name: Fetch decrypt corrected
+        env:
+          EP40_REBUILD_KEY: "${{ secrets.EP40_REBUILD_KEY }}"
+          GH_TOKEN: "${{ github.token }}"
+        run: |
+          set -euo pipefail
+          gh run download 51045293802 -R "${{ github.repository }}" -n cfb-ep40-final-51045293802 -D art
+          ls -lh art
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP40_REBUILD_KEY -in art/EP40-CORRECTED-2026-12-22.mp4.enc -out final.mp4
+          echo "feab170941c131be589facf71ac6cbb8ae11d084bbd0a5245b749172b63d2fc6  final.mp4" | sha256sum -c -
+      - name: Upload private + packaging
+        env:
+          YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"
+        run: |
+          python3 - <<'PY'
+          import os,json,requests
+          from google.oauth2.credentials import Credentials
+          from google.auth.transport.requests import AuthorizedSession
+          open('token.json','w').write(os.environ['YT_TOKEN_CFB_JSON'])
+          s=AuthorizedSession(Credentials.from_authorized_user_file('token.json'))
+          ch=s.get('https://www.googleapis.com/youtube/v3/channels',params={'part':'id,snippet,contentDetails','mine':'true'}).json()['items'][0]
+          print('channel',ch['id'],ch['snippet']['title'])
+          assert ch['id']=='UCqcJIG2GMOYmv3eYwItKdqQ'
+          pkg=json.load(open('art/upload-package.json'))
+          title="600 Linens Stores Drowned In Debt (Bankrupt And Empty)"
+          # dedupe: scan uploads playlist titles
+          up=ch['contentDetails']['relatedPlaylists']['uploads']; found=[]; page=None
+          for _ in range(10):
+              r=s.get('https://www.googleapis.com/youtube/v3/playlistItems',params={'part':'snippet','playlistId':up,'maxResults':50,**({'pageToken':page} if page else {})}).json()
+              for it in r.get('items',[]):
+                  if it['snippet']['title']==title: found.append(it['snippet']['resourceId']['videoId'])
+              page=r.get('nextPageToken')
+              if not page: break
+          print('dedupe same-title ids',found)
+          assert 'lmm811kG6mE' in found and len(found)==1, found
+          body={'snippet':{'title':title,'description':pkg['description'],'tags':pkg['tags'],'categoryId':'27'},
+                'status':{'privacyStatus':'private','selfDeclaredMadeForKids':False,'containsSyntheticMedia':True}}
+          size=os.path.getsize('final.mp4')
+          r=s.post('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',
+                   json=body,headers={'X-Upload-Content-Length':str(size),'X-Upload-Content-Type':'video/mp4'})
+          print('session',r.status_code); loc=r.headers['Location']
+          with open('final.mp4','rb') as f:
+              r=requests.put(loc,data=f,headers={'Content-Length':str(size),'Content-Type':'video/mp4'})
+          print('upload',r.status_code)
+          vid=r.json()['id']; print('VIDEO_ID',vid)
+          json.dump({'video_id':vid},open('result.json','w'))
+          # thumbnail
+          r=s.post('https://www.googleapis.com/upload/youtube/v3/thumbnails/set',params={'videoId':vid},
+                   data=open('art/thumbnail.jpg','rb'),headers={'Content-Type':'image/jpeg'})
+          print('thumbnail',r.status_code)
+          # playlist
+          r=s.post('https://www.googleapis.com/youtube/v3/playlistItems',params={'part':'snippet'},
+                   json={'snippet':{'playlistId':'PLT41D7aO35xQ','resourceId':{'kind':'youtube#video','videoId':vid}}})
+          print('playlist',r.status_code,r.text[:200])
+          # captions
+          meta={'snippet':{'videoId':vid,'language':'en','name':'English','isDraft':False}}
+          r=s.post('https://www.googleapis.com/upload/youtube/v3/captions?uploadType=resumable&part=snippet',json=meta,
+                   headers={'X-Upload-Content-Type':'application/octet-stream'})
+          print('caption session',r.status_code)
+          if r.status_code<300:
+              data=open('art/ep40-captions.srt','rb').read()
+              r=requests.put(r.headers['Location'],data=data,headers={'Content-Length':str(len(data))})
+              print('captions',r.status_code,r.text[:200])
+          v=s.get('https://www.googleapis.com/youtube/v3/videos',params={'part':'snippet,status,contentDetails','id':vid}).json()['items'][0]
+          print('VERIFY',v['snippet']['title'],v['status'],v['contentDetails'].get('duration'))
+          PY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep40-upload-result-${{ github.run_id }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: result.json
