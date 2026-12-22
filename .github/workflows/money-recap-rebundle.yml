@@ -1,0 +1,84 @@
+name: money-recap-rebundle
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url: {required: true, type: string}
+      out_asset: {required: true, default: "money-recap-20261221-v2.zip.enc", type: string}
+      cues: {required: false, default: "", type: string}
+      force: {required: false, default: "", type: string}
+permissions: {contents: write, actions: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PACKET_PASS: ${{ secrets.MONEY_PACKET_PASS || secrets.TRUTHS_PACKET_PASS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip zip fonts-dejavu-core openssl
+          pip install -q google-api-python-client google-auth
+      - name: fetch + decrypt old bundle, patch pkg
+        env:
+          BUNDLE_URL: ${{ inputs.bundle_url }}
+        run: |
+          curl -fsSL "$BUNDLE_URL" -o /tmp/bundle.bin
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.bin -out /tmp/bundle.zip -pass env:PACKET_PASS
+          mkdir -p packet-workspace && unzip -q -o /tmp/bundle.zip -d packet-workspace
+          find packet-workspace -maxdepth 2 -type f
+          cp money-recap-20261221/build.py packet-workspace/money-recap-pkg/build.py
+          cp money-recap-20261221/source_footage.py packet-workspace/money-recap-pkg/source_footage.py
+          cp money-recap-20261221/source_footage2.py packet-workspace/money-recap-pkg/source_footage2.py 2>/dev/null || true
+          curl -fsSL "https://github.com/lentjay-AI-tech/fleet-render-probe/releases/download/bundles/reginald-cta.mp4" -o packet-workspace/money-recap-pkg/reginald-cta.mp4
+          ls -lh packet-workspace/money-recap-pkg/
+      - name: patch metadata privacy + playlist (ID proven run 51021749788)
+        run: |
+          python3 - <<'PYEOF'
+          import json
+          p="packet-workspace/money-recap-pkg/metadata.json"; m=json.load(open(p))
+          m["privacyStatus"]="private"; m["playlistId"]="PLBItsjYHhyFU"
+          json.dump(m,open(p,"w"),indent=1); print("metadata_patched",m["title"],m["playlistId"])
+          PYEOF
+      - name: restore footage cache
+        uses: actions/cache/restore@v4
+        with:
+          path: packet-workspace/money-recap-pkg/footage
+          key: money-recap-footage-v2-${{ github.run_id }}
+          restore-keys: |
+            money-recap-footage-v2-
+      - name: source footage 57 cues (fail loud)
+        env:
+          CUES: ${{ inputs.cues }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          cd packet-workspace/money-recap-pkg && python3 source_footage2.py
+          ls footage/ | wc -l; du -sh footage; head -n 70 footage-credits.md
+      - name: save footage cache (always)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: packet-workspace/money-recap-pkg/footage
+          key: money-recap-footage-v2-${{ github.run_id }}
+      - name: frame QC artifact (contact sheets + manifest + credits)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: money-recap-footage-qc-${{ github.run_id }}
+          path: |
+            packet-workspace/money-recap-pkg/contact-*.jpg
+            packet-workspace/money-recap-pkg/footage-manifest.json
+            packet-workspace/money-recap-pkg/footage-credits.md
+          if-no-files-found: warn
+      - name: re-zip + encrypt + upload release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUT_ASSET: ${{ inputs.out_asset }}
+        run: |
+          cd packet-workspace && zip -qr /tmp/new-bundle.zip money-recap-pkg -x "money-recap-pkg/cache/*"
+          openssl enc -aes-256-cbc -salt -pbkdf2 -in /tmp/new-bundle.zip -out "/tmp/$OUT_ASSET" -pass env:PACKET_PASS
+          ls -lh /tmp/new-bundle.zip "/tmp/$OUT_ASSET"
+          gh release upload bundles "/tmp/$OUT_ASSET" -R lentjay-AI-tech/fleet-render-probe --clobber
+          echo "NEW_BUNDLE_URL https://github.com/lentjay-AI-tech/fleet-render-probe/releases/download/bundles/$OUT_ASSET"
