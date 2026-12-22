@@ -69,7 +69,7 @@ res['studio_packet']={'old_video_id':vid,'queue_n':m.get('queue_n'),'title':m['m
  'description':m['metadata']['description'],'tags':m['metadata'].get('tags'),
  'playlist_id':m['metadata'].get('playlist_id'),'thumbnail_file':m['thumbnail']['file'],
  'thumbnail_score':m['thumbnail']['score'],'captions_file':'captions.srt','final_file':'final.mp4',
- 'channel_id':'UCezqPzKnTT_rqfj-oHl-c_g','privacy':'public','made_for_kids':False,
+ 'channel_id':'UCezqPzKnTT_rqfj-oHl-c_g','privacy':'private','hold':'private 12h checker verify, then public; delete old only after public verified','made_for_kids':False,
  'contains_synthetic_media':True,'delete_old_after_live_verify':vid}
 json.dump(res['studio_packet'],open('studio-packet.json','w'),indent=1)
 if a.render_only:
@@ -89,7 +89,7 @@ if 'justjay472026.github.io/newark-ai-audits' not in desc:
     desc=(desc.rstrip()+'\n\nNewark AI Audits — Is AI recommending your competitors instead of you? '
           'Get found by AI search: https://justjay472026.github.io/newark-ai-audits/ — call 740-258-4752')[:5000]
 meta={'snippet':{'title':m['metadata']['title'][:100],'description':desc,'tags':(m['metadata'].get('tags') or [])[:30],'categoryId':'27'},
-      'status':{'privacyStatus':'public','selfDeclaredMadeForKids':False,'containsSyntheticMedia':True}}
+      'status':{'privacyStatus':'private','selfDeclaredMadeForKids':False,'containsSyntheticMedia':True}}
 size=os.path.getsize(a.final)
 r=requests.post(f'{API}/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',
   headers={**H,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'video/mp4','X-Upload-Content-Length':str(size)},
@@ -139,7 +139,7 @@ if pl:
 r=requests.get(f'{API}/youtube/v3/videos',params={'part':'snippet,status','id':new_id},headers=H,timeout=60)
 items=r.json().get('items',[])
 assert items and items[0]['snippet']['channelId']=='UCezqPzKnTT_rqfj-oHl-c_g', r.text[:300]
-res['privacy']=items[0]['status']['privacyStatus']; res['verified_live']=res['privacy']=='public'
+res['privacy']=items[0]['status']['privacyStatus']; res['verified_live']=res['privacy']=='public'; res['uploaded_private_hold12h']=res['privacy']=='private'
 print('VERIFY_LIVE',new_id,res['privacy'],flush=True)
 # --- delete old exact ID only after replacement verified public ---
 if res['verified_live'] and vid!=new_id:
