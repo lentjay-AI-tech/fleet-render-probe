@@ -42,7 +42,7 @@ jobs:
           print('contact sheets done',len(imgs))
           PY
           cp captions.srt captions.ass words.json package-final.json thumb-v3.jpg ../out/
-          tar -cf - -C ../out . | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -out ../out/ep39-v3-evidence.tar.enc
+          tar -cf - -C ../out . | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -out ../ep39-v3-evidence.tar.enc && mv ../ep39-v3-evidence.tar.enc ../out/
           openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in ep39-v3.mp4 -out ../out/ep39-v3.mp4.enc
           ls -lh ../out
       - if: always()
