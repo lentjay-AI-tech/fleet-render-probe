@@ -11,7 +11,7 @@ jobs:
         with: {python-version: "3.12"}
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          pip install -q pillow numpy "faster-whisper==1.0.3" "av==12.3.0"
+          pip install -q pillow requests numpy "faster-whisper==1.0.3" "av==12.3.0"
       - name: Fetch decrypt bundle
         env:
           EP40_REBUILD_KEY: "${{ secrets.EP40_REBUILD_KEY }}"
@@ -23,7 +23,10 @@ jobs:
           ls bundle | head
       - name: Build corrected
         working-directory: bundle
-        run: python3 build.py
+        run: |
+          sed -i "s/^order=.*/order=list(range(len(S)))/" build.py
+          grep '^order=' build.py
+          python3 build.py
       - name: Verify scan
         working-directory: bundle
         run: python3 verify.py
