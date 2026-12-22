@@ -41,7 +41,7 @@ jobs:
            sil=run(['ffmpeg','-hide_banner','-i',f,'-vn','-af','silencedetect=noise=-60dB:d=0.5','-f','null','-'])
            srt=open(f'ad3/out/{vid}.v4.srt').read()
            def sec(t):
-            h,m,s=t.split(':'); return int(h)*3600+int(m)*60+float(s)
+            h,m,s=t.replace(',','.').split(':'); return int(h)*3600+int(m)*60+float(s)
            last=max(sec(b) for a,b in [(x[0],x[1]) for x in re.findall(r'(\d+:\d+:\d+,\d+) --> (\d+:\d+:\d+,\d+)',srt)])
            desc=pkg['description']; https=[l for l in desc.splitlines() if 'https://' in l]
            bare=[l for l in desc.splitlines() if re.search(r'(^|\s)([a-z0-9-]+\.)+(com|to|io)/',l) and 'https://' not in l]
