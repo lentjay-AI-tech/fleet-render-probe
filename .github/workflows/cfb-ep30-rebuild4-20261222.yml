@@ -12,7 +12,7 @@ jobs:
         with: {python-version: "3.12"}
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          pip install -q pillow numpy "av==12.3.0" "faster-whisper==1.0.3"
+          pip install -q requests pillow numpy "av==12.3.0" "faster-whisper==1.0.3"
           ffmpeg -version | head -1; df -h . | tail -1; nproc
       - name: Fetch v3 bundle + Ken Burns clips parts00-12 + packaging4
         env:
@@ -51,6 +51,28 @@ jobs:
           assert len(plan)==463
           missing=[s['i'] for s in plan if not os.path.exists(f"{W}/assets4/shot{s['i']:03d}.mp4")]
           print('MISSING_CLIPS',missing); assert not missing
+          # black-repair: excise black spans >=0.4s from any clip, loop remainder to fill
+          import re as _re
+          repaired=[]
+          for sh in plan:
+              p=f"{W}/assets4/shot{sh['i']:03d}.mp4"
+              r=subprocess.run(['ffmpeg','-i',p,'-vf','blackdetect=d=0.4:pix_th=0.10','-an','-f','null','-'],capture_output=True,text=True)
+              runs=[(float(a),float(b)) for a,b in _re.findall(r'black_start:([0-9.]+) black_end:([0-9.]+)',r.stderr)]
+              if not runs: continue
+              dur=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',p]))
+              keep=[]; pos=0.0
+              for a,b in runs:
+                  if a-pos>0.3: keep.append((pos,a))
+                  pos=max(pos,b)
+              if dur-pos>0.3: keep.append((pos,dur))
+              if not keep: keep=[(0.0,dur)]
+              parts=''.join(f"[0:v]trim={a}:{b},setpts=PTS-STARTPTS[v{k}];" for k,(a,b) in enumerate(keep))
+              fc=parts+''.join(f"[v{k}]" for k in range(len(keep)))+f"concat=n={len(keep)}:v=1:a=0,loop=loop=-1:size=32767,fps=30[v]"
+              tmp=p+'.tmp.mp4'
+              rr=subprocess.run(['ffmpeg','-y','-loglevel','error','-i',p,'-filter_complex',fc,'-map','[v]','-t',str(sh['dur']+0.6),'-an','-c:v','libx264','-crf','20','-preset','veryfast',tmp])
+              assert rr.returncode==0 and os.path.getsize(tmp)>10000, sh['i']
+              os.replace(tmp,p); repaired.append((sh['i'],runs))
+          print('BLACK_REPAIRED',len(repaired),repaired)
           crop_entities={'shari','moonves','skydance'}; crop_shots={47,292,299}; bright={77,375}
           treated=[]
           for sh in plan:
@@ -75,6 +97,9 @@ jobs:
                 ("alimiter=limit=0.891","alimiter=limit=0.708"),
                 ("gain = min(-14.0 - i, -1.2 - tp) if tp > -1.0 else -14.0 - i","gain = -14.2 - i"),
                 ("        adur = dur_of(src); loop = []","        try: adur = dur_of(src)\n        except Exception: adur = dur + 1.0\n        loop = []"),
+                ("place(scale(_raw, (narr_rms - 14.0) - rms_db(_raw)), OUT_NARR_END)","place(scale(_raw, (narr_rms - 14.0) - rms_db(_raw)), OUT_NARR_END - 2.0)"),
+                ("_raw = decode(_bed, 30, ENDCARD + 1)[:int(ENDCARD * SR) * 4]","_raw = decode(_bed, 30, ENDCARD + 3)[:int((ENDCARD + 2.0) * SR) * 4]"),
+                ("    cues.sort(key=lambda c: c[1])","    cues.sort(key=lambda c: c[1])\n    _sp=[]\n    for _t,_s,_e in cues:\n        if len(_t)<=42: _sp.append((_t,_s,_e)); continue\n        _ws=_t.split(); _h=len(_ws)//2; _m=_s+(_e-_s)*_h/len(_ws)\n        _sp.append((' '.join(_ws[:_h]),_s,_m-0.02)); _sp.append((' '.join(_ws[_h:]),_m,_e))\n    cues=_sp"),
                 ("        if b > NARR_DUR - 12: b = NARR_DUR - 12","        if b > REVOICE[2][0] - 1.0: b = REVOICE[2][0] - 1.0  # bed ducked out under final CTA")]
           for a,b in reps:
               assert a in src, a
