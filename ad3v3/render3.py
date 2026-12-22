@@ -110,6 +110,11 @@ def pick(query,fallback):
  queries=[]
  for q in [query,' '.join(kw[:2]),kw[0] if kw else query,kw[-1] if kw else query,' '.join(kw[-2:])]:
   if q and q not in queries: queries.append(q)
+ SYN={'factory':['factory machine','industrial machinery','manufacturing'],'warehouse':['warehouse worker','forklift warehouse'],'quality':['quality control','inspection worker'],'data':['data analysis','business chart'],'money':['counting cash','dollar bills'],'assembly':['assembly line','production line'],'customer':['customer support headset'],'office':['office workers team'],'writing':['writing notes'],'mountain':['mountain hiking'],'brain':['brain neurons'],'phone':['scrolling smartphone']}
+ for k,v in SYN.items():
+  if k in kw:
+   for q in v:
+    if q not in queries: queries.append(q)
  for q in queries:
   STRONG={'factory','warehouse','forklift','assembly','production','quality','inspection','data','dashboard','analytics','counting','money','business','office','team','meeting','customer','headset','professional','writing','notebook','story','book','mountain','journey','brain','phone','scrolling','audience','cinema','chart','graph','mathematics'}
   need=[k for k in kw if k in STRONG] or kw
@@ -117,15 +122,15 @@ def pick(query,fallback):
   for s_ in cands:
    if s_ in used: continue
    used.add(s_); return {'title':s_,'direct':f'https://cdn.coverr.co/videos/{s_}/720p.mp4','source':'Coverr','license':'Coverr License free commercial incl monetized YouTube'}
+ for a in fallback:
+  t=(a.get('title','')+' '+a['direct']).lower() if a else ''
+  if a and a['direct'] not in used and a.get('title') not in used and not any(x in t for x in BAD):
+   used.add(a['direct']); used.add(a.get('title')); return a
  for q in ['factory workers','warehouse forklift','quality inspection','data dashboard','counting money','office team meeting','assembly line production','business office','writing notebook','mountain journey','person scrolling phone','reading book']:
   qk=[w for w in q.split() if len(w)>3]
   for s_ in coverr(q):
    if s_ not in used and sum(1 for k in qk if k in s_)>=1:
     used.add(s_); return {'title':s_,'direct':f'https://cdn.coverr.co/videos/{s_}/720p.mp4','source':'Coverr','license':'Coverr License free commercial incl monetized YouTube'}
- for a in fallback:
-  t=(a.get('title','')+' '+a['direct']).lower() if a else ''
-  if a and a['direct'] not in used and a.get('title') not in used and not any(x in t for x in BAD):
-   used.add(a['direct']); used.add(a.get('title')); return a
  return None
 def contact(frames_labels,path,cols=4):
  from PIL import Image,ImageDraw
@@ -231,7 +236,7 @@ piece,tman=render_piece('truths','oG8oO1DBeCE',tc,'out/truths-audio.m4a','out/tr
 dur,_=probe(piece)
 run(['ffmpeg','-v','error','-y','-i',piece,'-vf',
  f"ass=out/truths.ass,drawbox=x=1420:y=36:w=464:h=92:color=black@0.55:t=fill:enable='gte(t,{dur-20})',drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='SUBSCRIBE + NEXT VIDEO':fontcolor=white:fontsize=34:x=1452:y=64:enable='gte(t,{dur-20})'",
- '-af','loudnorm=I=-14:TP=-1.5:LRA=11','-c:v','libx264','-preset','veryfast','-crf','20','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','out/oG8oO1DBeCE.v3.mp4'])
+ '-af','loudnorm=I=-14:TP=-2.0:LRA=11','-c:v','libx264','-preset','veryfast','-crf','20','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','out/oG8oO1DBeCE.v3.mp4'])
 qc['truths']=gates('out/oG8oO1DBeCE.v3.mp4'); qc['truths']['cues']=len(tman); qc['truths_ocr']=ocr_gate('out/oG8oO1DBeCE.v3.mp4',tcues,'truths')
 # MONEY
 def v2_to_orig(t):
@@ -256,7 +261,7 @@ run(['ffmpeg','-v','error','-y','-i',piece,'-i','pig-cta-lipsync-fixed.mp4',
  f"[vc]ass=out/money.ass,drawbox=x=1420:y=36:w=464:h=92:color=black@0.55:t=fill:enable='gte(t,{pdur+70.466})',"
  f"drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='SUBSCRIBE + NEXT VIDEO':fontcolor=white:fontsize=34:x=1452:y=64:enable='gte(t,{pdur+70.466})'[v];"
  f"anoisesrc=color=brown:duration=90.466:sample_rate=48000,lowpass=f=400,volume=-38dB[bed];[1:a][bed]amix=inputs=2:duration=first:dropout_transition=0[cta];"
- f"[0:a][cta]concat=n=2:v=0:a=1[araw];[araw]loudnorm=I=-14:TP=-1.5:LRA=11[a]",
+ f"[0:a][cta]concat=n=2:v=0:a=1[araw];[araw]loudnorm=I=-14:TP=-2.0:LRA=11[a]",
  '-map','[v]','-map','[a]','-c:v','libx264','-preset','veryfast','-crf','20','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','out/wvxph21rjmQ.v3.mp4'])
 qc['money']=gates('out/wvxph21rjmQ.v3.mp4'); qc['money']['cues']=len(mman); qc['money']['piece_s']=pdur
 qc['money_ocr']=ocr_gate('out/wvxph21rjmQ.v3.mp4',[c for c in mcues if c[0]<pdur],'money')
