@@ -9,14 +9,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install -q "faster-whisper==1.1.1" yt-dlp
-      - run: python3 bc2/audit.py
+      - run: pip install -q "faster-whisper==1.1.1"
+      - env: {GH_TOKEN: "${{ github.token }}", BC2_KEY: "${{ secrets.BC2_KEY }}"}
+        run: |
+          set -euo pipefail
+          gh release download bc2-bundle-20261222 -R "${{ github.repository }}" -p bc2-bundle.tgz.enc -D dl
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BC2_KEY -in dl/bc2-bundle.tgz.enc -out bundle.tgz
+          mkdir -p bundle && tar xzf bundle.tgz -C bundle && ls -lh bundle
+          python3 bc2/asr2.py
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: bc2-report, retention-days: 7, path: "out/bc2-report.json"}
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: bc2-media, retention-days: 7, path: "out/a5e-1080.*", if-no-files-found: ignore}
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: bc2-thumbs-vtt, retention-days: 7, path: "out/*.webp\nout/*.jpg\nout/*.vtt", if-no-files-found: ignore}
+        with: {name: bc2-asr, retention-days: 7, path: "out/*", if-no-files-found: ignore}
