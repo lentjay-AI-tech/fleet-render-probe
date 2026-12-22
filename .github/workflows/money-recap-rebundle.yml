@@ -4,6 +4,7 @@ on:
     inputs:
       bundle_url: {required: true, type: string}
       out_asset: {required: true, default: "money-recap-20261221-v2.zip.enc", type: string}
+      cues: {required: false, default: "", type: string}
 permissions: {contents: read, actions: read}
 jobs:
   run:
@@ -29,6 +30,7 @@ jobs:
           find packet-workspace -maxdepth 2 -type f
           cp money-recap-20261221/build.py packet-workspace/money-recap-pkg/build.py
           cp money-recap-20261221/source_footage.py packet-workspace/money-recap-pkg/source_footage.py
+          cp money-recap-20261221/source_footage2.py packet-workspace/money-recap-pkg/source_footage2.py 2>/dev/null || true
           curl -fsSL "https://github.com/lentjay-AI-tech/fleet-render-probe/releases/download/bundles/reginald-cta.mp4" -o packet-workspace/money-recap-pkg/reginald-cta.mp4
           ls -lh packet-workspace/money-recap-pkg/
       - name: resolve playlist + patch metadata privacy
@@ -57,9 +59,24 @@ jobs:
           m["privacyStatus"]="private"; m["playlistId"]=pid
           json.dump(m,open(p,"w"),indent=1); print("metadata_patched",m["title"])
           PYEOF
-      - name: source footage 57 cues (Wikimedia/archive, fail loud)
+      - name: restore footage cache
+        uses: actions/cache/restore@v4
+        with:
+          path: packet-workspace/money-recap-pkg/footage
+          key: money-recap-footage-v2-${{ github.run_id }}
+          restore-keys: |
+            money-recap-footage-v2-
+      - name: source footage 57 cues (fail loud)
+        env:
+          CUES: ${{ inputs.cues }}
         run: |
-          cd packet-workspace/money-recap-pkg && python3 source_footage.py
+          cd packet-workspace/money-recap-pkg && python3 source_footage2.py
+      - name: save footage cache (always)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: packet-workspace/money-recap-pkg/footage
+          key: money-recap-footage-v2-${{ github.run_id }}
           ls footage/ | wc -l; du -sh footage; head -n 70 footage-credits.md
       - name: frame QC artifact (contact sheets + manifest + credits)
         if: always()
