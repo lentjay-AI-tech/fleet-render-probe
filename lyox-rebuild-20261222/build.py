@@ -105,12 +105,40 @@ def yt_fetch(c,dst):
     durv=c.get("yt_dur") or 60
     start=int(min(max(durv*0.18,5),max(5,durv-20))); end=start+16
     r=subprocess.run(["yt-dlp","--no-warnings","--no-playlist","--download-sections",f"*{start}-{end}",
-      "--force-keyframes-at-cuts","-f","bv*[height<=720][ext=mp4]/bv*[height<=720]/b[height<=720]/b",
+      "--force-keyframes-at-cuts","--extractor-args","youtube:player_client=android,ios,tv,web_safari,mweb","-f","bv*[height<=720][ext=mp4]/bv*[height<=720]/b[height<=720]/b",
       "--merge-output-format","mp4","-o",dst,c["url"]],capture_output=True,text=True,timeout=300)
     if r.returncode or not os.path.exists(dst): raise RuntimeError(f"yt-dlp {c['id']}: {r.stderr[-300:]}")
     c["section"]=f"{start}-{end}s of source"; return dst
+
+def web_candidates(query):
+    out=[]; q=urllib.parse.quote(query.replace(" ","-"))
+    # Mixkit free stock (real footage, no key)
+    try:
+        req=urllib.request.Request(f"https://mixkit.co/free-stock-video/{q}/",headers={"User-Agent":"Mozilla/5.0"})
+        html=urllib.request.urlopen(req,timeout=30).read().decode(errors="replace")
+        seen=set()
+        for m in re.finditer(r"https://assets\.mixkit\.co/videos/[^\"']+\.mp4",html):
+            u=m.group(0)
+            if u in seen: continue
+            seen.add(u)
+            out.append({"src":"mixkit","id":f"mixkit-{hashlib.md5(u.encode()).hexdigest()[:10]}","url":u,
+              "credit":"Mixkit free stock","page":f"https://mixkit.co/free-stock-video/{q}/","w":1280,"h":720,"image":""})
+            if len(out)>=6: break
+        print("mixkit raw",query,len(out),flush=True)
+    except Exception as e: print("mixkit err",query,str(e)[:140],flush=True)
+    # Coverr public site API (no key)
+    try:
+        d=http_json("https://coverr.co/api/videos?"+urllib.parse.urlencode({"query":query,"page_size":8,"urls":1}))
+        for v in (d.get("hits") or d.get("videos") or []):
+            urls=v.get("urls") or {}
+            u=urls.get("mp4") or urls.get("mp4_preview") or v.get("url")
+            if u: out.append({"src":"coverr","id":f"coverr-{v.get('id')}","url":u,"credit":"Coverr free stock",
+              "page":f"https://coverr.co/videos/{v.get('slug','')}","w":1280,"h":720,"image":v.get("thumbnail") or ""})
+        print("coverr raw",query,len(out),flush=True)
+    except Exception as e: print("coverr err",query,str(e)[:140],flush=True)
+    return out
 def candidates(query):
-    out = yt_candidates(query)
+    out = web_candidates(query) + yt_candidates(query)
     print("keys present pexels", bool(os.environ.get("PEXELS_API_KEY")), "pixabay", bool(os.environ.get("PIXABAY_API_KEY")), "coverr", bool(os.environ.get("COVERR_API_KEY")), flush=True)
     k = os.environ.get("PEXELS_API_KEY", "")
     if k:
@@ -143,11 +171,11 @@ def candidates(query):
     try:
         d = http_json("https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(
             {"action": "query", "format": "json", "generator": "search",
-             "gsrsearch": f"filetype:video {query}", "gsrnamespace": 6, "gsrlimit": 10,
+             "gsrsearch": f"{query} filetype:video", "gsrnamespace": 6, "gsrlimit": 10,
              "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata", "iiurlwidth": 360}))
         for pg in (d.get("query", {}).get("pages", {}) or {}).values():
             ii = (pg.get("imageinfo") or [{}])[0]
-            if ii.get("url") and ii.get("width", 0) >= 640:
+            if ii.get("url") and ii.get("width", 0) >= 320:
                 out.append({"src": "wikimedia", "id": f"wikimedia-{pg.get('pageid')}", "url": ii["url"],
                             "credit": f"Wikimedia Commons / {pg.get('title','')}", "page": ii.get("descriptionurl", ""),
                             "w": ii["width"], "h": ii["height"], "image": ii.get("thumburl", "")})
