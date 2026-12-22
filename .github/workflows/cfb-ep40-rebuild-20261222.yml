@@ -1,0 +1,73 @@
+name: cfb-ep40-rebuild-20261222
+on: workflow_dispatch
+concurrency: {group: cfb-ep40-rebuild-20261222, cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q numpy "faster-whisper==1.0.3" "av==12.3.0"
+      - name: Fetch decrypt bundle
+        env:
+          EP40_REBUILD_KEY: "${{ secrets.EP40_REBUILD_KEY }}"
+          GH_TOKEN: "${{ github.token }}"
+        run: |
+          set -euo pipefail
+          gh release download cfb-ep40-rebuild-enc-20261222 -R "${{ github.repository }}" -p bundle.tgz.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP40_REBUILD_KEY -in bundle.tgz.enc | tar xzf -
+          ls bundle | head
+      - name: Build corrected
+        working-directory: bundle
+        run: python3 build.py
+      - name: Verify scan
+        working-directory: bundle
+        run: python3 verify.py
+      - name: ASR word diff
+        working-directory: bundle
+        run: |
+          ffmpeg -y -loglevel error -i EP40-CORRECTED-2026-12-22.mp4 -vn -ac 1 -ar 16000 audio16k.wav
+          python3 - <<'PY'
+          from faster_whisper import WhisperModel
+          import json,re,difflib
+          m=WhisperModel('base',device='cpu',compute_type='int8')
+          segs,_=m.transcribe('audio16k.wav',word_timestamps=True)
+          words=[]
+          for s in segs:
+              for w in (s.words or []): words.append(w.word)
+          asr=re.findall(r"[a-z0-9']+",' '.join(words).lower())
+          script=re.findall(r"[a-z0-9']+",open('narration.txt').read().lower())
+          # normalize numbers spoken vs digits roughly: report raw ratio + missing runs via SequenceMatcher
+          sm=difflib.SequenceMatcher(a=script,b=asr,autojunk=False)
+          missing=[]
+          for tag,i1,i2,j1,j2 in sm.get_opcodes():
+              if tag in ('delete','replace') and i2-i1>=4: missing.append([i1,script[i1:i2][:20]])
+          out={'script_words':len(script),'asr_words':len(asr),'ratio':sm.ratio(),'missing_runs_ge4':missing[:20],
+               'instruction_leak':[w for w in ('read aloud','markdown','chapter card') if w in ' '.join(asr)]}
+          json.dump(out,open('asr.json','w'),indent=1); print(out)
+          PY
+      - name: Encrypt artifact
+        if: always()
+        working-directory: bundle
+        env:
+          EP40_REBUILD_KEY: "${{ secrets.EP40_REBUILD_KEY }}"
+        run: |
+          mkdir -p out
+          if [ -f EP40-CORRECTED-2026-12-22.mp4 ]; then
+            sha256sum EP40-CORRECTED-2026-12-22.mp4 | tee out/final.sha256
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP40_REBUILD_KEY -in EP40-CORRECTED-2026-12-22.mp4 -out out/EP40-CORRECTED-2026-12-22.mp4.enc
+          fi
+          cp verify.json asr.json segment-gate.json ep40-captions.srt thumbnail.jpg upload-package.json out/ 2>/dev/null || true
+          mkdir -p out/frames && cp frames/*.jpg out/frames/ 2>/dev/null || true
+          ls -lh out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep40-final-${{ github.run_id }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: bundle/out/
