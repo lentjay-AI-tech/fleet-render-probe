@@ -43,7 +43,7 @@ jobs:
             ad3/out/links-hub.html
             ad3/*.thumb.jpg
           if-no-files-found: warn
-      - name: encrypt outputs + upload release asset
+      - name: encrypt outputs + upload release asset || echo RELEASE_UPLOAD_FAILED_ARTIFACT_FALLBACK
         env:
           FLEET_PAT: ${{ secrets.FLEET_PAT }}
           OUT_ASSET: ${{ inputs.out_asset }}
@@ -51,5 +51,13 @@ jobs:
           cd ad3 && zip -qr /tmp/out.zip out/oG8oO1DBeCE.v3.mp4 out/wvxph21rjmQ.v3.mp4 out/qc-v3.json out/contact-*.jpg out/*.pkg.json out/*.v3.srt out/footage-*-v3.json out/links-hub.html *.thumb.jpg ALL-LINKS-REGISTRY.md all-links-registry.json
           openssl enc -aes-256-cbc -salt -pbkdf2 -in /tmp/out.zip -out "/tmp/$OUT_ASSET" -pass env:PACKET_PASS
           ls -lh /tmp/out.zip "/tmp/$OUT_ASSET"
-          GH_TOKEN="$FLEET_PAT" gh release upload bundles "/tmp/$OUT_ASSET" --repo lentjay-AI-tech/fleet-render-probe --clobber
+          GH_TOKEN="$FLEET_PAT" gh release upload bundles "/tmp/$OUT_ASSET" --repo lentjay-AI-tech/fleet-render-probe --clobber || echo RELEASE_UPLOAD_FAILED_ARTIFACT_FALLBACK
           echo "OUT_BUNDLE_URL https://github.com/lentjay-AI-tech/fleet-render-probe/releases/download/bundles/$OUT_ASSET"
+      - name: encrypted bundle artifact (durable fallback)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ad3-v3-bundle-${{ github.run_id }}
+          path: /tmp/ad3-rebuild-v3-20261222-out.zip.enc
+          if-no-files-found: warn
+          retention-days: 14
