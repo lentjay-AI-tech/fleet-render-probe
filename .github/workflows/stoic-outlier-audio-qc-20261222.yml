@@ -1,0 +1,48 @@
+name: stoic-outlier-audio-qc-20261222
+on: {workflow_dispatch: {}}
+permissions: {contents: write}
+jobs:
+  qc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: {fail-fast: false, matrix: {ep: [O1, O2, O3]}}
+    env: {GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q "faster-whisper==1.1.1" "huggingface_hub==0.26.2"
+      - run: python3 -u scripts/stoic_outlier_audio_qc_20261222.py ${{ matrix.ep }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qc-${{ matrix.ep }}
+          path: |
+            ${{ matrix.ep }}-asr.txt
+            ${{ matrix.ep }}-qc.json
+  merge:
+    needs: qc
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: {GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: qc}
+      - run: |
+          ls -R qc
+          gh release download stoic-outlier-audio-20261222-51065887836 -R lentjay-AI-tech/fleet-render-probe -p audio-log.json --clobber
+          python3 - <<'EOF'
+          import json
+          log=json.load(open("audio-log.json"))
+          for ep in ("O1","O2","O3"):
+              q=json.load(open(f"qc/qc-{ep}/{ep}-qc.json"))
+              log["episodes"][ep].update({k:v for k,v in q.items() if k!="ep"})
+          log.pop("asr_error",None)
+          json.dump(log,open("audio-log-v3.json","w"),indent=1)
+          print({ep:(log["episodes"][ep].get("loudness_v2"),log["episodes"][ep].get("asr")) for ep in log["episodes"]})
+          EOF
+          TAG="stoic-outlier-audio-qc-20261222-${{ github.run_id }}"
+          gh release create "$TAG" audio-log-v3.json qc/qc-O1/O1-asr.txt qc/qc-O2/O2-asr.txt qc/qc-O3/O3-asr.txt qc/qc-O1/O1-qc.json qc/qc-O2/O2-qc.json qc/qc-O3/O3-qc.json -R lentjay-AI-tech/fleet-render-probe --title "Stoic outlier O1-O3 audio QC $TAG" --notes "Loudness v2 + ASR QC for stoic-outlier-audio-20261222-v2-51084709754 finals."
+          echo "RELEASE https://github.com/lentjay-AI-tech/fleet-render-probe/releases/tag/$TAG"
