@@ -1,0 +1,39 @@
+name: wis-whiteboard-v2
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        type: choice
+        options: [wis-plagues, wis-babylon]
+        required: true
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: wis-v2
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          pip install -q pillow
+          ffmpeg -version | head -1
+      - name: render
+        run: cd wis-v2 && python3 render_v2.py "${{ inputs.project }}"
+      - name: verify
+        run: |
+          f="wis-v2/${{ inputs.project }}/final-v2.mp4"
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate -show_entries format=duration,size -of default=noprint_wrappers=1 "$f"
+          ffmpeg -nostdin -i "$f" -af loudnorm=print_format=json -f null - 2>&1 | tail -14
+          ffmpeg -nostdin -i "$f" -af silencedetect=noise=-45dB:d=1.2 -f null - 2>&1 | grep -c silence_start || true
+          mkdir -p frames
+          ffmpeg -nostdin -v error -y -i "$f" -vf "fps=1/12,scale=480:270,tile=6x4" -frames:v 1 frames/contact.jpg
+          ls -lh "$f" frames/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.project }}-v2
+          path: |
+            wis-v2/${{ inputs.project }}/final-v2.mp4
+            frames/contact.jpg
+          retention-days: 14
