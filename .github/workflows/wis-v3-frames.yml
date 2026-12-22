@@ -1,0 +1,29 @@
+name: wis-v3-frames
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        required: true
+        default: "50993189609"
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    steps:
+      - name: download v3 artifact, keep frames+ledgers only
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -euo pipefail
+          aid=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/lentjay-AI-tech/fleet-render-probe/actions/runs/${{ inputs.run_id }}/artifacts" \
+            | python3 -c "import json,sys; print([a['id'] for a in json.load(sys.stdin)['artifacts'] if a['name']=='wis-v3-finals'][0])")
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/$aid/zip" -o v3.zip
+          mkdir -p out && unzip -q -o v3.zip -d out
+          find out -type f | sort
+          rm -f out/*.mp4 v3.zip
+          ls -lhR out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wis-v3-frames
+          path: out/
+          retention-days: 14
