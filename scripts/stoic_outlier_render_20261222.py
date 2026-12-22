@@ -144,7 +144,7 @@ def probe(p):
     except Exception: return 0,None,None
 meta={}
 with concurrent.futures.ThreadPoolExecutor(8) as ex:
-    for sid,(p,u,st) in zip(fetched.keys(),ex.map(lambda v:probe(v[0]),fetched.values())): meta[sid]=p
+    for sid,prb in zip(fetched.keys(),ex.map(lambda v:probe(v[0]),fetched.values())): meta[sid]=prb
 res=collections.Counter(f"{v[1]}x{v[2]}" for v in meta.values()); print("res",res,flush=True)
 # segments
 pathlib.Path("segs").mkdir(exist_ok=True)
