@@ -17,6 +17,7 @@ QUERIES = [
  ["man alone sunrise mountain discipline", "lone man dawn meditation alone", "man standing alone sunrise"],
  ["Marcus Aurelius bust statue museum", "student reading old book library", "roman emperor statue Rome"],
 ]
+SHORT_TAGS=[["statue","rome","old books"],["writing","journal","diary"],["candle","candlelight","writing"],["empty theater","theater seats","auditorium"],["writing","notebook","pen"],["sunrise","man alone","meditation"],["library","reading book","statue"]]
 KEYS = []
 for ln in os.environ.get("GEMINI_KEYS_ENV", "").splitlines():
     if "=" in ln and not ln.strip().startswith("#"):
@@ -112,6 +113,24 @@ def yt_fetch(c,dst):
 
 def web_candidates(query):
     out=[]; q=urllib.parse.quote(query.replace(" ","-"))
+    # Pexels/Pixabay public search pages (real stock, no key)
+    for site,pat in [("pexels",r"https://videos\.pexels\.com/video-files/[^\"']+\.mp4"),
+                     ("pixabay",r"https://cdn\.pixabay\.com/video/[^\"']+\.mp4")]:
+        try:
+            u=(f"https://www.pexels.com/search/videos/{urllib.parse.quote(query)}/" if site=="pexels"
+               else f"https://pixabay.com/videos/search/{urllib.parse.quote(query)}/")
+            req=urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36","Accept-Language":"en-US"})
+            html=urllib.request.urlopen(req,timeout=30).read().decode(errors="replace")
+            seen=set(); n0=len(out)
+            for m in re.finditer(pat,html):
+                fu=m.group(0).replace("\\u002F","/")
+                if fu in seen or "preview" in fu and site=="pixabay": continue
+                seen.add(fu)
+                out.append({"src":site+"-web","id":f"{site}-{hashlib.md5(fu.encode()).hexdigest()[:10]}","url":fu,
+                  "credit":f"{site.title()} free stock","page":u,"w":1280,"h":720,"image":""})
+                if len(out)-n0>=5: break
+            print(site+"-web raw",query,len(out)-n0,flush=True)
+        except Exception as e: print(site+"-web err",query,str(e)[:140],flush=True)
     # Mixkit free stock (real footage, no key)
     try:
         req=urllib.request.Request(f"https://mixkit.co/free-stock-video/{q}/",headers={"User-Agent":"Mozilla/5.0"})
@@ -137,8 +156,12 @@ def web_candidates(query):
         print("coverr raw",query,len(out),flush=True)
     except Exception as e: print("coverr err",query,str(e)[:140],flush=True)
     return out
-def candidates(query):
-    out = web_candidates(query) + yt_candidates(query)
+def candidates(query, cue_i=None):
+    out = []
+    for tg in (SHORT_TAGS[cue_i] if cue_i is not None else [query]):
+        out += web_candidates(tg)
+        if len(out) >= 6: break
+    out += yt_candidates(query)
     print("keys present pexels", bool(os.environ.get("PEXELS_API_KEY")), "pixabay", bool(os.environ.get("PIXABAY_API_KEY")), "coverr", bool(os.environ.get("COVERR_API_KEY")), flush=True)
     k = os.environ.get("PEXELS_API_KEY", "")
     if k:
@@ -249,7 +272,7 @@ used, cues = set(), []
 for i, line in enumerate(LINES):
     cands = []
     for q in QUERIES[i]:
-        for c in candidates(q):
+        for c in candidates(q, i):
             if c["id"] not in used and c["id"] not in [x["id"] for x in cands]: cands.append(c)
         if len(cands) >= 6: break
     print(f"cue{i} candidates {len(cands)}", flush=True)
