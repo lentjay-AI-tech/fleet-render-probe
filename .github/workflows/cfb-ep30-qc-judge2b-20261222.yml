@@ -1,0 +1,97 @@
+name: cfb-ep30-qc-judge2b-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  asr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - name: Download decrypt verify sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EP30_REBUILD_KEY: ${{ secrets.EP30_REBUILD_KEY }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/17532965578/zip > art.zip
+          unzip -o -q art.zip -d art
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP30_REBUILD_KEY -in art/EP30-REBUILD2-2026-12-22.mp4.enc -out final.mp4
+          echo "16e3a31e18dd77dd09f4c72219fcb6634b2c0fa5632f463eb3a44dce4e2a09af  final.mp4" | sha256sum -c -
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels -show_entries format=duration,size -of default=nw=1 final.mp4 | tee probe.txt
+          ls art/ | tee artlist.txt
+
+      - run: pip install -q requests "faster-whisper==1.0.3"
+      - name: Full ASR small word timestamps
+        run: |
+          ffmpeg -y -loglevel error -i final.mp4 -ac 1 -ar 16000 audio.wav
+          python3 - <<'PY' | tee asr.txt
+          from faster_whisper import WhisperModel
+          import json,re
+          segs,info=WhisperModel('small',device='cpu',compute_type='int8',cpu_threads=4).transcribe('audio.wav',word_timestamps=True,vad_filter=False,beam_size=5)
+          words=[]
+          for s in segs:
+              for w in (s.words or []): words.append((round(w.start,2),round(w.end,2),w.word.strip()))
+          json.dump(words,open('asr-words.json','w'))
+          print('ASR_WORDS',len(words),'FIRST',words[:15],'LAST',words[-40:])
+          gaps=[(words[i][1],words[i+1][0],words[i][2],words[i+1][2]) for i in range(len(words)-1) if words[i+1][0]-words[i][1]>2]
+          print('GAPS_GT2S',gaps)
+          txt=' '.join(w[2].lower() for w in words)
+          for ph in ['wednesdays','saturdays','buy link goes live','read aloud','pause and do it','use earphone','new episodes drop every night','like, subscribe']:
+              print('PHRASE',ph,txt.count(ph))
+          print('INFOMERCIAL_WORDS',sum(1 for w in words if 1254.8<=w[0]<=1336.4))
+          print('TAIL_2550',' '.join(w[2] for w in words if w[0]>=2550))
+          PY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep30-judge2-asr-${{ github.run_id }}
+          retention-days: 14
+          path: |
+            probe.txt
+            asr.txt
+            asr-words.json
+  pts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - name: Download decrypt verify sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EP30_REBUILD_KEY: ${{ secrets.EP30_REBUILD_KEY }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/17532965578/zip > art.zip
+          unzip -o -q art.zip -d art
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP30_REBUILD_KEY -in art/EP30-REBUILD2-2026-12-22.mp4.enc -out final.mp4
+          echo "16e3a31e18dd77dd09f4c72219fcb6634b2c0fa5632f463eb3a44dce4e2a09af  final.mp4" | sha256sum -c -
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels -show_entries format=duration,size -of default=nw=1 final.mp4 | tee probe.txt
+          ls art/ | tee artlist.txt
+
+      - name: PTS gaps + gap frames 940-1360
+        run: |
+          set -o pipefail
+          ffprobe -v error -select_streams v:0 -show_entries frame=best_effort_timestamp_time -of csv=p=0 final.mp4 > vpts.txt
+          ffprobe -v error -select_streams a:0 -show_entries frame=best_effort_timestamp_time -of csv=p=0 final.mp4 > apts.txt
+          python3 - <<'PY' | tee pts.txt
+          for f in ['vpts.txt','apts.txt']:
+              v=[float(x) for x in open(f) if x.strip()]
+              gaps=[(round(v[i],2),round(v[i+1],2)) for i in range(len(v)-1) if v[i+1]-v[i]>0.5]
+              print(f,'frames',len(v),'first',v[0],'last',v[-1],'gaps>0.5',gaps[:20])
+          PY
+          mkdir -p gap
+          ffmpeg -y -loglevel error -ss 940 -i final.mp4 -t 420 -vf "fps=1/20,scale=384:216,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='%{pts\:hms}':x=6:y=6:fontsize=22:fontcolor=yellow:box=1:boxcolor=black@0.7,tile=6x4:margin=4:padding=4" -frames:v 1 gap/gap-sheet.jpg
+          ls -lh gap/
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep30-judge2b-pts-${{ github.run_id }}
+          retention-days: 14
+          path: |
+            probe.txt
+            pts.txt
+            gap/
