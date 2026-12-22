@@ -1,0 +1,65 @@
+name: lyox-upload-private-20261222
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id: {type: string, required: true}
+permissions: {contents: read, actions: read}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q google-auth google-api-python-client
+      - name: Download artifact verify sha thumb
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p art
+          gh api repos/${{ github.repository }}/actions/artifacts/${{ inputs.artifact_id }}/zip > art.zip
+          unzip -o -q art.zip -d art; ls -lh art
+          echo "d8892117a0f8831e99d4309749d615a4a5d7e701022a6b40155ef2cf0f35d037  art/final-lyOxQ9l_laU-rebuild.mp4" | sha256sum -c -
+          echo "1bc85d266bef64ba49b4176f045ca679f686a7e2b6cf1b489b49bee5fa9efcc0  art/thumbnail-lyOxQ9l_laU.jpg" | sha256sum -c -
+      - name: Upload PRIVATE Stoic Focus only
+        env:
+          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_JSON }}
+        run: |
+          python3 - <<'PY'
+          import json,os,sys
+          from google.oauth2.credentials import Credentials
+          from googleapiclient.discovery import build
+          from googleapiclient.http import MediaFileUpload
+          tok=json.loads(os.environ['YT_TOKEN_JSON'])
+          creds=Credentials.from_authorized_user_info(tok)
+          yt=build('youtube','v3',credentials=creds)
+          ch=yt.channels().list(part='snippet',mine=True).execute()
+          chans=[(c['id'],c['snippet']['title']) for c in ch.get('items',[])]
+          print('TOKEN_CHANNELS',chans)
+          WANT='UCv8-sR86fLhWYrRxxBFG7-w'
+          if WANT not in [c[0] for c in chans]:
+              json.dump({'error':'TOKEN_CHANNEL_MISMATCH','channels':chans,'want':WANT},open('result.json','w')); sys.exit('TOKEN_CHANNEL_MISMATCH abort no upload')
+          qc=json.load(open('art/rebuild-qc.json')); pk=qc['packaging']
+          body={'snippet':{'title':pk['title'],'description':pk['description'],'tags':pk['tags'],'categoryId':'27'},
+                'status':{'privacyStatus':'private','selfDeclaredMadeForKids':False,'containsSyntheticMedia':True}}
+          req=yt.videos().insert(part='snippet,status',body=body,media_body=MediaFileUpload('art/final-lyOxQ9l_laU-rebuild.mp4',chunksize=-1,resumable=True))
+          resp=None
+          while resp is None:
+              status,resp=req.next_chunk(); print('upload',status.progress() if status else 'done')
+          vid=resp['id']; print('VIDEO_ID',vid)
+          try:
+              yt.thumbnails().set(videoId=vid,media_body=MediaFileUpload('art/thumbnail-lyOxQ9l_laU.jpg')).execute(); thumb='set'
+          except Exception as e: thumb=f'FAIL {e}'
+          v=yt.videos().list(part='snippet,status',id=vid).execute()['items'][0]
+          out={'video_id':vid,'link':f'https://www.youtube.com/shorts/{vid}','privacy':v['status']['privacyStatus'],'channel_id':v['snippet']['channelId'],'title':v['snippet']['title'],'thumbnail':thumb,'sha256':qc['final_sha256']}
+          print(json.dumps(out)); json.dump(out,open('result.json','w'),indent=1)
+          assert out['privacy']=='private' and out['channel_id']==WANT
+          PY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lyox-upload-result-${{ github.run_id }}
+          path: result.json
+          retention-days: 14
+          if-no-files-found: warn
