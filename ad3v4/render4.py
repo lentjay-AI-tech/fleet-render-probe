@@ -208,6 +208,8 @@ GRAPHICS={
 ('money',51):('GREEN BELT',['~$124,000 salary','Quarter-million delivery','Still massive ROI'],'Belt economics'),
 ('money',53):('MILES SIMMONS',['Black Belt case','Defects cut 25%','Saved $500,000/year'],'Reported example: 6sigmacertificationonline'),
 ('money',55):('DMAIC APPLIED',['Measured failure points','Eliminated variation','No shortcuts taken'],'Miles Simmons case'),
+('money',56):('ELIMINATE VARIATION',['Assembly line variation','Measured, then eliminated','DMAIC in action'],'Miles Simmons case'),
+('money',57):('CALM + CALCULATED',['Not chaos','Calculated process','Incredibly lucrative'],'Real-world ROI'),
 ('money',58):('VILLANOVA / ASQ',['$2 saved','Per $1 invested','Six Sigma organizations'],'Source: Villanova citing ASQ'),
 ('money',60):('2 : 1 ROI',['Proven ratio','Not a buzzword','Business strategy'],'Villanova / ASQ'),
 }
