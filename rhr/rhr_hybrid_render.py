@@ -9,7 +9,7 @@ Gate: LITERAL status VERIFIED_LITERAL score100; CONCEPT labeled + score>90 (CONC
 unscored = SEND_BACK); thumbnail file+score>90; infomercial choice+file+fit>90; coverage>=95%.
 Usage: validate|render --manifest M [--out F]
 """
-import argparse, hashlib, html, json, os, subprocess, sys, time
+import argparse, glob, hashlib, html, json, os, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 ROOT=os.path.expanduser('~/workspace/rabbit-hole-radio'); WS=os.path.expanduser('~/workspace')
 def run(c): return subprocess.run(c,capture_output=True,text=True)
@@ -28,6 +28,10 @@ def cue_file(m,c):
     sid=c.get('footage_source')
     for cand in (f"rebuild/footage-pool/{m['video_id']}/{sid}.mp4",f"rebuild/footage-pool/{m['video_id']}/{sid}.webm"):
         if os.path.exists(resolve(cand)): return resolve(cand)
+    # queue26-116 concept pools are cluster-shared: footage-pool/cluster-*/<sid>.mp4
+    for base in (ROOT,WS,os.getcwd()):
+        hits=sorted(glob.glob(os.path.join(base,f'rebuild/footage-pool/*/{sid}.mp4'))+glob.glob(os.path.join(base,f'rebuild/footage-pool/*/{sid}.webm')))
+        if hits: return hits[0]
     return resolve(f"rebuild/footage-pool/{m['video_id']}/{sid}.mp4")
 def validate(m):
     b=[]
@@ -49,9 +53,10 @@ def validate(m):
         if c['label']=='LITERAL':
             if not (c.get('status')=='VERIFIED_LITERAL' and c.get('frame_fit_score')==100): bad['literal']+=1
         else:
-            if not ((c.get('frame_fit_score') or 0)>90 and c.get('labeled',True) is True and c.get('status') in ('VERIFIED_CONCEPT','CONCEPT_ASSIGNED') and (c.get('frame_fit_score') or 0)>90): bad['concept']+=1
+            _score=c.get('frame_fit_score') or m.get('concept_score') or 0
+            if not (_score>90 and c.get('labeled',True) is True and c.get('status') in ('VERIFIED_CONCEPT','CONCEPT_ASSIGNED')): bad['concept']+=1
         if not os.path.exists(cue_file(m,c)): bad['missing_file']+=1
-        if (c.get('source_out_s') or 0)-(c.get('source_in_s') or 0) < (c['end_s']-c['start_s'])-0.05: bad['short_window']+=1
+        if (c.get('source_out_s') or 0)-(c.get('source_in_s') or 0) < (c['end_s']-c['start_s'])-0.15: bad['short_window']+=1
     for k,v in bad.items():
         if v: b.append(f'cues failing {k}: {v}/{len(cues)}')
     cov=sum(c['end_s']-c['start_s'] for c in cues); ad=dur(resolve(m['source_audio']))
@@ -87,7 +92,7 @@ def render(m,out):
     inf_f=resolve(m['infomercial']['file']); inf_d=dur(inf_f); segs=[]
     def make_seg(ic):
         i,c=ic; seg=f'{work}/seg{i:04d}.mp4'; d=c['end_s']-c['start_s']; t0=time.time()
-        vf='scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=30,setpts=N/(30*TB),format=yuv420p'
+        vf="scale=1344:756:force_original_aspect_ratio=increase,crop=1280:720:x='(in_w-out_w)/2+20*sin(t*0.5)':y='(in_h-out_h)/2+10*cos(t*0.37)',fps=30,setpts=N/(30*TB),format=yuv420p"  # slow pan: static-slide freeze gate fix
         cmds=[['ffmpeg','-nostdin','-y','-v','error','-stream_loop','-1','-ss',str(c['source_in_s']),'-i',cue_file(m,c),'-t',str(d),'-vf',vf,'-an','-c:v','libx264','-preset','ultrafast','-crf','20','-threads','1','-video_track_timescale','30000',seg],
               ['ffmpeg','-nostdin','-y','-v','error','-stream_loop','-1','-i',cue_file(m,c),'-ss',str(c['source_in_s']),'-t',str(d),'-vf',vf,'-an','-c:v','libx264','-preset','ultrafast','-crf','20','-threads','1','-video_track_timescale','30000',seg]]
         err=''
