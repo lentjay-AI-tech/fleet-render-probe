@@ -43,7 +43,7 @@ jobs:
             ad3/out/links-hub.html
             ad3/*.thumb.jpg
           if-no-files-found: warn
-      - name: encrypt outputs + upload release asset || echo RELEASE_UPLOAD_FAILED_ARTIFACT_FALLBACK
+      - name: encrypt outputs + upload release asset
         env:
           FLEET_PAT: ${{ secrets.FLEET_PAT }}
           OUT_ASSET: ${{ inputs.out_asset }}
