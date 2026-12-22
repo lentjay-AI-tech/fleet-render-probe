@@ -47,6 +47,16 @@ jobs:
           assert old in s, 'patch anchor missing'
           open(p,'w').write(s.replace(old,new)); print('caption cap patched')
           PYEOF
+      - name: Patch footage duration probe
+        run: |
+          python3 - << 'PYEOF'
+          p='home/workspace/audio-sweep-2026-12-21/ep30-rebuild/rebuild_ep30_v2.py'
+          s=open(p).read()
+          old="        adur = dur_of(src); loop = []"
+          new="        try: adur = dur_of(src)\n        except Exception: adur = dur + 1.0\n        loop = []"
+          assert old in s
+          open(p,'w').write(s.replace(old,new)); print('duration probe patched')
+          PYEOF
       - name: Rebuild Ep30 v2
         run: |
           set -o pipefail
