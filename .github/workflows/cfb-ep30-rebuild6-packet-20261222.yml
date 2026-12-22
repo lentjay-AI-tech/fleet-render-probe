@@ -1,0 +1,56 @@
+name: cfb-ep30-rebuild6-packet-20261222
+on: workflow_dispatch
+permissions: {contents: write}
+jobs:
+  packet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fix SRT maxchars, write packet, release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 51112392836 -R "${{ github.repository }}" -n cfb-ep30-rebuild6-51112392836 -D art
+          python3 - << 'PY'
+          import re
+          txt=open('art/ep30-captions-rebuild.srt').read().strip()
+          cues=[]
+          for b in txt.split('\n\n'):
+              ls=b.split('\n'); a,c=[x.strip() for x in ls[1].split('-->')]
+              cv=lambda t: sum(float(x)*m for x,m in zip(t.replace(',','.').split(':'),(3600,60,1)))
+              cues.append([cv(a),cv(c),' '.join(ls[2:])])
+          out=[]
+          for s,e,t in cues:
+              if len(t)<=42: out.append([s,e,t]); continue
+              ws=t.split(); h=len(ws)//2; m=s+(e-s)*h/len(ws)
+              out.append([s,m-0.02,' '.join(ws[:h])]); out.append([m,e,' '.join(ws[h:])])
+          ov=sum(1 for i in range(len(out)-1) if out[i][1]>out[i+1][0]+0.001)
+          print('SRT_FIXED cues',len(out),'overlaps',ov,'maxchars',max(len(t) for _,_,t in out))
+          assert ov==0 and max(len(t) for _,_,t in out)<=42
+          ts=lambda s: f"{int(s//3600):02d}:{int(s%3600//60):02d}:{s%60:06.3f}".replace('.',',')
+          open('ep30-captions-rebuild6.srt','w').write(''.join(f"{i}\n{ts(s)} --> {ts(e)}\n{t}\n\n" for i,(s,e,t) in enumerate(out,1)))
+          PY
+          cat > REBUILD6-2026-12-22.md << 'EOF'
+          # CFB Ep30 Viacom p3sP0Y5xT44 REBUILD6 (Randy Thom loop, 2026-12-22)
+          NO upload/delete/unlist/swap. $0 GitHub. Ready fresh Thelma judge >90 every part; private+12h only after pass.
+          Final EP30-REBUILD6-2026-12-22.mp4 2585.866s sha256 bb6aac1e032d4c59d4a88580ddc6f6f505a40a2852022507435ba803e3aaca6d
+          Run 51112392836 artifact cfb-ep30-rebuild6-51112392836 id17572986807 (mp4.enc key .ep30-key, sheets, frames, packaging6, credits6, SHOTPLAN4, gates)
+          Rebuild5 sha d68f7094 run51104103765 artifact17570032218 superseded by rebuild6 (CTA endcard repeat).
+          ## Fixes vs rebuild4 SEND_BACK overall80 sha c3e5a634
+          - Hole root cause: v3 pause-trim narration spans not split at infomercial insert 1254.836; span played through infomercial then 81.44s bed-only gap. Fix split span at insert. Before max ASR word gap 81.44s (1373.48-1454.92); after rebuild6 FULL ASR max gap 1.98s, top gaps 1.98/1.96/1.76, words 6589-6648. Desync 1322-1454 gone: ASR 1315-1470 matches SRT trilogy/MTV/VH1 lines in order.
+          - ASR-vs-SRT alignment: matched 0.949, median abs offset 0.97s, p90 2.01s (6684->6700 SRT tokens). Prevention gate pushed justjay472026/video-pipeline: picture_caption_gate.check_asr_srt commit c13f770d0b4f (max_word_gap<=4, matched>=0.80, median<=1.5, CTA full>=0.85), canonical_entry stage asr_srt_alignment_gate commit 5ce862f1c979, remote readback verified.
+          - CTA: +12dB, bed out, repeat on 8s endcard + SRT cue. Tail ASR recall 0.94 both CTAs heard. Verify-run full ASR truncated at shredded (6589w, gate FAIL that run); independent diag run 51121390828 fresh-model FULL ASR default 6640w last_end2583.79, no-cond-prev 6571w, VAD 6648w: all hear both CTAs verbatim. CTA audible proof = diag run + tail.
+          - Hook: shot0 Apollo/pillarbox replaced shot148 MTV broadcast clip. Shots replaced 1; mark/pillarbox crop treated 463/463 (detected pillarboxed 189; crop bars+4% sides+12% bottom chyron/timecode, occurrence-varied x). Center-frame watermarks may remain: judge decides.
+          - Source reuse: 47->46 sources (hook source removed), top JB-SIdOlw0k 51x unchanged, distinct segments 463/463. NOT reduced further: no new frame-verified sourcing in this loop; blocker/risk named.
+          - Gates: BLACK 0, zero-runs>0.3 0, segments 457/457, captions 6582w/1092 lines/6487 events max38 overlaps0, SRT fixed sidecar in release (1129 cues in artifact max46 -> split <=42 overlaps0), links 38/38, thumb sha 5c3d8432 score94, LUFS rebuild5 -14.49/TP-2.22 (rebuild6 loudnorm in artifact).
+          ## Blockers
+          1. Fresh Thelma full-watch judge >90 EVERY part on bb6aac1e; visuals/foreign marks/source reuse/weak~23 open risk.
+          2. Upload PRIVATE packaging6 + fixed SRT only after judge pass, 12h checker hold; Studio paid-promo/AI YES/auto-chapters OFF/end screen/pin.
+          3. Owner exact approval before delete/unlist/swap p3sP0Y5xT44.
+          EOF
+          cp art/packaging6.json art/credits6.json art/asr6-gate.json art/verify6.json . || true
+          sha256sum ep30-captions-rebuild6.srt REBUILD6-2026-12-22.md
+          gh release create cfb-ep30-rebuild6-20261222 -R "${{ github.repository }}" --title "CFB Ep30 rebuild6 packet" --notes "sha bb6aac1e judge packet, fixed SRT" REBUILD6-2026-12-22.md ep30-captions-rebuild6.srt packaging6.json credits6.json asr6-gate.json verify6.json || gh release upload cfb-ep30-rebuild6-20261222 -R "${{ github.repository }}" --clobber REBUILD6-2026-12-22.md ep30-captions-rebuild6.srt packaging6.json credits6.json asr6-gate.json verify6.json
+          gh release view cfb-ep30-rebuild6-20261222 -R "${{ github.repository }}" --json assets -q '.assets[]|"\(.name) \(.size)"'
