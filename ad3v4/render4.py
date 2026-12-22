@@ -299,7 +299,7 @@ reg=json.load(open('all-links-registry.json'))['links']
 def short_url(u):
  u=urllib.parse.unquote(u).replace('—','-').replace('https://www.','').replace('https://','')
  if 'amazon.com/s?k=' in u and '&tag=' in u:
-  k,tag=u.split('&tag=',1); k=re.split(r'\+-\+| - ',k)[0]; u=k+'&tag='+tag
+  k,tag=u.split('&tag=',1); k=re.split(r'\+-\+| - ',k)[0]; pre,_,q=k.partition('k='); q='+'.join(q.split('+')[:3]); u=pre+'k='+q+'&tag='+tag
  return re.sub(r'(amazon\.com/dp/[A-Z0-9]+)/\?tag=',r'\1?tag=',u)
 def price_key(item):
  u,v=item; p=(v.get('price') or '').lower()
@@ -311,14 +311,14 @@ HUB='lentjay-AI-tech.github.io/fleet-render-probe/links/'
 def desc(line1,hook,chapters,tags):
  ch='\n'.join(f'{int(s//60)}:{int(s%60):02d} {t}' for s,t in chapters)
  links='\n'.join('https://'+short_url(u) for u,v in ordered)
- d=(f'{line1}\nCHAPTERS\n{ch}\nFREE FIRST all 87 labeled: https://{HUB}\n{links}\n'
+ d=(f'{line1}\n{ch}\nFREE FIRST all 87 labeled: https://{HUB}\n{links}\n'
     f'Amazon Associate: I earn from qualifying purchases.')
  https=[l for l in d.splitlines() if 'https://' in l]
  bare=[l for l in d.splitlines() if re.search(r'(^|\s)([a-z0-9-]+\.)+(com|to|io|net|org)/',l) and 'https://' not in l]
- assert len(https)==87,(len(https),https[:3])
+ assert len(https)==88,(len(https),https[:3])  # 87 registry + hub
  assert not bare,bare[:3]
  assert len(d)<=5000,len(d)
- print('DESC clickable https',len(https),'/87 chars',len(d))
+ print('DESC clickable https 87/87 registry + hub =',len(https),'chars',len(d))
  return d
 def hub_html():
  rows=[]
@@ -327,8 +327,8 @@ def hub_html():
   rows.append(f'<li>{html.escape(v.get("price") or "affiliate")} <a href="{html.escape(u)}">{html.escape(v["name"])}</a></li>')
  return '<!doctype html><meta charset=utf-8><title>All Links — Free First</title><h1>All Links — Free First</h1><p>Free Scorecard and free trials first, then cheapest first. As an Amazon Associate I earn from qualifying purchases.</p><ol>'+'\n'.join(rows)+'</ol>'
 open('out/links-hub.html','w').write(hub_html())
-TCH=[(0,'Story Frameworks Explained'),(71,'Narrative Structure Skeleton'),(83,'3-Act Structure'),(131,"Hero's Journey: 12 Stages"),(171,'Save the Cat: 15 Beats'),(257,'Opening vs Final Image'),(300,'Dan Harmon Story Circle'),(334,'The Matrix Story Circle'),(357,'Which Framework to Use')]
-MCH=[(0,'Where Money Hides'),(29,'$300,000 Black Belt Savings'),(85,'Cost of Operational Chaos'),(135,'Lean vs Six Sigma: Muda'),(171,'3.4 Defects per Million'),(199,'Y = f(X): Fix Inputs'),(239,'8 Wastes: DOWNTIME'),(294,'Cost of Poor Quality'),(321,'DMAIC Step by Step'),(355,'Belt Salaries vs Savings'),(425,'Process Excellence ROI'),(484,'Reginald: Free Products')]
+TCH=[(0,'Story Frameworks'),(71,'Narrative Skeleton'),(83,'3-Act Structure'),(131,"Hero's Journey 12 Stages"),(171,'Save the Cat 15 Beats'),(257,'Opening vs Final Image'),(300,'Dan Harmon Story Circle'),(334,'Matrix Story Circle'),(357,'Which Framework?')]
+MCH=[(0,'Where Money Hides'),(29,'$300,000 Black Belt'),(85,'Operational Chaos Cost'),(135,'Lean vs Six Sigma'),(171,'3.4 Defects/Million'),(199,'Y=f(X) Fix Inputs'),(239,'DOWNTIME 8 Wastes'),(294,'Cost of Poor Quality'),(321,'DMAIC Steps'),(355,'Salaries vs Savings'),(425,'ROI'),(484,'Reginald Free Products')]
 for _l,_h,_c,_t in [('x'*60,'y'*60,TCH,'#a'),('x'*60,'y'*60,MCH,'#a')]: desc(_l,_h,_c,_t)
 qc={}
 # TRUTHS
@@ -399,7 +399,7 @@ json.dump(rab,open('out/footage-rabbit-v4.json','w'),indent=1)
 def pkg(vid,line1,hook,chapters,tags,extra):
  d=json.load(open(f'{vid}.pkg.json')); d['description']=desc(line1,hook,chapters,tags)
  d['chapters']=[{'start_s':s,'title':t} for s,t in chapters]; d['chapters_kept']=False
- d['links_in_desc']=f"87/87 clickable https in desc ({len(d['description'])} chars, 86 links + hub; free Scorecard first in hub)"
+ d['links_in_desc']=f"87/87 clickable https in desc + hub ({len(d['description'])} chars; free Scorecard first in hub)"
  d['links_order']='free Scorecard, free trials, then cheapest first'
  d['end_screen_plan']='Studio exact: Subscribe element top-right + best-for-viewer video right, last 20s; burned SUBSCRIBE+NEXT VIDEO bug top-right last 20s in file (safe zone, clear of captions/Reginald center); Studio apply proof owed after private upload (browser seat)'
  d.update(extra)
