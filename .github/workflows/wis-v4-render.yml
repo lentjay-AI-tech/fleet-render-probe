@@ -1,0 +1,61 @@
+name: wis-v4-render
+on: workflow_dispatch
+permissions: {contents: write}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: wis-v4-20261222
+          sparse-checkout: |
+            wis-v4
+            wis-v3
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          pip install -q "faster-whisper==1.1.1" "av==12.3.0" huggingface_hub tokenizers onnxruntime ctranslate2
+      - name: clips
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download wis-v4-clips --repo lentjay-AI-tech/fleet-render-probe -p clips.tar.gz -D wis-v4 --clobber
+          cd wis-v4 && tar xzf clips.tar.gz && ls clips | wc -l && du -sh clips
+      - name: render v4
+        run: python3 wis-v4/render_v4.py
+      - name: verify
+        run: |
+          f=out/wis-plagues-final-v4.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate -show_entries format=duration,size -of default=noprint_wrappers=1 "$f"
+          ffmpeg -nostdin -i "$f" -af loudnorm=print_format=json -f null - 2>&1 | tail -14
+          echo -n "silence_gt_0.8s="; ffmpeg -nostdin -i "$f" -af silencedetect=noise=-40dB:d=0.8 -f null - 2>&1 | grep -c silence_start || true
+          echo -n "silence_gt_1.2s="; ffmpeg -nostdin -i "$f" -af silencedetect=noise=-40dB:d=1.2 -f null - 2>&1 | grep -c silence_start || true
+          echo -n "black_segments="; ffmpeg -nostdin -i "$f" -vf blackdetect=d=0.5:pix_th=0.10 -f null - 2>&1 | grep -c black_start || true
+          mkdir -p out/frames
+          ffmpeg -nostdin -v error -y -i "$f" -vf "fps=1/6,scale=480:270,tile=7x6" -frames:v 1 out/frames/wis-plagues-contact-v4.jpg
+          ffmpeg -nostdin -v error -y -i "$f" -vf "fps=1/3,scale=320:180,tile=10x8" -frames:v 1 out/frames/wis-plagues-dense-v4.jpg
+          ffmpeg -nostdin -v error -y -i "$f" -vf scale=854:480 -c:v libx264 -preset veryfast -crf 28 -c:a aac -b:a 96k out/wis-plagues-proxy-v4.mp4
+          ls -lh out/ out/frames/
+          cat out/wis-plagues-chapters-v4.txt
+      - name: commit frames ledgers
+        run: |
+          mkdir -p wis-v4/out-v4
+          cp out/frames/*.jpg out/wis-plagues-footage-ledger-v4.json out/wis-plagues-captions-v4.srt out/wis-plagues-chapters-v4.txt out/wis-plagues-asr-words-v4.json wis-v4/out-v4/
+          git config user.name lentjay-AI-tech
+          git config user.email lentjay-AI-tech@users.noreply.github.com
+          git add wis-v4/out-v4
+          git commit -m "wis plagues v4 frames ledger captions" || echo nothing
+          git push origin HEAD:wis-v4-20261222
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wis-plagues-v4
+          path: |
+            out/wis-plagues-final-v4.mp4
+            out/wis-plagues-proxy-v4.mp4
+            out/wis-plagues-footage-ledger-v4.json
+            out/wis-plagues-captions-v4.srt
+            out/wis-plagues-chapters-v4.txt
+            out/wis-plagues-asr-words-v4.json
+            out/frames/*.jpg
+          retention-days: 14
