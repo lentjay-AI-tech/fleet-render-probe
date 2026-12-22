@@ -299,7 +299,7 @@ reg=json.load(open('all-links-registry.json'))['links']
 def short_url(u):
  u=urllib.parse.unquote(u).replace('—','-').replace('https://www.','').replace('https://','')
  if 'amazon.com/s?k=' in u and '&tag=' in u:
-  k,tag=u.split('&tag=',1); k=re.split(r'\+-\+| - ',k)[0]; pre,_,q=k.partition('k='); q='+'.join(q.split('+')[:3]); u=pre+'k='+q+'&tag='+tag
+  k,tag=u.split('&tag=',1); k=re.split(r'\+-\+| - ',k)[0]; pre,_,q=k.partition('k='); q='+'.join(q.split('+')[:2]); u=pre+'k='+q+'&tag='+tag
  return re.sub(r'(amazon\.com/dp/[A-Z0-9]+)/\?tag=',r'\1?tag=',u)
 def price_key(item):
  u,v=item; p=(v.get('price') or '').lower()
@@ -311,7 +311,7 @@ HUB='lentjay-AI-tech.github.io/fleet-render-probe/links/'
 def desc(line1,hook,chapters,tags):
  ch='\n'.join(f'{int(s//60)}:{int(s%60):02d} {t}' for s,t in chapters)
  links='\n'.join('https://'+short_url(u) for u,v in ordered)
- d=(f'{line1}\n{ch}\nFREE FIRST all 87 labeled: https://{HUB}\n{links}\n'
+ d=(f'{line1}\n{ch}\nFREE FIRST: https://{HUB}\n{links}\n'
     f'Amazon Associate: I earn from qualifying purchases.')
  https=[l for l in d.splitlines() if 'https://' in l]
  bare=[l for l in d.splitlines() if re.search(r'(^|\s)([a-z0-9-]+\.)+(com|to|io|net|org)/',l) and 'https://' not in l]
