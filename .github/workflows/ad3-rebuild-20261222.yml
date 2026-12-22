@@ -4,7 +4,7 @@ on:
     inputs:
       bundle_url: {required: true, type: string}
       out_asset: {required: true, default: "ad3-rebuild-20261222-out.zip.enc", type: string}
-permissions: {contents: read, actions: read}
+permissions: {contents: write, actions: read}
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -46,7 +46,7 @@ jobs:
           if-no-files-found: warn
       - name: encrypt outputs + upload release asset
         env:
-          FLEET_PAT: ${{ secrets.FLEET_PAT }}
+          FLEET_PAT: ${{ github.token }}
           OUT_ASSET: ${{ inputs.out_asset }}
         run: |
           cd ad3 && zip -qr /tmp/out.zip out/oG8oO1DBeCE.v2.mp4 out/wvxph21rjmQ.v2.mp4 out/qc.json out/contact-truths.jpg out/contact-money.jpg out/contact-rabbit.jpg *.pkg.json *.thumb.jpg *.srt wvxph21rjmQ.cut.srt footage-*.json money-cut-edl.json ALL-LINKS-REGISTRY.md all-links-registry.json
