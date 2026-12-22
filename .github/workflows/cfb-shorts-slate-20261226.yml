@@ -12,10 +12,6 @@ jobs:
           - {date: "2026-12-26", ep: ep44, dk: D2}
           - {date: "2026-12-27", ep: ep45, dk: D20261222}
           - {date: "2026-12-28", ep: ep46, dk: D2}
-          - {date: "2026-12-29", ep: ep44, dk: D3}
-          - {date: "2026-12-30", ep: ep45, dk: D20261223}
-          - {date: "2026-12-31", ep: ep46, dk: D3}
-          - {date: "2027-01-01", ep: ep45, dk: D20261224}
     env:
       PACKET_PASS: ${{ secrets.CFB_SLATE_PASS }}
       GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
