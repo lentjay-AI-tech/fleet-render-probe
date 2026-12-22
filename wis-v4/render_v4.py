@@ -49,7 +49,7 @@ from faster_whisper import WhisperModel
 model=WhisperModel("small.en",device="cpu",compute_type="int8")
 import numpy as np
 _w=wave.open("work/audio-tight.wav"); _a=array.array("h"); _a.frombytes(_w.readframes(_w.getnframes()))
-_audio=np.array(_a,dtype=np.float32)/32768.0
+_audio=(np.array(_a,dtype=np.float32)/32768.0)[::3]
 segs,info=model.transcribe(_audio,word_timestamps=True,vad_filter=False,beam_size=5)
 asr=[]
 for seg in segs:
