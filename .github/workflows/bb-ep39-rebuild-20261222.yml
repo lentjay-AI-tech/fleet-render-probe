@@ -9,7 +9,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu
-          pip install -q faster-whisper pillow 'av==12.3.0'
+          pip install -q faster-whisper pillow
       - env: {GH_TOKEN: "${{ github.token }}", K: "${{ secrets.BB_EP39_RB_KEY }}"}
         run: |
           set -euo pipefail
