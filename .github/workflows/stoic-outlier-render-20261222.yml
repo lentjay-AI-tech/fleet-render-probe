@@ -1,0 +1,22 @@
+name: stoic-outlier-render-20261222
+on: {workflow_dispatch: {}}
+permissions: {contents: write}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy: {fail-fast: false, matrix: {ep: [O1, O2, O3]}}
+    env: {GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q "faster-whisper==1.1.1" "huggingface_hub==0.26.2" pillow
+      - run: python3 -u scripts/stoic_outlier_render_20261222.py ${{ matrix.ep }}
+      - run: |
+          EP=${{ matrix.ep }}
+          TAG="stoic-outlier-render-${EP,,}-20261222-${{ github.run_id }}"
+          gh release create "$TAG" "$EP-final-1080p.mp4" "$EP-render-qc.json" "$EP-final-upload-config.json" "$EP.ass" "$EP-thumb.jpg" $EP-sheet-*.jpg -R lentjay-AI-tech/fleet-render-probe --title "Stoic outlier $EP render+QC $TAG" --notes "Walter Murch render: ASR-timed cues/captions, higher-res same-source footage, on-screen first-use credits. Thelma QC evidence in render-qc + cue sheets."
+          echo "RELEASE $TAG"
