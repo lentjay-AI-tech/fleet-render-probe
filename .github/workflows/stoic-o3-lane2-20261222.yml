@@ -8,8 +8,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          pip install -q pillow yt-dlp curl-cffi bgutil-ytdlp-pot-provider
-          python3 lane2c.py || true
+          pip install -q pillow yt-dlp curl-cffi yt-dlp-get-pot-wpc
+          python3 lane2d.py || true
           ls out | head -80; du -sh out frames yt 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         with:
