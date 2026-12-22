@@ -1,5 +1,8 @@
 name: wis-v5-revoice
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 8 23 12 *'
 permissions: {contents: write}
 jobs:
   render:
