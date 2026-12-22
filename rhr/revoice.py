@@ -53,7 +53,7 @@ def main():
  from faster_whisper import WhisperModel
  wm=WhisperModel('base.en',device='cpu',compute_type='int8',cpu_threads=4)
  # chunk0 style-leak probe
- plain=False; wavs=[]; log=[]
+ plain=True; wavs=[]; log=[]  # style prompt leaks on flash-lite (2026-12-22 proof); voice+punctuation+atempo carry pacing
  for i,ch in enumerate(script['chunks']):
   wav=f"tts-cache/chunk{i:03d}.wav"
   if os.path.exists(wav) and dur(wav)>2:
@@ -65,6 +65,18 @@ def main():
           '-af','silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,aresample=48000',wav])
    assert r.returncode==0,r.stderr[-300:]
    print(f"chunk{i} OK {model} slot{slot} {dur(wav):.1f}s words{len(ch['text'].split())}",flush=True)
+   if len(ch['text'].split())/max(dur(wav),1)*60>215 and len(ch['text'])>800:
+    print(f"chunk{i} TRUNCATED suspect, split-retry",flush=True)
+    sents=re.split(r'(?<=[.!?])\s+',ch['text']); half=len(sents)//2; sub=[]
+    for part in (' '.join(sents[:half]),' '.join(sents[half:])):
+     raw2,model,slot=synth(part,voice,plain=True); open('tts-cache/tmp.pcm','wb').write(raw2)
+     sp=f"tts-cache/chunk{i:03d}-{len(sub)}.wav"
+     run(['ffmpeg','-y','-v','error','-f','s16le','-ar','24000','-ac','1','-i','tts-cache/tmp.pcm',
+          '-af','silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,aresample=48000',sp])
+     sub.append(sp)
+    open('tts-cache/sub.txt','w').write(''.join(f"file '{os.path.abspath(x)}'\n" for x in sub))
+    run(['ffmpeg','-y','-v','error','-f','concat','-safe','0','-i','tts-cache/sub.txt','-c:a','pcm_s16le',wav])
+    print(f"chunk{i} split done {dur(wav):.1f}s",flush=True)
    log.append({'chunk':i,'model':model,'slot':slot})
    if i==0 and not plain:
     heard=' '.join(w['w'] for w in asr(wav,wm)[:12]).lower()
@@ -91,7 +103,7 @@ def main():
  words_total=script['words']; d=dur('narration-raw.wav'); wpm=words_total/d*60
  print(f"narration raw {d:.1f}s {wpm:.1f}wpm",flush=True)
  # pace to 150 via atempo if outside 145-155 (pitch preserved, max ±12%)
- tempo=max(0.88,min(1.12,wpm/150.0))
+ tempo=max(0.82,min(1.12,wpm/150.0))
  if abs(tempo-1)>0.015:
   r=run(['ffmpeg','-y','-v','error','-i','narration-raw.wav','-af',f'atempo={tempo:.4f}','-c:a','pcm_s16le','narration.wav'])
   assert r.returncode==0,r.stderr[-300:]
