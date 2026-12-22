@@ -47,7 +47,10 @@ total=t; print("TOTAL",round(total,2),"was",round(sum(s["duration"] for s in sce
 # --- ASR word timing on tightened audio ---
 from faster_whisper import WhisperModel
 model=WhisperModel("small.en",device="cpu",compute_type="int8")
-segs,info=model.transcribe("work/audio-tight.wav",word_timestamps=True,vad_filter=False,beam_size=5)
+import numpy as np
+_w=wave.open("work/audio-tight.wav"); _a=array.array("h"); _a.frombytes(_w.readframes(_w.getnframes()))
+_audio=np.array(_a,dtype=np.float32)/32768.0
+segs,info=model.transcribe(_audio,word_timestamps=True,vad_filter=False,beam_size=5)
 asr=[]
 for seg in segs:
     for wd in (seg.words or []): asr.append((wd.start,wd.end,wd.word.strip()))
