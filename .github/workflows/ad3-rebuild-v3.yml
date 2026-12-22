@@ -1,0 +1,55 @@
+name: ad3-rebuild-v3-20261222
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url: {required: true, type: string, default: "https://github.com/lentjay-AI-tech/fleet-render-probe/releases/download/bundles/ad3-rebuild-20261222.zip.enc"}
+      out_asset: {required: true, default: "ad3-rebuild-v3-20261222-out.zip.enc", type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      PACKET_PASS: ${{ secrets.AD3_PACKET_PASS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip zip fonts-dejavu-core tesseract-ocr openssl
+          pip install -q pillow numpy
+      - name: fetch + decrypt bundle
+        env: {BUNDLE_URL: "${{ inputs.bundle_url }}"}
+        run: |
+          curl -fsSL "$BUNDLE_URL" -o /tmp/bundle.bin
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.bin -out /tmp/bundle.zip -pass env:PACKET_PASS
+          mkdir -p ad3 && unzip -q -o /tmp/bundle.zip -d ad3
+          ls -lh ad3/ | head -30
+          cp -r ad3v3 ad3/v3
+      - name: render v3 Truths + Money, Rabbit B-roll packet
+        run: cd ad3 && python3 v3/render3.py
+      - name: judge packet artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ad3-v3-judge-packet-${{ github.run_id }}
+          path: |
+            ad3/out/contact-*.jpg
+            ad3/out/qc-v3.json
+            ad3/out/*.pkg.json
+            ad3/out/*.v3.srt
+            ad3/out/footage-*-v3.json
+            ad3/out/links-hub.html
+            ad3/*.thumb.jpg
+          if-no-files-found: warn
+      - name: encrypt outputs + upload release asset
+        env:
+          FLEET_PAT: ${{ secrets.FLEET_PAT }}
+          OUT_ASSET: ${{ inputs.out_asset }}
+        run: |
+          cd ad3 && zip -qr /tmp/out.zip out/oG8oO1DBeCE.v3.mp4 out/wvxph21rjmQ.v3.mp4 out/qc-v3.json out/contact-*.jpg out/*.pkg.json out/*.v3.srt out/footage-*-v3.json out/links-hub.html *.thumb.jpg ALL-LINKS-REGISTRY.md all-links-registry.json
+          openssl enc -aes-256-cbc -salt -pbkdf2 -in /tmp/out.zip -out "/tmp/$OUT_ASSET" -pass env:PACKET_PASS
+          ls -lh /tmp/out.zip "/tmp/$OUT_ASSET"
+          GH_TOKEN="$FLEET_PAT" gh release upload bundles "/tmp/$OUT_ASSET" --repo lentjay-AI-tech/fleet-render-probe --clobber
+          echo "OUT_BUNDLE_URL https://github.com/lentjay-AI-tech/fleet-render-probe/releases/download/bundles/$OUT_ASSET"
