@@ -28,7 +28,7 @@ jobs:
           GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
           GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
           GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
-                    GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           cd lyox-rebuild-20261222
           if [ "${{ inputs.mode }}" = "capture-only" ]; then python3 build.py --capture-only; else python3 build.py; fi
