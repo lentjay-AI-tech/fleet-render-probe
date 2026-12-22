@@ -17,6 +17,11 @@ for i in range(1, 9):
     if v and v not in KEYS: KEYS.append(v)
 v = os.environ.get("GEMINI_API_KEY", "").strip()
 if v and v not in KEYS: KEYS.append(v)
+for line in os.environ.get("GEMINI_KEYS_ENV", "").splitlines():
+    if "=" in line and not line.strip().startswith("#"):
+        vv = line.split("=", 1)[1].strip().strip('"').strip("'")
+        if vv and vv not in KEYS: KEYS.append(vv)
+print("KEYS available", len(KEYS), flush=True)
 assert KEYS, "no Gemini keys in env"
 MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"]
 state = {"model": None, "ki": 0}
@@ -32,34 +37,37 @@ def dur_of(path):
     return float(r.stdout.strip())
 
 def tts(text, voice, out):
-    """Sentence-level Google TTS. Plain narration text only, never instructions."""
-    models = [state["model"]] if state["model"] else MODELS
+    """Sentence-level Google TTS. Plain narration text only, never instructions.
+    Quota-aware: rotate keys, fall back models, backoff rounds on 429/402."""
     last = ""
-    for model in models:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        body = {"contents": [{"parts": [{"text": text}]}],
-                "generationConfig": {"responseModalities": ["AUDIO"],
-                    "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}
-        for _ in range(len(KEYS) * 2):
-            key = KEYS[state["ki"] % len(KEYS)]; state["ki"] += 1
-            req = urllib.request.Request(url, data=json.dumps(body).encode(),
-                headers={"Content-Type": "application/json", "x-goog-api-key": key})
-            try:
-                with urllib.request.urlopen(req, timeout=300) as resp:
-                    data = json.load(resp)
-                pcm = base64.b64decode(data["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
-                if len(pcm) < 4000: raise ValueError("pcm too short")
-                w = wave.open(out, "wb"); w.setnchannels(1); w.setsampwidth(2)
-                w.setframerate(24000); w.writeframes(pcm); w.close()
-                state["model"] = model
-                return model
-            except urllib.error.HTTPError as e:
-                last = f"HTTP {e.code} {model}"
-                print("TTS", last, voice, flush=True)
-                if e.code in (400, 404): break  # model/voice rejected -> next model
-                time.sleep(3)
-            except Exception as e:
-                last = f"{type(e).__name__} {model}"; print("TTS ERR", last, flush=True); time.sleep(3)
+    for rnd in range(8):
+        models = ([state["model"]] + [m for m in MODELS if m != state["model"]]) if state["model"] else MODELS
+        for model in models:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            body = {"contents": [{"parts": [{"text": text}]}],
+                    "generationConfig": {"responseModalities": ["AUDIO"],
+                        "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}
+            for _ in range(len(KEYS)):
+                key = KEYS[state["ki"] % len(KEYS)]; state["ki"] += 1
+                req = urllib.request.Request(url, data=json.dumps(body).encode(),
+                    headers={"Content-Type": "application/json", "x-goog-api-key": key})
+                try:
+                    with urllib.request.urlopen(req, timeout=300) as resp:
+                        data = json.load(resp)
+                    pcm = base64.b64decode(data["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
+                    if len(pcm) < 4000: raise ValueError("pcm too short")
+                    w = wave.open(out, "wb"); w.setnchannels(1); w.setsampwidth(2)
+                    w.setframerate(24000); w.writeframes(pcm); w.close()
+                    state["model"] = model; time.sleep(4)
+                    return model
+                except urllib.error.HTTPError as e:
+                    last = f"HTTP {e.code} {model}"
+                    print("TTS", last, voice, "round", rnd, flush=True)
+                    if e.code in (400, 404): break
+                    time.sleep(2)
+                except Exception as e:
+                    last = f"{type(e).__name__} {model}"; print("TTS ERR", last, flush=True); time.sleep(2)
+        print("TTS backoff 45s round", rnd, last, flush=True); time.sleep(45)
     print("TTS FAILED", voice, text[:60], last, flush=True); sys.exit(2)
 
 def trim_wav(path, thresh=0.012, pad=0.04):
@@ -81,19 +89,8 @@ opening = [SCENES[i]["narration"] for i in range(3)]
 open_words = sum(len(t.split()) for t in opening)
 audition = {}
 for voice in ["Algenib", "Charon", "Sadaltager"]:
-    parts = []
-    for i, text in enumerate(opening):
-        p = f"work/aud-{voice}-{i}.wav"; tts(text, voice, p); trim_wav(p); parts.append(p)
-    lst = f"work/aud-{voice}.txt"
-    with open(lst, "w") as f:
-        for p in parts:
-            f.write(f"file '{os.path.abspath(p)}'\n")
-            f.write("file '%s'\n" % os.path.abspath("work/gap045.wav"))
-    run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i",
-         "anullsrc=r=24000:cl=mono", "-t", "0.45", "work/gap045.wav"]) if not os.path.exists("work/gap045.wav") else None
-    run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst,
-         "-c:a", "pcm_s16le", f"{OUT}/audition-{voice}.wav"])
-    d = dur_of(f"{OUT}/audition-{voice}.wav") - 3 * 0.45
+    p = f"{OUT}/audition-{voice}.wav"
+    tts(" ".join(opening), voice, p); d = trim_wav(p)
     audition[voice] = {"speech_s": round(d, 2), "wpm": round(open_words / d * 60)}
     print("AUDITION", voice, audition[voice], "model", state["model"], flush=True)
 
@@ -110,11 +107,7 @@ print("VOICE PICKED", VOICE, audition, flush=True)
 sent_dur = []
 for i, s in enumerate(SCENES):
     p = f"work/s{i:02d}.wav"
-    src = f"work/aud-{VOICE}-{i}.wav" if i < 3 else None
-    if src and os.path.exists(src):
-        run(["cp", src, p])
-    else:
-        tts(s["narration"], VOICE, p)
+    tts(s["narration"], VOICE, p)
     d = trim_wav(p); sent_dur.append(d)
     print(f"SENT {i:02d} {d:.2f}s {len(s['narration'].split())}w", flush=True)
 
