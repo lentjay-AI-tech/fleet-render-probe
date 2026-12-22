@@ -65,12 +65,103 @@ try:
         _srt.append(f"{i}\n{_ts(s0)} --> {_ts(e0)}\n{txt}\n")
     open('captions.srt','w').write('\n'.join(_srt)); res['captions_srt']='captions.srt'; res['captions_cues']=len(_srt)
 except Exception as ex: res['captions_error']=str(ex)[:200]
-res['studio_packet']={'old_video_id':vid,'queue_n':m.get('queue_n'),'title':m['metadata']['title'],
- 'description':m['metadata']['description'],'tags':m['metadata'].get('tags'),
- 'playlist_id':m['metadata'].get('playlist_id'),'thumbnail_file':m['thumbnail']['file'],
- 'thumbnail_score':m['thumbnail']['score'],'captions_file':'captions.srt','final_file':'final.mp4',
- 'channel_id':'UCezqPzKnTT_rqfj-oHl-c_g','privacy':'private','hold':'private 12h checker verify, then public; delete old only after public verified','made_for_kids':False,
- 'contains_synthetic_media':True,'delete_old_after_live_verify':vid}
+# --- PACKET PRESERVATION + DESCRIPTION GATE (root-cause fix 2026-12-22, Sam Pollard seat) ---
+# BUG WAS: studio-packet.json was overwritten from manifest (no chapters) BEFORE being read
+# for upload, so packet description/chapters/tags never uploaded (live: 0 chapters, no
+# subscribe first line, Newark link only, generic tags). FIX: read/preserve the existing
+# packet FIRST, packet fields win over manifest, gate fail-closed SEND_BACK, and only then
+# write the merged packet. On SEND_BACK the original packet file is left byte-for-byte intact.
+# Verified link registry (pre-existing links only, never invent): Amazon Prime affiliate
+# links already in packets/manifests + Newark AI Audits link already in this runner.
+VERIFIED_LINKS=('https://amzn.to/3Wm09UF','https://amzn.to/4AxZL49','https://amzn.to/4ABhaJv',
+ 'https://justjay472026.github.io/newark-ai-audits/')
+NEWARK_LINE=('Newark AI Audits \u2014 Is AI recommending your competitors instead of you? '
+ 'Get found by AI search: https://justjay472026.github.io/newark-ai-audits/ \u2014 call 740-258-4752')
+_packet={}
+if os.path.exists('studio-packet.json'):
+    try: _packet=json.load(open('studio-packet.json'))
+    except Exception as _ex: _packet={'_packet_parse_error':str(_ex)[:200]}
+def _chap_lines(raw):
+    if isinstance(raw,list): raw='\n'.join(str(x) for x in raw)
+    out=[]
+    for ln in str(raw or '').splitlines():
+        mm=re.match(r'\s*(\d+):(\d{2})(?::(\d{2}))?\s+(.+)',ln)
+        if mm:
+            t=int(mm.group(1))*60+int(mm.group(2)) if mm.group(3) is None else int(mm.group(1))*3600+int(mm.group(2))*60+int(mm.group(3))
+            out.append((t,ln.strip(),mm.group(4).strip()))
+    return out
+_title=_packet.get('title') or m['metadata']['title']
+_desc=_packet.get('description') or m['metadata']['description'] or ''
+_chapters=_chap_lines(_packet.get('chapters')) or _chap_lines(_desc)
+# repair duplicate timestamps (33/116 packets: '0:00 Introduction' + real 0:00 chapter):
+# keep descriptive line, drop generic duplicate from chapters AND description
+_by_t={}
+for _c in _chapters: _by_t.setdefault(_c[0],[]).append(_c)
+if any(len(v)>1 for v in _by_t.values()):
+    _keep=[]
+    for _t in sorted(_by_t):
+        _v=sorted(_by_t[_t],key=lambda c:len(c[2].split()),reverse=True); _keep.append(_v[0])
+        for _drop in _v[1:]: _desc='\n'.join(l for l in _desc.splitlines() if l.strip()!=_drop[1])
+    _chapters=_keep
+# chapters present in packet but missing from description: inject verbatim after first line
+if _chapters and not all(ln in _desc for _,ln,_ in _chapters):
+    _lines=_desc.splitlines() or ['']
+    _desc='\n'.join([_lines[0],'','Chapters:']+[ln for _,ln,_ in _chapters]+['']+_lines[1:])
+# Newark append deferred until AFTER link gate: Newark alone never satisfies affiliate/product link law
+# SEO tags: packet tags win; enrich ONLY from existing title/chapter text (multiword phrases)
+_tags=[]
+for _t in list(_packet.get('tags') or m['metadata'].get('tags') or [])+[_title,'rabbit hole radio']+[t for _,_,t in _chapters]:
+    _t=re.sub(r'\s+',' ',str(_t)).strip(' -\u2014').lower()[:60].strip()
+    if len(_t)>=3 and _t not in _tags: _tags.append(_t)
+while len(_tags)>30 or sum(len(t)+1 for t in _tags)>480: _tags.pop()
+_reasons=[]
+if _packet.get('_packet_parse_error'): _reasons.append('packet: studio-packet.json unparseable SEND_BACK')
+if not str(_title).strip(): _reasons.append('packet: title missing SEND_BACK')
+_first=(_desc.strip().splitlines() or [''])[0].strip()
+if len(_first.split())<6 or 'subscribe' not in _first.lower() or _first.lower().startswith(('http','www.','welcome','in this video')):
+    _reasons.append('description: first line must sell channel + subscribe SEND_BACK')
+if not any(k in _first.lower() for k in ('rabbit hole radio','deep-dive','deep dive','podcast','episode')):
+    _reasons.append('description: first line does not say what channel does SEND_BACK')
+if len(_desc)>5000: _reasons.append(f'description: {len(_desc)} chars >5000 YouTube limit SEND_BACK')
+_GENERIC={'intro','introduction','part 1','part 2','chapter 1','chapter 2','chapter 3','outro','conclusion','main','video'}
+if len(_chapters)<3: _reasons.append(f'chapters: {len(_chapters)} <3 descriptive SEO chapters SEND_BACK')
+else:
+    if _chapters[0][0]!=0: _reasons.append('chapters: first chapter must start 0:00 SEND_BACK')
+    for (_t0,_,_x0),(_t1,_l1,_x1) in zip(_chapters,_chapters[1:]):
+        if _t1-_t0<10: _reasons.append('chapters: timestamps must increase >=10s SEND_BACK'); break
+    for _t,_ln,_x in _chapters:
+        if len(_x.split())<3 or _x.lower() in _GENERIC:
+            _reasons.append(f'chapters: title {_x!r} not descriptive SEO SEND_BACK'); break
+    if not all(ln in _desc for _,ln,_ in _chapters):
+        _reasons.append('chapters: chapter lines missing from description SEND_BACK')
+# links: verified registry allowlist, or packet/manifest checked-live registry evidence
+_evidence=[l for l in (_packet.get('description_links') or m['metadata'].get('description_links') or [])
+           if isinstance(l,dict) and l.get('checked_live') is True and l.get('kind') in ('affiliate','digital_product')]
+_verified=[u for u in VERIFIED_LINKS if u in _desc]+[l['url'] for l in _evidence if l.get('url') in _desc]
+_affiliate=[u for u in _verified if 'newark-ai-audits' not in u]
+if not _affiliate: _reasons.append('description: no verified affiliate/product link (Newark alone insufficient) SEND_BACK')
+# Newark link: append only if it fits YouTube 5000-char limit; never truncate chapters/links
+if 'justjay472026.github.io/newark-ai-audits' not in _desc and len(_desc)+len(NEWARK_LINE)+2<=5000:
+    _desc=_desc.rstrip()+'\n\n'+NEWARK_LINE; _verified.append('https://justjay472026.github.io/newark-ai-audits/')
+if any('amzn.to/' in u for u in _verified) and '#ad' not in _desc and 'Amazon Associate' not in _desc:
+    _reasons.append('description: Amazon affiliate disclosure missing SEND_BACK')
+if len(_tags)<5 or sum(' ' in t for t in _tags)<3:
+    _reasons.append(f'tags: {len(_tags)} tags / {sum(chr(32) in t for t in _tags)} multiword, need >=5/>=3 SEO SEND_BACK')
+res['packet_gate']={'verdict':'SEND_BACK' if _reasons else 'PASS','reasons':_reasons,
+ 'chapters':len(_chapters),'tags':len(_tags),'verified_links':_verified,'description_chars':len(_desc),
+ 'packet_preserved':bool(_packet)}
+print('PACKET_GATE',json.dumps(res['packet_gate']),flush=True)
+if _reasons:
+    res['verdict']='SEND_BACK'; json.dump(res,open('result.json','w'),indent=1); sys.exit(3)
+_merged=dict(_packet)
+_merged.update({'old_video_id':vid,'queue_n':m.get('queue_n'),'title':_title,'description':_desc,
+ 'chapters':'\n'.join(ln for _,ln,_ in _chapters),'tags':_tags,
+ 'playlist_id':_packet.get('playlist_id') or m['metadata'].get('playlist_id'),
+ 'thumbnail_file':m['thumbnail']['file'],'thumbnail_score':m['thumbnail']['score'],
+ 'captions_file':'captions.srt','final_file':'final.mp4','channel_id':'UCezqPzKnTT_rqfj-oHl-c_g',
+ 'privacy':'private','hold':'private 12h checker verify, then public; delete old only after public verified',
+ 'made_for_kids':False,'contains_synthetic_media':True,'delete_old_after_live_verify':vid})
+res['studio_packet']=_merged
 json.dump(res['studio_packet'],open('studio-packet.json','w'),indent=1)
 if a.render_only:
     res['mode']='render_only_qc_pass_stored'; json.dump(res,open('result.json','w'),indent=1)
@@ -84,16 +175,9 @@ creds=Credentials(token=tok.get('token'),refresh_token=tok['refresh_token'],toke
                   client_id=tok['client_id'],client_secret=tok['client_secret'],scopes=tok.get('scopes'))
 creds.refresh(Request())  # always: expiry not stored in secret, stale token = 401
 H={'Authorization':f'Bearer {creds.token}'}; API='https://www.googleapis.com'
-desc=m['metadata']['description']
-_packet={}
-if os.path.exists('studio-packet.json'):
-    try: _packet=json.load(open('studio-packet.json'))
-    except Exception: _packet={}
-if _packet.get('chapters') and _packet.get('description'): desc=_packet['description']
-if 'justjay472026.github.io/newark-ai-audits' not in desc:
-    desc=(desc.rstrip()+'\n\nNewark AI Audits — Is AI recommending your competitors instead of you? '
-          'Get found by AI search: https://justjay472026.github.io/newark-ai-audits/ — call 740-258-4752')[:5000]
-meta={'snippet':{'title':m['metadata']['title'][:100],'description':desc,'tags':((_packet.get('tags') or m['metadata'].get('tags')) or [])[:30],'categoryId':'27'},
+# upload EXACTLY the gated merged packet (description+chapters+tags); no re-read, no truncation
+desc=res['studio_packet']['description']; _packet=res['studio_packet']
+meta={'snippet':{'title':res['studio_packet']['title'][:100],'description':desc,'tags':res['studio_packet']['tags'][:30],'categoryId':'27'},
       'status':{'privacyStatus':'private','selfDeclaredMadeForKids':False,'containsSyntheticMedia':True}}
 size=os.path.getsize(a.final)
 r=requests.post(f'{API}/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',
