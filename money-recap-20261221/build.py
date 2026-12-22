@@ -120,16 +120,18 @@ def main():
           "-filter_complex","[0:v]fps=30,scale=1920:1080,setsar=1[v0];[1:v]fps=30,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1[v1];[0:a]aresample=48000[a0];[1:a]aresample=48000,volume=3dB[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]",
           "-map","[v]","-map","[a]","-c:v","libx264","-preset","veryfast","-crf","21","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k",str(withcta)])
         import shutil; shutil.copy(withcta,final); print("REGINALD_CTA_APPENDED",flush=True)
-    # Iterative LUFS/TP converge: gain to -14, hard limiter -4dB ceiling
-    for attempt in range(7):
-        m2=measure(final); lufs=float(m2["input_i"]); tp=float(m2["input_tp"])
+    m2=measure(final); fixed=HERE/"final-lufs.mp4"
+    run(["ffmpeg","-y","-v","error","-i",str(final),"-c:v","copy","-af",
+      f"loudnorm=I=-13.6:TP=-3.5:LRA=11:measured_I={m2['input_i']}:measured_TP={m2['input_tp']}:measured_LRA={m2['input_lra']}:measured_thresh={m2['input_thresh']}:offset={m2['target_offset']}:linear=false",
+      "-c:a","aac","-b:a","192k",str(fixed)])
+    fixed.replace(final)
+    for attempt in range(3):
+        v=measure(final); lufs=float(v["input_i"]); tp=float(v["input_tp"])
         print(f"LUFS attempt {attempt}: {lufs} TP {tp}",flush=True)
-        if abs(lufs+14)<=0.4 and tp<=-1.3: break
-        gain=max(-3.0,min(3.0,-13.8-lufs))
-        fixed=HERE/"final-lufs.mp4"
-        run(["ffmpeg","-y","-v","error","-i",str(final),"-c:v","copy","-af",
-          f"volume={gain:.2f}dB,alimiter=limit=0.5:level=false:attack=5:release=50",
-          "-c:a","aac","-b:a","192k",str(fixed)])
+        if abs(lufs+14)<=0.4 and tp<=-1.2: break
+        gain=max(-2.0,min(-14.0-lufs,-1.3-tp))
+        if abs(gain)<0.05: break
+        run(["ffmpeg","-y","-v","error","-i",str(final),"-c:v","copy","-af",f"volume={gain:.2f}dB","-c:a","aac","-b:a","192k",str(fixed)])
         fixed.replace(final)
     v=measure(final); lufs=float(v["input_i"]); tp=float(v["input_tp"])
     assert abs(lufs+14)<=0.5 and tp<=-1.0, f"LUFS gate {lufs} TP {tp}"
