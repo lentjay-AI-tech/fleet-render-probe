@@ -1,0 +1,31 @@
+name: bb-ep39-v4-probe2-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - env: {GH_TOKEN: "${{ github.token }}", K: "${{ secrets.BB_EP39_RB_KEY }}", K4: "${{ secrets.BB_EP39_V4_KEY }}"}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          mkdir -p dl work out && cd work
+          gh release download bb-ep39-rebuild-20261222 -R "${{ github.repository }}" -D ../dl -p 'ep39-rebuild-bundle.tar.enc'
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in ../dl/ep39-rebuild-bundle.tar.enc | tar -xf -
+          ls -la; echo ---; for f in *.mp3 *.m4a *.jpg *.png; do [ -f "$f" ] && echo "$f $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f" 2>/dev/null || identify "$f" 2>/dev/null || python3 -c "from PIL import Image;print(Image.open('$f').size)" 2>/dev/null || echo '?')"; done
+          wc -w script-v3.txt; head -c 600 script-v3.txt; echo; echo ...TAIL...; tail -c 800 script-v3.txt
+          python3 - <<'PY'
+          import json,glob
+          for f in sorted(glob.glob('*.json')):
+              try:
+                  d=json.load(open(f)); print(f,type(d).__name__, list(d.keys())[:20] if isinstance(d,dict) else len(d))
+                  if isinstance(d,dict):
+                      for k in ('title','chapter_anchors','links','tags'):
+                          if k in d: print(' ',k,str(d[k])[:500])
+              except Exception as e: print(f,e)
+          PY
+          tar -cf - --exclude=imgs --exclude='*.mp3' --exclude='*.m4a' . | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K4 -out ../out/probe2.tar.enc
+          ls -lh ../out
+      - uses: actions/upload-artifact@v4
+        with: {name: bb-ep39-v4-probe2, retention-days: 7, path: "out/*"}
