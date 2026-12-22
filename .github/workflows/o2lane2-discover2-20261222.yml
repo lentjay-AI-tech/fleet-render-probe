@@ -1,0 +1,1152 @@
+name: o2lane2-discover2-20261222
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  stock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - run: pip install -q requests pillow
+      - run: |
+          cat > ddg.json << 'JSONEOF'
+          {
+           "sand falling through fingers hand": [
+            [
+             "sand-falling-from-hands",
+             "7624037"
+            ],
+            [
+             "close-up-of-hand-sifting-sand-in-the-desert",
+             "29182492"
+            ]
+           ],
+           "anchor dropping into sea boat": [],
+           "man taking cold shower": [
+            [
+             "a-young-man-taking-a-shower",
+             "9376125"
+            ],
+            [
+             "a-man-is-taking-a-shower-in-the-bathroom",
+             "19428461"
+            ],
+            [
+             "man-in-the-shower",
+             "4249227"
+            ],
+            [
+             "man-taking-winter-ice-bath-in-frozen-lake",
+             "30578026"
+            ],
+            [
+             "a-man-having-a-shower-in-the-bathroom",
+             "4123929"
+            ],
+            [
+             "man-practicing-cold-water-immersion-therapy",
+             "31078515"
+            ]
+           ],
+           "man waking up alarm clock bed morning": [
+            [
+             "man-waking-up-to-smartphone-alarm-in-morning",
+             "40103190"
+            ],
+            [
+             "a-man-awaken-by-his-cellphone-alarm",
+             "4052923"
+            ],
+            [
+             "man-waking-up-on-his-bed",
+             "5983705"
+            ],
+            [
+             "a-man-waking-up",
+             "8376607"
+            ],
+            [
+             "man-waking-up-n-bed-and-checking-his-phone",
+             "9615484"
+            ],
+            [
+             "a-man-waking-up",
+             "7641378"
+            ]
+           ],
+           "hourglass sand falling close up": [
+            [
+             "hourglass-with-flowing-sand-and-bokeh-background",
+             "37113120"
+            ],
+            [
+             "sand-inside-an-hourglass",
+             "1188938"
+            ],
+            [
+             "mesmerizing-hourglass-with-flowing-sand",
+             "39488439"
+            ],
+            [
+             "a-hourglass",
+             "7955161"
+            ],
+            [
+             "close-up-of-elegant-hourglass-timing-sand",
+             "37127262"
+            ],
+            [
+             "close-up-view-of-a-sand-timer",
+             "1196530"
+            ]
+           ],
+           "man marking calendar days": [],
+           "hand drawing line on paper notebook": [],
+           "hand writing list in notebook": [
+            [
+             "hand-writing-checklist-in-notebook-for-task-management",
+             "36343656"
+            ],
+            [
+             "close-up-of-hand-writing-in-notebook",
+             "31948465"
+            ],
+            [
+             "hand-writing-in-notebook",
+             "6734222"
+            ],
+            [
+             "hand-writing-in-notebook-on-a-desk",
+             "34993447"
+            ],
+            [
+             "hand-writing-a-list",
+             "5900627"
+            ],
+            [
+             "female-hand-writing-in-notebook-close-up",
+             "5406328"
+            ]
+           ],
+           "man dropping backpack floor": [
+            [
+             "woman-dropping-his-bag-on-the-floor",
+             "5359283"
+            ],
+            [
+             "woman-dropping-her-bag-on-the-floor",
+             "7716285"
+            ],
+            [
+             "a-man-dropping-a-bunch-of-flowers-on-the-floor",
+             "9732374"
+            ],
+            [
+             "a-man-dropping-the-files-on-the-floor",
+             "9065172"
+            ],
+            [
+             "man-and-woman-carrying-their-backpacks-while-going-downstairs",
+             "7824427"
+            ],
+            [
+             "man-accidentally-dropping-presents",
+             "6518196"
+            ]
+           ],
+           "angry boss shouting office employee": [
+            [
+             "angry-boss-shouting-at-his-employee",
+             "7592068"
+            ],
+            [
+             "boss-is-shouting-to-employee",
+             "7591975"
+            ],
+            [
+             "angry-boss-talking-to-employee",
+             "7640701"
+            ],
+            [
+             "angry-boss-talking-to-employees",
+             "7640113"
+            ],
+            [
+             "angry-boss-talking-to-employee",
+             "7640697"
+            ],
+            [
+             "angry-boss-talking-to-employees",
+             "7640683"
+            ]
+           ],
+           "stock market chart falling red screen": [
+            [
+             "stock-market-chart-with-rising-and-falling-trends",
+             "39316223"
+            ],
+            [
+             "waves-on-graph-and-arrows-falling-down",
+             "3945008"
+            ]
+           ],
+           "signing contract pen paper": [
+            [
+             "person-signing-on-a-paper",
+             "7579664"
+            ],
+            [
+             "a-person-signing-a-document",
+             "8439245"
+            ],
+            [
+             "close-up-of-a-business-document-signing",
+             "34719410"
+            ],
+            [
+             "a-person-holding-a-contract-and-a-pen",
+             "8960646"
+            ],
+            [
+             "close-up-view-of-a-person-signing-a-contract",
+             "7646698"
+            ],
+            [
+             "male-hands-signing-paper-close-up",
+             "5924021"
+            ]
+           ],
+           "man eating bread plain meal": [
+            [
+             "a-man-eating-a-bread",
+             "8179203"
+            ],
+            [
+             "a-man-eating-a-bread",
+             "4731133"
+            ],
+            [
+             "man-eating-bread",
+             "6054224"
+            ],
+            [
+             "a-man-eating-a-bread",
+             "6645766"
+            ],
+            [
+             "a-man-eating-bread",
+             "8164077"
+            ],
+            [
+             "man-eating-bread-while-having-a-conversation",
+             "3253742"
+            ]
+           ],
+           "fortress castle stone wall sea": [],
+           "athlete carrying weights back training": [
+            [
+             "athlete-training-with-weight-machine-indoors",
+             "41435045"
+            ],
+            [
+             "dedicated-athlete-training-indoors-with-equipment",
+             "34901411"
+            ],
+            [
+             "intense-weight-training-in-cinematic-slow-motion",
+             "34708313"
+            ]
+           ],
+           "man sleeping in bed night": [
+            [
+             "man-sleeping-on-his-bed",
+             "5983694"
+            ],
+            [
+             "man-sleeping-on-bed",
+             "9615483"
+            ],
+            [
+             "a-man-sleeping-on-bed",
+             "7240845"
+            ],
+            [
+             "a-man-sleeping-on-his-bed",
+             "4052926"
+            ],
+            [
+             "man-sleeping",
+             "7131631"
+            ],
+            [
+             "close-up-video-of-a-man-sleeping",
+             "9615487"
+            ]
+           ],
+           "couple sleeping bed night lamp": [
+            [
+             "couple-sleeping-on-bed",
+             "7218613"
+            ],
+            [
+             "a-couple-sleeping-in-bed",
+             "6682117"
+            ]
+           ],
+           "donuts plate sugar": [
+            [
+             "putting-donuts-on-a-plate",
+             "4109588"
+            ]
+           ],
+           "man sitting couch watching television lazy": [
+            [
+             "man-house-sitting-apartment",
+             "4115331"
+            ]
+           ],
+           "man running in snow winter": [],
+           "man writing journal notebook night lamp": [
+            [
+             "man-writing-in-notebook",
+             "7062989"
+            ],
+            [
+             "cozy-nighttime-journal-writing-by-lamp",
+             "39425735"
+            ],
+            [
+             "man-writing-on-a-notebook",
+             "7063371"
+            ],
+            [
+             "man-writing-in-notebook",
+             "7062985"
+            ],
+            [
+             "man-writing-on-his-notebook",
+             "7609096"
+            ],
+            [
+             "man-writing-on-a-notebook",
+             "7082859"
+            ]
+           ],
+           "stopwatch timer close up hand": [],
+           "man scrolling phone in bed night": [
+            [
+             "man-browsing-on-his-phone-while-lying-down-on-the-bed",
+             "8070886"
+            ],
+            [
+             "a-man-scrolling-a-cellphone-while-lying-down-on-the-bed",
+             "9615481"
+            ],
+            [
+             "a-man-using-his-phone-in-bed",
+             "6943544"
+            ],
+            [
+             "man-in-bed-looking-at-phone-and-alarm-clock",
+             "6943542"
+            ],
+            [
+             "a-man-using-his-mobile-phone-while-lying-on-bed",
+             "6943545"
+            ],
+            [
+             "a-man-using-a-mobile-phone-on-bed",
+             "6943536"
+            ]
+           ],
+           "fire embers burning fireplace close": [
+            [
+             "fire-in-fireplace",
+             "11751758"
+            ],
+            [
+             "a-close-up-of-a-fire-burning-in-a-fireplace",
+             "17062878"
+            ],
+            [
+             "burning-woods-on-a-fireplace-for-heat-and-light",
+             "3558454"
+            ],
+            [
+             "fire-burning-in-a-fireplace",
+             "7330824"
+            ],
+            [
+             "a-close-up-of-a-fire-burning-in-a-fireplace",
+             "17062876"
+            ],
+            [
+             "close-up-of-glowing-charcoal-fire-embers",
+             "34104319"
+            ]
+           ],
+           "man deep breathing eyes closed meditation": [
+            [
+             "man-breathing-while-eyes-closed",
+             "6697787"
+            ],
+            [
+             "man-with-closed-eyes-while-meditating",
+             "6799572"
+            ],
+            [
+             "a-man-meditating-while-eyes-are-closed",
+             "6447702"
+            ],
+            [
+             "man-with-closed-eyes-while-meditating",
+             "6799869"
+            ],
+            [
+             "man-deep-breathing-while-meditating",
+             "6290473"
+            ],
+            [
+             "a-man-breathing-with-eyes-closed",
+             "7865996"
+            ]
+           ],
+           "typing text message phone deleting": [
+            [
+             "a-person-typing-message-on-her-phone",
+             "6670424"
+            ],
+            [
+             "person-typing-on-a-phone",
+             "7560581"
+            ],
+            [
+             "female-typing-on-her-smartphone",
+             "6963836"
+            ],
+            [
+             "person-typing-on-a-mobile-phone",
+             "4685169"
+            ],
+            [
+             "hands-typing-on-a-smartphone",
+             "8829016"
+            ],
+            [
+             "close-up-on-man-hands-typing-message-on-phone",
+             "10374923"
+            ]
+           ],
+           "phone notifications screen many": [
+            [
+             "notification-on-a-phone",
+             "7822022"
+            ],
+            [
+             "notification-on-a-phone",
+             "7821643"
+            ]
+           ],
+           "rock waves crashing sea": [
+            [
+             "ocean-waves-crashing-on-rocks",
+             "8526532"
+            ],
+            [
+             "dramatic-ocean-waves-crashing-on-rocks",
+             "34722109"
+            ]
+           ],
+           "sticky note on mirror bathroom": [
+            [
+             "written-motivational-words-on-stick-on-paper-pads-pasted-on-a-mirror",
+             "3831854"
+            ],
+            [
+             "a-woman-taking-notes-from-laptop",
+             "7855742"
+            ]
+           ],
+           "graveyard tombstones man walking": [
+            [
+             "man-walking-at-the-cemetery",
+             "6840965"
+            ],
+            [
+             "man-walking-on-cemetery",
+             "10484392"
+            ],
+            [
+             "man-walking-at-a-cemetery",
+             "6840455"
+            ],
+            [
+             "man-walking-at-graveyard",
+             "10499643"
+            ],
+            [
+             "sad-man-at-graveyard",
+             "10499659"
+            ],
+            [
+             "a-man-walking-in-the-cemetery",
+             "6840511"
+            ]
+           ],
+           "alarm clock setting morning": [
+            [
+             "awaken-by-the-cellphone-alarm-clock",
+             "7593912"
+            ]
+           ],
+           "man checking wristwatch office meeting": [
+            [
+             "man-checking-his-watch",
+             "7866220"
+            ],
+            [
+             "a-man-checking-the-time-on-his-wristwatch",
+             "5642507"
+            ],
+            [
+             "a-person-checking-the-time-on-his-wristwatch",
+             "4988390"
+            ],
+            [
+             "man-checking-the-time-in-his-watch",
+             "7868441"
+            ],
+            [
+             "a-man-looking-at-his-wristwatch",
+             "8559113"
+            ],
+            [
+             "a-man-looking-at-his-wristwatch",
+             "9736329"
+            ]
+           ],
+           "crowd people walking city faces": [],
+           "man shaking head no": [
+            [
+             "man-shaking-his-head",
+             "6277899"
+            ],
+            [
+             "a-man-shaking-his-head-and-doing-hand-gestures",
+             "10515011"
+            ]
+           ],
+           "man pushing phone away desk": [
+            [
+             "man-browsing-smartphone-at-desk-indoors",
+             "35012444"
+            ],
+            [
+             "a-man-is-using-his-phone-while-sitting-at-a-desk",
+             "6799753"
+            ],
+            [
+             "man-talking-on-the-phone-in-the-office",
+             "6931120"
+            ],
+            [
+             "a-man-talking-on-the-phone-while-using-a-computer",
+             "8869644"
+            ],
+            [
+             "man-using-a-mobile-phone",
+             "5125953"
+            ],
+            [
+             "man-shouting-while-talking-on-the-phone",
+             "7581268"
+            ]
+           ],
+           "man walking through office door": [],
+           "house dawn morning quiet street": [],
+           "hands letting go object release": [
+            [
+             "a-person-is-holding-a-red-object-in-their-hands",
+             "19286012"
+            ],
+            [
+             "handing-over-the-keys",
+             "10375432"
+            ],
+            [
+             "close-up-video-of-a-cutting-leather",
+             "6654033"
+            ],
+            [
+             "goats-on-beach-and-hand-letting-go-of-sand",
+             "12067981"
+            ],
+            [
+             "close-up-of-a-person-holding-steering-wheel",
+             "9130073"
+            ],
+            [
+             "group-of-people-stacking-hands-together",
+             "6192771"
+            ]
+           ],
+           "man lifting heavy boxes warehouse strain": [
+            [
+             "man-lifting-boxes-inside-the-warehouse",
+             "4292900"
+            ],
+            [
+             "man-lifting-boxes-inside-the-warehouse",
+             "4292580"
+            ],
+            [
+             "man-lifting-box-inside-the-warehouse",
+             "4292578"
+            ],
+            [
+             "man-working-inside-the-warehouse",
+             "4292299"
+            ],
+            [
+             "man-walking-towards-the-forklift-inside-the-warehouse",
+             "4294434"
+            ],
+            [
+             "men-working-inside-the-warehouse",
+             "4292581"
+            ]
+           ],
+           "tired man desk office exhausted": [
+            [
+             "tired-man-sitting-at-the-office",
+             "8468477"
+            ],
+            [
+             "tired-man-working-in-a-office",
+             "8468356"
+            ],
+            [
+             "man-sitting-on-chair-tired-of-his-job",
+             "8468478"
+            ],
+            [
+             "a-man-resting-in-exhaustion-at-work",
+             "8719392"
+            ],
+            [
+             "an-employee-resting-on-his-workspace",
+             "7581381"
+            ],
+            [
+             "tired-man-sitting-on-chair",
+             "7660187"
+            ]
+           ],
+           "man gym workout morning weights": [],
+           "man looking at mirror bathroom face": [
+            [
+             "a-man-washing-his-face-while-looking-at-the-mirror",
+             "5891050"
+            ],
+            [
+             "a-man-looking-at-himself-in-the-mirror",
+             "7326751"
+            ],
+            [
+             "man-looking-in-the-mirror",
+             "6620874"
+            ],
+            [
+             "man-examining-face-in-modern-bathroom-mirror",
+             "30445064"
+            ],
+            [
+             "a-man-washing-his-face-in-front-of-the-mirror",
+             "12322699"
+            ],
+            [
+             "man-looking-at-himself-in-the-mirror",
+             "6620862"
+            ]
+           ],
+           "counting fingers hand close up": [
+            [
+             "counting-money-close-up-of-hands-handling-bills",
+             "34579090"
+            ],
+            [
+             "counting-currency-notes-in-hand-close-up",
+             "34579096"
+            ],
+            [
+             "close-up-video-of-fingers",
+             "7477572"
+            ],
+            [
+             "woman-counting-money-indoors-with-close-up-view",
+             "39740470"
+            ],
+            [
+             "close-up-of-a-hand-raising-the-index-finger",
+             "9465544"
+            ],
+            [
+             "close-up-video-of-fingers",
+             "7721705"
+            ]
+           ],
+           "old manuscript book pages reading": [
+            [
+             "close-up-view-of-the-flipping-pages-of-an-old-book",
+             "13617608"
+            ],
+            [
+             "a-person-flipping-pages-of-an-old-book",
+             "11530045"
+            ],
+            [
+             "flipping-pages-in-old-book",
+             "11384843"
+            ],
+            [
+             "person-reading-an-old-book",
+             "6264059"
+            ],
+            [
+             "hands-opening-old-book",
+             "11530072"
+            ],
+            [
+             "flipping-pages-of-a-book",
+             "7055351"
+            ]
+           ],
+           "roman statue museum marble": [],
+           "storm waves sea ship": [
+            [
+             "large-tanker-ship-in-stormy-ocean-waters",
+             "37292896"
+            ],
+            [
+             "large-cargo-ship-navigating-the-ocean-waves",
+             "37186126"
+            ],
+            [
+             "storm-at-sea",
+             "1879456"
+            ],
+            [
+             "dynamic-sea-waves-crashing-on-ship-deck",
+             "31104523"
+            ],
+            [
+             "dramatic-ocean-waves-under-stormy-skies",
+             "30220012"
+            ],
+            [
+             "ocean-waves-from-ship-view",
+             "32820623"
+            ]
+           ],
+           "couple arguing home man woman": [],
+           "two men handshake office apology": [],
+           "man talking phone call smiling home": [],
+           "man organizing desk clearing": [
+            [
+             "a-man-clearing-his-office-table",
+             "7581296"
+            ],
+            [
+             "a-man-arranging-his-things-on-the-table",
+             "9903487"
+            ],
+            [
+             "a-man-fixing-his-things-on-the-table",
+             "6324862"
+            ],
+            [
+             "a-person-putting-pens-inside-an-organizer",
+             "10567222"
+            ],
+            [
+             "man-at-his-workplace",
+             "6332903"
+            ],
+            [
+             "man-taking-out-work-materials-from-bag-and-arranging-it-on-work-desk",
+             "6332867"
+            ]
+           ],
+           "calendar crossing off days pen": [
+            [
+             "a-person-writing-day-off-on-a-calendar",
+             "9057574"
+            ]
+           ],
+           "man deleting apps smartphone": [
+            [
+             "smartphone-mobile-phone-mobile-cell-phone",
+             "4201543"
+            ],
+            [
+             "man-looking-at-smartphone-screen",
+             "6415082"
+            ],
+            [
+             "man-using-his-mobile-phone",
+             "6651431"
+            ],
+            [
+             "man-using-a-smartphone",
+             "7149284"
+            ],
+            [
+             "man-using-smartphone",
+             "8052715"
+            ],
+            [
+             "man-using-smartphone",
+             "6136983"
+            ]
+           ],
+           "sunrise window morning man silhouette": [],
+           "man walking street carrying bag errand": [
+            [
+             "man-holding-a-bag-while-walking",
+             "7866265"
+            ],
+            [
+             "a-person-walking-while-carrying-a-briefcase",
+             "7952182"
+            ],
+            [
+             "city-street-scene-with-pedestrian-carrying-bags",
+             "35736045"
+            ],
+            [
+             "man-carrying-bags-on-narrow-stone-street",
+             "38042303"
+            ],
+            [
+             "man-walking-through-tall-grasses-carrying-bags",
+             "40745612"
+            ],
+            [
+             "a-man-walking-down-a-sidewalk-carrying-two-bags",
+             "19326466"
+            ]
+           ],
+           "reading old book candle light": [
+            [
+             "an-old-book-beside-the-candles",
+             "11974981"
+            ],
+            [
+             "candlelit-reading-cozy-ambiance-with-open-book",
+             "39818920"
+            ]
+           ],
+           "ancient statue weathered stone": [
+            [
+             "ancient-ruins-with-weathered-stone-columns",
+             "38043808"
+            ],
+            [
+             "ancient-stone-relief-at-historical-ruins",
+             "37508232"
+            ],
+            [
+             "ancient-stone-statues-in-mystical-museum-setting",
+             "39726554"
+            ],
+            [
+             "ancient-stone-statues-at-historic-temple",
+             "35139510"
+            ],
+            [
+             "tranquil-stone-statues-in-serene-outdoor-setting",
+             "35139511"
+            ]
+           ],
+           "man sitting head in hands defeated": [
+            [
+             "problematic-man-holding-his-head",
+             "8558445"
+            ],
+            [
+             "a-stressed-man-holding-his-head",
+             "7918580"
+            ]
+           ],
+           "man weightlifting barbell gym": [
+            [
+             "man-weightlifting-in-cozy-gym-setting",
+             "41720689"
+            ],
+            [
+             "a-man-lifting-a-barbell",
+             "4746014"
+            ],
+            [
+             "man-lifting-a-barbell",
+             "5319754"
+            ],
+            [
+             "a-man-is-lifting-a-barbell-in-a-gym",
+             "20549943"
+            ],
+            [
+             "man-lifting-a-barbell",
+             "5319763"
+            ],
+            [
+             "man-lifting-a-barbell",
+             "5319746"
+            ]
+           ],
+           "man stretching shoulders morning": [],
+           "man drinking water bottle gym": [
+            [
+             "man-drinking-sport-break",
+             "4110674"
+            ],
+            [
+             "man-drinking-sport-break",
+             "4110676"
+            ],
+            [
+             "sportsman-drinking-water",
+             "7648605"
+            ],
+            [
+             "man-working-out-and-drinking-water-in-the-gym",
+             "10315443"
+            ],
+            [
+             "a-man-drinking-water-after-workout",
+             "4367508"
+            ],
+            [
+             "a-man-drinking-water-from-a-jug",
+             "4806548"
+            ]
+           ],
+           "clock ticking close up wall": [],
+           "man writing diary desk morning coffee": [
+            [
+             "man-making-coffee-at-desk",
+             "9904040"
+            ],
+            [
+             "young-man-enjoying-coffee-while-working-at-home",
+             "35332003"
+            ],
+            [
+             "man-writing-in-notebook-at-office-desk",
+             "38096973"
+            ],
+            [
+             "man-writing-in-notebook",
+             "7062989"
+            ],
+            [
+             "man-working-late-in-office-with-coffee-and-laptop",
+             "35331912"
+            ]
+           ],
+           "phone face down desk untouched": [
+            [
+             "close-up-of-mobile-device-with-text-notification",
+             "34786856"
+            ],
+            [
+             "man-browsing-smartphone-at-desk-indoors",
+             "35012444"
+            ],
+            [
+             "smartphone-displaying-ai-chat-interface-on-desk",
+             "30718280"
+            ],
+            [
+             "a-person-putting-down-a-smartphone",
+             "7430212"
+            ],
+            [
+             "person-putting-a-smartphone-down",
+             "7430223"
+            ],
+            [
+             "person-holding-smartphone",
+             "6443874"
+            ]
+           ],
+           "angry man shouting argument": [
+            [
+             "angry-man-shouting",
+             "8724245"
+            ],
+            [
+             "angry-man-shouting-to-his-wife",
+             "8135610"
+            ]
+           ],
+           "man closing laptop desk night": [],
+           "sunrise alarm clock bedside": []
+          }
+          JSONEOF
+          cat > stock2.py << 'PYEOF'
+          import requests,re,os,json,subprocess,time,concurrent.futures
+          from PIL import Image,ImageDraw
+          os.makedirs('out/sheets',exist_ok=True); os.makedirs('work/frames',exist_ok=True)
+          H={'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36'}
+          DDG=json.load(open('ddg.json'))
+          manifest=[]; seen=set()
+          def probe(vid):
+              cands=[]
+              for pre,w,h in [('sd',960,540),('sd',540,960),('sd',640,360),('sd',360,640)]:
+                  for fps in (24,25,30,50,60):
+                      cands.append(f'https://videos.pexels.com/video-files/{vid}/{vid}-{pre}_{w}_{h}_{fps}fps.mp4')
+              def head(u):
+                  try:
+                      r=requests.head(u,headers=H,timeout=15,allow_redirects=True)
+                      return u if r.status_code==200 else None
+                  except: return None
+              with concurrent.futures.ThreadPoolExecutor(20) as ex:
+                  for r in ex.map(head,cands):
+                      if r: return r
+              return None
+          def frame_of(url,key):
+              p=f'work/{key}.mp4'
+              try:
+                  r=requests.get(url,headers=H,timeout=60,stream=True)
+                  if r.status_code!=200: return None
+                  n=0
+                  with open(p,'wb') as f:
+                      for ch in r.iter_content(262144):
+                          f.write(ch); n+=len(ch)
+                          if n>12000000: break
+                  d=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',p]).decode().strip())
+                  wh=subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0',p]).decode().strip()
+                  fr=f'work/frames/{key}.jpg'
+                  subprocess.run(['ffmpeg','-v','error','-y','-ss',str(d/2),'-i',p,'-frames:v','1','-vf','scale=320:-2',fr],check=True)
+                  os.remove(p); return d,fr,wh
+              except Exception as e:
+                  print('DLFAIL',key,e)
+                  try: os.remove(p)
+                  except: pass
+                  return None
+          def sheet(items,name):
+              if not items: return
+              cols=4; cw,ch=330,235; rows=(len(items)+cols-1)//cols
+              im=Image.new('RGB',(cols*cw,rows*ch),'white'); dr=ImageDraw.Draw(im)
+              for i,it in enumerate(items):
+                  x,y=(i%cols)*cw,(i//cols)*ch
+                  try:
+                      t=Image.open(it['frame']).convert('RGB'); t.thumbnail((320,180)); im.paste(t,(x+5,y+5))
+                  except: pass
+                  dr.text((x+5,y+188),f"{it['provider']} {it['id']} {it.get('slug','')}"[:54],fill='black')
+                  dr.text((x+5,y+203),f"q={it['query']} dur={it.get('duration_s')} {it.get('wh','')}"[:54],fill='black')
+                  dr.text((x+5,y+218),f"{it.get('license','')}"[:54],fill='black')
+              im.save(f'out/sheets/{name}.jpg',quality=78)
+          for qi,(q,hits) in enumerate(DDG.items()):
+              items=[]; cnt=0
+              for slug,vid in hits:
+                  if cnt>=4: break
+                  key=f'pexels-{vid}'
+                  if key in seen: continue
+                  seen.add(key)
+                  url=probe(vid)
+                  print('PEX',q,vid,url)
+                  if not url: continue
+                  res=frame_of(url,key)
+                  if not res: continue
+                  it={'provider':'Pexels','id':vid,'slug':slug,'query':q,'direct_url':url,'page_url':f'https://www.pexels.com/video/{slug}-{vid}/','duration_s':round(res[0],2),'frame':res[1],'wh':res[2],'license':'Pexels License (free, credit Pexels + creator page)'}
+                  manifest.append(it); items.append(it); cnt+=1
+              sheet(items,f'q{qi:02d}')
+              json.dump(manifest,open('out/manifest-stock.json','w'),indent=1)
+          print('PEXELS_TOTAL',len(manifest))
+          # Openverse CC-clean named only
+          S=requests.Session(); S.headers.update(H); ov=[]
+          for q in ['Seneca bust philosopher','Seneca philosopher statue','Epictetus philosopher','Marcus Aurelius bust','Meditations Marcus Aurelius book','Enchiridion Epictetus','Seneca manuscript','Roman philosopher bust marble']:
+              try:
+                  r=S.get('https://api.openverse.org/v1/images/',params={'q':q,'page_size':12,'license':'by,by-sa,cc0,pdm'},timeout=30)
+                  print('OV',q,r.status_code,r.text[:150])
+                  if r.status_code==200:
+                      got=0
+                      for it in r.json().get('results',[]):
+                          url=it.get('url') or ''
+                          if 'wikimedia' in url or 'wikimedia' in (it.get('foreign_landing_url') or ''): continue
+                          key='ov-'+str(it['id'])[:8]
+                          if key in seen: continue
+                          seen.add(key)
+                          try:
+                              rr=S.get(url,timeout=30)
+                              if rr.status_code!=200 or len(rr.content)>6000000: continue
+                              fr=f'work/frames/{key}.jpg'; open(fr,'wb').write(rr.content)
+                              Image.open(fr).convert('RGB').save(fr,quality=80)
+                              rec={'provider':'Openverse','id':it['id'],'slug':(it.get('title') or '')[:80],'query':q,'direct_url':url,'page_url':it.get('foreign_landing_url'),'license':f"{it.get('license')} {it.get('license_version')} creator={it.get('creator')}",'frame':fr}
+                              ov.append(rec); manifest.append(rec); got+=1
+                          except Exception as e: print('OVDL',e)
+                          if got>=4: break
+                  time.sleep(13)
+              except Exception as e: print('OVERR',q,e)
+          sheet(ov,'openverse2')
+          json.dump(manifest,open('out/manifest-stock.json','w'),indent=1)
+          print('TOTAL',len(manifest))
+          PYEOF
+          python3 stock2.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: o2lane2-stock2, retention-days: 7, path: "out/**"}
+  yt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - run: pip install -q yt-dlp pillow
+      - run: |
+          cat > yt.py << 'PYEOF'
+          import subprocess,json,os,re
+          from PIL import Image,ImageDraw
+          os.makedirs('out/yt',exist_ok=True); os.makedirs('work',exist_ok=True)
+          QS=['Marcus Aurelius documentary statue Rome','Seneca Stoicism documentary','Epictetus Enchiridion documentary','Stoicism documentary ancient Rome statue']
+          meta=[]; seen=set()
+          for q in QS:
+              r=subprocess.run(['yt-dlp','--flat-playlist','-J',f'ytsearch6:{q}'],capture_output=True,text=True,timeout=300)
+              try: entries=json.loads(r.stdout).get('entries',[])
+              except: print('SEARCHFAIL',q,r.stderr[-500:]); continue
+              cnt=0
+              for e in entries:
+                  if cnt>=2: break
+                  vid=e.get('id'); dur=e.get('duration') or 0
+                  if not vid or vid in seen or dur<180 or dur>1800: continue
+                  seen.add(vid); cnt+=1
+                  print('YTDL',q,vid,e.get('title'),dur)
+                  out=f'work/{vid}.%(ext)s'
+                  d=subprocess.run(['yt-dlp','-f','best[height<=360][ext=mp4]/best[height<=360]','--no-playlist','--extractor-args','youtube:player_client=tv_embedded,web_safari,mweb,android_vr','-o',out,f'https://www.youtube.com/watch?v={vid}'],capture_output=True,text=True,timeout=600)
+                  print(d.stdout[-300:],d.stderr[-300:])
+                  files=[f for f in os.listdir('work') if f.startswith(vid+'.')]
+                  if not files: continue
+                  path='work/'+files[0]
+                  info={'query':q,'id':vid,'title':e.get('title'),'channel':e.get('channel') or e.get('uploader'),'duration_s':dur,'url':f'https://www.youtube.com/watch?v={vid}'}
+                  # frames every 20s
+                  os.makedirs(f'work/{vid}f',exist_ok=True)
+                  subprocess.run(['ffmpeg','-v','error','-y','-i',path,'-vf','fps=1/20,scale=240:-2',f'work/{vid}f/%04d.jpg'],check=False)
+                  frs=sorted(os.listdir(f'work/{vid}f'))
+                  cols=6; cw,ch=250,175; rows=(len(frs)+cols-1)//cols
+                  im=Image.new('RGB',(cols*cw,rows*ch+30),'white'); dr=ImageDraw.Draw(im)
+                  dr.text((5,5),f"{info['channel']} | {info['title']}"[:150],fill='black')
+                  for i,fn in enumerate(frs):
+                      x,y=(i%cols)*cw,30+(i//cols)*ch
+                      try:
+                          t=Image.open(f'work/{vid}f/{fn}').convert('RGB'); im.paste(t,(x+5,y+5))
+                      except: pass
+                      ts=i*20; dr.text((x+5,y+145),f"{ts//60}:{ts%60:02d} ({ts}s)",fill='black')
+                  im.save(f'out/yt/{vid}.jpg',quality=75)
+                  info['frames_every_s']=20; info['frame_count']=len(frs); meta.append(info)
+                  os.remove(path)
+                  json.dump(meta,open('out/yt-meta.json','w'),indent=1)
+          print('YT',len(meta))
+          PYEOF
+          python3 yt.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: o2lane2-yt2, retention-days: 7, path: "out/**"}
