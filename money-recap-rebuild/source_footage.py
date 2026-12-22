@@ -114,10 +114,11 @@ def fetch(line):
         dur=e.get("duration") or 300; start=int(min(60,max(5,dur*0.12))); end=start+55
         raw=FOOT/f".raw{line:03d}.mp4"
         for p in (raw,): p.unlink(missing_ok=True)
-        # default client only: tv/ios clients return DRM formats (proven 0/67).
+        # tv_embedded only: tv/ios=DRM, default https=403 PO-token, Actions default=bot-block (proven).
         # Full download (fast https) then trim; sections via ffmpeg HLS is throttled.
         r=sh(["yt-dlp","--no-warnings","--no-playlist","--retries","3","--fragment-retries","3",
-              "-f","bv*[height<=720][ext=mp4]/b[height<=720][ext=mp4]/bv*[height<=720]/b[height<=720]/b",
+              "--extractor-args","youtube:player_client=tv_embedded",
+              "-f","bv*[protocol=https][height<=720]/b[protocol=https][height<=720]/bv*[height<=720]/b",
               "--merge-output-format","mp4","-o",str(raw),
               f"https://www.youtube.com/watch?v={vid}"],timeout=420)
         if r.returncode or not raw.exists() or raw.stat().st_size<100000:
