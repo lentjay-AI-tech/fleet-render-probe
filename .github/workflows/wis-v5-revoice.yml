@@ -24,6 +24,8 @@ jobs:
             wis-v5
             wis-v4
             wis-v3
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
       - name: deps
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
