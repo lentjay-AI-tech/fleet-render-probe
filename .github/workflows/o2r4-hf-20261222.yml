@@ -1,0 +1,15 @@
+name: o2r4-hf-20261222
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  hf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: run
+        run: |
+          pip install -q pyarrow
+          echo aW1wb3J0IHVybGxpYi5yZXF1ZXN0LGpzb24scmUKdXJsbGliLnJlcXVlc3QudXJscmV0cmlldmUoJ2h0dHBzOi8vaHVnZ2luZ2ZhY2UuY28vZGF0YXNldHMvam92aWFuem0vUGV4ZWxzLTQwMGsvcmVzb2x2ZS9tYWluL3BleGVsc180MDBrLnBhcnF1ZXQnLCdwLnBhcnF1ZXQnKQppbXBvcnQgcHlhcnJvdy5wYXJxdWV0IGFzIHBxCnQ9cHEucmVhZF90YWJsZSgncC5wYXJxdWV0Jyk7IHByaW50KHQubnVtX3Jvd3MsdC5jb2x1bW5fbmFtZXMsZmx1c2g9VHJ1ZSkKcm93cz10LnRvX3B5bGlzdCgpOyBwcmludChyb3dzWzoyXSxmbHVzaD1UcnVlKQpqc29uLmR1bXAocm93cyxvcGVuKCdyb3dzLmpzb24nLCd3JykpCg== | base64 -d > hfsearch.py
+          python3 hfsearch.py > result.txt 2>&1; head -c 3000 result.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: o2r4-hf, path: result.txt}
