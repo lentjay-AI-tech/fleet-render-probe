@@ -1,0 +1,206 @@
+name: stoic-o1-lane2-harvest-20261222
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  harvest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q yt-dlp pillow && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null && yt-dlp --version
+      - run: |
+          cat > harvest.py <<'HPEOF'
+          import os,re,json,subprocess,urllib.request,urllib.parse,hashlib,math
+          from PIL import Image,ImageDraw
+          os.makedirs("out/frames",exist_ok=True); os.makedirs("out/sheets",exist_ok=True)
+          UA={"User-Agent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36"}
+          man={"stock":[],"stills":[],"yt":[],"provider_log":{}}
+          stopped=set()
+          def fetch(url,cap=30000000,timeout=40):
+              req=urllib.request.Request(url,headers=UA)
+              with urllib.request.urlopen(req,timeout=timeout) as r:
+                  return r.status,r.read(cap+1),r.geturl()
+          def log(p,msg):
+              man["provider_log"].setdefault(p,[]).append(str(msg)[:300]); print(p,msg,flush=True)
+          def frames_from_video(path,prefix):
+              try: dur=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",path],text=True).strip())
+              except Exception: dur=6
+              outs=[]
+              for i,t in enumerate([0.5,max(0.6,dur/2),max(0.7,dur-0.6)]):
+                  o=f"out/frames/{prefix}_{i}.jpg"
+                  subprocess.run(["ffmpeg","-y","-v","error","-ss",str(t),"-i",path,"-frames:v","1","-vf","scale=320:-2",o],check=False)
+                  if os.path.exists(o): outs.append((round(t,2),o))
+              return dur,outs
+          QUERIES=[
+           ("gate","man closing iron gate"),("gate-latch","hand closing gate latch"),("chains","man in chains"),
+           ("phone-text","smartphone text message close up"),("traffic","traffic jam bridge cars"),("meeting","business meeting presentation pointing"),
+           ("journal","man writing journal notebook desk"),("anger","angry man shouting"),("hourglass","hourglass sand falling"),
+           ("cliff","man standing cliff edge"),("crowd","crowd applauding"),("ruins","ancient roman ruins"),
+           ("mirror","man dressing mirror suit"),("desk-email","man typing email laptop desk"),("dinner","empty dinner table restaurant"),
+           ("coins","counting coins money hands"),("training","man weight lifting gym alone"),("coldwater","man splashing cold water face"),
+           ("bed","man waking up bed sunrise"),("stone","man pushing large rock"),("revolving","revolving door people"),
+           ("remote","hand holding tv remote control"),("notifications","smartphone notifications hand"),("sunrise","sunrise window morning"),
+           ("handshake","business handshake meeting"),("injury","injured leg resting"),("calendar","calendar planning desk"),
+           ("clock","clock ticking close up"),("fire","fire embers burning out"),("kitchen-argue","couple arguing kitchen"),
+           ("oldbook","man reading old book"),("statue","ancient philosopher statue"),("walking-crowd","man walking through crowd"),
+           ("door-close","man closing door leaving"),("writing-crossout","writing notebook crossing out"),("waiting","man waiting looking at watch"),
+          ]
+          def add_stock(provider,cluster,query,page_url,file_url,vid):
+              if any(s["provider"]==provider and s["vid"]==str(vid) for s in man["stock"]): return
+              prefix=re.sub(r'[^A-Za-z0-9]+','-',f"{provider}-{vid}")[:60]
+              tmp=f"/tmp/{prefix}.mp4"
+              try:
+                  st,data,final=fetch(file_url,cap=25000000)
+                  if len(data)>25000000: log(provider,f"skip big {vid}"); return
+                  open(tmp,"wb").write(data)
+              except Exception as e:
+                  log(provider,f"dl fail {vid} {e}"); return
+              dur,fr=frames_from_video(tmp,prefix)
+              if os.path.exists(tmp): os.remove(tmp)
+              if not fr: return
+              man["stock"].append({"provider":provider,"cluster":cluster,"query":query,"vid":str(vid),"page_url":page_url,"file_url":file_url,"duration_s":round(dur,2),"frames":fr})
+              print("STOCK",provider,cluster,vid,round(dur,1),flush=True)
+          def pexels(cluster,q):
+              if "pexels" in stopped: return
+              url="https://www.pexels.com/search/videos/"+urllib.parse.quote(q)+"/"
+              try: st,html,_=fetch(url,cap=3000000)
+              except Exception as e:
+                  code=getattr(e,'code',None); log("pexels",f"{q} ERR {code} {e}")
+                  if code==429: stopped.add("pexels")
+                  return
+              h=html.decode('utf-8','ignore')
+              allf=re.findall(r'(https://videos\.pexels\.com/video-files/(\d+)/[^\s"\'\\]+\.mp4)',h)
+              log("pexels",f"{q} status={st} bytes={len(h)} files={len(allf)}")
+              seen={}
+              for f,vid in allf: seen.setdefault(vid,[]).append(f)
+              for vid,fs in list(seen.items())[:3]:
+                  def score(f):
+                      m=re.search(r'_(\d{3,4})_(\d{3,4})_',f); return int(m.group(1)) if m else 9999
+                  add_stock("pexels",cluster,q,f"https://www.pexels.com/video/{vid}/",sorted(fs,key=score)[0],vid)
+          def pixabay(cluster,q):
+              if "pixabay" in stopped: return
+              url="https://pixabay.com/videos/search/"+urllib.parse.quote(q)+"/"
+              try: st,html,_=fetch(url,cap=3000000)
+              except Exception as e:
+                  code=getattr(e,'code',None); log("pixabay",f"{q} ERR {code} {e}")
+                  if code in (429,403): stopped.add("pixabay")
+                  return
+              h=html.decode('utf-8','ignore')
+              allf=re.findall(r'(https://cdn\.pixabay\.com/video/[^\s"\'\\]+\.mp4)',h)
+              log("pixabay",f"{q} status={st} bytes={len(h)} files={len(allf)}")
+              seen={}
+              for f in allf:
+                  m=re.search(r'/video/.*?(\d{4,})',f); seen.setdefault(m.group(1) if m else f,[]).append(f)
+              for vid,fs in list(seen.items())[:3]:
+                  f=sorted(fs,key=lambda x:(0 if 'tiny' in x else 1 if 'small' in x else 2))[0]
+                  add_stock("pixabay",cluster,q,url,f,vid)
+          def generic(provider,cluster,q,url):
+              if provider in stopped: return
+              try: st,html,_=fetch(url,cap=3000000)
+              except Exception as e:
+                  code=getattr(e,'code',None); log(provider,f"{q} ERR {code} {e}")
+                  if code==429: stopped.add(provider)
+                  return
+              h=html.decode('utf-8','ignore')
+              mp4s=[m.replace("\\/","/") for m in re.findall(r'(https?://[^\s"\'\\<>]+\.mp4[^\s"\'\\<>]*)',h) if 'watermark' not in m.lower()]
+              log(provider,f"{q} status={st} bytes={len(h)} mp4={len(mp4s)} sample={mp4s[:2]}")
+              seen=set()
+              for f in mp4s:
+                  vid=hashlib.md5(f.encode()).hexdigest()[:10]
+                  if vid in seen: continue
+                  seen.add(vid)
+                  if len(seen)>2: break
+                  add_stock(provider,cluster,q,url,f,vid)
+          for cluster,q in QUERIES:
+              pexels(cluster,q); pixabay(cluster,q)
+          KEY=[x for x in QUERIES if x[0] in ("gate","chains","traffic","anger","hourglass","cliff","crowd","ruins","coins","coldwater","stone","journal")]
+          for cluster,q in KEY:
+              generic("videvo",cluster,q,"https://www.videvo.net/search/"+urllib.parse.quote(q)+"/")
+              generic("dareful",cluster,q,"https://dareful.com/?s="+urllib.parse.quote(q))
+              generic("mazwai",cluster,q,"https://mazwai.com/search?q="+urllib.parse.quote(q))
+          for q in ["Marcus Aurelius bust","Seneca bust philosopher","Epictetus philosopher","Meditations Marcus Aurelius manuscript","Enchiridion Epictetus book","Seneca letters manuscript"]:
+              if "openverse" in stopped: break
+              url="https://api.openverse.org/v1/images/?"+urllib.parse.urlencode({"q":q,"page_size":8})
+              try: st,data,_=fetch(url,cap=2000000)
+              except Exception as e:
+                  code=getattr(e,'code',None); log("openverse",f"{q} ERR {code} {e}")
+                  if code==429: stopped.add("openverse")
+                  continue
+              try: res=json.loads(data).get("results",[])
+              except Exception: res=[]
+              log("openverse",f"{q} status={st} results={len(res)}")
+              n=0
+              for r in res:
+                  u=r.get("url") or ""
+                  if "wikimedia" in u or "wikipedia" in u: continue
+                  if n>=3: break
+                  prefix="ov-"+hashlib.md5(u.encode()).hexdigest()[:10]
+                  try:
+                      st2,img,_=fetch(r.get("thumbnail") or u,cap=3000000)
+                      p=f"out/frames/{prefix}.jpg"; open(p,"wb").write(img)
+                      Image.open(p).convert("RGB").save(p,quality=70)
+                  except Exception as e:
+                      log("openverse",f"img fail {e}"); continue
+                  n+=1
+                  man["stills"].append({"query":q,"title":r.get("title"),"url":u,"landing":r.get("foreign_landing_url"),"license":r.get("license"),"license_version":r.get("license_version"),"creator":r.get("creator"),"frame":p})
+                  print("STILL",q,r.get("title"),r.get("license"),flush=True)
+          YTQ=["Marcus Aurelius documentary","Seneca the Younger documentary","Epictetus documentary","ancient Rome ruins documentary","Epictetus dichotomy of control stoicism","Seneca anger delay stoicism"]
+          KNOWN=["8ebEg0tTE6E","xnRAPmuM7Ig","WfAY6NWbR7I","kTYbLgiTLGY"]
+          targets=[]
+          for q in YTQ:
+              try:
+                  out=subprocess.check_output(["yt-dlp","--flat-playlist","-J",f"ytsearch4:{q}"],text=True,timeout=120)
+                  for e in (json.loads(out).get("entries") or [])[:2]:
+                      if e and e.get("id"): targets.append((q,e["id"]))
+              except Exception as e: log("yt",f"search {q} ERR {e}")
+          for vid in KNOWN: targets.append(("known-competitor",vid))
+          seen=set(); count=0
+          for q,vid in targets:
+              if vid in seen or count>=14: continue
+              seen.add(vid)
+              try: meta=json.loads(subprocess.check_output(["yt-dlp","-J","--no-playlist",f"https://www.youtube.com/watch?v={vid}"],text=True,timeout=120))
+              except Exception as e:
+                  log("yt",f"meta {vid} ERR {str(e)[:200]}"); continue
+              dur=meta.get("duration") or 0
+              if dur<45 or dur>3600:
+                  log("yt",f"skip dur {vid} {dur} {meta.get('title')}"); continue
+              count+=1; path=f"/tmp/yt-{vid}.mp4"
+              r=subprocess.run(["yt-dlp","--no-playlist","-f","bv[height<=360][ext=mp4]/bv[height<=360]/b[height<=360]","-o",path,f"https://www.youtube.com/watch?v={vid}"],capture_output=True,text=True,timeout=600)
+              if not os.path.exists(path):
+                  log("yt",f"dl fail {vid} {r.stderr[-300:]}"); continue
+              step=max(12,dur/48); frames=[]; t=2.0; i=0
+              while t<dur-2 and i<48:
+                  o=f"out/frames/yt-{vid}_{i:02d}.jpg"
+                  subprocess.run(["ffmpeg","-y","-v","error","-ss",str(t),"-i",path,"-frames:v","1","-vf","scale=320:-2",o],check=False)
+                  if os.path.exists(o): frames.append((round(t,1),o))
+                  t+=step; i+=1
+              os.remove(path)
+              man["yt"].append({"query":q,"video_id":vid,"channel":meta.get("channel") or meta.get("uploader"),"title":meta.get("title"),"duration_s":dur,"url":f"https://www.youtube.com/watch?v={vid}","frames":frames})
+              print("YT",vid,meta.get("channel"),meta.get("title"),dur,len(frames),flush=True)
+          def sheet(items,name,cols=4,cell=(320,210)):
+              if not items: return
+              rows=math.ceil(len(items)/cols)
+              S=Image.new("RGB",(cols*cell[0],rows*cell[1]),"white"); dr=ImageDraw.Draw(S)
+              for idx,(label,path) in enumerate(items):
+                  x=(idx%cols)*cell[0]; y=(idx//cols)*cell[1]
+                  try:
+                      im=Image.open(path).convert("RGB"); im.thumbnail((cell[0],cell[1]-28)); S.paste(im,(x,y+28))
+                  except Exception: pass
+                  dr.rectangle([x,y,x+cell[0],y+28],fill="black"); dr.text((x+4,y+6),label[:52],fill="yellow")
+              S.save(f"out/sheets/{name}.jpg",quality=72); print("SHEET",name,len(items),flush=True)
+          items=[]
+          for s in man["stock"]:
+              for t,p in (s["frames"][1:2] or s["frames"][:1]): items.append((f"{s['provider']} {s['cluster']} {s['vid']} @{t}s",p))
+          for i in range(0,len(items),24): sheet(items[i:i+24],f"stock-{i//24:02d}")
+          sheet([(f"STILL {s['query']} {s['license']}",s["frame"]) for s in man["stills"]],"stills-00")
+          for v in man["yt"]: sheet([(f"{v['video_id']} @{t}s",p) for t,p in v["frames"]],f"yt-{v['video_id']}",cols=6)
+          json.dump(man,open("out/manifest.json","w"),indent=1)
+          print("TOTALS stock",len(man["stock"]),"stills",len(man["stills"]),"yt",len(man["yt"]))
+          print(json.dumps(man["provider_log"],indent=1)[:8000])
+
+          HPEOF
+          python3 harvest.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: stoic-o1-lane2-harvest, path: out, retention-days: 3}
