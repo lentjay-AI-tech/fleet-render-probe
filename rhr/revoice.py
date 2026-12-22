@@ -38,7 +38,11 @@ def synth(text,voice,plain=False):
  raise SystemExit('TTS_POOL_EXHAUSTED all models/keys (wait quota reset midnight PT, $0)')
 def norm_words(t): return re.findall(r"[a-z0-9']+",t.lower())
 def asr(path,model):
- segs,info=model.transcribe(path,word_timestamps=True,beam_size=1,vad_filter=False,language='en')
+ # bypass faster-whisper PyAV decode (av metadata_errors TypeError 2026-12-22): ffmpeg -> float32 array
+ import numpy as np
+ raw=subprocess.run(['ffmpeg','-v','error','-i',path,'-ar','16000','-ac','1','-f','f32le','pipe:1'],capture_output=True).stdout
+ audio=np.frombuffer(raw,dtype=np.float32)
+ segs,info=model.transcribe(audio,word_timestamps=True,beam_size=1,vad_filter=False,language='en')
  words=[]
  for s in segs:
   for w in (s.words or []): words.append({'w':w.word.strip(),'start':w.start,'end':w.end})
