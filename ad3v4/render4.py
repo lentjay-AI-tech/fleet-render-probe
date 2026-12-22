@@ -258,3 +258,184 @@ def render_piece(name,vid,cues,audio,ass,fallback):
   assert a,f'{name} cue {i+1} fit/download failed 14/14'
   kw=[w for w in re.findall(r'[a-z]+',q.lower()) if len(w)>3]
   assert fit_ok(a,q),(name,i+1,q,a['title'])
+  c={**c,'query':q}
+  f=f'footage3/{name}-{i+1:03d}.mp4'
+  if not os.path.exists(f) or os.path.getsize(f)<10000:
+   run(['curl','-fsSL','--max-time','300','-A',UA,'-o',f,a['direct']])
+  try: sd,_=probe(f)
+  except: sd=dur
+  off=0.0
+  if sd>dur+1: off=round((hashlib.md5(a['direct'].encode()).digest()[0]/255)*(sd-dur-0.5),2)
+  seg=f'out/seg-{name}-{i+1:03d}.mp4'
+  run(['ffmpeg','-v','error','-y','-ss',str(off),'-stream_loop','-1','-i',f,'-t',str(dur),
+   '-vf','scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,setsar=1',
+   '-an','-c:v','libx264','-preset','veryfast','-crf','20',seg])
+  segs.append(seg)
+  fr=f'out/frame-{name}-{i+1:03d}.jpg'
+  run(['ffmpeg','-v','error','-y','-ss',str(off+min(1,dur/2)),'-i',f,'-frames:v','1','-vf','scale=480:270:force_original_aspect_ratio=increase,crop=480:270',fr])
+  frames.append((fr,f"{i+1} {c['start']:.0f}-{c['end']:.0f}s {c['narration'][:44]}"))
+  manifest.append({**c,'asset':a,'offset_s':off,'fit':'unique title, motif<=2, query/title keyword overlap assert'})
+  print(name,i+1,'/',len(cues),a['title'][:60],flush=True)
+ json.dump(manifest,open(f'out/footage-{name}-v4.json','w'),indent=1)
+ half=(len(frames)+1)//2
+ contact(frames[:half],f'out/contact-{name}-a.jpg'); contact(frames[half:],f'out/contact-{name}-b.jpg')
+ with open(f'out/{name}-concat.txt','w') as fh:
+  for s in segs: fh.write(f"file '{os.path.abspath(s)}'\n")
+ piece=f'out/{vid}.piece.mp4'
+ run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',f'out/{name}-concat.txt','-i',audio,
+  '-c:v','copy','-c:a','aac','-b:a','192k','-ar','48000','-shortest','-movflags','+faststart',piece])
+ return piece,manifest
+def gates(final):
+ dur,size=probe(final)
+ r=subprocess.run(['ffmpeg','-hide_banner','-i',final,'-vn','-af','loudnorm=print_format=json','-f','null','-'],capture_output=True,text=True)
+ loud={}
+ try: loud=json.loads(r.stderr[r.stderr.rindex('{'):r.stderr.rindex('}')+1])
+ except: pass
+ r2=subprocess.run(['ffmpeg','-hide_banner','-i',final,'-vn','-af','silencedetect=noise=-60dB:d=0.5','-f','null','-'],capture_output=True,text=True)
+ r3=subprocess.run(['ffmpeg','-hide_banner','-i',final,'-vf',"select='gt(scene,0.4)',showinfo",'-vsync','vfr','-f','null','-'],capture_output=True,text=True)
+ cuts_n=r3.stderr.count('showinfo')
+ rd=subprocess.run(['ffmpeg','-v','error','-i',final,'-f','null','-'],capture_output=True,text=True)
+ assert rd.returncode==0 and not rd.stderr.strip(),rd.stderr[-1000:]
+ return {'file':final,'duration_s':dur,'size':size,'sha256':sha(final),'loudness_i':loud.get('input_i'),'true_peak':loud.get('input_tp'),
+ 'silence_holes_gt0.5s_-60dB':r2.stderr.count('silence_start'),'scene_cuts_gt0.4':cuts_n,'full_decode':'PASS ffmpeg null decode exit0 no errors'}
+def ocr_gate(final,cues,name):
+ if subprocess.run(['which','tesseract'],capture_output=True).returncode: return {'ocr':'tesseract missing'}
+ samples=[c for c in cues if len(c[2])>18][::max(1,len(cues)//12)][:12]; results=[]
+ for a,b,t in samples:
+  fr=f'out/ocr-{name}.png'
+  run(['ffmpeg','-v','error','-y','-ss',str((a+b)/2),'-i',final,'-frames:v','1','-vf','crop=1920:300:0:780,scale=1920:300,format=gray,threshold',fr],check=False)
+  r=subprocess.run(['tesseract',fr,'stdout','--psm','6'],capture_output=True,text=True)
+  txt=r.stdout.strip(); merged=[w for w in re.findall(r'[A-Za-z]{21,}',txt)]
+  results.append({'t':round((a+b)/2,1),'expected':t,'ocr':txt[:120],'merged_tokens':merged})
+ return {'samples':len(results),'merged_token_samples':sum(1 for x in results if x['merged_tokens']),'detail':results}
+# links / desc
+reg=json.load(open('all-links-registry.json'))['links']
+def short_url(u):
+ u=urllib.parse.unquote(u).replace('—','-').replace('https://www.','').replace('https://','')
+ if 'amazon.com/s?k=' in u and '&tag=' in u:
+  k,tag=u.split('&tag=',1); k=re.split(r'\+-\+| - ',k)[0]; pre,_,q=k.partition('k='); q='+'.join(q.split('+')[:2]); u=pre+'k='+q+'&tag='+tag
+ return re.sub(r'(amazon\.com/dp/[A-Z0-9]+)/\?tag=',r'\1?tag=',u)
+def price_key(item):
+ u,v=item; p=(v.get('price') or '').lower()
+ if 'trial' in p or 'free trial' in v['name'].lower() or 'first stream' in v['name'].lower(): return (0,0)
+ m=re.search(r'\$([\d.]+)',p); return (1,float(m.group(1))) if m else (2,0)
+ordered=sorted(reg.items(),key=price_key)
+SCORECARD='muse.ai/s/closed-for-business-downloads-72291bc9-xrt6xz4xiq0haxt/utlcafssKw5vmgkbCZSSrz3cLYppmRRUojQmrkh8HK4'
+HUB='lentjay-AI-tech.github.io/fleet-render-probe/links/'
+def desc(line1,hook,chapters,tags):
+ ch='\n'.join(f'{int(s//60)}:{int(s%60):02d} {t}' for s,t in chapters)
+ links='\n'.join('https://'+short_url(u) for u,v in ordered)
+ d=(f'{line1}\n{ch}\nFREE FIRST: https://{HUB}\n{links}\n'
+    f'Amazon Associate: I earn from qualifying purchases.')
+ https=[l for l in d.splitlines() if 'https://' in l]
+ bare=[l for l in d.splitlines() if re.search(r'(^|\s)([a-z0-9-]+\.)+(com|to|io|net|org)/',l) and 'https://' not in l]
+ assert len(https)==88,(len(https),https[:3])  # 87 registry + hub
+ assert not bare,bare[:3]
+ assert len(d)<=5000,len(d)
+ print('DESC clickable https 87/87 registry + hub =',len(https),'chars',len(d))
+ return d
+def hub_html():
+ rows=[]
+ rows.append(f'<li><strong>FREE</strong> <a href="https://{SCORECARD}">Collapse Scorecard (free)</a></li>')
+ for u,v in ordered:
+  rows.append(f'<li>{html.escape(v.get("price") or "affiliate")} <a href="{html.escape(u)}">{html.escape(v["name"])}</a></li>')
+ return '<!doctype html><meta charset=utf-8><title>All Links — Free First</title><h1>All Links — Free First</h1><p>Free Scorecard and free trials first, then cheapest first. As an Amazon Associate I earn from qualifying purchases.</p><ol>'+'\n'.join(rows)+'</ol>'
+open('out/links-hub.html','w').write(hub_html())
+TCH=[(0,'Story Frameworks'),(71,'Narrative Skeleton'),(83,'3-Act Structure'),(131,"Hero's Journey 12 Stages"),(171,'Save the Cat 15 Beats'),(257,'Opening vs Final Image'),(300,'Dan Harmon Story Circle'),(334,'Matrix Story Circle'),(357,'Which Framework?')]
+MCH=[(0,'Where Money Hides'),(29,'$300,000 Black Belt'),(85,'Chaos Cost'),(135,'Lean vs Six Sigma'),(171,'3.4 Defects/Million'),(199,'Y=f(X) Fix Inputs'),(239,'DOWNTIME 8 Wastes'),(294,'Poor Quality Cost'),(321,'DMAIC Steps'),(355,'Salaries vs Savings'),(425,'ROI'),(484,'Reginald')]
+for _l,_h,_c,_t in [('x'*60,'y'*60,TCH,'#a'),('x'*60,'y'*60,MCH,'#a')]: desc(_l,_h,_c,_t)
+qc={}
+# TRUTHS
+build_audio('oG8oO1DBeCE.fixed.m4a',TCUTS,442.10,'out/truths-audio.m4a')
+tcues=clamp(retime(parse_srt('oG8oO1DBeCE.srt'),TCUTS),413.55)
+qc['truths_captions']=build_ass(tcues,'out/truths.ass'); write_srt(tcues,'out/oG8oO1DBeCE.v4.srt')
+tc=json.load(open(f'{V3}/cues-truths.json'))
+tfb=[c['asset'] for c in json.load(open('footage-truths.json')) if c.get('asset')]
+piece,tman=render_piece('truths','oG8oO1DBeCE',tc,'out/truths-audio.m4a','out/truths.ass',tfb)
+dur,_=probe(piece)
+run(['ffmpeg','-v','error','-y','-i',piece,'-vf',
+ f"ass=out/truths.ass,drawbox=x=1420:y=36:w=464:h=92:color=black@0.55:t=fill:enable='gte(t,{dur-20})',drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='SUBSCRIBE + NEXT VIDEO':fontcolor=white:fontsize=34:x=1452:y=64:enable='gte(t,{dur-20})'",
+ '-af','loudnorm=I=-14:TP=-2.0:LRA=11','-c:v','libx264','-preset','veryfast','-crf','20','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','out/oG8oO1DBeCE.v4.mp4'])
+qc['truths']=gates('out/oG8oO1DBeCE.v4.mp4'); qc['truths']['cues']=len(tman); qc['truths_ocr']=ocr_gate('out/oG8oO1DBeCE.v4.mp4',tcues,'truths')
+# MONEY
+def v2_to_orig(t):
+ off=0.0
+ for a,b in EDL:
+  if t>=a-off: off+=b-a
+  else: break
+ return t+off
+extra_orig=[(v2_to_orig(a),v2_to_orig(b)) for a,b in MCUTS if b<=507.3]
+print('money extra orig cuts',extra_orig)
+build_audio('wvxph21rjmQ.fixed.m4a',EDL+extra_orig,589.2,'out/money-audio.m4a')
+mcues=clamp(retime(parse_srt('wvxph21rjmQ.cut.srt'),MCUTS),578.42)
+qc['money_captions']=build_ass(mcues,'out/money.ass'); write_srt(mcues,'out/wvxph21rjmQ.v4.srt')
+mc=json.load(open(f'{V3}/cues-money.json'))
+mfb=[c['asset'] for c in json.load(open('footage-money.json')) if c.get('asset')]
+piece,mman=render_piece('money','wvxph21rjmQ',mc,'out/money-audio.m4a','out/money.ass',mfb)
+pdur,_=probe(piece)
+# CTA: crop baked caption band, bed under CTA audio, captions burned over whole, end bug last 20s top-right
+run(['ffmpeg','-v','error','-y','-i',piece,'-i','pig-cta-lipsync-fixed.mp4',
+ '-filter_complex',
+ f"[1:v]crop=iw:ih*0.86:0:0,scale=1920:1080,fps=30,setsar=1[v1];[0:v]fps=30,setsar=1[v0];[v0][v1]concat=n=2:v=1:a=0[vc];"
+ f"[vc]ass=out/money.ass,drawbox=x=1420:y=36:w=464:h=92:color=black@0.55:t=fill:enable='gte(t,{pdur+70.466})',"
+ f"drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='SUBSCRIBE + NEXT VIDEO':fontcolor=white:fontsize=34:x=1452:y=64:enable='gte(t,{pdur+70.466})'[v];"
+ f"anoisesrc=color=brown:duration=90.466:sample_rate=48000,lowpass=f=400,volume=-38dB[bed];[1:a][bed]amix=inputs=2:duration=first:dropout_transition=0[cta];"
+ f"[0:a][cta]concat=n=2:v=0:a=1[araw];[araw]loudnorm=I=-14:TP=-2.0:LRA=11[a]",
+ '-map','[v]','-map','[a]','-c:v','libx264','-preset','veryfast','-crf','20','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','out/wvxph21rjmQ.v4.mp4'])
+qc['money']=gates('out/wvxph21rjmQ.v4.mp4'); qc['money']['cues']=len(mman); qc['money']['piece_s']=pdur
+for nm,vid_,dur_ in [('truths','oG8oO1DBeCE',qc['truths']['duration_s']),('money','wvxph21rjmQ',qc['money']['duration_s'])]:
+ frs=[]
+ for k in range(8):
+  t=dur_-20+k*2.5; fr=f'out/end-{nm}-{k}.jpg'
+  run(['ffmpeg','-v','error','-y','-ss',str(t),'-i',f'out/{vid_}.v4.mp4','-frames:v','1','-vf','scale=480:270',fr]); frs.append((fr,f'{nm} end {t:.0f}s'))
+ contact(frs,f'out/contact-end-{nm}.jpg')
+frs=[]
+for k in range(12):
+ t=pdur+4+k*7.2; fr=f'out/cta-{k}.jpg'
+ run(['ffmpeg','-v','error','-y','-ss',str(t),'-i','out/wvxph21rjmQ.v4.mp4','-frames:v','1','-vf','scale=480:270',fr]); frs.append((fr,f'Reginald CTA {t:.0f}s'))
+contact(frs,'out/contact-cta-money.jpg'); qc['cta_contact_sheet']='12 frames piece_end..end'
+qc['money_ocr']=ocr_gate('out/wvxph21rjmQ.v4.mp4',[c for c in mcues if c[0]<pdur],'money')
+qc['cta_ocr']=ocr_gate('out/wvxph21rjmQ.v4.mp4',[c for c in mcues if c[0]>=pdur],'cta')
+# RABBIT contact packet 16/16
+rab=json.load(open(f'{V3}/footage-rabbit-v3.json')); frames=[]
+for c in rab:
+ f=f"footage3/rabbit-{c['cue']:02d}.jpg"
+ if c['asset']:
+  run(['curl','-fsSL','--max-time','120','-A',UA,'-o',f,c['asset']['direct']],check=False)
+ fr=f"out/frame-rabbit-{c['cue']:02d}.jpg"
+ if os.path.exists(f) and os.path.getsize(f)>5000:
+  run(['ffmpeg','-v','error','-y','-i',f,'-vf','scale=480:270:force_original_aspect_ratio=increase,crop=480:270',fr],check=False)
+ frames.append((fr,f"{c['cue']} {c['subject'][:52]}"))
+contact(frames,'out/contact-rabbit-v4.jpg')
+qc['rabbit']={'cues':len(rab),'sourced':sum(1 for c in rab if c['asset']),'rendered':False,'blocker':'NotebookLM podcast audio owed Becky/browser seat; B-roll staged only'}
+json.dump(rab,open('out/footage-rabbit-v4.json','w'),indent=1)
+# PKGs
+def pkg(vid,line1,hook,chapters,tags,extra):
+ d=json.load(open(f'{vid}.pkg.json')); d['description']=desc(line1,hook,chapters,tags)
+ d['chapters']=[{'start_s':s,'title':t} for s,t in chapters]; d['chapters_kept']=False
+ d['links_in_desc']=f"87/87 clickable https in desc + hub ({len(d['description'])} chars; free Scorecard first in hub)"
+ d['links_order']='free Scorecard, free trials, then cheapest first'
+ d['end_screen_plan']='Studio exact: Subscribe element top-right + best-for-viewer video right, last 20s; burned SUBSCRIBE+NEXT VIDEO bug top-right last 20s in file (safe zone, clear of captions/Reginald center); Studio apply proof owed after private upload (browser seat)'
+ d.update(extra)
+ if vid=='oG8oO1DBeCE': d['thumbnail_hook']='15 BEATS! (STOLEN!)'
+ if 'sha256_v4' in d: assert d['sha256_v4']==sha(f'out/{vid}.v4.mp4'),vid
+ json.dump(d,open(f'out/{vid}.pkg.json','w'),indent=1)
+ print(vid,'desc chars',len(d['description'])); return d
+pkg('oG8oO1DBeCE','Under 10 Minute Truths — big ideas, proven fast. Subscribe!',
+ '3 acts, a hero journey, 15 beats at exact percentages: the hidden skeleton every viral video steals.',TCH,
+ '#Storytelling #SaveTheCat #HerosJourney #ViralVideo',{'duration_s':qc['truths']['duration_s'],'sha256_v4':qc['truths']['sha256']})
+pkg('wvxph21rjmQ','Under 10 Minute Money — money systems that pay. Subscribe!',
+ 'Lean Six Sigma: 3.4 defects per million, 8 wastes, DMAIC.',MCH,
+ '#LeanSixSigma #SixSigma #BusinessSystems #MakeMoney',{'duration_s':qc['money']['duration_s'],'sha256_v4':qc['money']['sha256'],'piece_s':pdur})
+# rabbit pkg desc refresh (chapters from old desc)
+rd=json.load(open('0rKk5W-VasQ.pkg.json'))
+rch=[]
+for line in rd['description'].splitlines():
+ m=re.match(r'(\d+):(\d\d) (.+)',line)
+ if m: rch.append((int(m.group(1))*60+int(m.group(2)),m.group(3)))
+pkg('0rKk5W-VasQ','Rabbit Hole Radio — the history they skipped. Subscribe!',
+ 'Reconstruction 1865-1877: freedom, voting, schools — and how it was taken apart.',rch or [(0,'Reconstruction')],
+ '#Reconstruction #AmericanHistory #CivilWar',{'rebuild_note':'B-roll 16/16 staged v3; podcast audio owed Becky/browser; explainer audio NOT reused'})
+open('out/HASH-RECONCILE.md','w').write('# Hash reconcile v3->v4\nMoney task/packet-md hash 556154223d4f36a669591c0bea6d5fc55a19b0d51b21d6b766818aa2af3244cd appears ONLY in THELMA-PACKET md; qc+pkg+run log actual 22f04ab82575b226a87b83ad54dcbaa492deed3f1339c2b4ca44dce9ca0db54f with same size 310684967/dur 578.47/LUFS -14.48 as packet md. Bound v3 file = 22f04ab8; 55615422 = transcription error, no such file in run/packet. v4 assert: pkg sha256_v4 == qc sha256 == sha256(file) in render + judge route.\nTruths v3 c88167f9c1b417ec6a2d54b1c61e095699c82618509f0c63b55aa3daccbf9b0a matched all records.\n')
+open('out/SOURCES.md','w').write('# Money claim sources\n- $300,000 avg Black Belt project savings + $137,645 salary: https://www.moresteam.com/lean-six-sigma/black-belt and https://www.moresteam.com/lean-six-sigma/learn/what-is-six-sigma-black-belt\n- Villanova $2 per $1 citing ASQ: https://www.villanova.edu/university/professional-studies/academics/professional-education/Lean-Six-Sigma-Certificate.html\n- Miles Simmons 25% defects / $500k (weak SEO source, flagged): https://www.6sigmacertificationonline.com/six-sigma-salaries/\nOn-screen source supers at cues 5/48/53/58.\n')
+json.dump(qc,open('out/qc-v4.json','w'),indent=1); print(json.dumps(qc,indent=1)[:4000])
