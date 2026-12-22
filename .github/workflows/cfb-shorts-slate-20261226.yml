@@ -75,6 +75,9 @@ jobs:
         run: |
           d="$HOME/workspace/new-channel/shorts/${{ matrix.ep }}/${{ matrix.dk }}"
           mkdir -p /tmp/ev && cp "$d"/segment.json "$d"/qc-results.json "$d"/config.json "$d"/tts-log.json "$d"/words.json "$d"/captions.ass "$d"/frame-*.jpg /tmp/ev/ 2>/dev/null || true
+          f="$HOME/workspace/new-channel/shorts/${{ matrix.ep }}/${{ matrix.ep }}-short-${{ matrix.dk }}-final-4k.mp4"
+          [ -f "$f" ] || f="$HOME/workspace/new-channel/shorts/${{ matrix.ep }}/${{ matrix.ep }}-short-${{ matrix.dk }}-final.mp4"
+          if [ -f "$f" ]; then tar -cf - -C "$(dirname "$f")" "$(basename "$f")" "${{ matrix.ep }}-short-${{ matrix.dk }}-thumb.jpg" | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -out /tmp/ev/final.tgz.enc; fi
           ls -la /tmp/ev; cat /tmp/ev/qc-results.json 2>/dev/null; cat /tmp/ev/segment.json 2>/dev/null
       - uses: actions/upload-artifact@v4
         if: always()
