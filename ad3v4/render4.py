@@ -328,7 +328,7 @@ def hub_html():
  return '<!doctype html><meta charset=utf-8><title>All Links — Free First</title><h1>All Links — Free First</h1><p>Free Scorecard and free trials first, then cheapest first. As an Amazon Associate I earn from qualifying purchases.</p><ol>'+'\n'.join(rows)+'</ol>'
 open('out/links-hub.html','w').write(hub_html())
 TCH=[(0,'Story Frameworks'),(71,'Narrative Skeleton'),(83,'3-Act Structure'),(131,"Hero's Journey 12 Stages"),(171,'Save the Cat 15 Beats'),(257,'Opening vs Final Image'),(300,'Dan Harmon Story Circle'),(334,'Matrix Story Circle'),(357,'Which Framework?')]
-MCH=[(0,'Where Money Hides'),(29,'$300,000 Black Belt'),(85,'Operational Chaos Cost'),(135,'Lean vs Six Sigma'),(171,'3.4 Defects/Million'),(199,'Y=f(X) Fix Inputs'),(239,'DOWNTIME 8 Wastes'),(294,'Cost of Poor Quality'),(321,'DMAIC Steps'),(355,'Salaries vs Savings'),(425,'ROI'),(484,'Reginald Free Products')]
+MCH=[(0,'Where Money Hides'),(29,'$300,000 Black Belt'),(85,'Chaos Cost'),(135,'Lean vs Six Sigma'),(171,'3.4 Defects/Million'),(199,'Y=f(X) Fix Inputs'),(239,'DOWNTIME 8 Wastes'),(294,'Poor Quality Cost'),(321,'DMAIC Steps'),(355,'Salaries vs Savings'),(425,'ROI'),(484,'Reginald')]
 for _l,_h,_c,_t in [('x'*60,'y'*60,TCH,'#a'),('x'*60,'y'*60,MCH,'#a')]: desc(_l,_h,_c,_t)
 qc={}
 # TRUTHS
