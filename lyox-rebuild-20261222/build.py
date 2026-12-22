@@ -231,7 +231,7 @@ if CAPTURE_ONLY:
 for i, line in enumerate([] if CAPTURE_ONLY else LINES):
     w = os.path.join(OUT, f"line{i}.wav"); tts_models.append(tts(line, w))
     line_wav.append(w); line_dur.append(dur(w)); print(f"TTS {i} {line_dur[-1]:.2f}s", flush=True)
-GAP = 0.35
+GAP = 0.25
 starts, t = [], 0.15
 for d in line_dur: starts.append(t); t += d + GAP
 total = t - GAP + 0.6
@@ -256,8 +256,8 @@ if not CAPTURE_ONLY:
  m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr, re.S); meas = json.loads(m.group(0))
  narr_n = os.path.join(OUT, "narration-norm.wav")
  run(["ffmpeg", "-v", "error", "-y", "-i", narr, "-af",
-      f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:"
-      f"measured_LRA={meas['input_lra']}:measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=false,alimiter=limit=0.708:level=false",
+      f"loudnorm=I=-14:TP=-2.5:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:"
+      f"measured_LRA={meas['input_lra']}:measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=false,alimiter=limit=0.65:level=false",
       "-ar", "48000", "-ac", "2", narr_n])
 # 2) Footage capture per cue (Ken Burns), vision FIT pick best of candidates
 used, cues = set(), []
@@ -334,6 +334,21 @@ try:
         transcript += s.text + " "
         for w in (s.words or []): whisper_words.append({"word": w.word.strip(), "start": round(w.start, 3), "end": round(w.end, 3)})
 except Exception as e: whisper_err = str(e)[:300]
+if not whisper_words:
+    try:
+        b64 = base64.b64encode(open(narr_n, "rb").read()).decode()
+        for m in ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"]:
+            try:
+                parts = gemini(m, [{"text": "Transcribe this audio exactly, word by word. Reply ONLY JSON list [{\"word\":\"x\",\"start\":0.0,\"end\":0.4}] with start/end seconds for every word."},
+                                   {"inlineData": {"mimeType": "audio/wav", "data": b64}}], timeout=180)
+                txt = "".join(x.get("text", "") for x in parts)
+                arr = json.loads(re.search(r"\[.*\]", txt, re.S).group(0))
+                whisper_words = [{"word": str(w["word"]), "start": float(w["start"]), "end": float(w["end"])} for w in arr]
+                transcript = " ".join(w["word"] for w in whisper_words)
+                whisper_err = f"faster-whisper failed ({whisper_err}); Gemini ASR {m} used"
+                break
+            except Exception as e: whisper_err = f"{whisper_err} | gemini-asr {m}: {str(e)[:160]}"
+    except Exception as e: whisper_err = f"{whisper_err} | gemini-asr: {str(e)[:160]}"
 norm = lambda s: re.findall(r"[a-z0-9']+", s.lower())
 script_words = []
 for i, line in enumerate(LINES):
