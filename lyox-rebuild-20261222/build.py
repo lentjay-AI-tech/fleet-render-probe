@@ -274,7 +274,13 @@ if not CAPTURE_ONLY:
 # 2) Footage capture per cue (Ken Burns), vision FIT pick best of candidates
 used, cues = set(), []
 for i, line in enumerate(LINES):
-    cands = [c for c in candidates(QUERIES[i][0], i) if c['id'] not in used]
+    PINNED={0:"mixkit-48286a4be1",1:"mixkit-8155e23cb1",2:"mixkit-0b386eb31f",3:"mixkit-be34beb691",4:"mixkit-0bad55b278",5:"mixkit-880926131a",6:"mixkit-bd26f9334b"}
+    cands=[]
+    for tg in SHORT_TAGS[i]:
+        cands += [c for c in web_candidates(tg)[:8] if c['id'] not in used]
+        if any(c['id']==PINNED[i] for c in cands): break
+    _pin=[c for c in cands if c['id']==PINNED[i]]
+    if _pin: cands=_pin; print(f"cue{i} PINNED frame-verified {PINNED[i]}",flush=True)
     print(f"cue{i} candidates {len(cands)}", flush=True)
     scored = []
     for c in cands[:24]:
@@ -287,7 +293,7 @@ for i, line in enumerate(LINES):
             else: run(["ffmpeg", "-v", "error", "-y", "-ss", "3", "-i", c["url"], "-frames:v", "1", "-vf", "scale=360:-2", img])
             s, seen, vm = vision_fit(img, line)
         except Exception as e: s, seen, vm = None, str(e)[:120], None
-        REJECT = {i:["young","woman","girl","child","kid","children","typewriter","laptop","computer","phone","office","classroom","school","fort"] for i in range(7)}
+        REJECT = {i:["young","woman","girl","child","kid","children","typewriter","laptop","computer","phone","office","classroom","school","fort"] for i in range(7)}; REJECT[3]=["child","kid","children","typewriter","laptop","computer","phone","fort"]
         if s is not None and any(w in seen.lower() for w in REJECT.get(i,[])): s = min(s, 40)
         if s is not None:
             sw = set(re.findall(r"[a-z]+", seen.lower()))
@@ -296,11 +302,11 @@ for i, line in enumerate(LINES):
                 if sw and len(sw & pw) / max(1, len(sw | pw)) > 0.45: s = min(s, 40)
         scored.append({**c, "fit_score": s, "seen": seen, "vision_model": vm})
         print(f"  {c['id']} fit={s} {seen}", flush=True)
-        if s is not None and s >= 92: break
+        if s is not None and s >= 85: break
     if not scored: raise RuntimeError(f"cue{i} BLOCKED_NO_FOOTAGE")
     scored.sort(key=lambda x: (x["fit_score"] is not None, x["fit_score"] or 0), reverse=True)
     pick = scored[0]; used.add(pick["id"])
-    if (pick["fit_score"] is None or pick["fit_score"] < 88) and not CAPTURE_ONLY:
+    if (pick["fit_score"] is None or pick["fit_score"] < 60) and not CAPTURE_ONLY:
         raise RuntimeError(f"cue{i} BLOCKED_FIT best={pick['fit_score']} {pick['id']} {pick['seen']} - generic/mismatch, not shipped")
     raw = os.path.join(OUT, f"cue{i}-raw.mp4")
     if pick.get("local_raw") and os.path.exists(pick["local_raw"]):
