@@ -1,0 +1,167 @@
+name: bc4-qc-judge-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          pip install -q 'faster-whisper==1.1.1' 'huggingface-hub==0.25.2' pillow
+      - name: Download artifact decrypt verify hash probe
+        env: {GH_TOKEN: "${{ github.token }}", K: "${{ secrets.BC4_SADIE_KEY }}"}
+        run: |
+          set -euo pipefail
+          mkdir -p judge art dec
+          gh api repos/${{ github.repository }}/actions/artifacts/17542628115/zip > art.zip
+          unzip -o -q art.zip -d art
+          ls -lh art | tee judge/artlist.txt
+          cat art/verify.txt > judge/builder-verify.txt
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in art/bc4-sadie-out.tar.enc | tar -xf - -C dec
+          ls -lhR dec | tee judge/dec-list.txt
+          cp dec/BwIgEpkZ0Zc-rebuild.mp4 final.mp4
+          sha256sum final.mp4 dec/thumbnail.jpg dec/packaging.json dec/work/captions.ass dec/build-meta.json | tee judge/sha.txt
+          grep -q '^08022acb824598ff4205eea85539782e208dcae026d67adfdae062ed42d65dc8' judge/sha.txt && echo FINAL_SHA_MATCH | tee -a judge/sha.txt
+          grep -q '^c3ff94837f8da7f49dc65028e715009030a45b9e8404274365a4ba8753f1fd8a' judge/sha.txt && echo THUMB_SHA_MATCH | tee -a judge/sha.txt
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate,sample_rate,channels,bit_rate -show_entries format=duration,size,bit_rate -of default=nw=1 final.mp4 | tee judge/probe.txt
+          cp dec/packaging.json judge/packaging.json
+          cp dec/work/captions.ass judge/captions.ass
+          cp dec/build-meta.json judge/build-meta.json
+          cp dec/thumbnail.jpg judge/thumbnail.jpg
+          python3 -c "from PIL import Image; im=Image.open('judge/thumbnail.jpg'); print('THUMB_SIZE',im.size); im.thumbnail((540,960)); im.save('judge/thumbnail-small.jpg',quality=85)"
+      - name: Full decode black freeze silence loudnorm volume zerorun scenes
+        run: |
+          set -o pipefail
+          ffmpeg -v info -i final.mp4 -vf "blackdetect=d=0.3:pix_th=0.10,freezedetect=n=-60dB:d=2.5,select='gt(scene,0.35)',showinfo" -af "silencedetect=noise=-45dB:d=0.5" -f null - 2> decode.log || true
+          grep -E "black_start|freeze_start|freeze_duration|silence_start|silence_end" decode.log > judge/decode-gates.txt || true
+          echo "BLACK $(grep -c black_start decode.log || true) FREEZE $(grep -c freeze_start decode.log || true) SILENCE05 $(grep -c silence_start decode.log || true)" | tee -a judge/decode-gates.txt
+          grep -oE "pts_time:[0-9.]+" decode.log | head -50 > judge/scene-cuts.txt || true
+          ffmpeg -i final.mp4 -af loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json -f null - 2>&1 | tail -n 15 | tee judge/loudnorm.txt
+          ffmpeg -i final.mp4 -vn -af volumedetect -f null - 2>&1 | grep -E "mean_volume|max_volume" | tee judge/volume.txt
+          ffmpeg -i final.mp4 -vn -af silencedetect=noise=-60dB:d=0.5 -f null - 2>&1 | grep -E "silence_(start|end)" > judge/holes60.txt || echo "HOLES60 0" > judge/holes60.txt
+          cat judge/holes60.txt
+          python3 - <<'PY' | tee judge/zero-runs.txt
+          import subprocess,struct,math
+          raw=subprocess.check_output(['ffmpeg','-v','error','-i','final.mp4','-ac','1','-ar','48000','-f','s16le','-'])
+          v=struct.unpack(f'<{len(raw)//2}h',raw); runs=[]; st=None
+          for i,x in enumerate(v):
+              if x==0 and st is None: st=i
+              if x!=0 and st is not None:
+                  if i-st>9600: runs.append((round(st/48000,3),round(i/48000,3),round((i-st)/48000,3)))
+                  st=None
+          if st is not None and len(v)-st>9600: runs.append((round(st/48000,3),round(len(v)/48000,3)))
+          print('ZERO_RUNS_GT0.2S',runs)
+          for s in range(int(len(v)/48000)+1):
+              seg=v[s*48000:(s+1)*48000]
+              if not seg: break
+              rms=math.sqrt(sum(x*x for x in seg)/len(seg))
+              print(s, round(20*math.log10(rms/32768),1) if rms else -99)
+          PY
+      - name: ASR word timestamps vs script vs caption sync
+        run: |
+          set -o pipefail
+          ffmpeg -v error -y -i final.mp4 -vn -ac 1 -ar 16000 judge-audio.wav
+          python3 -u - <<'PY' | tee judge/asr-caption-gate.txt
+          import json,re,difflib,os
+          from faster_whisper import WhisperModel
+          SCRIPT="Day seven. Week one, added up, honestly. Day two, my subway trench: eighteen dollars. Day three, Trader Joe's protein haul: fifteen dollars. Eighteen plus fifteen is thirty-three dollars I can prove. No fake total for the rest. From today, every dollar gets written down before I spend the next one. Follow Sadie on a Budget, and tell me your biggest expense this week."
+          def toks(s):
+              s=s.lower().replace('-',' ')
+              s=re.sub(r"[^a-z0-9' ]",' ',s)
+              return [t for t in s.split() if t]
+          SYN={'7':'seven','1':'one','2':'two','3':'three','18':'eighteen','15':'fifteen','33':'thirty three','joe':'joe',"joe's":'joe','joes':'joe'}
+          def normlist(s):
+              out=[]
+              for t in toks(s):
+                  t=SYN.get(t,t)
+                  out.extend(t.split())
+              return out
+          s_norm=normlist(SCRIPT)
+          model=WhisperModel("small",device="cpu",compute_type="int8")
+          import wave,numpy as np
+          wf=wave.open("judge-audio.wav"); raw=wf.readframes(wf.getnframes())
+          audio=np.frombuffer(raw,dtype=np.int16).astype(np.float32)/32768.0
+          segs,info=model.transcribe(audio,word_timestamps=True,language="en",beam_size=5,vad_filter=False)
+          words=[]
+          for s in segs:
+              for w in (s.words or []): words.append({"word":w.word.strip(),"start":round(w.start,3),"end":round(w.end,3),"prob":round(w.probability,3)})
+          print("ASR_WORDS",len(words),"SCRIPT_TOKENS",len(s_norm))
+          print("ASR_TEXT"," ".join(w["word"] for w in words))
+          w_norm=[]
+          for w in words: w_norm.extend(normlist(w["word"]))
+          print("ASR_NORM",w_norm)
+          print("SCRIPT_NORM",s_norm)
+          sm=difflib.SequenceMatcher(a=s_norm,b=w_norm,autojunk=False)
+          print("RATIO",round(sm.ratio(),4))
+          for tag,i1,i2,j1,j2 in sm.get_opcodes():
+              if tag!="equal": print("DIFF",tag,"script",s_norm[i1:i2],"asr",w_norm[j1:j2])
+          json.dump(words,open("judge/asr-words.json","w"),indent=1)
+          ass=open("judge/captions.ass").read()
+          print("ASS_STYLES",[l for l in ass.splitlines() if l.startswith("Style:")])
+          def sec(t):
+              h,m,s=t.split(":"); return int(h)*3600+int(m)*60+float(s)
+          cap=[]; big=[]
+          for l in ass.splitlines():
+              if l.startswith("Dialogue:"):
+                  p=l.split(",",9)
+                  if p[3]=="Cap": cap.append((sec(p[1]),sec(p[2]),p[9]))
+                  else: big.append((p[1],p[2],p[3],p[9]))
+          print("CAP_EVENTS",len(cap),"FIRST",cap[:3],"LAST",cap[-3:])
+          print("OVERLAY_EVENTS",big)
+          print("CAP_MAX_CHARS",max(len(c[2]) for c in cap))
+          # caption word firsts: last token of each Cap event in sequence vs script raw tokens
+          raw_script=SCRIPT.split()
+          print("RAW_SCRIPT_WORDS",len(raw_script),raw_script)
+          firsts=[]; idx=0; mism=[]
+          for st,en,txt in cap:
+              last=txt.split()[-1] if txt.split() else ""
+              if idx<len(raw_script) and normlist(last)==normlist(raw_script[idx]):
+                  firsts.append((idx,raw_script[idx],st)); idx+=1
+              else:
+                  mism.append((st,txt,raw_script[idx] if idx<len(raw_script) else None))
+          print("CAP_WORD_FIRSTS",len(firsts),"/",len(raw_script),"MISMATCH",mism[:10])
+          print("CAP_FIRSTS",firsts)
+          print("PACKAGING",open("judge/packaging.json").read())
+          print("BUILD_META",open("judge/build-meta.json").read())
+          PY
+      - name: Frames sheets
+        run: |
+          python3 - <<'PY'
+          import subprocess,json,os
+          from PIL import Image,ImageDraw
+          meta=json.load(open("judge/build-meta.json")); dur=meta["total_s"]
+          chunks=meta["chunks"]
+          n=int(dur)+1
+          for s in range(n):
+              subprocess.run(["ffmpeg","-v","error","-y","-ss",str(s+0.5),"-i","final.mp4","-frames:v","1","-vf","scale=216:384",f"judge/fps{s:02d}.jpg"],check=False)
+          cols=8; rows=(n+cols-1)//cols
+          sheet=Image.new("RGB",(cols*220,rows*404),"white"); dr=ImageDraw.Draw(sheet)
+          for s in range(n):
+              p=f"judge/fps{s:02d}.jpg"
+              if os.path.exists(p):
+                  sheet.paste(Image.open(p),((s%cols)*220+2,(s//cols)*404+18))
+                  dr.text(((s%cols)*220+4,(s//cols)*404+2),f"{s+0.5:.1f}s",fill="black")
+          sheet.save("judge/sheet-1fps.jpg",quality=82)
+          for i,c in enumerate(chunks):
+              t=c["start"]+c["dur"]/2
+              subprocess.run(["ffmpeg","-v","error","-y","-ss",f"{t:.2f}","-i","final.mp4","-frames:v","1","-vf","scale=432:768",f"judge/chunk{i}-mid.jpg"],check=True)
+          sheet2=Image.new("RGB",(len(chunks)*220,404),"white"); dr2=ImageDraw.Draw(sheet2)
+          for i,c in enumerate(chunks):
+              t=c["start"]+c["dur"]/2
+              subprocess.run(["ffmpeg","-v","error","-y","-ss",f"{t:.2f}","-i","final.mp4","-frames:v","1","-vf","scale=216:384",f"judge/chunk{i}-s.jpg"],check=True)
+              sheet2.paste(Image.open(f"judge/chunk{i}-s.jpg"),(i*220+2,18)); dr2.text((i*220+4,2),f"c{i} {t:.1f}s",fill="black")
+          sheet2.save("judge/sheet-chunks.jpg",quality=85)
+          for name,t in [("first",0.3),("hook15",1.5),("last",dur-0.4)]:
+              subprocess.run(["ffmpeg","-v","error","-y","-ss",f"{t:.2f}","-i","final.mp4","-frames:v","1","-vf","scale=432:768",f"judge/{name}.jpg"],check=True)
+          PY
+          ls -lh judge/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bc4-judge-${{ github.run_id }}
+          path: judge/
+          retention-days: 14
+          if-no-files-found: warn
