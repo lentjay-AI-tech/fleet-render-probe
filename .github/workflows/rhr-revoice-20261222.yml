@@ -36,10 +36,11 @@ jobs:
           tar -xf /tmp/shared.tar -C bundle
           cp rhr/revoice.py rhr/voice_gate.py rhr/rhr_hybrid_render.py rhr/runner_finish.py bundle/
           ls bundle; du -sh bundle
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: bundle/tts-cache
           key: rhr-revoice-tts-${{ inputs.old_id }}-${{ hashFiles('bundle/script.json') }}
+          restore-keys: rhr-revoice-tts-${{ inputs.old_id }}-
       - name: revoice (Gemini TTS + ASR WER + word captions)
         env:
           GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
@@ -52,6 +53,11 @@ jobs:
           GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
           GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
         run: cd bundle && python3 revoice.py
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: bundle/tts-cache
+          key: rhr-revoice-tts-${{ inputs.old_id }}-${{ hashFiles('bundle/script.json') }}-${{ github.run_id }}
       - name: render final (real B-roll, captions, 2-pass loudnorm)
         run: |
           cd bundle
