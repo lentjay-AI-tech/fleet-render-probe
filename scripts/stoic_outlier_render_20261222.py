@@ -146,6 +146,30 @@ meta={}
 with concurrent.futures.ThreadPoolExecutor(8) as ex:
     for sid,prb in zip(fetched.keys(),ex.map(lambda v:probe(v[0]),fetched.values())): meta[sid]=prb
 res=collections.Counter(f"{v[1]}x{v[2]}" for v in meta.values()); print("res",res,flush=True)
+from PIL import Image as _I, ImageStat as _IS
+def _blank(path):
+    try:
+        im=_I.open(path).convert("L"); return _IS.Stat(im).stddev[0]<10
+    except Exception: return False
+used={c["verified_source"]["source_id"] for c in cues}
+pool={}
+for _ep in ("O1","O2","O3"):
+    _d=json.load(open(f"dl-footx/footage-manifest-{_ep}.json"))
+    for _c in _d["cues"]:
+        _s=_c["verified_source"]
+        if _s.get("kind")=="still_push_in": pool.setdefault(_c["beat"],[]).append(_s)
+swaps=[]
+for c in cues:
+    src=c["verified_source"]; p=fetched[src["source_id"]][0]
+    if p.endswith((".jpg",".png")) and _blank(p):
+        for cand in pool.get(c["beat"],[]):
+            if cand["source_id"] in used: continue
+            sid2,p2,u2,st2=fetch(cand)
+            if p2 and not _blank(p2):
+                swaps.append({"cue":c["cue_id"],"from":src["source_id"],"to":cand["source_id"]})
+                fetched[cand["source_id"]]=(p2,u2,st2); meta[cand["source_id"]]=probe(p2)
+                c["verified_source"]=cand; used.add(cand["source_id"]); break
+print("blank_still_swaps",swaps,flush=True)
 # segments
 pathlib.Path("segs").mkdir(exist_ok=True)
 seen=set(); jobs=[]
@@ -254,7 +278,7 @@ for k in range(len(cues)):
     im=Image.open(f"frames/{k:03d}.jpg").convert("L"); st=ImageStat.Stat(im)
     if st.stddev[0]<12: blank.append({"cue":cues[k]["cue_id"],"mean":round(st.mean[0],1),"std":round(st.stddev[0],1)})
 print("blank_frames",blank,flush=True)
-qc={"ep":ep,"blank_frames":blank,"final_file":final,"final_sha256":sha(final),"bytes":pathlib.Path(final).stat().st_size,
+qc={"ep":ep,"blank_frames":blank,"blank_still_swaps":swaps,"final_file":final,"final_sha256":sha(final),"bytes":pathlib.Path(final).stat().st_size,
  "duration_s":round(fdur,2),"narration_s":round(dur,2),"probe":pr,
  "loudness_lufs":float(loud["input_i"]),"true_peak":float(loud["input_tp"]),
  "black_segments":blacks,"freeze_segments":freezes,"silence_segments":silences,
