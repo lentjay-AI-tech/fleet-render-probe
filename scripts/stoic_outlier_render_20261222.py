@@ -150,8 +150,8 @@ from PIL import Image as _I, ImageStat as _IS
 def _blank(path):
     try:
         im=_I.open(path).convert("L").resize((320,320))
-        px=list(im.getdata()); dark=sum(1 for v in px if v<205)/len(px)
-        return dark<0.01
+        px=list(im.getdata()); dark=sum(1 for v in px if v<120)/len(px)
+        return dark<0.002
     except Exception: return False
 used={c["verified_source"]["source_id"] for c in cues}
 pool={}
