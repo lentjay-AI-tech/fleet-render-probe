@@ -12,7 +12,7 @@ jobs:
         with: {python-version: "3.12"}
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          pip install -q numpy faster-whisper
+          pip install -q numpy "faster-whisper==1.0.3" "av==12.3.0"
       - name: Fetch + decrypt final
         env:
           GH_TOKEN: "${{ github.token }}"
@@ -27,7 +27,7 @@ jobs:
         run: |
           set -euo pipefail
           ffmpeg -y -loglevel error -i final.mp4 -map 0:v -map 0:a -c:v copy \
-            -af "volume=0.50dB,alimiter=limit=0.708:attack=5:release=50:level=false,aresample=48000" \
+            -af "volume=1.30dB,alimiter=limit=0.708:attack=5:release=50:level=false,aresample=48000" \
             -c:a aac -b:a 192k -ar 48000 -ac 2 -movflags +faststart fixed.mp4
           mv fixed.mp4 EP30-REBUILD-2026-12-21.mp4
           sha256sum EP30-REBUILD-2026-12-21.mp4 | tee final.sha256
