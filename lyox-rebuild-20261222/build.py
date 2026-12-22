@@ -17,7 +17,10 @@ QUERIES = [
  ["man alone sunrise mountain discipline", "lone man dawn meditation alone", "man standing alone sunrise"],
  ["Marcus Aurelius bust statue museum", "student reading old book library", "roman emperor statue Rome"],
 ]
-SHORT_TAGS=[["old books","library","writing","statue"],["writing","journal","diary"],["candle","candlelight","writing"],["empty theater","theater seats","auditorium"],["writing","notebook","pen"],["sunrise","man alone","meditation"],["reading book","library","old man reading"]]
+SHORT_TAGS=[["writing book","old book","stack of books","man writing"],
+["writing","journal","diary"],["man writing","writing desk","candle","night"],
+["empty seats","theater seats","empty auditorium"],["writing","notebook","pen"],
+["man mountain","man standing","alone","sunrise"],["old man reading","man reading","student studying","reading book"]]
 KEYS = []
 for ln in os.environ.get("GEMINI_KEYS_ENV", "").splitlines():
     if "=" in ln and not ln.strip().startswith("#"):
@@ -69,7 +72,7 @@ def vision_fit(img_path, line):
     try:
         b64 = base64.b64encode(open(img_path, "rb").read()).decode()
         prompt = (f'Score 0-100 how exactly this real footage frame shows the subject and action of: "{line}" '
-                  'Exact subject+action=90-100, topical only=40-69, generic/mismatch=0-39. '
+                  'Exact subject+action=90-100; for abstract lines a clear visual metaphor showing the key person/object/action (e.g. lone man at dawn for self-command unwatched, empty seats for no audience, candlelit writing desk for writing at night on campaign, hands writing/flipping an old book for twelve unpublished books, student reading for talked to himself like a student)=75-95; topical only=40-69, generic/mismatch=0-39. '
                   'Reply ONLY JSON {"score":N,"seen":"short description"}')
         for m in ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash"]:
             try:
@@ -159,8 +162,7 @@ def web_candidates(query):
 def candidates(query, cue_i=None):
     out = []
     for tg in (SHORT_TAGS[cue_i] if cue_i is not None else [query]):
-        out += web_candidates(tg)
-        if len(out) >= 6: break
+        out += web_candidates(tg)[:4]
     # yt download bot-blocked on runner (0/16 proven), wiki/archive 0 added: web stock only
     return out
     print("keys present pexels", bool(os.environ.get("PEXELS_API_KEY")), "pixabay", bool(os.environ.get("PIXABAY_API_KEY")), "coverr", bool(os.environ.get("COVERR_API_KEY")), flush=True)
@@ -278,7 +280,7 @@ for i, line in enumerate(LINES):
         if len(cands) >= 6: break
     print(f"cue{i} candidates {len(cands)}", flush=True)
     scored = []
-    for c in cands[:8]:
+    for c in cands[:12]:
         img = os.path.join(OUT, f"cand{i}-{c['id']}.jpg")
         try:
             if c["src"]=="youtube-fairuse":
