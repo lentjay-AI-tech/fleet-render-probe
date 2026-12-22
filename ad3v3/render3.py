@@ -218,7 +218,8 @@ def hub_html():
  return '<!doctype html><meta charset=utf-8><title>All Links — Free First</title><h1>All Links — Free First</h1><p>Free Scorecard and free trials first, then cheapest first. As an Amazon Associate I earn from qualifying purchases.</p><ol>'+'\n'.join(rows)+'</ol>'
 open('out/links-hub.html','w').write(hub_html())
 TCH=[(0,'Why Your Brain Needs Stories: Storytelling Frameworks'),(71,'The Invisible Story Skeleton: Narrative Structure'),(83,'The 3-Act Structure Explained'),(131,"The Hero's Journey: 12 Stages"),(171,'Save the Cat: 15 Story Beats by Percentage'),(257,'Opening Image vs Final Image'),(300,"Dan Harmon's Story Circle: 8 Steps"),(334,'The Matrix: Story Framework in Action'),(357,'Which Story Framework Fits Your Video?')]
-MCH=[(0,'Where Is the Money Hiding? Lean Six Sigma'),(29,'$300,000 Black Belt Savings'),(85,'The High Cost of Operational Chaos'),(135,'Lean vs Six Sigma Defined: Muda Waste'),(171,'3.4 Defects per Million: Six Sigma Quality'),(199,'Y = f(X): Fix Inputs, Not Outputs'),(239,'The 8 Wastes: DOWNTIME Explained'),(294,'Cost of Poor Quality: Variation = Lost Dollars'),(321,'DMAIC: Define Measure Analyze Improve Control'),(355,'Green Belt and Black Belt Salaries vs Savings'),(425,'Process Excellence ROI: 2-to-1 Payoff'),(485,'Reginald: Start With the Free Money Products')]
+MCH=[(0,'Where Is the Money Hiding?'),(29,'$300,000 Black Belt Savings'),(85,'The High Cost of Operational Chaos'),(135,'Lean vs Six Sigma: Muda Waste'),(171,'3.4 Defects per Million'),(199,'Y = f(X): Fix Inputs'),(239,'The 8 Wastes: DOWNTIME Explained'),(294,'Cost of Poor Quality'),(321,'DMAIC Step by Step'),(355,'Belt Salaries vs Savings'),(425,'Process Excellence ROI'),(485,'Reginald: Free Money Products')]
+for _l,_h,_c,_t in [('x'*60,'y'*60,TCH,'#a'),('x'*60,'y'*60,MCH,'#a')]: desc(_l,_h,_c,_t)
 qc={}
 # TRUTHS
 build_audio('oG8oO1DBeCE.fixed.m4a',TCUTS,442.10,'out/truths-audio.m4a')
@@ -286,7 +287,7 @@ pkg('oG8oO1DBeCE','Under 10 Minute Truths — big ideas, proven fast. Subscribe!
  '3 acts, a hero journey, 15 beats at exact percentages: the hidden skeleton every viral video steals.',TCH,
  '#Storytelling #SaveTheCat #HerosJourney #ViralVideo',{'duration_s':qc['truths']['duration_s'],'sha256_v3':qc['truths']['sha256']})
 pkg('wvxph21rjmQ','Under 10 Minute Money — money systems that pay. Subscribe!',
- 'Lean Six Sigma: 3.4 defects per million, 8 wastes, DMAIC — where the money hides and how to keep it.',MCH,
+ 'Lean Six Sigma: 3.4 defects per million, 8 wastes, DMAIC.',MCH,
  '#LeanSixSigma #SixSigma #BusinessSystems #MakeMoney',{'duration_s':qc['money']['duration_s'],'sha256_v3':qc['money']['sha256'],'piece_s':pdur})
 # rabbit pkg desc refresh (chapters from old desc)
 rd=json.load(open('0rKk5W-VasQ.pkg.json'))
