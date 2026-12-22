@@ -100,20 +100,22 @@ def variants(u,lane):
     if lane=="mixkit" and "-360.mp4" in u: v.append(u.replace("-360.mp4","-720.mp4"))
     if lane=="coverr" and "/360p.mp4" in u: v += [u.replace("/360p.mp4","/720p.mp4"),u.replace("/360p.mp4","/1080p.mp4")]
     if "960px-" in u: v.append(u.replace("/960px-","/1920px-").replace("960px-","1920px-"))
-    v.append(u); return v
+    v.append(u)
+    if "?" in u: v.append(u.split("?")[0])
+    return v
 def fetch(src):
     sid=re.sub(r"[^A-Za-z0-9_.-]","_",src["source_id"])
     for u in variants(src["media_url"],src["lane"]):
         ext=".mp4" if ".mp4" in u else (".png" if ".png" in u.lower() else ".jpg")
         p=pathlib.Path(f"clips/{sid}{ext}")
-        if p.exists() and p.stat().st_size>20000: return sid,str(p),u,"cache"
+        if p.exists() and p.stat().st_size>3000: return sid,str(p),u,"cache"
         try:
             req=urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0"})
             with urllib.request.urlopen(req,timeout=60) as r:
                 ct=r.headers.get_content_type()
                 if not (ct.startswith("video") or ct.startswith("image")): continue
                 data=r.read()
-            if len(data)<20000: continue
+            if len(data)<3000: continue
             p.write_bytes(data); return sid,str(p),u,ct
         except Exception as e: continue
     return sid,None,src["media_url"],"FAIL"
