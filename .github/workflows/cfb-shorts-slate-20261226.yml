@@ -40,7 +40,7 @@ jobs:
           gh release download cfb-slate-20261226 --repo "$GITHUB_REPOSITORY" --pattern 'packet.part*' --dir /tmp/pkt
           cat packet.part* > /tmp/packet.enc
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/packet.enc -out /tmp/packet.tgz
-          tar -xzf /tmp/packet.tgz -C "$HOME"
+          tar -xf /tmp/packet.tgz -C "$HOME"
           ls "$HOME/workspace/new-channel/shorts/${{ matrix.ep }}/${{ matrix.dk }}"
       - name: TTS Algenib
         run: python3 "$HOME/workspace/new-channel/shorts/slate-code/tts.py" "${{ matrix.ep }}" "${{ matrix.dk }}"
