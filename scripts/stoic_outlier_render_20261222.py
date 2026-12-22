@@ -149,7 +149,9 @@ res=collections.Counter(f"{v[1]}x{v[2]}" for v in meta.values()); print("res",re
 from PIL import Image as _I, ImageStat as _IS
 def _blank(path):
     try:
-        im=_I.open(path).convert("L"); return _IS.Stat(im).stddev[0]<10
+        im=_I.open(path).convert("L").resize((320,320))
+        px=list(im.getdata()); dark=sum(1 for v in px if v<205)/len(px)
+        return dark<0.01
     except Exception: return False
 used={c["verified_source"]["source_id"] for c in cues}
 pool={}
