@@ -56,31 +56,41 @@ for seg in segs:
     for wd in (seg.words or []): asr.append((wd.start,wd.end,wd.word.strip()))
 print("ASR words",len(asr),flush=True)
 def norm(x): return re.sub(r"[^a-z0-9']","",x.lower())
-script=[]
+import difflib
+scene_words=[]
 for i,s in enumerate(scenes):
-    for wd in s["narration"].split(): script.append((i,wd))
-# monotonic alignment: DP-free greedy with lookahead window
-times=[None]*len(script); j=0
-for k,(i,wd) in enumerate(script):
-    best=None
-    for jj in range(j,min(len(asr),j+6)):
-        if norm(asr[jj][2])==norm(wd): best=jj; break
-    if best is None:
-        # take next asr word as timing anchor anyway
-        best=min(j,len(asr)-1)
-    times[k]=(asr[best][0],asr[best][1]); j=best+1
-    if j>=len(asr): j=len(asr)-1
-# enforce monotonic + scene clamp
-scene_words=[[] for _ in scenes]
-for k,(i,wd) in enumerate(script):
-    st,en=times[k]
-    st=max(new_starts[i]+0.02,min(st,new_starts[i]+new_durs[i]-0.15))
-    en=max(st+0.08,min(en,new_starts[i]+new_durs[i]-0.02))
-    scene_words[i].append((wd,st-new_starts[i],en-new_starts[i]))
-for i in range(len(scenes)):
-    ws=scene_words[i]
+    lo,hi=new_starts[i]-0.15,new_starts[i]+new_durs[i]+0.15
+    pool=[w for w in asr if lo<=w[0]<hi]
+    words=s["narration"].split()
+    sm=difflib.SequenceMatcher(a=[norm(w) for w in words],b=[norm(w[2]) for w in pool],autojunk=False)
+    anchors={}
+    for tag,i1,i2,j1,j2 in sm.get_opcodes():
+        if tag=="equal":
+            for k in range(i2-i1): anchors[i1+k]=(pool[j1+k][0],pool[j1+k][1])
+    # interpolate unmatched
+    times=[None]*len(words)
+    for k,v in anchors.items(): times[k]=v
+    known=sorted(anchors)
+    for k in range(len(words)):
+        if times[k]: continue
+        prev=[x for x in known if x<k]; nxt=[x for x in known if x>k]
+        if prev and nxt:
+            p0,n0=prev[-1],nxt[0]; f=(k-p0)/(n0-p0)
+            st=anchors[p0][1]+f*(anchors[n0][0]-anchors[p0][1]); times[k]=(st,st+0.15)
+        elif prev: times[k]=(anchors[prev[-1]][1]+0.05*(k-prev[-1]),anchors[prev[-1]][1]+0.2)
+        elif nxt: times[k]=(max(new_starts[i],anchors[nxt[0]][0]-0.2*(nxt[0]-k)),anchors[nxt[0]][0])
+        else:
+            st=new_starts[i]+new_durs[i]*k/len(words); times[k]=(st,st+0.2)
+    ws=[]
+    for k,wd in enumerate(words):
+        st,en=times[k]
+        st=max(new_starts[i]+0.02,min(st,new_starts[i]+new_durs[i]-0.15))
+        en=max(st+0.08,min(en,new_starts[i]+new_durs[i]-0.02))
+        ws.append((wd,st-new_starts[i],en-new_starts[i]))
     for k in range(1,len(ws)):
         if ws[k][1]<ws[k-1][1]+0.05: ws[k]=(ws[k][0],ws[k-1][1]+0.05,max(ws[k][2],ws[k-1][1]+0.12))
+    scene_words.append(ws)
+    print("align",i,"script",len(words),"asr",len(pool),"matched",len(anchors),flush=True)
 json.dump({"asr_words":asr,"scene_words":scene_words,"new_starts":new_starts,"new_durs":new_durs},
           open("out/wis-plagues-asr-words-v4.json","w"),indent=1)
 def srt_ts(x):
@@ -134,7 +144,7 @@ for i,s in enumerate(scenes):
         draws += ["drawbox=x=0:y=0:w=iw:h=86:color=0x14264a@1:t=fill",
                   f"drawtext=fontfile={FONT}:text='WRITTEN IN SCRIPTURE':fontsize=34:fontcolor=white:x=48:y=26",
                   f"drawtext=fontfile={FONT}:text='10 PLAGUES - EVERY GOD FELL':fontsize=32:fontcolor=0xffd678:x=w-text_w-48:y=27",
-                  f"drawtext=fontfile={FONT}:text='Footage: {esc(credit)} (fair use)':fontsize=27:fontcolor=white:borderw=2:bordercolor=black:x=48:y=952"]
+                  f"drawtext=fontfile={FONT}:text='{esc('Footage: '+credit+' (fair use)')}':fontsize=27:fontcolor=white:borderw=2:bordercolor=black:x=48:y=952"]
     ws=scene_words[i]; words=[w[0] for w in ws]
     full=s["narration"]; sz=54
     while sz>30 and len(full)*0.56*sz>1920-140: sz-=2
