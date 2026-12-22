@@ -1,0 +1,26 @@
+name: stoic-footage-pool3-20261222
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  pool3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null && pip install -q pillow
+      - run: |
+          mkdir -p pool_out
+          gh release download stoic-footage-pool2-20261222 -p '*.zip'
+          unzip -oq stoic-footage-pool2-20261222.zip -d pool_out
+          ls pool_out
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: python3 stoic-footage/pool3.py
+      - run: |
+          cd pool_out && zip -qr ../stoic-footage-pool3-20261222.zip pool.json sheets frames && cd ..
+          sha256sum stoic-footage-pool3-20261222.zip
+          gh release create stoic-footage-pool3-20261222 stoic-footage-pool3-20261222.zip --title "Stoic O1-O3 footage pool v2 top-up+artifacts 2026-12-22" --notes "Merged pool: Mixkit+Coverr top-up, Wikimedia slow stills, IA PD pages. Sheets per beat." || gh release upload stoic-footage-pool3-20261222 stoic-footage-pool3-20261222.zip --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
