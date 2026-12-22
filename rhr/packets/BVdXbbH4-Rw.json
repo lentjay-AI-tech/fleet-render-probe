@@ -1,0 +1,30 @@
+{
+ "old_video_id": "BVdXbbH4-Rw",
+ "queue_n": 77,
+ "title": "Architecting Autonomous Multi-Agent eBook Pipelines",
+ "description": "Architecting Autonomous Multi-Agent eBook Pipelines \u2014 Rabbit Hole Radio goes deep on the systems, stories and psychology behind it. Subscribe for a new deep-dive episode every day.\n\nChapters:\n0:00 Imagine the scenario for a second. You\n4:36 How exactly does it do that? It\n9:06 So what happens if the server restarts\n13:30 AI agent or wait is literally impossible\n18:03 The Alpha API provides access to consistently\n22:38 We know how to trace the IAM\n27:05 To write custom data piping functions. Wow\n31:37 This programmatic signal breaks the execution out\n36:09 Or cloud credentials directly into your Python\n40:41 A completely different cloud infrastructure, maybe even\n\nTry Amazon Prime: https://amzn.to/3Wm09UF\n(As an Amazon Associate I earn from qualifying purchases.)\n\nFootage credits (fair-use excerpts, muted, credited, no watermark cropping):\n- Footage: Aaron Chen \u2014 \"High-Ticket Affiliate Marketing Explained | How People Make $1k/Per Sale\" (youtube.com/watch?v=HNlC0mNMS60), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Asset Ammo \u2014 \"Close-Up of Man Counting 100 Dollar Bills \ud83d\udcb5 | Cash & Money Stock Video\" (youtube.com/watch?v=j_e0eY-quuI), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: CockroachDB \u2014 \"SQL indexing best practices | How to make your database FASTER!\" (youtube.com/watch?v=BIlFTFrEFOI), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Free 4K Stock Videos \u2014 \"Startup Business | Executives Reading Documents | 4K Free Stock Video | Royalty Free Stock Footage\" (youtube.com/watch?v=crwLQiJpMh0), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: K E N \u2014 \"Close Up of Finger Scrolling on Tik Tok on a Phone Free Stock Video Footage Download Clips screen\" (youtube.com/watch?v=uxpPDyXzmw4), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Marco Hassler \u2014 \"iPhone & Android Dashboard for Google Analytics\" (youtube.com/watch?v=BC619ZRGjfQ), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Real Money Strategies \u2014 \"Clickbank Affiliate Marketing in 2026: My Exact Strategy (Full Tutorial for Beginners)\" (youtube.com/watch?v=GUJvUq4qSEY), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Reedsy \u2014 \"How to Publish a Book on Amazon KDP (2026 Step-by-Step Guide)\" (youtube.com/watch?v=lkn2FowfkJI), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Stock Footage \u2014 \"Emails | Stock Footage\" (youtube.com/watch?v=2_XULJ8TJFg), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Technical World Life \u2014 \"Free Computer Code Video Footage | Programming Background & Tech B-Roll (4K Free Download)\" (youtube.com/watch?v=uWhy_j71kCc), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Vidsplay Free Video Stock Footage \u2014 \"Royalty Free Old Globe Map Stock Video Footage\" (youtube.com/watch?v=AREquQ9BBv8), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Wealth Wisdom \u2014 \"I Automated a $10k/Month Affiliate Business Using AI  (Full Tutorial)\" (youtube.com/watch?v=fdu_EZjH21w), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: techmotionary \u2014 \"coffee cup || landscapes || free stock video\" (youtube.com/watch?v=h4ITuk6tkdU), fair-use excerpt, credited, muted, no watermark cropping",
+ "tags": [
+  "rabbit hole radio",
+  "affiliate",
+  "architecting",
+  "autonomous",
+  "multi",
+  "agent",
+  "ebook",
+  "pipelines"
+ ],
+ "playlist_id": "PLRrqBeS5I4TY",
+ "thumbnail_file": "rebuild/hybrid/thumbnails/BVdXbbH4-Rw.jpg",
+ "thumbnail_score": 92,
+ "thumbnail_local": "/home/hatch/workspace/rabbit-hole-radio/rebuild/hybrid/thumbnails/BVdXbbH4-Rw.jpg",
+ "captions_file": "captions.srt",
+ "final_file": "final.mp4",
+ "channel_id": "UCezqPzKnTT_rqfj-oHl-c_g",
+ "privacy": "private",
+ "hold": "private 12h checker verify metadata/video/90-gate, then public; delete old exact ID only after public verified, verify gone",
+ "made_for_kids": false,
+ "contains_synthetic_media": true,
+ "delete_old_after_public_verify": "BVdXbbH4-Rw",
+ "final_release_tag": "rhr-final-BVdXbbH4-Rw",
+ "chapters": "0:00 Imagine the scenario for a second. You\n4:36 How exactly does it do that? It\n9:06 So what happens if the server restarts\n13:30 AI agent or wait is literally impossible\n18:03 The Alpha API provides access to consistently\n22:38 We know how to trace the IAM\n27:05 To write custom data piping functions. Wow\n31:37 This programmatic signal breaks the execution out\n36:09 Or cloud credentials directly into your Python\n40:41 A completely different cloud infrastructure, maybe even"
+}

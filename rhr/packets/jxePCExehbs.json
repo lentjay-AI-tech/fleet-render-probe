@@ -1,0 +1,29 @@
+{
+ "old_video_id": "jxePCExehbs",
+ "queue_n": 53,
+ "title": "24 7 Insane Multi Agent Cloud (Google Architecture)",
+ "description": "24 7 Insane Multi Agent Cloud (Google Architecture) \u2014 Rabbit Hole Radio goes deep on the systems, stories and psychology behind it. Subscribe for a new deep-dive episode every day.\n\nChapters:\n0:00 If you think about it, for decades\n4:38 Need to call this specific function, and\n9:03 Right. If the LLM guesses working, the\n13:30 None at all. And long-term memory, how\n18:04 To handle all these domains, you had\n22:31 Exactly. You're not consulting an AI model\n27:08 Every pass until it drains your budget\n31:38 Correct sub-agent. So, if a user says\n36:03 Session state over multiple cycles to improve\n40:37 But architecturally, how do you prevent them\n45:06 If you need it slightly faster and\n49:36 The execution graph. Continuous qualitative evaluation of\n\nTry Amazon Prime free: https://amzn.to/3Wm09UF\nOn SNAP/EBT or Medicaid? You may qualify for Prime Access: https://amzn.to/4AxZL49\nAges 18-24? Prime for Young Adults: https://amzn.to/4ABhaJv\nAs an Amazon Associate I earn from qualifying purchases. #ad\n\nFootage credits (fair-use excerpts, muted, credited, no watermark cropping):\n- Footage: CockroachDB \u2014 \"SQL indexing best practices | How to make your database FASTER!\" (youtube.com/watch?v=BIlFTFrEFOI), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Copyright Free \u2014 \"A Ticking Clock | Free Stock Video | No copyright Footage\" (youtube.com/watch?v=32nR1MXg1QY), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Free 4K Stock Videos \u2014 \"Startup Business | Executives Reading Documents | 4K Free Stock Video | Royalty Free Stock Footage\" (youtube.com/watch?v=crwLQiJpMh0), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Free Stock Footage 4K \u2014 \"Male Hands Typing On Notebook - Free HD Stock Footage - No Copyright - Office Work Working\" (youtube.com/watch?v=OC84EWSJ-Fc), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Free Stock Footage \u2014 \"4K Free Stock Footage \u2013 Hands Holding Laptop with Blank Screen | Blue Background Mockup B-Roll\" (youtube.com/watch?v=OQOO8jUuHHg), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Free Stock Footage \u2014 \"Free Stock Footage - Kitchen | Sony A7III ( Slog 2)\" (youtube.com/watch?v=KcdDA5jXc9w), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Google Workspace \u2014 \"How to Use Agentic AI for Business with Gemini Enterprise | Gemini at Work - Lesson 6\" (youtube.com/watch?v=uDr0xdA_E_A), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Google for Developers \u2014 \"Getting started with Agent Development Kit\" (youtube.com/watch?v=44C8u0CDtSo), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Green Screen Fx \u2014 \"Woman Using Computer with Blue Screen | Chroma Key Monitor | Free Stock Footage\" (youtube.com/watch?v=MIl86yWza5Y), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: IBM Technology \u2014 \"Multi Agent Systems Explained: How AI Agents & LLMs Work Together\" (youtube.com/watch?v=sWH0T4Zez6I), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Stock Footage \u2014 \"Emails | Stock Footage\" (youtube.com/watch?v=2_XULJ8TJFg), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Stock Video Footages \u2014 \"Invoice Paperwork Calculator High Angle   Stock Video Footage\" (youtube.com/watch?v=SRvQasPKCDs), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Technical World Life \u2014 \"Free Computer Code Video Footage | Programming Background & Tech B-Roll (4K Free Download)\" (youtube.com/watch?v=uWhy_j71kCc), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Vidsplay Free Video Stock Footage \u2014 \"Royalty Free Old Globe Map Stock Video Footage\" (youtube.com/watch?v=AREquQ9BBv8), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: vvo1.tv \u2014 \"Mouse 22. Soft focus to hand of the man clicking mouse button. Open and close document. Right hand\" (youtube.com/watch?v=VpYPtjc9WMM), fair-use excerpt, credited, muted, no watermark cropping",
+ "tags": [
+  "rabbit hole radio",
+  "vibe",
+  "multi",
+  "agent",
+  "cloud",
+  "google",
+  "architecture"
+ ],
+ "playlist_id": "PLMEcm4dnREEY",
+ "thumbnail_file": "rebuild/hybrid/thumbnails/jxePCExehbs.jpg",
+ "thumbnail_score": 92,
+ "thumbnail_local": "/home/hatch/workspace/rabbit-hole-radio/rebuild/hybrid/thumbnails/jxePCExehbs.jpg",
+ "captions_file": "captions.srt",
+ "final_file": "final.mp4",
+ "channel_id": "UCezqPzKnTT_rqfj-oHl-c_g",
+ "privacy": "private",
+ "hold": "private 12h checker verify metadata/video/90-gate, then public; delete old exact ID only after public verified, verify gone",
+ "made_for_kids": false,
+ "contains_synthetic_media": true,
+ "delete_old_after_public_verify": "jxePCExehbs",
+ "final_release_tag": "rhr-final-jxePCExehbs",
+ "chapters": "0:00 If you think about it, for decades\n4:38 Need to call this specific function, and\n9:03 Right. If the LLM guesses working, the\n13:30 None at all. And long-term memory, how\n18:04 To handle all these domains, you had\n22:31 Exactly. You're not consulting an AI model\n27:08 Every pass until it drains your budget\n31:38 Correct sub-agent. So, if a user says\n36:03 Session state over multiple cycles to improve\n40:37 But architecturally, how do you prevent them\n45:06 If you need it slightly faster and\n49:36 The execution graph. Continuous qualitative evaluation of"
+}

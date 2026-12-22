@@ -1,0 +1,28 @@
+{
+ "old_video_id": "QYe1J5tbhGc",
+ "queue_n": 106,
+ "title": "Vibe Coding and Global Cloud Architecture",
+ "description": "Vibe Coding and Global Cloud Architecture \u2014 Rabbit Hole Radio goes deep on the systems, stories and psychology behind it. Subscribe for a new deep-dive episode every day.\n\nChapters:\n0:00 I want you to think about uh\n4:30 But when you move from simulated data\n9:04 We rely heavily on working memory to\n13:38 Okay, so let's shift the context. The\n18:02 Okay, so we've covered the front-end abstraction\n22:36 So resilient that servers can go offline\n27:06 One of the most powerful mechanisms within\n31:33 Breathing infrastructure. That is something to think\n\nTry Amazon Prime free: https://amzn.to/3Wm09UF\nOn SNAP/EBT or Medicaid? You may qualify for Prime Access: https://amzn.to/4AxZL49\nAges 18-24? Prime for Young Adults: https://amzn.to/4ABhaJv\nAs an Amazon Associate I earn from qualifying purchases. #ad\n\nFootage credits (fair-use excerpts, muted, credited, no watermark cropping):\n- Footage: Asset Ammo \u2014 \"Close-Up of Man Counting 100 Dollar Bills \ud83d\udcb5 | Cash & Money Stock Video\" (youtube.com/watch?v=j_e0eY-quuI), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: CockroachDB \u2014 \"SQL indexing best practices | How to make your database FASTER!\" (youtube.com/watch?v=BIlFTFrEFOI), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Excel Rush \u2014 \"How to Freeze Multiple Rows and or Columns in Excel using Freeze Panes\" (youtube.com/watch?v=UJ4vPQ18PLg), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Google Workspace \u2014 \"How to Use Agentic AI for Business with Gemini Enterprise | Gemini at Work - Lesson 6\" (youtube.com/watch?v=uDr0xdA_E_A), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Google for Developers \u2014 \"Getting started with Agent Development Kit\" (youtube.com/watch?v=44C8u0CDtSo), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Green Screen Fx \u2014 \"Woman Using Computer with Blue Screen | Chroma Key Monitor | Free Stock Footage\" (youtube.com/watch?v=MIl86yWza5Y), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: GuideRealm \u2014 \"How To Sign In To Google Account On Laptop Or PC - Full Guide\" (youtube.com/watch?v=QGtdWuFa1ps), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: IBM Technology \u2014 \"Multi Agent Systems Explained: How AI Agents & LLMs Work Together\" (youtube.com/watch?v=sWH0T4Zez6I), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Locksmith Recommended by ACME Locksmith \u2014 \"Open a Locked Door Without a Key in Under 5 Seconds - Locksmith Recommended\" (youtube.com/watch?v=cib-bnVjJf8), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Marco Hassler \u2014 \"iPhone & Android Dashboard for Google Analytics\" (youtube.com/watch?v=BC619ZRGjfQ), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Premium Footage Planet \u2014 \"Woman Working on Laptop in Office at Night | Premium Video Footage | 4K\" (youtube.com/watch?v=82dSTz2eIj0), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Stock Footage \u2014 \"Emails | Stock Footage\" (youtube.com/watch?v=2_XULJ8TJFg), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Technical World Life \u2014 \"Free Computer Code Video Footage | Programming Background & Tech B-Roll (4K Free Download)\" (youtube.com/watch?v=uWhy_j71kCc), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Vidsplay Free Video Stock Footage \u2014 \"Royalty Free Old Globe Map Stock Video Footage\" (youtube.com/watch?v=AREquQ9BBv8), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: techmotionary \u2014 \"coffee cup || landscapes || free stock video\" (youtube.com/watch?v=h4ITuk6tkdU), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: vvo1.tv \u2014 \"Mouse 22. Soft focus to hand of the man clicking mouse button. Open and close document. Right hand\" (youtube.com/watch?v=VpYPtjc9WMM), fair-use excerpt, credited, muted, no watermark cropping",
+ "tags": [
+  "rabbit hole radio",
+  "vibe",
+  "coding",
+  "global",
+  "cloud",
+  "architecture"
+ ],
+ "playlist_id": "PLB7x3tGMHhgQ",
+ "thumbnail_file": "rebuild/hybrid/thumbnails/QYe1J5tbhGc.jpg",
+ "thumbnail_score": 92,
+ "thumbnail_local": "/home/hatch/workspace/rabbit-hole-radio/rebuild/hybrid/thumbnails/QYe1J5tbhGc.jpg",
+ "captions_file": "captions.srt",
+ "final_file": "final.mp4",
+ "channel_id": "UCezqPzKnTT_rqfj-oHl-c_g",
+ "privacy": "private",
+ "hold": "private 12h checker verify metadata/video/90-gate, then public; delete old exact ID only after public verified, verify gone",
+ "made_for_kids": false,
+ "contains_synthetic_media": true,
+ "delete_old_after_public_verify": "QYe1J5tbhGc",
+ "final_release_tag": "rhr-final-QYe1J5tbhGc",
+ "chapters": "0:00 I want you to think about uh\n4:30 But when you move from simulated data\n9:04 We rely heavily on working memory to\n13:38 Okay, so let's shift the context. The\n18:02 Okay, so we've covered the front-end abstraction\n22:36 So resilient that servers can go offline\n27:06 One of the most powerful mechanisms within\n31:33 Breathing infrastructure. That is something to think"
+}

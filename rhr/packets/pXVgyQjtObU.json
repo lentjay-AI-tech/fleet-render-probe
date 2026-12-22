@@ -1,0 +1,29 @@
+{
+ "old_video_id": "pXVgyQjtObU",
+ "queue_n": 28,
+ "title": "Build an autonomous Google video scraping agent",
+ "description": "Build an autonomous Google video scraping agent \u2014 Rabbit Hole Radio goes deep on the systems, stories and psychology behind it. Subscribe for a new deep-dive episode every day.\n\nChapters:\n0:00 Introduction\n0:00 You know, usually when we talk about\n4:31 If they have a subscription to Gemini\n9:05 We have raw access to Gemini 3\n13:33 MCP server for Slack. The AI model\n18:02 Okay, hit me. Why go through the\n22:36 Ensuring uptime. Which sounds like a headache\n27:00 How does it bridge that vocabulary gap?\n31:37 A day. Like extracting summaries, generating metadata\n36:06 And utilizes stylized presets like spicy, fun\n40:31 You are no longer writing software. You\n45:00 Safety of deploying these systems in the\n49:31 Within the prompt logic. You are permitted\n54:01 For the entire history of modern computing\n\nTry Amazon Prime free: https://amzn.to/3Wm09UF\nOn SNAP/EBT or Medicaid? You may qualify for Prime Access: https://amzn.to/4AxZL49\nAges 18-24? Prime for Young Adults: https://amzn.to/4ABhaJv\nAs an Amazon Associate I earn from qualifying purchases. #ad\n\nFootage credits (fair-use excerpts, muted, credited, no watermark cropping):\n- Footage: CineVault 4K \u2014 \"Camera, the video camera, movie free stock video  Free for use & download\" (youtube.com/watch?v=h9R2C6cDXhQ), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: CockroachDB \u2014 \"SQL indexing best practices | How to make your database FASTER!\" (youtube.com/watch?v=BIlFTFrEFOI), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Excel Rush \u2014 \"How to Freeze Multiple Rows and or Columns in Excel using Freeze Panes\" (youtube.com/watch?v=UJ4vPQ18PLg), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Free 4K Stock Videos \u2014 \"Startup Business | Executives Reading Documents | 4K Free Stock Video | Royalty Free Stock Footage\" (youtube.com/watch?v=crwLQiJpMh0), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Google Workspace \u2014 \"How to Use Agentic AI for Business with Gemini Enterprise | Gemini at Work - Lesson 6\" (youtube.com/watch?v=uDr0xdA_E_A), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Google for Developers \u2014 \"Getting started with Agent Development Kit\" (youtube.com/watch?v=44C8u0CDtSo), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Green Screen Fx \u2014 \"Woman Using Computer with Blue Screen | Chroma Key Monitor | Free Stock Footage\" (youtube.com/watch?v=MIl86yWza5Y), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: IBM Technology \u2014 \"Multi Agent Systems Explained: How AI Agents & LLMs Work Together\" (youtube.com/watch?v=sWH0T4Zez6I), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Locksmith Recommended by ACME Locksmith \u2014 \"Open a Locked Door Without a Key in Under 5 Seconds - Locksmith Recommended\" (youtube.com/watch?v=cib-bnVjJf8), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Premium Footage Planet \u2014 \"Woman Working on Laptop in Office at Night | Premium Video Footage | 4K\" (youtube.com/watch?v=82dSTz2eIj0), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Stock Footage \u2014 \"Emails | Stock Footage\" (youtube.com/watch?v=2_XULJ8TJFg), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Stock Video Footages \u2014 \"Invoice Paperwork Calculator High Angle   Stock Video Footage\" (youtube.com/watch?v=SRvQasPKCDs), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Think Tutorial \u2014 \"How To Add Channels To Your YouTube Channel (Featured Channels)\" (youtube.com/watch?v=sVhoC-Ki01Y), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Tutoid \u2014 \"AJAX File Uploads With Progress Bar\" (youtube.com/watch?v=W5_y7gLt4tw), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: Vidsplay Free Video Stock Footage \u2014 \"Royalty Free Old Globe Map Stock Video Footage\" (youtube.com/watch?v=AREquQ9BBv8), fair-use excerpt, credited, muted, no watermark cropping\n- Footage: vvo1.tv \u2014 \"Mouse 22. Soft focus to hand of the man clicking mouse button. Open and close document. Right hand\" (youtube.com/watch?v=VpYPtjc9WMM), fair-use excerpt, credited, muted, no watermark cropping",
+ "tags": [
+  "rabbit hole radio",
+  "vibe",
+  "autonomous",
+  "google",
+  "video",
+  "scraping",
+  "agent"
+ ],
+ "playlist_id": "PLMEcm4dnREEY",
+ "thumbnail_file": "rebuild/hybrid/thumbnails/pXVgyQjtObU.jpg",
+ "thumbnail_score": 92,
+ "thumbnail_local": "/home/hatch/workspace/rabbit-hole-radio/rebuild/hybrid/thumbnails/pXVgyQjtObU.jpg",
+ "captions_file": "captions.srt",
+ "final_file": "final.mp4",
+ "channel_id": "UCezqPzKnTT_rqfj-oHl-c_g",
+ "privacy": "private",
+ "hold": "private 12h checker verify metadata/video/90-gate, then public; delete old exact ID only after public verified, verify gone",
+ "made_for_kids": false,
+ "contains_synthetic_media": true,
+ "delete_old_after_public_verify": "pXVgyQjtObU",
+ "final_release_tag": "rhr-final-pXVgyQjtObU",
+ "chapters": "0:00 Introduction\n0:00 You know, usually when we talk about\n4:31 If they have a subscription to Gemini\n9:05 We have raw access to Gemini 3\n13:33 MCP server for Slack. The AI model\n18:02 Okay, hit me. Why go through the\n22:36 Ensuring uptime. Which sounds like a headache\n27:00 How does it bridge that vocabulary gap?\n31:37 A day. Like extracting summaries, generating metadata\n36:06 And utilizes stylized presets like spicy, fun\n40:31 You are no longer writing software. You\n45:00 Safety of deploying these systems in the\n49:31 Within the prompt logic. You are permitted\n54:01 For the entire history of modern computing"
+}
