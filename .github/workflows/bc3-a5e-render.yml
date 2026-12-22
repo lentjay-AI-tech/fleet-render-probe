@@ -1,0 +1,39 @@
+name: bc3-a5e-render-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - env: {GH_TOKEN: "${{ github.token }}", K: "${{ secrets.BC2_RENDER_KEY }}"}
+        run: |
+          set -euo pipefail
+          mkdir -p dl out
+          gh release download bc3-a5e-render-20261222 -R "${{ github.repository }}" -p bc3-bundle.tar.enc -D dl
+          ls -lh dl
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in dl/bc3-bundle.tar.enc | tar -xf -
+          ls -lh
+          echo "85d66cadbe896327629ed92ee793788ec1b2f111ceb2e8539b0f646dd9328d09  a5e-1080.mp4" | sha256sum -c -
+          echo "f54ffa145f723b55e4d1f32dd60fa541c2b301253147d1b18487610ee7c57535  a5e-captions-fs60.ass" | sha256sum -c -
+          echo "02c3199005a6b25a2b17c2b5c3eb1dc2c8c802040e675d93faeef22a07b0bcad  fixed-audio.m4a" | sha256sum -c -
+          ffmpeg -v error -i a5e-1080.mp4 -i fixed-audio.m4a -filter_complex "[0:v]split[a][b];[b]crop=1920:190:0:890,boxblur=20:5[blur];[a][blur]overlay=0:890,subtitles=a5e-captions-fs60.ass[v]" -map "[v]" -map 1:a -c:v libx264 -preset medium -crf 19 -pix_fmt yuv420p -r 30 -c:a copy -shortest -movflags +faststart a5eNqnf4uks-fixed1080.mp4
+          ls -lh a5eNqnf4uks-fixed1080.mp4
+          {
+            echo "file a5eNqnf4uks-fixed1080.mp4"
+            sha256sum a5eNqnf4uks-fixed1080.mp4
+            ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate,channels -of default=noprint_wrappers=1 a5eNqnf4uks-fixed1080.mp4
+            echo "--- loudnorm measure ---"
+            ffmpeg -i a5eNqnf4uks-fixed1080.mp4 -vn -af loudnorm=print_format=json -f null - 2>&1 | tail -15
+            echo "--- silencedetect -60dB 0.5s (holes) ---"
+            ffmpeg -i a5eNqnf4uks-fixed1080.mp4 -vn -af silencedetect=noise=-60dB:d=0.5 -f null - 2>&1 | grep -E "silence_(start|end)" || echo "HOLES 0"
+          } | tee out/verify.txt
+          for t in 30 300 700; do ffmpeg -v error -ss $t -i a5eNqnf4uks-fixed1080.mp4 -frames:v 1 frame-$t.jpg; done
+          tar -cf - frame-30.jpg frame-300.jpg frame-700.jpg | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -out out/frames.tar.enc
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in a5eNqnf4uks-fixed1080.mp4 -out out/a5eNqnf4uks-fixed1080.mp4.enc
+          ls -lh out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: bc3-a5e-render, retention-days: 14, path: "out/*", if-no-files-found: ignore}
