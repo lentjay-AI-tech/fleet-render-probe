@@ -33,6 +33,9 @@ jobs:
       COVERR_API_KEY: ${{ secrets.COVERR_API_KEY }}
       GOOGLE_DRIVE_ACCESS_TOKEN: ${{ secrets.GOOGLE_DRIVE_ACCESS_TOKEN }}
       BUNDLE_KEY: ${{ secrets.DAY103_BUNDLE_KEY }}
+      BUNDLE_KEY: ${{ secrets.DAY103_BUNDLE_KEY }}
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+      PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
