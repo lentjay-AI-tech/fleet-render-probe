@@ -1,5 +1,7 @@
 name: ep37-bclass-docpool
-on: {workflow_dispatch: {}}
+on:
+  push: {branches: [ep37-bclass-20261221], paths: ['ep37-bclass/**','.github/workflows/ep37-bclass-docpool.yml']}
+  workflow_dispatch: {}
 jobs:
   docpool:
     runs-on: ubuntu-latest
