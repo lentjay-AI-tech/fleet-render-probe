@@ -85,10 +85,15 @@ creds=Credentials(token=tok.get('token'),refresh_token=tok['refresh_token'],toke
 creds.refresh(Request())  # always: expiry not stored in secret, stale token = 401
 H={'Authorization':f'Bearer {creds.token}'}; API='https://www.googleapis.com'
 desc=m['metadata']['description']
+_packet={}
+if os.path.exists('studio-packet.json'):
+    try: _packet=json.load(open('studio-packet.json'))
+    except Exception: _packet={}
+if _packet.get('chapters') and _packet.get('description'): desc=_packet['description']
 if 'justjay472026.github.io/newark-ai-audits' not in desc:
     desc=(desc.rstrip()+'\n\nNewark AI Audits — Is AI recommending your competitors instead of you? '
           'Get found by AI search: https://justjay472026.github.io/newark-ai-audits/ — call 740-258-4752')[:5000]
-meta={'snippet':{'title':m['metadata']['title'][:100],'description':desc,'tags':(m['metadata'].get('tags') or [])[:30],'categoryId':'27'},
+meta={'snippet':{'title':m['metadata']['title'][:100],'description':desc,'tags':((_packet.get('tags') or m['metadata'].get('tags')) or [])[:30],'categoryId':'27'},
       'status':{'privacyStatus':'private','selfDeclaredMadeForKids':False,'containsSyntheticMedia':True}}
 size=os.path.getsize(a.final)
 r=requests.post(f'{API}/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',
@@ -131,7 +136,7 @@ try:
       files={'snippet':(None,cap_meta,'application/json'),'file':('captions.srt',open('captions.srt','rb'),'application/octet-stream')},timeout=120)
     res['caption_track_status']=r.status_code
 except Exception as ex: res['caption_track_status']=str(ex)[:200]
-pl=m['metadata'].get('playlist_id')
+pl=_packet.get('playlist_id') or m['metadata'].get('playlist_id')
 if pl:
     r=requests.post(f'{API}/youtube/v3/playlistItems?part=snippet',headers={**H,'Content-Type':'application/json'},
       data=json.dumps({'snippet':{'playlistId':pl,'resourceId':{'kind':'youtube#video','videoId':new_id}}}),timeout=60)
