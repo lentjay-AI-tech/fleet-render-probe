@@ -31,7 +31,7 @@ jobs:
       - name: script override (latest render script)
         env: {BUNDLE_PAT: "${{ secrets.BUNDLE_PAT }}"}
         run: |
-          curl -fsSL -H "Authorization: Bearer $BUNDLE_PAT" -H "Accept: application/octet-stream" "https://api.github.com/repos/lentjay-AI-tech/video-pipeline/releases/assets/919158358" -o bundle/render_rebuild.py && echo script-override-ok || echo script-override-failed-using-bundle
+          curl -fsSL -H "Authorization: Bearer $BUNDLE_PAT" -H "Accept: application/octet-stream" "https://api.github.com/repos/lentjay-AI-tech/video-pipeline/releases/assets/919171849" -o bundle/render_rebuild.py && echo script-override-ok || echo script-override-failed-using-bundle
       - name: voice cache restore
         uses: actions/cache/restore@v4
         with:
