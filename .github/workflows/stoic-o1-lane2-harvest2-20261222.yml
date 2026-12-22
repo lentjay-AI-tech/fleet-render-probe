@@ -1,0 +1,152 @@
+name: stoic-o1-lane2-harvest2-20261222
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  harvest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q pillow curl_cffi && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - run: |
+          cat > harvest2.py <<'HPEOF'
+          import os,re,json,subprocess,urllib.request,urllib.parse,hashlib,math
+          from PIL import Image,ImageDraw
+          os.makedirs("out/frames",exist_ok=True); os.makedirs("out/sheets",exist_ok=True)
+          UA={"User-Agent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36"}
+          man={"archive":[],"stills":[],"provider_log":{}}
+          def fetch(url,cap=90000000,timeout=60):
+              req=urllib.request.Request(url,headers=UA)
+              with urllib.request.urlopen(req,timeout=timeout) as r: return r.status,r.read(cap+1)
+          def log(p,m): man["provider_log"].setdefault(p,[]).append(str(m)[:400]); print(p,m,flush=True)
+          def sheet(items,name,cols=4,cell=(320,210)):
+              if not items: return
+              rows=math.ceil(len(items)/cols); S=Image.new("RGB",(cols*cell[0],rows*cell[1]),"white"); dr=ImageDraw.Draw(S)
+              for idx,(label,path) in enumerate(items):
+                  x=(idx%cols)*cell[0]; y=(idx//cols)*cell[1]
+                  try:
+                      im=Image.open(path).convert("RGB"); im.thumbnail((cell[0],cell[1]-28)); S.paste(im,(x,y+28))
+                  except Exception: pass
+                  dr.rectangle([x,y,x+cell[0],y+28],fill="black"); dr.text((x+4,y+6),label[:52],fill="yellow")
+              S.save(f"out/sheets/{name}.jpg",quality=72); print("SHEET",name,len(items),flush=True)
+
+          CLUSTERS=[
+           ("gate","iron gate closing"),("chains","prisoner chains"),("traffic","traffic jam city"),
+           ("meeting","business meeting office"),("journal","writing notebook diary"),("anger","angry man shouting argument"),
+           ("hourglass","hourglass"),("cliff","cliff waves ocean"),("crowd","crowd applauding audience"),
+           ("ruins","roman ruins italy"),("mirror","man mirror shaving dressing"),("dinner","dinner table eating"),
+           ("coins","counting money coins"),("training","physical training exercise men"),("coldwater","swimming cold water man"),
+           ("bed","man waking bed morning"),("stone","pushing rock stone"),("revolving","revolving door"),
+           ("remote","television remote control"),("sunrise","sunrise window"),("handshake","handshake business"),
+           ("calendar","calendar pages"),("clock","clock ticking"),("fire","fire embers"),
+           ("oldbook","reading old book library"),("statue","roman statue bust"),("walking-crowd","crowd street walking"),
+           ("door-close","closing door"),("waiting","waiting station clock"),("phone","telephone conversation man"),
+           ("stoic-doc","stoicism philosophy documentary"),("marcus-doc","Marcus Aurelius Rome documentary"),
+          ]
+          seen_ids=set()
+          for cluster,q in CLUSTERS:
+              qq=f'({q}) AND mediatype:movies AND licenseurl:(*publicdomain* OR *licenses/by/* OR *licenses/by-sa/*)'
+              params=[("q",qq),("fl[]","identifier"),("fl[]","title"),("fl[]","licenseurl"),("rows","8"),("output","json")]
+              u="https://archive.org/advancedsearch.php?"+urllib.parse.urlencode(params)
+              try: st,data=fetch(u,cap=2000000); docs=json.loads(data)["response"]["docs"]
+              except Exception as e: log("archive",f"{cluster} search ERR {getattr(e,'code',None)} {e}"); continue
+              log("archive",f"{cluster} docs={len(docs)} {[(d['identifier'],str(d.get('licenseurl'))[-40:]) for d in docs[:4]]}")
+              taken=0
+              for d in docs:
+                  if taken>=2: break
+                  ident=d["identifier"]; lic=str(d.get("licenseurl") or "")
+                  if ident in seen_ids: continue
+                  if "licenses/by-nc" in lic or "licenses/by-nd" in lic: continue
+                  if not ("publicdomain" in lic or "licenses/by/" in lic or "licenses/by-sa/" in lic): continue
+                  try: st,data=fetch(f"https://archive.org/metadata/{urllib.parse.quote(ident)}",cap=3000000); meta=json.loads(data)
+                  except Exception as e: log("archive",f"{ident} meta ERR {e}"); continue
+                  files=meta.get("files",[])
+                  vids=[f for f in files if f.get("name","").lower().endswith((".mp4",".ogv",".mov")) and int(f.get("size",0) or 0)>200000]
+                  vids.sort(key=lambda f:int(f.get("size",0) or 0))
+                  pick=None
+                  for f in vids:
+                      if int(f.get("size",0) or 0)<=70000000: pick=f; break
+                  if not pick: log("archive",f"{ident} no small video {[(f['name'],f.get('size')) for f in vids[:3]]}"); continue
+                  url=f"https://archive.org/download/{urllib.parse.quote(ident)}/{urllib.parse.quote(pick['name'])}"
+                  tmp="/tmp/arch.mp4"
+                  try:
+                      st,data=fetch(url,cap=70000000)
+                      if len(data)>70000000: continue
+                      open(tmp,"wb").write(data)
+                  except Exception as e: log("archive",f"{ident} dl ERR {e}"); continue
+                  try: dur=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",tmp],text=True).strip())
+                  except Exception: dur=0
+                  if dur<4: continue
+                  prefix=re.sub(r'[^A-Za-z0-9]+','-',ident)[:48]; frames=[]
+                  for i,frac in enumerate([0.08,0.3,0.52,0.74,0.92]):
+                      t=max(0.5,dur*frac); o=f"out/frames/arch-{prefix}_{i}.jpg"
+                      subprocess.run(["ffmpeg","-y","-v","error","-ss",str(t),"-i",tmp,"-frames:v","1","-vf","scale=320:-2",o],check=False)
+                      if os.path.exists(o): frames.append((round(t,1),o))
+                  os.remove(tmp)
+                  if not frames: continue
+                  seen_ids.add(ident); taken+=1
+                  title=(meta.get("metadata",{}) or {}).get("title") or d.get("title")
+                  man["archive"].append({"cluster":cluster,"query":q,"identifier":ident,"title":title,"licenseurl":lic,"page_url":f"https://archive.org/details/{ident}","file_url":url,"duration_s":round(dur,1),"frames":frames})
+                  print("ARCH",cluster,ident,round(dur),lic,flush=True)
+
+          # Openverse commercial-ok named stills only
+          for q in ["Marcus Aurelius bust","Seneca bust","Epictetus bust","Marcus Aurelius statue","Seneca philosopher statue","Meditations Marcus Aurelius book","Enchiridion Epictetus"]:
+              url="https://api.openverse.org/v1/images/?"+urllib.parse.urlencode({"q":q,"page_size":20})
+              try: st,data=fetch(url,cap=3000000); res=json.loads(data).get("results",[])
+              except Exception as e: log("openverse",f"{q} ERR {getattr(e,'code',None)} {e}"); continue
+              log("openverse",f"{q} results={len(res)} licenses={[r.get('license') for r in res[:10]]}")
+              n=0
+              for r in res:
+                  if r.get("license") not in ("by","by-sa","cc0","pdm"): continue
+                  u=r.get("url") or ""
+                  if "wikimedia" in u or "wikipedia" in u: continue
+                  if any(s["url"]==u for s in man["stills"]): continue
+                  if n>=4: break
+                  prefix="ov-"+hashlib.md5(u.encode()).hexdigest()[:10]
+                  try:
+                      st2,img=fetch(r.get("thumbnail") or u,cap=3000000)
+                      p=f"out/frames/{prefix}.jpg"; open(p,"wb").write(img); Image.open(p).convert("RGB").save(p,quality=70)
+                  except Exception as e: continue
+                  n+=1
+                  man["stills"].append({"provider":"openverse","query":q,"title":r.get("title"),"url":u,"landing":r.get("foreign_landing_url"),"license":r.get("license"),"license_version":r.get("license_version"),"creator":r.get("creator"),"frame":p})
+                  print("STILL",q,r.get("title"),r.get("license"),flush=True)
+          # Cleveland CC0 named
+          for q in ["Marcus Aurelius","Seneca","Epictetus"]:
+              u="https://openaccess-api.clevelandart.org/api/artworks/?"+urllib.parse.urlencode({"q":q,"has_image":1,"cc0":1,"limit":10})
+              try: st,data=fetch(u,cap=3000000); items=json.loads(data).get("data",[])
+              except Exception as e: log("cleveland",f"{q} ERR {e}"); continue
+              log("cleveland",f"{q} items={len(items)}")
+              for it in items[:4]:
+                  img=((it.get("images") or {}).get("web") or {}).get("url")
+                  if not img: continue
+                  prefix="cle-"+str(it.get("id"))
+                  try:
+                      st2,b=fetch(img,cap=4000000); p=f"out/frames/{prefix}.jpg"; open(p,"wb").write(b); Image.open(p).convert("RGB").save(p,quality=70)
+                  except Exception: continue
+                  man["stills"].append({"provider":"cleveland-cc0","query":q,"title":it.get("title"),"url":img,"landing":it.get("url"),"license":"cc0","license_version":"1.0","creator":"Cleveland Museum of Art","frame":p})
+                  print("CLE",q,it.get("title"),flush=True)
+          # extra free-site probe (log only)
+          try:
+              from curl_cffi import requests as cr
+              for name,u in [("stockfootageforfree","https://www.stockfootageforfree.com/search/traffic"),("videezy","https://www.videezy.com/free-video/traffic"),("vecteezy","https://www.vecteezy.com/free-videos/traffic"),("freeforcommercialuse","https://freeforcommercialuse.net/")]:
+                  try:
+                      r=cr.get(u,impersonate="chrome",timeout=25)
+                      mp4=re.findall(r'https?://[^\s"\'\\<>]+\.mp4[^\s"\'\\<>]*',r.text)
+                      log(name,f"status={r.status_code} bytes={len(r.text)} mp4={len(mp4)} sample={mp4[:2]}")
+                  except Exception as e: log(name,f"ERR {e}")
+          except Exception as e: log("extra",str(e))
+
+          items=[]
+          for a in man["archive"]:
+              for t,p in a["frames"]: items.append((f"{a['cluster']} {a['identifier'][:26]} @{t}s",p))
+          for i in range(0,len(items),24): sheet(items[i:i+24],f"arch-{i//24:02d}")
+          sheet([(f"{s['provider']} {s['query']} {s['license']}",s["frame"]) for s in man["stills"]],"stills2-00")
+          json.dump(man,open("out/manifest2.json","w"),indent=1)
+          print("TOTALS archive",len(man["archive"]),"stills",len(man["stills"]))
+
+          HPEOF
+          python3 harvest2.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: stoic-o1-lane2-harvest2, path: out, retention-days: 3}
