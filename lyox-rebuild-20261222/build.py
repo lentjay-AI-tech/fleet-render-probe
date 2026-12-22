@@ -17,7 +17,7 @@ QUERIES = [
  ["man alone sunrise mountain discipline", "lone man dawn meditation alone", "man standing alone sunrise"],
  ["Marcus Aurelius bust statue museum", "student reading old book library", "roman emperor statue Rome"],
 ]
-SHORT_TAGS=[["writing book","old book","stack of books","man writing"],
+SHORT_TAGS=[["old man writing","fountain pen writing","writing letter","old book"],
 ["writing","journal","diary"],["man writing","writing desk","candle","night"],
 ["empty seats","theater seats","empty auditorium"],["writing","notebook","pen"],
 ["man mountain","man standing","alone","sunrise"],["old man reading","man reading","student studying","reading book"]]
@@ -267,8 +267,8 @@ if not CAPTURE_ONLY:
  m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr, re.S); meas = json.loads(m.group(0))
  narr_n = os.path.join(OUT, "narration-norm.wav")
  run(["ffmpeg", "-v", "error", "-y", "-i", narr, "-af",
-      f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:"
-      f"measured_LRA={meas['input_lra']}:measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=true",
+      f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:"
+      f"measured_LRA={meas['input_lra']}:measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=false,alimiter=limit=0.708:level=false",
       "-ar", "48000", "-ac", "2", narr_n])
 # 2) Footage capture per cue (Ken Burns), vision FIT pick best of candidates
 used, cues = set(), []
@@ -290,6 +290,13 @@ for i, line in enumerate(LINES):
             else: run(["ffmpeg", "-v", "error", "-y", "-ss", "3", "-i", c["url"], "-frames:v", "1", "-vf", "scale=360:-2", img])
             s, seen, vm = vision_fit(img, line)
         except Exception as e: s, seen, vm = None, str(e)[:120], None
+        REJECT = {0:["young","woman","girl","child"],6:["child","kid","children","woman","girl","fort"]}
+        if s is not None and any(w in seen.lower() for w in REJECT.get(i,[])): s = min(s, 40)
+        if s is not None:
+            sw = set(re.findall(r"[a-z]+", seen.lower()))
+            for pc in cues:
+                pw = set(re.findall(r"[a-z]+", pc["seen"].lower()))
+                if sw and len(sw & pw) / max(1, len(sw | pw)) > 0.45: s = min(s, 40)
         scored.append({**c, "fit_score": s, "seen": seen, "vision_model": vm})
         print(f"  {c['id']} fit={s} {seen}", flush=True)
         if s is not None and s >= 85: break
@@ -372,15 +379,17 @@ for i in range(len(LINES)):
         txt = "\\N".join(" ".join(x["word"] for x in shown[k:k+3]) for k in range(0, len(shown), 3))
         events.append(f"Dialogue: 0,{ass_t(w['start'])},{ass_t(w['end'])},CAP,,0,0,0,,{txt}")
 # accumulating numbered list FS80
+SHORT_LIST = ["1. Private journal", "2. Night, on campaign", "3. No audience", "4. Your page tonight", "5. Unwatched self-command"]
 list_items = []
 for i in range(1, 6):
-    list_items.append(LINES[i])
+    list_items.append(SHORT_LIST[i-1])
     txt = "\\N".join(list_items)
-    events.append(f"Dialogue: 0,{ass_t(starts[i])},{ass_t(total)},LIST,,0,0,0,,{txt}")
+    end = starts[i+1] if i < 6 else total
+    events.append(f"Dialogue: 0,{ass_t(starts[i])},{ass_t(end)},LIST,,0,0,0,,{txt}")
 ass = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n[V4+ Styles]\n"
  "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
  "Style: CAP,DejaVu Sans,110,&H00FFFFFF,&H0000FFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,7,0,8,50,50,480,1\n"
- "Style: LIST,DejaVu Sans,80,&H00FFFFFF,&H0000FFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,6,0,8,60,60,980,1\n\n"
+ "Style: LIST,DejaVu Sans,80,&H00FFFFFF,&H0000FFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,6,0,2,60,60,140,1\n\n"
  "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n" + "\n".join(events) + "\n")
 ass_path = os.path.join(OUT, "captions.ass"); open(ass_path, "w").write(ass)
 
@@ -434,7 +443,7 @@ qc = {
            "silences_ge_0.8s_at_-45dB": len(silences), "silence_durations": silences,
            "transition_gaps_s": GAP},
  "captions": {"ass_sha256": sha(ass_path), "spoken_style": "CAP FS110 Alignment8 MarginV480 middle-top, word-by-word populate-as-spoken (last <=6 words, never ahead), word-exact vs script",
-              "list_style": "LIST FS80 Alignment8 MarginV980 accumulating numbered list",
+              "list_style": "LIST FS80 Alignment2 MarginV140 accumulating short numbered list (full lines unreadable at FS80, pixel-verified)",
               "whisper_transcript": transcript.strip(), "whisper_word_ratio_vs_script": round(ratio, 4),
               "whisper_error": whisper_err, "word_timestamps": script_words},
  "cues": cues,
