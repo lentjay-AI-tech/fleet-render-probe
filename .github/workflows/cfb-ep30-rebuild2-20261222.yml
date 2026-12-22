@@ -28,6 +28,25 @@ jobs:
           done | tar -ixf -
           rm -rf parts
           ls home/workspace/audio-sweep-2026-12-21/ep30-rebuild | head -n 30
+      - name: Patch caption 1-line cap (whisper overlap fix)
+        run: |
+          python3 - << 'PYEOF'
+          p='home/workspace/audio-sweep-2026-12-21/ep30-rebuild/rebuild_ep30_v2.py'
+          s=open(p).read()
+          old="    evs.sort(key=lambda x: x[0])\n    _ov"
+          new="""    evs.sort(key=lambda x: x[0])
+              _fixed=[]
+              for i,(s0,e0,t0) in enumerate(evs):
+                  nxt = evs[i+1][0] if i+1 < len(evs) else e0
+                  e1 = min(e0, nxt)
+                  if e1 > s0 + 0.01: _fixed.append((s0,e1,t0))
+                  elif _fixed and t0 not in _fixed[-1][2]:
+                      _fixed[-1]=(_fixed[-1][0], max(_fixed[-1][1], s0+0.05), t0)
+              evs=_fixed
+              _ov"""
+          assert old in s, 'patch anchor missing'
+          open(p,'w').write(s.replace(old,new)); print('caption cap patched')
+          PYEOF
       - name: Rebuild Ep30 v2
         run: |
           set -o pipefail
