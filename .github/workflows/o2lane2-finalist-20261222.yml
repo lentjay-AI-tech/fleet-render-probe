@@ -1,0 +1,1586 @@
+name: o2lane2-finalist-20261222
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  fin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q requests pillow
+      - run: |
+          cat > manifest.json << 'EOF1'
+          [
+           {
+            "provider": "Pexels",
+            "id": "7624037",
+            "slug": "sand-falling-from-hands",
+            "query": "sand falling through fingers hand",
+            "direct_url": "https://videos.pexels.com/video-files/7624037/7624037-sd_540_960_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/sand-falling-from-hands-7624037/",
+            "duration_s": 10.94,
+            "frame": "work/frames/pexels-7624037.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "19428461",
+            "slug": "a-man-is-taking-a-shower-in-the-bathroom",
+            "query": "man taking cold shower",
+            "direct_url": "https://videos.pexels.com/video-files/19428461/19428461-sd_960_540_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-is-taking-a-shower-in-the-bathroom-19428461/",
+            "duration_s": 79.87,
+            "frame": "work/frames/pexels-19428461.jpg",
+            "wh": "426,240",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "4249227",
+            "slug": "man-in-the-shower",
+            "query": "man taking cold shower",
+            "direct_url": "https://videos.pexels.com/video-files/4249227/4249227-sd_960_540_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-in-the-shower-4249227/",
+            "duration_s": 35.05,
+            "frame": "work/frames/pexels-4249227.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "4123929",
+            "slug": "a-man-having-a-shower-in-the-bathroom",
+            "query": "man taking cold shower",
+            "direct_url": "https://videos.pexels.com/video-files/4123929/4123929-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-having-a-shower-in-the-bathroom-4123929/",
+            "duration_s": 14.06,
+            "frame": "work/frames/pexels-4123929.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "4052923",
+            "slug": "a-man-awaken-by-his-cellphone-alarm",
+            "query": "man waking up alarm clock bed morning",
+            "direct_url": "https://videos.pexels.com/video-files/4052923/4052923-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-awaken-by-his-cellphone-alarm-4052923/",
+            "duration_s": 22.08,
+            "frame": "work/frames/pexels-4052923.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "5983705",
+            "slug": "man-waking-up-on-his-bed",
+            "query": "man waking up alarm clock bed morning",
+            "direct_url": "https://videos.pexels.com/video-files/5983705/5983705-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-waking-up-on-his-bed-5983705/",
+            "duration_s": 23.08,
+            "frame": "work/frames/pexels-5983705.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "8376607",
+            "slug": "a-man-waking-up",
+            "query": "man waking up alarm clock bed morning",
+            "direct_url": "https://videos.pexels.com/video-files/8376607/8376607-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-waking-up-8376607/",
+            "duration_s": 7.2,
+            "frame": "work/frames/pexels-8376607.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "1188938",
+            "slug": "sand-inside-an-hourglass",
+            "query": "hourglass sand falling close up",
+            "direct_url": "https://videos.pexels.com/video-files/1188938/1188938-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/sand-inside-an-hourglass-1188938/",
+            "duration_s": 29.16,
+            "frame": "work/frames/pexels-1188938.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "1196530",
+            "slug": "close-up-view-of-a-sand-timer",
+            "query": "hourglass sand falling close up",
+            "direct_url": "https://videos.pexels.com/video-files/1196530/1196530-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/close-up-view-of-a-sand-timer-1196530/",
+            "duration_s": 10.38,
+            "frame": "work/frames/pexels-1196530.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6734222",
+            "slug": "hand-writing-in-notebook",
+            "query": "hand writing list in notebook",
+            "direct_url": "https://videos.pexels.com/video-files/6734222/6734222-sd_960_540_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/hand-writing-in-notebook-6734222/",
+            "duration_s": 24.87,
+            "frame": "work/frames/pexels-6734222.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "5406328",
+            "slug": "female-hand-writing-in-notebook-close-up",
+            "query": "hand writing list in notebook",
+            "direct_url": "https://videos.pexels.com/video-files/5406328/5406328-sd_960_540_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/female-hand-writing-in-notebook-close-up-5406328/",
+            "duration_s": 16.77,
+            "frame": "work/frames/pexels-5406328.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "5359283",
+            "slug": "woman-dropping-his-bag-on-the-floor",
+            "query": "man dropping backpack floor",
+            "direct_url": "https://videos.pexels.com/video-files/5359283/5359283-sd_960_540_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/woman-dropping-his-bag-on-the-floor-5359283/",
+            "duration_s": 12.76,
+            "frame": "work/frames/pexels-5359283.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "9732374",
+            "slug": "a-man-dropping-a-bunch-of-flowers-on-the-floor",
+            "query": "man dropping backpack floor",
+            "direct_url": "https://videos.pexels.com/video-files/9732374/9732374-sd_540_960_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-dropping-a-bunch-of-flowers-on-the-floor-9732374/",
+            "duration_s": 9.84,
+            "frame": "work/frames/pexels-9732374.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7824427",
+            "slug": "man-and-woman-carrying-their-backpacks-while-going-downstairs",
+            "query": "man dropping backpack floor",
+            "direct_url": "https://videos.pexels.com/video-files/7824427/7824427-sd_540_960_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-and-woman-carrying-their-backpacks-while-going-downstairs-7824427/",
+            "duration_s": 11.68,
+            "frame": "work/frames/pexels-7824427.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6518196",
+            "slug": "man-accidentally-dropping-presents",
+            "query": "man dropping backpack floor",
+            "direct_url": "https://videos.pexels.com/video-files/6518196/6518196-sd_540_960_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-accidentally-dropping-presents-6518196/",
+            "duration_s": 9.63,
+            "frame": "work/frames/pexels-6518196.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7592068",
+            "slug": "angry-boss-shouting-at-his-employee",
+            "query": "angry boss shouting office employee",
+            "direct_url": "https://videos.pexels.com/video-files/7592068/7592068-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/angry-boss-shouting-at-his-employee-7592068/",
+            "duration_s": 23.52,
+            "frame": "work/frames/pexels-7592068.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7591975",
+            "slug": "boss-is-shouting-to-employee",
+            "query": "angry boss shouting office employee",
+            "direct_url": "https://videos.pexels.com/video-files/7591975/7591975-sd_540_960_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/boss-is-shouting-to-employee-7591975/",
+            "duration_s": 27.68,
+            "frame": "work/frames/pexels-7591975.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7640701",
+            "slug": "angry-boss-talking-to-employee",
+            "query": "angry boss shouting office employee",
+            "direct_url": "https://videos.pexels.com/video-files/7640701/7640701-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/angry-boss-talking-to-employee-7640701/",
+            "duration_s": 19.4,
+            "frame": "work/frames/pexels-7640701.jpg",
+            "wh": "426,240",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7640113",
+            "slug": "angry-boss-talking-to-employees",
+            "query": "angry boss shouting office employee",
+            "direct_url": "https://videos.pexels.com/video-files/7640113/7640113-sd_540_960_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/angry-boss-talking-to-employees-7640113/",
+            "duration_s": 11.4,
+            "frame": "work/frames/pexels-7640113.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "3945008",
+            "slug": "waves-on-graph-and-arrows-falling-down",
+            "query": "stock market chart falling red screen",
+            "direct_url": "https://videos.pexels.com/video-files/3945008/3945008-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/waves-on-graph-and-arrows-falling-down-3945008/",
+            "duration_s": 61.03,
+            "frame": "work/frames/pexels-3945008.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "8439245",
+            "slug": "a-person-signing-a-document",
+            "query": "signing contract pen paper",
+            "direct_url": "https://videos.pexels.com/video-files/8439245/8439245-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-person-signing-a-document-8439245/",
+            "duration_s": 7.32,
+            "frame": "work/frames/pexels-8439245.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "8960646",
+            "slug": "a-person-holding-a-contract-and-a-pen",
+            "query": "signing contract pen paper",
+            "direct_url": "https://videos.pexels.com/video-files/8960646/8960646-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-person-holding-a-contract-and-a-pen-8960646/",
+            "duration_s": 7.08,
+            "frame": "work/frames/pexels-8960646.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7646698",
+            "slug": "close-up-view-of-a-person-signing-a-contract",
+            "query": "signing contract pen paper",
+            "direct_url": "https://videos.pexels.com/video-files/7646698/7646698-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/close-up-view-of-a-person-signing-a-contract-7646698/",
+            "duration_s": 5.88,
+            "frame": "work/frames/pexels-7646698.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "5924021",
+            "slug": "male-hands-signing-paper-close-up",
+            "query": "signing contract pen paper",
+            "direct_url": "https://videos.pexels.com/video-files/5924021/5924021-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/male-hands-signing-paper-close-up-5924021/",
+            "duration_s": 28.1,
+            "frame": "work/frames/pexels-5924021.jpg",
+            "wh": "426,240",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "4731133",
+            "slug": "a-man-eating-a-bread",
+            "query": "man eating bread plain meal",
+            "direct_url": "https://videos.pexels.com/video-files/4731133/4731133-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-eating-a-bread-4731133/",
+            "duration_s": 9.67,
+            "frame": "work/frames/pexels-4731133.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6645766",
+            "slug": "a-man-eating-a-bread",
+            "query": "man eating bread plain meal",
+            "direct_url": "https://videos.pexels.com/video-files/6645766/6645766-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-eating-a-bread-6645766/",
+            "duration_s": 12.78,
+            "frame": "work/frames/pexels-6645766.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "3253742",
+            "slug": "man-eating-bread-while-having-a-conversation",
+            "query": "man eating bread plain meal",
+            "direct_url": "https://videos.pexels.com/video-files/3253742/3253742-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-eating-bread-while-having-a-conversation-3253742/",
+            "duration_s": 12.24,
+            "frame": "work/frames/pexels-3253742.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "5983694",
+            "slug": "man-sleeping-on-his-bed",
+            "query": "man sleeping in bed night",
+            "direct_url": "https://videos.pexels.com/video-files/5983694/5983694-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-sleeping-on-his-bed-5983694/",
+            "duration_s": 10.22,
+            "frame": "work/frames/pexels-5983694.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7240845",
+            "slug": "a-man-sleeping-on-bed",
+            "query": "man sleeping in bed night",
+            "direct_url": "https://videos.pexels.com/video-files/7240845/7240845-sd_540_960_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-sleeping-on-bed-7240845/",
+            "duration_s": 10.01,
+            "frame": "work/frames/pexels-7240845.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "4052926",
+            "slug": "a-man-sleeping-on-his-bed",
+            "query": "man sleeping in bed night",
+            "direct_url": "https://videos.pexels.com/video-files/4052926/4052926-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-sleeping-on-his-bed-4052926/",
+            "duration_s": 26.16,
+            "frame": "work/frames/pexels-4052926.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7218613",
+            "slug": "couple-sleeping-on-bed",
+            "query": "couple sleeping bed night lamp",
+            "direct_url": "https://videos.pexels.com/video-files/7218613/7218613-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/couple-sleeping-on-bed-7218613/",
+            "duration_s": 18.36,
+            "frame": "work/frames/pexels-7218613.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6682117",
+            "slug": "a-couple-sleeping-in-bed",
+            "query": "couple sleeping bed night lamp",
+            "direct_url": "https://videos.pexels.com/video-files/6682117/6682117-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-couple-sleeping-in-bed-6682117/",
+            "duration_s": 11.0,
+            "frame": "work/frames/pexels-6682117.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "4109588",
+            "slug": "putting-donuts-on-a-plate",
+            "query": "donuts plate sugar",
+            "direct_url": "https://videos.pexels.com/video-files/4109588/4109588-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/putting-donuts-on-a-plate-4109588/",
+            "duration_s": 3.24,
+            "frame": "work/frames/pexels-4109588.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7062989",
+            "slug": "man-writing-in-notebook",
+            "query": "man writing journal notebook night lamp",
+            "direct_url": "https://videos.pexels.com/video-files/7062989/7062989-sd_540_960_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-writing-in-notebook-7062989/",
+            "duration_s": 15.94,
+            "frame": "work/frames/pexels-7062989.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7063371",
+            "slug": "man-writing-on-a-notebook",
+            "query": "man writing journal notebook night lamp",
+            "direct_url": "https://videos.pexels.com/video-files/7063371/7063371-sd_540_960_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-writing-on-a-notebook-7063371/",
+            "duration_s": 9.62,
+            "frame": "work/frames/pexels-7063371.jpg",
+            "wh": "240,426",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7062985",
+            "slug": "man-writing-in-notebook",
+            "query": "man writing journal notebook night lamp",
+            "direct_url": "https://videos.pexels.com/video-files/7062985/7062985-sd_960_540_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-writing-in-notebook-7062985/",
+            "duration_s": 13.53,
+            "frame": "work/frames/pexels-7062985.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7082859",
+            "slug": "man-writing-on-a-notebook",
+            "query": "man writing journal notebook night lamp",
+            "direct_url": "https://videos.pexels.com/video-files/7082859/7082859-sd_540_960_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-writing-on-a-notebook-7082859/",
+            "duration_s": 10.01,
+            "frame": "work/frames/pexels-7082859.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "17062878",
+            "slug": "a-close-up-of-a-fire-burning-in-a-fireplace",
+            "query": "fire embers burning fireplace close",
+            "direct_url": "https://videos.pexels.com/video-files/17062878/17062878-sd_960_540_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-close-up-of-a-fire-burning-in-a-fireplace-17062878/",
+            "duration_s": 20.89,
+            "frame": "work/frames/pexels-17062878.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "3558454",
+            "slug": "burning-woods-on-a-fireplace-for-heat-and-light",
+            "query": "fire embers burning fireplace close",
+            "direct_url": "https://videos.pexels.com/video-files/3558454/3558454-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/burning-woods-on-a-fireplace-for-heat-and-light-3558454/",
+            "duration_s": 84.01,
+            "frame": "work/frames/pexels-3558454.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7330824",
+            "slug": "fire-burning-in-a-fireplace",
+            "query": "fire embers burning fireplace close",
+            "direct_url": "https://videos.pexels.com/video-files/7330824/7330824-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/fire-burning-in-a-fireplace-7330824/",
+            "duration_s": 25.72,
+            "frame": "work/frames/pexels-7330824.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "17062876",
+            "slug": "a-close-up-of-a-fire-burning-in-a-fireplace",
+            "query": "fire embers burning fireplace close",
+            "direct_url": "https://videos.pexels.com/video-files/17062876/17062876-sd_960_540_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-close-up-of-a-fire-burning-in-a-fireplace-17062876/",
+            "duration_s": 22.98,
+            "frame": "work/frames/pexels-17062876.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6697787",
+            "slug": "man-breathing-while-eyes-closed",
+            "query": "man deep breathing eyes closed meditation",
+            "direct_url": "https://videos.pexels.com/video-files/6697787/6697787-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-breathing-while-eyes-closed-6697787/",
+            "duration_s": 7.4,
+            "frame": "work/frames/pexels-6697787.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6447702",
+            "slug": "a-man-meditating-while-eyes-are-closed",
+            "query": "man deep breathing eyes closed meditation",
+            "direct_url": "https://videos.pexels.com/video-files/6447702/6447702-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-meditating-while-eyes-are-closed-6447702/",
+            "duration_s": 14.0,
+            "frame": "work/frames/pexels-6447702.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6290473",
+            "slug": "man-deep-breathing-while-meditating",
+            "query": "man deep breathing eyes closed meditation",
+            "direct_url": "https://videos.pexels.com/video-files/6290473/6290473-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-deep-breathing-while-meditating-6290473/",
+            "duration_s": 12.18,
+            "frame": "work/frames/pexels-6290473.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7865996",
+            "slug": "a-man-breathing-with-eyes-closed",
+            "query": "man deep breathing eyes closed meditation",
+            "direct_url": "https://videos.pexels.com/video-files/7865996/7865996-sd_540_960_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-breathing-with-eyes-closed-7865996/",
+            "duration_s": 10.01,
+            "frame": "work/frames/pexels-7865996.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6670424",
+            "slug": "a-person-typing-message-on-her-phone",
+            "query": "typing text message phone deleting",
+            "direct_url": "https://videos.pexels.com/video-files/6670424/6670424-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-person-typing-message-on-her-phone-6670424/",
+            "duration_s": 8.78,
+            "frame": "work/frames/pexels-6670424.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7560581",
+            "slug": "person-typing-on-a-phone",
+            "query": "typing text message phone deleting",
+            "direct_url": "https://videos.pexels.com/video-files/7560581/7560581-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/person-typing-on-a-phone-7560581/",
+            "duration_s": 5.12,
+            "frame": "work/frames/pexels-7560581.jpg",
+            "wh": "426,240",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "4685169",
+            "slug": "person-typing-on-a-mobile-phone",
+            "query": "typing text message phone deleting",
+            "direct_url": "https://videos.pexels.com/video-files/4685169/4685169-sd_960_540_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/person-typing-on-a-mobile-phone-4685169/",
+            "duration_s": 27.71,
+            "frame": "work/frames/pexels-4685169.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "10374923",
+            "slug": "close-up-on-man-hands-typing-message-on-phone",
+            "query": "typing text message phone deleting",
+            "direct_url": "https://videos.pexels.com/video-files/10374923/10374923-sd_960_540_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/close-up-on-man-hands-typing-message-on-phone-10374923/",
+            "duration_s": 13.21,
+            "frame": "work/frames/pexels-10374923.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7822022",
+            "slug": "notification-on-a-phone",
+            "query": "phone notifications screen many",
+            "direct_url": "https://videos.pexels.com/video-files/7822022/7822022-sd_540_960_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/notification-on-a-phone-7822022/",
+            "duration_s": 6.7,
+            "frame": "work/frames/pexels-7822022.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7821643",
+            "slug": "notification-on-a-phone",
+            "query": "phone notifications screen many",
+            "direct_url": "https://videos.pexels.com/video-files/7821643/7821643-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/notification-on-a-phone-7821643/",
+            "duration_s": 7.2,
+            "frame": "work/frames/pexels-7821643.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "8526532",
+            "slug": "ocean-waves-crashing-on-rocks",
+            "query": "rock waves crashing sea",
+            "direct_url": "https://videos.pexels.com/video-files/8526532/8526532-sd_540_960_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/ocean-waves-crashing-on-rocks-8526532/",
+            "duration_s": 17.96,
+            "frame": "work/frames/pexels-8526532.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7855742",
+            "slug": "a-woman-taking-notes-from-laptop",
+            "query": "sticky note on mirror bathroom",
+            "direct_url": "https://videos.pexels.com/video-files/7855742/7855742-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-woman-taking-notes-from-laptop-7855742/",
+            "duration_s": 11.88,
+            "frame": "work/frames/pexels-7855742.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6840965",
+            "slug": "man-walking-at-the-cemetery",
+            "query": "graveyard tombstones man walking",
+            "direct_url": "https://videos.pexels.com/video-files/6840965/6840965-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-walking-at-the-cemetery-6840965/",
+            "duration_s": 11.8,
+            "frame": "work/frames/pexels-6840965.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6840455",
+            "slug": "man-walking-at-a-cemetery",
+            "query": "graveyard tombstones man walking",
+            "direct_url": "https://videos.pexels.com/video-files/6840455/6840455-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-walking-at-a-cemetery-6840455/",
+            "duration_s": 12.65,
+            "frame": "work/frames/pexels-6840455.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6840511",
+            "slug": "a-man-walking-in-the-cemetery",
+            "query": "graveyard tombstones man walking",
+            "direct_url": "https://videos.pexels.com/video-files/6840511/6840511-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-walking-in-the-cemetery-6840511/",
+            "duration_s": 5.23,
+            "frame": "work/frames/pexels-6840511.jpg",
+            "wh": "426,240",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7593912",
+            "slug": "awaken-by-the-cellphone-alarm-clock",
+            "query": "alarm clock setting morning",
+            "direct_url": "https://videos.pexels.com/video-files/7593912/7593912-sd_540_960_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/awaken-by-the-cellphone-alarm-clock-7593912/",
+            "duration_s": 10.01,
+            "frame": "work/frames/pexels-7593912.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7866220",
+            "slug": "man-checking-his-watch",
+            "query": "man checking wristwatch office meeting",
+            "direct_url": "https://videos.pexels.com/video-files/7866220/7866220-sd_540_960_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-checking-his-watch-7866220/",
+            "duration_s": 9.01,
+            "frame": "work/frames/pexels-7866220.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "5642507",
+            "slug": "a-man-checking-the-time-on-his-wristwatch",
+            "query": "man checking wristwatch office meeting",
+            "direct_url": "https://videos.pexels.com/video-files/5642507/5642507-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-checking-the-time-on-his-wristwatch-5642507/",
+            "duration_s": 8.11,
+            "frame": "work/frames/pexels-5642507.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "4988390",
+            "slug": "a-person-checking-the-time-on-his-wristwatch",
+            "query": "man checking wristwatch office meeting",
+            "direct_url": "https://videos.pexels.com/video-files/4988390/4988390-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-person-checking-the-time-on-his-wristwatch-4988390/",
+            "duration_s": 10.21,
+            "frame": "work/frames/pexels-4988390.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7868441",
+            "slug": "man-checking-the-time-in-his-watch",
+            "query": "man checking wristwatch office meeting",
+            "direct_url": "https://videos.pexels.com/video-files/7868441/7868441-sd_960_540_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-checking-the-time-in-his-watch-7868441/",
+            "duration_s": 10.01,
+            "frame": "work/frames/pexels-7868441.jpg",
+            "wh": "426,240",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6277899",
+            "slug": "man-shaking-his-head",
+            "query": "man shaking head no",
+            "direct_url": "https://videos.pexels.com/video-files/6277899/6277899-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-shaking-his-head-6277899/",
+            "duration_s": 8.16,
+            "frame": "work/frames/pexels-6277899.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "10515011",
+            "slug": "a-man-shaking-his-head-and-doing-hand-gestures",
+            "query": "man shaking head no",
+            "direct_url": "https://videos.pexels.com/video-files/10515011/10515011-sd_960_540_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-shaking-his-head-and-doing-hand-gestures-10515011/",
+            "duration_s": 17.34,
+            "frame": "work/frames/pexels-10515011.jpg",
+            "wh": "640,360",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6799753",
+            "slug": "a-man-is-using-his-phone-while-sitting-at-a-desk",
+            "query": "man pushing phone away desk",
+            "direct_url": "https://videos.pexels.com/video-files/6799753/6799753-sd_540_960_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-is-using-his-phone-while-sitting-at-a-desk-6799753/",
+            "duration_s": 10.97,
+            "frame": "work/frames/pexels-6799753.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6931120",
+            "slug": "man-talking-on-the-phone-in-the-office",
+            "query": "man pushing phone away desk",
+            "direct_url": "https://videos.pexels.com/video-files/6931120/6931120-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-talking-on-the-phone-in-the-office-6931120/",
+            "duration_s": 10.68,
+            "frame": "work/frames/pexels-6931120.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7581268",
+            "slug": "man-shouting-while-talking-on-the-phone",
+            "query": "man pushing phone away desk",
+            "direct_url": "https://videos.pexels.com/video-files/7581268/7581268-sd_540_960_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-shouting-while-talking-on-the-phone-7581268/",
+            "duration_s": 14.1,
+            "frame": "work/frames/pexels-7581268.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "19286012",
+            "slug": "a-person-is-holding-a-red-object-in-their-hands",
+            "query": "hands letting go object release",
+            "direct_url": "https://videos.pexels.com/video-files/19286012/19286012-sd_960_540_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-person-is-holding-a-red-object-in-their-hands-19286012/",
+            "duration_s": 29.57,
+            "frame": "work/frames/pexels-19286012.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "10375432",
+            "slug": "handing-over-the-keys",
+            "query": "hands letting go object release",
+            "direct_url": "https://videos.pexels.com/video-files/10375432/10375432-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/handing-over-the-keys-10375432/",
+            "duration_s": 9.74,
+            "frame": "work/frames/pexels-10375432.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "12067981",
+            "slug": "goats-on-beach-and-hand-letting-go-of-sand",
+            "query": "hands letting go object release",
+            "direct_url": "https://videos.pexels.com/video-files/12067981/12067981-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/goats-on-beach-and-hand-letting-go-of-sand-12067981/",
+            "duration_s": 10.62,
+            "frame": "work/frames/pexels-12067981.jpg",
+            "wh": "426,240",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "9130073",
+            "slug": "close-up-of-a-person-holding-steering-wheel",
+            "query": "hands letting go object release",
+            "direct_url": "https://videos.pexels.com/video-files/9130073/9130073-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/close-up-of-a-person-holding-steering-wheel-9130073/",
+            "duration_s": 11.88,
+            "frame": "work/frames/pexels-9130073.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "4292900",
+            "slug": "man-lifting-boxes-inside-the-warehouse",
+            "query": "man lifting heavy boxes warehouse strain",
+            "direct_url": "https://videos.pexels.com/video-files/4292900/4292900-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-lifting-boxes-inside-the-warehouse-4292900/",
+            "duration_s": 9.28,
+            "frame": "work/frames/pexels-4292900.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "4292580",
+            "slug": "man-lifting-boxes-inside-the-warehouse",
+            "query": "man lifting heavy boxes warehouse strain",
+            "direct_url": "https://videos.pexels.com/video-files/4292580/4292580-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-lifting-boxes-inside-the-warehouse-4292580/",
+            "duration_s": 23.92,
+            "frame": "work/frames/pexels-4292580.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "4292578",
+            "slug": "man-lifting-box-inside-the-warehouse",
+            "query": "man lifting heavy boxes warehouse strain",
+            "direct_url": "https://videos.pexels.com/video-files/4292578/4292578-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-lifting-box-inside-the-warehouse-4292578/",
+            "duration_s": 8.56,
+            "frame": "work/frames/pexels-4292578.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "4292299",
+            "slug": "man-working-inside-the-warehouse",
+            "query": "man lifting heavy boxes warehouse strain",
+            "direct_url": "https://videos.pexels.com/video-files/4292299/4292299-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-working-inside-the-warehouse-4292299/",
+            "duration_s": 8.84,
+            "frame": "work/frames/pexels-4292299.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7581381",
+            "slug": "an-employee-resting-on-his-workspace",
+            "query": "tired man desk office exhausted",
+            "direct_url": "https://videos.pexels.com/video-files/7581381/7581381-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/an-employee-resting-on-his-workspace-7581381/",
+            "duration_s": 9.87,
+            "frame": "work/frames/pexels-7581381.jpg",
+            "wh": "426,240",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7660187",
+            "slug": "tired-man-sitting-on-chair",
+            "query": "tired man desk office exhausted",
+            "direct_url": "https://videos.pexels.com/video-files/7660187/7660187-sd_540_960_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/tired-man-sitting-on-chair-7660187/",
+            "duration_s": 10.32,
+            "frame": "work/frames/pexels-7660187.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7326751",
+            "slug": "a-man-looking-at-himself-in-the-mirror",
+            "query": "man looking at mirror bathroom face",
+            "direct_url": "https://videos.pexels.com/video-files/7326751/7326751-sd_540_960_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-looking-at-himself-in-the-mirror-7326751/",
+            "duration_s": 12.07,
+            "frame": "work/frames/pexels-7326751.jpg",
+            "wh": "360,640",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6620874",
+            "slug": "man-looking-in-the-mirror",
+            "query": "man looking at mirror bathroom face",
+            "direct_url": "https://videos.pexels.com/video-files/6620874/6620874-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-looking-in-the-mirror-6620874/",
+            "duration_s": 13.76,
+            "frame": "work/frames/pexels-6620874.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "12322699",
+            "slug": "a-man-washing-his-face-in-front-of-the-mirror",
+            "query": "man looking at mirror bathroom face",
+            "direct_url": "https://videos.pexels.com/video-files/12322699/12322699-sd_540_960_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-washing-his-face-in-front-of-the-mirror-12322699/",
+            "duration_s": 13.03,
+            "frame": "work/frames/pexels-12322699.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6620862",
+            "slug": "man-looking-at-himself-in-the-mirror",
+            "query": "man looking at mirror bathroom face",
+            "direct_url": "https://videos.pexels.com/video-files/6620862/6620862-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-looking-at-himself-in-the-mirror-6620862/",
+            "duration_s": 11.0,
+            "frame": "work/frames/pexels-6620862.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7477572",
+            "slug": "close-up-video-of-fingers",
+            "query": "counting fingers hand close up",
+            "direct_url": "https://videos.pexels.com/video-files/7477572/7477572-sd_540_960_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/close-up-video-of-fingers-7477572/",
+            "duration_s": 10.01,
+            "frame": "work/frames/pexels-7477572.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "9465544",
+            "slug": "close-up-of-a-hand-raising-the-index-finger",
+            "query": "counting fingers hand close up",
+            "direct_url": "https://videos.pexels.com/video-files/9465544/9465544-sd_540_960_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/close-up-of-a-hand-raising-the-index-finger-9465544/",
+            "duration_s": 8.68,
+            "frame": "work/frames/pexels-9465544.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "13617608",
+            "slug": "close-up-view-of-the-flipping-pages-of-an-old-book",
+            "query": "old manuscript book pages reading",
+            "direct_url": "https://videos.pexels.com/video-files/13617608/13617608-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/close-up-view-of-the-flipping-pages-of-an-old-book-13617608/",
+            "duration_s": 5.01,
+            "frame": "work/frames/pexels-13617608.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "11530045",
+            "slug": "a-person-flipping-pages-of-an-old-book",
+            "query": "old manuscript book pages reading",
+            "direct_url": "https://videos.pexels.com/video-files/11530045/11530045-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-person-flipping-pages-of-an-old-book-11530045/",
+            "duration_s": 20.48,
+            "frame": "work/frames/pexels-11530045.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "11384843",
+            "slug": "flipping-pages-in-old-book",
+            "query": "old manuscript book pages reading",
+            "direct_url": "https://videos.pexels.com/video-files/11384843/11384843-sd_540_960_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/flipping-pages-in-old-book-11384843/",
+            "duration_s": 15.02,
+            "frame": "work/frames/pexels-11384843.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "11530072",
+            "slug": "hands-opening-old-book",
+            "query": "old manuscript book pages reading",
+            "direct_url": "https://videos.pexels.com/video-files/11530072/11530072-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/hands-opening-old-book-11530072/",
+            "duration_s": 11.56,
+            "frame": "work/frames/pexels-11530072.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "1879456",
+            "slug": "storm-at-sea",
+            "query": "storm waves sea ship",
+            "direct_url": "https://videos.pexels.com/video-files/1879456/1879456-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/storm-at-sea-1879456/",
+            "duration_s": 26.26,
+            "frame": "work/frames/pexels-1879456.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7581296",
+            "slug": "a-man-clearing-his-office-table",
+            "query": "man organizing desk clearing",
+            "direct_url": "https://videos.pexels.com/video-files/7581296/7581296-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-clearing-his-office-table-7581296/",
+            "duration_s": 9.57,
+            "frame": "work/frames/pexels-7581296.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6324862",
+            "slug": "a-man-fixing-his-things-on-the-table",
+            "query": "man organizing desk clearing",
+            "direct_url": "https://videos.pexels.com/video-files/6324862/6324862-sd_540_960_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-fixing-his-things-on-the-table-6324862/",
+            "duration_s": 10.01,
+            "frame": "work/frames/pexels-6324862.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "9057574",
+            "slug": "a-person-writing-day-off-on-a-calendar",
+            "query": "calendar crossing off days pen",
+            "direct_url": "https://videos.pexels.com/video-files/9057574/9057574-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-person-writing-day-off-on-a-calendar-9057574/",
+            "duration_s": 12.88,
+            "frame": "work/frames/pexels-9057574.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "4201543",
+            "slug": "smartphone-mobile-phone-mobile-cell-phone",
+            "query": "man deleting apps smartphone",
+            "direct_url": "https://videos.pexels.com/video-files/4201543/4201543-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/smartphone-mobile-phone-mobile-cell-phone-4201543/",
+            "duration_s": 57.96,
+            "frame": "work/frames/pexels-4201543.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "6415082",
+            "slug": "man-looking-at-smartphone-screen",
+            "query": "man deleting apps smartphone",
+            "direct_url": "https://videos.pexels.com/video-files/6415082/6415082-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-looking-at-smartphone-screen-6415082/",
+            "duration_s": 26.5,
+            "frame": "work/frames/pexels-6415082.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7149284",
+            "slug": "man-using-a-smartphone",
+            "query": "man deleting apps smartphone",
+            "direct_url": "https://videos.pexels.com/video-files/7149284/7149284-sd_540_960_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-using-a-smartphone-7149284/",
+            "duration_s": 10.96,
+            "frame": "work/frames/pexels-7149284.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "8052715",
+            "slug": "man-using-smartphone",
+            "query": "man deleting apps smartphone",
+            "direct_url": "https://videos.pexels.com/video-files/8052715/8052715-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-using-smartphone-8052715/",
+            "duration_s": 9.43,
+            "frame": "work/frames/pexels-8052715.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7866265",
+            "slug": "man-holding-a-bag-while-walking",
+            "query": "man walking street carrying bag errand",
+            "direct_url": "https://videos.pexels.com/video-files/7866265/7866265-sd_540_960_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-holding-a-bag-while-walking-7866265/",
+            "duration_s": 10.01,
+            "frame": "work/frames/pexels-7866265.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7952182",
+            "slug": "a-person-walking-while-carrying-a-briefcase",
+            "query": "man walking street carrying bag errand",
+            "direct_url": "https://videos.pexels.com/video-files/7952182/7952182-sd_540_960_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-person-walking-while-carrying-a-briefcase-7952182/",
+            "duration_s": 10.03,
+            "frame": "work/frames/pexels-7952182.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "19326466",
+            "slug": "a-man-walking-down-a-sidewalk-carrying-two-bags",
+            "query": "man walking street carrying bag errand",
+            "direct_url": "https://videos.pexels.com/video-files/19326466/19326466-sd_540_960_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-walking-down-a-sidewalk-carrying-two-bags-19326466/",
+            "duration_s": 8.45,
+            "frame": "work/frames/pexels-19326466.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "11974981",
+            "slug": "an-old-book-beside-the-candles",
+            "query": "reading old book candle light",
+            "direct_url": "https://videos.pexels.com/video-files/11974981/11974981-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/an-old-book-beside-the-candles-11974981/",
+            "duration_s": 7.68,
+            "frame": "work/frames/pexels-11974981.jpg",
+            "wh": "426,240",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "8558445",
+            "slug": "problematic-man-holding-his-head",
+            "query": "man sitting head in hands defeated",
+            "direct_url": "https://videos.pexels.com/video-files/8558445/8558445-sd_540_960_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/problematic-man-holding-his-head-8558445/",
+            "duration_s": 10.01,
+            "frame": "work/frames/pexels-8558445.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7918580",
+            "slug": "a-stressed-man-holding-his-head",
+            "query": "man sitting head in hands defeated",
+            "direct_url": "https://videos.pexels.com/video-files/7918580/7918580-sd_540_960_24fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-stressed-man-holding-his-head-7918580/",
+            "duration_s": 10.01,
+            "frame": "work/frames/pexels-7918580.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "4746014",
+            "slug": "a-man-lifting-a-barbell",
+            "query": "man weightlifting barbell gym",
+            "direct_url": "https://videos.pexels.com/video-files/4746014/4746014-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-lifting-a-barbell-4746014/",
+            "duration_s": 4.64,
+            "frame": "work/frames/pexels-4746014.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "5319754",
+            "slug": "man-lifting-a-barbell",
+            "query": "man weightlifting barbell gym",
+            "direct_url": "https://videos.pexels.com/video-files/5319754/5319754-sd_540_960_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-lifting-a-barbell-5319754/",
+            "duration_s": 15.4,
+            "frame": "work/frames/pexels-5319754.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "20549943",
+            "slug": "a-man-is-lifting-a-barbell-in-a-gym",
+            "query": "man weightlifting barbell gym",
+            "direct_url": "https://videos.pexels.com/video-files/20549943/20549943-sd_540_960_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-man-is-lifting-a-barbell-in-a-gym-20549943/",
+            "duration_s": 16.21,
+            "frame": "work/frames/pexels-20549943.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "5319763",
+            "slug": "man-lifting-a-barbell",
+            "query": "man weightlifting barbell gym",
+            "direct_url": "https://videos.pexels.com/video-files/5319763/5319763-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-lifting-a-barbell-5319763/",
+            "duration_s": 17.88,
+            "frame": "work/frames/pexels-5319763.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "4110674",
+            "slug": "man-drinking-sport-break",
+            "query": "man drinking water bottle gym",
+            "direct_url": "https://videos.pexels.com/video-files/4110674/4110674-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-drinking-sport-break-4110674/",
+            "duration_s": 16.6,
+            "frame": "work/frames/pexels-4110674.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "4110676",
+            "slug": "man-drinking-sport-break",
+            "query": "man drinking water bottle gym",
+            "direct_url": "https://videos.pexels.com/video-files/4110676/4110676-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-drinking-sport-break-4110676/",
+            "duration_s": 9.52,
+            "frame": "work/frames/pexels-4110676.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7648605",
+            "slug": "sportsman-drinking-water",
+            "query": "man drinking water bottle gym",
+            "direct_url": "https://videos.pexels.com/video-files/7648605/7648605-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/sportsman-drinking-water-7648605/",
+            "duration_s": 9.7,
+            "frame": "work/frames/pexels-7648605.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "10315443",
+            "slug": "man-working-out-and-drinking-water-in-the-gym",
+            "query": "man drinking water bottle gym",
+            "direct_url": "https://videos.pexels.com/video-files/10315443/10315443-sd_960_540_30fps.mp4",
+            "page_url": "https://www.pexels.com/video/man-working-out-and-drinking-water-in-the-gym-10315443/",
+            "duration_s": 22.25,
+            "frame": "work/frames/pexels-10315443.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7430212",
+            "slug": "a-person-putting-down-a-smartphone",
+            "query": "phone face down desk untouched",
+            "direct_url": "https://videos.pexels.com/video-files/7430212/7430212-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/a-person-putting-down-a-smartphone-7430212/",
+            "duration_s": 8.85,
+            "frame": "work/frames/pexels-7430212.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "7430223",
+            "slug": "person-putting-a-smartphone-down",
+            "query": "phone face down desk untouched",
+            "direct_url": "https://videos.pexels.com/video-files/7430223/7430223-sd_960_540_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/person-putting-a-smartphone-down-7430223/",
+            "duration_s": 7.76,
+            "frame": "work/frames/pexels-7430223.jpg",
+            "wh": "960,540",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Pexels",
+            "id": "8135610",
+            "slug": "angry-man-shouting-to-his-wife",
+            "query": "angry man shouting argument",
+            "direct_url": "https://videos.pexels.com/video-files/8135610/8135610-sd_540_960_25fps.mp4",
+            "page_url": "https://www.pexels.com/video/angry-man-shouting-to-his-wife-8135610/",
+            "duration_s": 11.72,
+            "frame": "work/frames/pexels-8135610.jpg",
+            "wh": "540,960",
+            "license": "Pexels License (free, credit Pexels + creator page)"
+           },
+           {
+            "provider": "Openverse",
+            "id": "75c6b1a8-89b1-4c1f-8557-27e7f774b0ec",
+            "slug": "Bust of Lucius Annaeus Seneca",
+            "query": "Seneca bust philosopher",
+            "direct_url": "https://live.staticflickr.com/44/135577042_e0885051c1_b.jpg",
+            "page_url": "https://www.flickr.com/photos/65172294@N00/135577042",
+            "license": "by 2.0 creator=get directly down",
+            "frame": "work/frames/ov-75c6b1a8.jpg"
+           },
+           {
+            "provider": "Openverse",
+            "id": "0e0403f2-840b-4ac3-afcb-dc9f52d42de3",
+            "slug": "Bust Pseudo-Seneca (after antique) Joseph",
+            "query": "Seneca bust philosopher",
+            "direct_url": "https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDI0LTAyL2xyL2dldHR5MTAzcnJmLWltYWdlLmpwZw.jpg",
+            "page_url": "https://www.rawpixel.com/image/14247347/bust-pseudo-seneca-after-the-antique-joseph-wilton",
+            "license": "cc0 1.0 creator=thegetty",
+            "frame": "work/frames/ov-0e0403f2.jpg"
+           },
+           {
+            "provider": "Openverse",
+            "id": "bf0497c4-f932-4362-a9b3-5dcdd201b479",
+            "slug": "El arte de ser libre",
+            "query": "Epictetus philosopher",
+            "direct_url": "https://live.staticflickr.com/65535/50453328537_14b2468ec7.jpg",
+            "page_url": "https://www.flickr.com/photos/190371254@N08/50453328537",
+            "license": "by 2.0 creator=spanish172",
+            "frame": "work/frames/ov-bf0497c4.jpg"
+           },
+           {
+            "provider": "Openverse",
+            "id": "14f19aab-e7e1-48b5-aeb4-6018c5d9f914",
+            "slug": "Marcus Aurelius Bust, The British Museum, Bloomsbury, London",
+            "query": "Marcus Aurelius bust",
+            "direct_url": "https://live.staticflickr.com/44/167735968_b6d45cc1ef_b.jpg",
+            "page_url": "https://www.flickr.com/photos/22768390@N00/167735968",
+            "license": "by-sa 2.0 creator=nikoretro",
+            "frame": "work/frames/ov-14f19aab.jpg"
+           },
+           {
+            "provider": "Openverse",
+            "id": "cae30fd1-a09b-48ae-8266-98b6b5b2bb97",
+            "slug": "Marcus Aurelius Bust, The British Museum, Bloomsbury, London",
+            "query": "Marcus Aurelius bust",
+            "direct_url": "https://live.staticflickr.com/71/167736084_0d1f8fbab9_b.jpg",
+            "page_url": "https://www.flickr.com/photos/22768390@N00/167736084",
+            "license": "by-sa 2.0 creator=nikoretro",
+            "frame": "work/frames/ov-cae30fd1.jpg"
+           },
+           {
+            "provider": "Openverse",
+            "id": "848244b7-7769-4881-b192-e7da6cf608d9",
+            "slug": "Marcus Aurelius Bust, The British Museum, Bloomsbury, London",
+            "query": "Marcus Aurelius bust",
+            "direct_url": "https://live.staticflickr.com/70/167735818_349985d078_b.jpg",
+            "page_url": "https://www.flickr.com/photos/22768390@N00/167735818",
+            "license": "by-sa 2.0 creator=nikoretro",
+            "frame": "work/frames/ov-848244b7.jpg"
+           },
+           {
+            "provider": "Openverse",
+            "id": "4c82e0e0-7f34-47c0-b25f-120bac637a76",
+            "slug": "Number 24: Marcus Aurelius Bust from Brackley",
+            "query": "Marcus Aurelius bust",
+            "direct_url": "https://live.staticflickr.com/7121/7549077430_c1680030c5_b.jpg",
+            "page_url": "https://www.flickr.com/photos/10257668@N04/7549077430",
+            "license": "by 2.0 creator=portableantiquities",
+            "frame": "work/frames/ov-4c82e0e0.jpg"
+           },
+           {
+            "provider": "Openverse",
+            "id": "e008a8cc-f815-469d-bba1-4fa62a55bd24",
+            "slug": "Reading at West Bar, Columbia River",
+            "query": "Meditations Marcus Aurelius book",
+            "direct_url": "https://live.staticflickr.com/3159/2900321069_d2971dc857_b.jpg",
+            "page_url": "https://www.flickr.com/photos/93452909@N00/2900321069",
+            "license": "by-sa 2.0 creator=brewbooks",
+            "frame": "work/frames/ov-e008a8cc.jpg"
+           },
+           {
+            "provider": "Openverse",
+            "id": "09cfe5a0-8dbe-4b70-86c2-a2bec8147872",
+            "slug": "Epictetus: The Enchiridion (Higginson Translation)",
+            "query": "Enchiridion Epictetus",
+            "direct_url": "https://live.staticflickr.com/65535/54359930324_ce22a7e178_b.jpg",
+            "page_url": "https://www.flickr.com/photos/143151040@N06/54359930324",
+            "license": "cc0 1.0 creator=carthoz",
+            "frame": "work/frames/ov-09cfe5a0.jpg"
+           },
+           {
+            "provider": "Openverse",
+            "id": "2e854a23-9c2e-4930-ba7c-af82209bc09b",
+            "slug": "University of Pennsylvania LJS 267: De ludo scacchorum seu de moribus hominum et",
+            "query": "Seneca manuscript",
+            "direct_url": "https://live.staticflickr.com/7634/16990977605_9085a43381_b.jpg",
+            "page_url": "https://www.flickr.com/photos/130418531@N02/16990977605",
+            "license": "pdm 1.0 creator=kislakcenter",
+            "frame": "work/frames/ov-2e854a23.jpg"
+           },
+           {
+            "provider": "Openverse",
+            "id": "712b70a5-3aae-441e-9e7b-7bc089856493",
+            "slug": "Leaf chi2v of an incunable edition of Seneca the Younger's works",
+            "query": "Seneca manuscript",
+            "direct_url": "https://live.staticflickr.com/5505/9629598190_8e9142c596_b.jpg",
+            "page_url": "https://www.flickr.com/photos/58558794@N07/9629598190",
+            "license": "by 2.0 creator=Provenance Online Project",
+            "frame": "work/frames/ov-712b70a5.jpg"
+           },
+           {
+            "provider": "Openverse",
+            "id": "268fc4c6-7d75-407e-be61-05fbc6a7fb6f",
+            "slug": "Title leaf (leaf a1r) of an incunable Spanish translation of a selection of the ",
+            "query": "Seneca manuscript",
+            "direct_url": "https://live.staticflickr.com/3730/9626368403_0cf588a9ec_b.jpg",
+            "page_url": "https://www.flickr.com/photos/58558794@N07/9626368403",
+            "license": "by 2.0 creator=Provenance Online Project",
+            "frame": "work/frames/ov-268fc4c6.jpg"
+           },
+           {
+            "provider": "Openverse",
+            "id": "3430bbfb-d6d0-4f40-9179-c3451d282246",
+            "slug": "Leaf [a]2r of an incunable edition of Seneca the Younger's works",
+            "query": "Seneca manuscript",
+            "direct_url": "https://live.staticflickr.com/2815/9629596854_982a8be48b_b.jpg",
+            "page_url": "https://www.flickr.com/photos/58558794@N07/9629596854",
+            "license": "by 2.0 creator=Provenance Online Project",
+            "frame": "work/frames/ov-3430bbfb.jpg"
+           },
+           {
+            "provider": "Openverse",
+            "id": "c0c87867-15ec-400f-a139-676262c46cc7",
+            "slug": "BUST OF WILLIAM SHAKESPEARE",
+            "query": "Roman philosopher bust marble",
+            "direct_url": "https://live.staticflickr.com/6170/6200248156_45560ff8d8_b.jpg",
+            "page_url": "https://www.flickr.com/photos/8521690@N02/6200248156",
+            "license": "by 2.0 creator=summonedbyfells",
+            "frame": "work/frames/ov-c0c87867.jpg"
+           },
+           {
+            "provider": "Openverse",
+            "id": "6bc0d1c1-4506-4a63-bc06-b3192ba6e505",
+            "slug": "Bust of Aristotle 01",
+            "query": "Roman philosopher bust marble",
+            "direct_url": "https://live.staticflickr.com/65535/49356341266_92cef39e23_b.jpg",
+            "page_url": "https://www.flickr.com/photos/184393744@N06/49356341266",
+            "license": "by-sa 2.0 creator=MumblerJamie",
+            "frame": "work/frames/ov-6bc0d1c1.jpg"
+           },
+           {
+            "provider": "Openverse",
+            "id": "b9867d76-6e9d-459d-8436-b4703172638b",
+            "slug": "Bust of Aristotle 02",
+            "query": "Roman philosopher bust marble",
+            "direct_url": "https://live.staticflickr.com/65535/49346809892_5a60a8e8c2_b.jpg",
+            "page_url": "https://www.flickr.com/photos/184393744@N06/49346809892",
+            "license": "by-sa 2.0 creator=MumblerJamie",
+            "frame": "work/frames/ov-b9867d76.jpg"
+           }
+          ]
+          EOF1
+          cat > assign.json << 'EOF2'
+          {"C001": ["0e0403f2", 92, "Pseudo-Seneca bust, CC0, push-in"], "C004": ["4201543", 91, "hands tapping app icons on phone screen"], "C005": ["9057574", 91, "hand writing on paper calendar dates"], "C006": ["7581381", 91, "man collapsed head-down on office desk"], "C008": ["5983705", 92, "man sits up and stretches in bright bed, waking"], "C013": ["1196530", 91, "hourglass purple sand falling close-up"], "C014": ["9057574", 91, "hand marking calendar day (reuse, diff segment)"], "C015": ["14f19aab", 92, "Marcus Aurelius marble bust, British Museum, push-in"], "C016": ["4052923", 92, "man in bed reaching to phone alarm, waking"], "C020": ["75c6b1a8", 91, "Seneca bust dark bronze, push-in"], "C021": ["12067981", 93, "hand letting sand slip through fingers at beach"], "C029": ["6277899", 91, "man shaking head no to camera"], "C030": ["5642507", 91, "man checking wristwatch close-up"], "C038": ["09cfe5a0", 92, "Enchiridion cover with Epictetus name, CC0, push-in"], "C039": ["12067981", 91, "hand releasing sand (reuse, diff segment)"], "C050": ["7592068", 93, "angry boss leaning/shouting at employee in office"], "C051": ["3945008", 92, "red stock chart falling on screen"], "C055": ["7581381", 91, "exhausted employee head on desk (reuse, diff segment)"], "C056": ["4292578", 92, "man lifting/carrying large box in warehouse"], "C059": ["712b70a5", 91, "Seneca incunable leaf manuscript page, push-in"], "C060": ["3253742", 91, "man eating plain bread roll at table"], "C062": ["4731133", 91, "man eating bread looking at camera, plain fare"], "C066": ["5319763", 92, "muscular man barbell training in gym"], "C070": ["5983694", 91, "man sleeping in bed, no extra blanket over torso"], "C079": ["7062985", 93, "man writing journal at night under desk lamp, B/W"], "C080": ["7218613", 92, "couple asleep in bed, wife silent beside him"], "C081": ["7062985", 92, "night journal review writing (reuse, diff segment)"], "C083": ["cae30fd1", 91, "Marcus Aurelius bust, push-in (diff photo)"], "C084": ["11530045", 91, "hands reviewing/flipping old book pages by candle"], "C088": ["7592068", 91, "boss snapping/shouting at coworker (reuse, diff segment)"], "C094": ["4052926", 91, "man asleep in bed, phone on bed beside him"], "C095": ["13617608", 91, "flipping journal/book pages close-up, pattern review"], "C100": ["3430bbb", 91, "Seneca incunable leaf, push-in (On Anger secondary)"], "C102": ["6697787", 92, "bearded man eyes closed deep breathing"], "C103": ["17062876", 92, "fire embers/flames burning in fireplace close-up"], "C106": ["9130073", 91, "hand gripping steering wheel while driving"], "C108": ["6290473", 91, "man eyes closed, still, deep breathing"], "C109": ["6447702", 91, "man standing still eyes closed in dark room, heat passing"], "C111": ["10374923", 91, "man hands typing message on phone"], "C114": ["10374923", 91, "typing on phone (reuse, diff segment)"], "C120": ["6840965", 91, "man in suit walking through cemetery past gravestones"], "C121": ["1188938", 91, "hourglass sand flux close-up (diff clip)"], "C123": ["1879456", 92, "storm waves at sea under dark sky"], "C132": ["7581296", 91, "man clearing/organizing office desk"], "C134": ["6840455", 91, "man walking among cemetery gravestones"], "C145": ["7430223", 91, "phone screen showing SUBSCRIBE with bell"], "C146": ["7430223", 91, "subscribe bell on phone (reuse, diff segment)"]}
+          EOF2
+          cat > extra.json << 'EOF3'
+          [["phone call mother", "9883245", "man-talking-on-phone-at-home"], ["build wall citadel", "39265936", "construction-workers-building-brick-wall"], ["checklist sort columns", "29031537", "man-writing-a-checklist-in-notebook-on-desk"], ["timer countdown", "856925", "ten-minutes-countdown"], ["sunrise window", "35649915", "sunrise-timelapse-through-office-window"]]
+          EOF3
+          cat > finalist.py << 'PYEOF'
+          import requests,os,json,subprocess,concurrent.futures
+          from PIL import Image,ImageDraw
+          os.makedirs('out/final',exist_ok=True); os.makedirs('work',exist_ok=True)
+          H={'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36'}
+          MAN=json.load(open('manifest.json')); ASSIGN=json.load(open('assign.json')); EXTRA=json.load(open('extra.json'))
+          byid={}
+          for x in MAN: byid[str(x['id'])[:8]]=x; byid[str(x['id'])]=x
+          def probe(vid):
+              cands=[f'https://videos.pexels.com/video-files/{vid}/{vid}-{pre}_{w}_{h}_{fps}fps.mp4' for pre,w,h in [('sd',960,540),('sd',540,960),('hd',1280,720),('hd',720,1280)] for fps in (24,25,30,50,60)]
+              def head(u):
+                  try:
+                      r=requests.head(u,headers=H,timeout=15); return u if r.status_code==200 else None
+                  except: return None
+              with concurrent.futures.ThreadPoolExecutor(20) as ex:
+                  for r in ex.map(head,cands):
+                      if r: return r
+              return None
+          results={}
+          # extra discovery first
+          for label,vid,slug in EXTRA:
+              url=probe(vid); print('EXTRA',label,vid,url)
+              if not url: continue
+              p=f'work/{vid}.mp4'
+              r=requests.get(url,headers=H,timeout=60); open(p,'wb').write(r.content)
+              d=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',p]).decode())
+              wh=subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0',p]).decode().strip()
+              fr=f'out/final/extra-{vid}.jpg'
+              subprocess.run(['ffmpeg','-v','error','-y','-ss',str(d/2),'-i',p,'-frames:v','1','-vf','scale=480:-2',fr],check=True)
+              results[f'extra-{vid}']={'label':label,'id':vid,'slug':slug,'direct_url':url,'duration_s':round(d,2),'wh':wh,'frame':fr}
+              os.remove(p)
+          # assigned finalists in/mid/out of proposed 6s segment (start at 20% or 0)
+          items=[]
+          for cue,(key,score,obs) in sorted(ASSIGN.items()):
+              x=byid.get(key)
+              if not x: print('MISSING',cue,key); continue
+              if x['provider']=='Openverse':
+                  # download still
+                  fr=f'out/final/{cue}.jpg'
+                  r=requests.get(x['direct_url'],headers=H,timeout=60); open(fr,'wb').write(r.content)
+                  try: Image.open(fr).convert('RGB').save(fr,quality=82)
+                  except Exception as e: print('IMGFAIL',cue,e)
+                  results[cue]={'provider':'Openverse','id':x['id'],'slug':x['slug'],'direct_url':x['direct_url'],'page_url':x['page_url'],'license':x['license'],'frames':[fr],'still_push_in':True}
+                  items.append((cue,[fr],x['slug'][:40])); continue
+              url=x['direct_url']; vid=x['id']; p=f'work/{vid}.mp4'
+              if not os.path.exists(p):
+                  r=requests.get(url,headers=H,timeout=90); open(p,'wb').write(r.content)
+              d=float(x['duration_s']); start=max(0,min(d-6.0,d*0.2)) if d>6 else 0.0; end=min(d,start+6.0)
+              frs=[]
+              for i,t in enumerate([start+0.3,(start+end)/2,end-0.3]):
+                  fr=f'out/final/{cue}_{i}.jpg'
+                  subprocess.run(['ffmpeg','-v','error','-y','-ss',str(t),'-i',p,'-frames:v','1','-vf','scale=320:-2',fr],check=True)
+                  frs.append(fr)
+              results[cue]={'provider':'Pexels','id':vid,'slug':x['slug'],'direct_url':url,'page_url':x['page_url'],'license':x['license'],'duration_s':d,'wh':x.get('wh'),'proposed_in_s':round(start,2),'proposed_out_s':round(end,2),'frames':frs}
+              items.append((cue,frs,x['slug'][:40]))
+              print('FIN',cue,vid,round(start,1),round(end,1))
+          # contact sheets 5 cues per sheet, 3 frames each
+          for si in range(0,len(items),5):
+              chunk=items[si:si+5]; cw,ch=330,215
+              im=Image.new('RGB',(3*cw,len(chunk)*ch),'white'); dr=ImageDraw.Draw(im)
+              for ri,(cue,frs,slug) in enumerate(chunk):
+                  for ci,fr in enumerate(frs[:3]):
+                      try:
+                          t=Image.open(fr).convert('RGB'); t.thumbnail((320,180)); im.paste(t,(ci*cw+5,ri*ch+5))
+                      except: pass
+                  dr.text((5,ri*ch+188),f"{cue} {slug}",fill='black')
+              im.save(f'out/final/sheet{si//5:02d}.jpg',quality=78)
+          json.dump(results,open('out/finalist.json','w'),indent=1)
+          print('RESULTS',len(results))
+          PYEOF
+          python3 finalist.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: o2lane2-finalist, retention-days: 7, path: "out/**"}
