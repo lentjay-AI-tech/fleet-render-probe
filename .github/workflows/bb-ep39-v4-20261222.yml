@@ -1,0 +1,44 @@
+name: bb-ep39-v4-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu >/dev/null
+          pip install -q faster-whisper pillow
+      - env:
+          GH_TOKEN: "${{ github.token }}"
+          K: "${{ secrets.BB_EP39_RB_KEY }}"
+          K4: "${{ secrets.BB_EP39_V4_KEY }}"
+          GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
+          GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+          GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
+          GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+          GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
+          GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
+          GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
+          GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
+          GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
+          GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
+        run: |
+          set -euo pipefail
+          mkdir -p dl out work && cd work
+          gh release download bb-ep39-rebuild-20261222 -R "${{ github.repository }}" -D ../dl -p 'ep39-rebuild-bundle.tar.enc'
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in ../dl/ep39-rebuild-bundle.tar.enc | tar -xf -
+          gh release download bb-ep39-v4-20261222 -R "${{ github.repository }}" -D ../dl -p 'ep39-v4-bundle.tar.enc'
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K4 -in ../dl/ep39-v4-bundle.tar.enc | tar -xf -
+          ls -la; sha256sum thumb-v4.jpg build_v4.py
+          python3 build_v4.py 2>&1 | tee ../out/build-v4.log
+          for t in 0 2 30 600 1200 1800 2400; do ffmpeg -v error -ss $t -i ep39-v4.mp4 -frames:v 1 frame-$t.jpg || true; done
+          ffmpeg -v error -sseof -12 -i ep39-v4.mp4 -frames:v 1 frame-end.jpg || true
+          cp verify-v4.json package-v4.json captions-v4.srt captions-v4.ass script-v4.txt shots-v4.json thumb-v4.jpg contact-v4-*.jpg frame-*.jpg ../out/ 2>/dev/null || true
+          tar -cf - -C ../out . | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K4 -out ../ep39-v4-evidence.tar.enc && mv ../ep39-v4-evidence.tar.enc ../out/
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K4 -in ep39-v4.mp4 -out ../out/ep39-v4.mp4.enc
+          rm -f ../out/*.jpg ../out/*.json ../out/*.srt ../out/*.ass ../out/*.txt ../out/*.log
+          ls -lh ../out; cat verify-v4.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: bb-ep39-v4, retention-days: 14, path: "out/*.enc", if-no-files-found: ignore}
