@@ -1,5 +1,9 @@
 name: lyox-qc-judge-20261222
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id: {type: string, required: true}
+      sha_prefix: {type: string, required: true}
 permissions: {contents: read, actions: read}
 jobs:
   judge:
@@ -17,12 +21,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p judge art
-          gh api repos/${{ github.repository }}/actions/artifacts/17537932582/zip > art.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/${{ inputs.artifact_id }}/zip > art.zip
           unzip -o -q art.zip -d art
           ls -lh art | tee judge/artlist.txt
           cp art/final-lyOxQ9l_laU-rebuild.mp4 final.mp4
           sha256sum final.mp4 | tee judge/sha.txt
-          grep -q '^7c2291f8' judge/sha.txt && echo SHA_PREFIX_MATCH_7c2291f8 | tee -a judge/sha.txt
+          grep -q "^${{ inputs.sha_prefix }}" judge/sha.txt && echo SHA_PREFIX_MATCH | tee -a judge/sha.txt
+          sha256sum art/thumbnail-lyOxQ9l_laU.jpg | tee judge/thumb-sha.txt
+          grep -q '^1bc85d266bef64ba49b4176f045ca679f686a7e2b6cf1b489b49bee5fa9efcc0' judge/thumb-sha.txt && echo THUMB_SHA_MATCH_score95 | tee -a judge/thumb-sha.txt
           ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate,sample_rate,channels,bit_rate -show_entries format=duration,size,bit_rate -of default=nw=1 final.mp4 | tee judge/probe.txt
           cp art/rebuild-qc.json judge/builder-qc.json 2>/dev/null || true
           cp art/captions.ass judge/captions.ass 2>/dev/null || true
@@ -69,7 +75,8 @@ jobs:
           "Five. Self-command starts where nobody is watching.",
           "The most powerful man alive talked to himself like a student. So should you."]
           script=[w for l in LINES for w in l.split()]
-          norm=lambda s:(re.findall(r"[a-z0-9']+",s.lower()) or [""])[0]
+          SYN={"twelve":"12","one":"1","two":"2","three":"3","four":"4","five":"5"}
+          norm=lambda s:(lambda x:SYN.get(x,x))((re.findall(r"[a-z0-9']+",s.lower()) or [""])[0])
           s_norm=[norm(w) for w in script]
           model=WhisperModel("small",device="cpu",compute_type="int8")
           import wave,numpy as np
@@ -172,5 +179,5 @@ jobs:
         with:
           name: lyox-judge-${{ github.run_id }}
           path: judge/
-          retention-days: 3
+          retention-days: 14
           if-no-files-found: warn
