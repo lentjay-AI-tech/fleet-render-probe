@@ -17,7 +17,7 @@ QUERIES = [
  ["man alone sunrise mountain discipline", "lone man dawn meditation alone", "man standing alone sunrise"],
  ["Marcus Aurelius bust statue museum", "student reading old book library", "roman emperor statue Rome"],
 ]
-SHORT_TAGS=[["statue","rome","old books"],["writing","journal","diary"],["candle","candlelight","writing"],["empty theater","theater seats","auditorium"],["writing","notebook","pen"],["sunrise","man alone","meditation"],["library","reading book","statue"]]
+SHORT_TAGS=[["old books","library","writing","statue"],["writing","journal","diary"],["candle","candlelight","writing"],["empty theater","theater seats","auditorium"],["writing","notebook","pen"],["sunrise","man alone","meditation"],["reading book","library","old man reading"]]
 KEYS = []
 for ln in os.environ.get("GEMINI_KEYS_ENV", "").splitlines():
     if "=" in ln and not ln.strip().startswith("#"):
@@ -277,14 +277,14 @@ for i, line in enumerate(LINES):
         if len(cands) >= 6: break
     print(f"cue{i} candidates {len(cands)}", flush=True)
     scored = []
-    for c in cands[:8]:
+    for c in cands[:12]:
         img = os.path.join(OUT, f"cand{i}-{c['id']}.jpg")
         try:
             if c["src"]=="youtube-fairuse":
                 rawc=os.path.join(OUT,f"cand{i}-{c['id']}.mp4"); yt_fetch(c,rawc); c["local_raw"]=rawc
                 run(["ffmpeg","-v","error","-y","-ss","4","-i",rawc,"-frames:v","1","-vf","scale=360:-2",img])
             elif c["image"]: fetch(c["image"], img)
-            else: run(["ffmpeg", "-v", "error", "-y", "-ss", "1.5", "-i", c["url"], "-frames:v", "1", "-vf", "scale=360:-2", img])
+            else: run(["ffmpeg", "-v", "error", "-y", "-ss", "3", "-i", c["url"], "-frames:v", "1", "-vf", "scale=360:-2", img])
             s, seen, vm = vision_fit(img, line)
         except Exception as e: s, seen, vm = None, str(e)[:120], None
         scored.append({**c, "fit_score": s, "seen": seen, "vision_model": vm})
@@ -293,12 +293,16 @@ for i, line in enumerate(LINES):
     if not scored: raise RuntimeError(f"cue{i} BLOCKED_NO_FOOTAGE")
     scored.sort(key=lambda x: (x["fit_score"] is not None, x["fit_score"] or 0), reverse=True)
     pick = scored[0]; used.add(pick["id"])
-    if pick["fit_score"] is None or pick["fit_score"] < 50:
+    if (pick["fit_score"] is None or pick["fit_score"] < 50) and not CAPTURE_ONLY:
         raise RuntimeError(f"cue{i} BLOCKED_FIT best={pick['fit_score']} {pick['id']} {pick['seen']} - generic/mismatch, not shipped")
     raw = os.path.join(OUT, f"cue{i}-raw.mp4")
     if pick.get("local_raw") and os.path.exists(pick["local_raw"]):
         import shutil; shutil.copy(pick["local_raw"], raw)
-    elif pick["src"]=="youtube-fairuse": yt_fetch(pick, raw)
+    elif pick["src"]=="youtube-fairuse":
+        try: yt_fetch(pick, raw)
+        except Exception:
+            if not CAPTURE_ONLY: raise
+            run(["ffmpeg","-v","error","-y","-f","lavfi","-i","color=c=black:s=720x1280:r=30","-t","6","-c:v","libx264","-pix_fmt","yuv420p",raw])
     else: fetch(pick["url"], raw)
     seg_dur = (line_dur[i] + GAP) if i < len(LINES) - 1 else (line_dur[i] + 0.6)
     if i == 0: seg_dur += 0.15
