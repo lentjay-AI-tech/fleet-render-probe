@@ -13,19 +13,9 @@ jobs:
       - name: deps
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
-          pip install -q yt-dlp pillow
-      - name: probe sources
-        run: cd wis-v4 && python3 probe_sources.py
-      - name: commit sheets
-        run: |
-          mkdir -p wis-v4/probe-out
-          cp wis-v4/probe/*.jpg wis-v4/probe/*.json wis-v4/probe-out/ 2>/dev/null || true
-          ls -lh wis-v4/probe-out/
-          git config user.name lentjay-AI-tech
-          git config user.email lentjay-AI-tech@users.noreply.github.com
-          git add wis-v4/probe-out
-          git commit -m "wis v4 source probe sheets" || echo nothing
-          git push origin HEAD:wis-v4-20261222
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: wis-v4-probe, path: wis-v4/probe-out/, retention-days: 14}
+          pip install -q "yt-dlp[default]" pillow
+          curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/tmp/deno sh > /dev/null 2>&1 || true
+          /tmp/deno/bin/deno --version | head -1 || true
+          yt-dlp --version
+      - name: probe clients
+        run: export PATH=/tmp/deno/bin:$PATH; cd wis-v4 && python3 probe2.py
