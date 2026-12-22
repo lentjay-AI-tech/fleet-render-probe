@@ -89,21 +89,22 @@ def main():
         print(f"seg {i}/{len(lines)} t={tcur:.0f}s",flush=True)
     lst=CACHE/"concat.txt"; lst.write_text("".join(f"file '{s}'\n" for s in segs))
     raw=CACHE/"raw.mp4"; run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i",str(lst),"-c:v","copy","-c:a","pcm_s16le",str(raw)])
-    # Captions: word timestamps from actual audio (faster-whisper), text = script words
-    from faster_whisper import WhisperModel
-    model=WhisperModel("small.en",device="cpu",compute_type="int8")
-    segs_w,_=model.transcribe(str(raw),word_timestamps=True)
-    words=[w for s in segs_w for w in (s.words or [])]
+    cap=CACHE/"captioned.mp4"; ass=CACHE/"captions.ass"
     script_words=[w for o in lines for w in o["text"].split()]
-    assert len(words)>=0.9*len(script_words), f"caption align {len(words)}/{len(script_words)}"
-    events=[]
-    for j in range(0,min(len(words),len(script_words)),7):
-        chunk=script_words[j:j+7]; a=words[j].start; b=words[min(j+6,len(words)-1)].end
-        events.append(f"Dialogue: 0,{ass_t(a)},{ass_t(max(b,a+0.4))},Cap,{' '.join(chunk)}\n")
-    ass=CACHE/"captions.ass"
-    ass.write_text("[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV\nStyle: Cap,DejaVu Sans,60,&H00FFFFFF,&H00000000,1,4,1,2,120,120,56\n[Events]\nFormat: Layer,Start,End,Style,Text\n"+"".join(events))
-    cap=CACHE/"captioned.mp4"
-    run(["ffmpeg","-y","-v","error","-i",str(raw),"-vf",f"ass={ass}","-c:v","libx264","-preset","veryfast","-crf","21","-c:a","copy",str(cap)])
+    if cap.exists() and ass.exists() and abs(dur(cap)-tcur)<2:
+        words=script_words; print("CAPTION_CACHE_HIT",flush=True)
+    else:
+        from faster_whisper import WhisperModel
+        model=WhisperModel("small.en",device="cpu",compute_type="int8")
+        segs_w,_=model.transcribe(str(raw),word_timestamps=True)
+        words=[w for s in segs_w for w in (s.words or [])]
+        assert len(words)>=0.9*len(script_words), f"caption align {len(words)}/{len(script_words)}"
+        events=[]
+        for j in range(0,min(len(words),len(script_words)),7):
+            chunk=script_words[j:j+7]; a=words[j].start; b=words[min(j+6,len(words)-1)].end
+            events.append(f"Dialogue: 0,{ass_t(a)},{ass_t(max(b,a+0.4))},Cap,{' '.join(chunk)}\n")
+        ass.write_text("[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV\nStyle: Cap,DejaVu Sans,60,&H00FFFFFF,&H00000000,1,4,1,2,120,120,56\n[Events]\nFormat: Layer,Start,End,Style,Text\n"+"".join(events))
+        run(["ffmpeg","-y","-v","error","-i",str(raw),"-vf",f"ass={ass}","-c:v","libx264","-preset","veryfast","-crf","21","-c:a","copy",str(cap)])
     # Two-pass loudnorm -14 LUFS, measured verify
     def measure(p):
         r=subprocess.run(["ffmpeg","-i",str(p),"-af","loudnorm=I=-14:TP=-1:LRA=11:print_format=json","-f","null","-"],capture_output=True,text=True)
