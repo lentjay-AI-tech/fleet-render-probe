@@ -21,6 +21,15 @@ jobs:
           curl -fsSL --retry 3 -H "Authorization: Bearer $BUNDLE_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.enc
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:RHR_BUNDLE_PASS -in /tmp/bundle.enc -out /tmp/bundle.bin
           (tar -xf /tmp/bundle.bin -C bundle || unzip -q -o /tmp/bundle.bin -d bundle) && du -sh bundle
+      - name: fetch shared pool/literal/infomercial (slim bundles)
+        if: hashFiles('bundle/.shared') != ''
+        env: {BUNDLE_PAT: "${{ secrets.BUNDLE_PAT }}", RHR_BUNDLE_PASS: "${{ secrets.RHR_BUNDLE_PASS }}", GH_TOKEN: "${{ secrets.BUNDLE_PAT }}"}
+        run: |
+          mkdir -p /tmp/rhr-shared
+          gh release download rhr-shared-20261221 -R "$GITHUB_REPOSITORY" -p 'shared.tar.enc.part-*' -D /tmp/rhr-shared --clobber
+          cat /tmp/rhr-shared/shared.tar.enc.part-* > /tmp/shared.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:RHR_BUNDLE_PASS -in /tmp/shared.tar.enc -out /tmp/shared.tar
+          tar -xf /tmp/shared.tar -C bundle && du -sh bundle
       - name: overwrite bundle scripts with current repo versions
         run: |
           curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/rhr_hybrid_render.py -o bundle/rhr_hybrid_render.py
