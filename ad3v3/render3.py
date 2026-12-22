@@ -114,6 +114,10 @@ def pick(query,fallback):
   for s_ in cands:
    if s_ in used: continue
    used.add(s_); return {'title':s_,'direct':f'https://cdn.coverr.co/videos/{s_}/720p.mp4','source':'Coverr','license':'Coverr License free commercial incl monetized YouTube'}
+ for q in ['person watching video','reading book','factory workers','office team meeting','writing notebook','counting money','mountain journey']:
+  for s_ in coverr(q):
+   if s_ not in used:
+    used.add(s_); return {'title':s_,'direct':f'https://cdn.coverr.co/videos/{s_}/720p.mp4','source':'Coverr','license':'Coverr License free commercial incl monetized YouTube'}
  for a in fallback:
   t=(a.get('title','')+' '+a['direct']).lower() if a else ''
   if a and a['direct'] not in used and a.get('title') not in used and not any(x in t for x in BAD):
