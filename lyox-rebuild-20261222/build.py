@@ -17,10 +17,12 @@ QUERIES = [
  ["man alone sunrise mountain discipline", "lone man dawn meditation alone", "man standing alone sunrise"],
  ["Marcus Aurelius bust statue museum", "student reading old book library", "roman emperor statue Rome"],
 ]
-SHORT_TAGS=[["old man writing","fountain pen writing","writing letter","old book"],
-["writing","journal","diary"],["man writing","writing desk","candle","night"],
+SHORT_TAGS=[["old man writing","fountain pen","old book","library","rome","statue","writing letter","book pages"],
+["journal","diary","writing notebook","fountain pen","old book","library"],
+["candle","writing desk","man writing","night writing","campfire","tent night"],
 ["empty seats","theater seats","empty auditorium"],["writing","notebook","pen"],
-["man mountain","man standing","alone","sunrise"],["old man reading","man reading","student studying","reading book"]]
+["meditation","man praying","sunrise","alone man","man standing sunrise","dawn man"],
+["old man reading","library","reading book","student studying","old books","rome statue"]]
 KEYS = []
 for ln in os.environ.get("GEMINI_KEYS_ENV", "").splitlines():
     if "=" in ln and not ln.strip().startswith("#"):
@@ -72,7 +74,7 @@ def vision_fit(img_path, line):
     try:
         b64 = base64.b64encode(open(img_path, "rb").read()).decode()
         prompt = (f'Score 0-100 how exactly this real footage frame shows the subject and action of: "{line}" '
-                  'Exact subject+action=90-100; for abstract lines a clear visual metaphor showing the key person/object/action (e.g. lone man at dawn for self-command unwatched, empty seats for no audience, candlelit writing desk for writing at night on campaign, hands writing/flipping an old book for twelve unpublished books, student reading for talked to himself like a student)=75-95; topical only=40-69, generic/mismatch=0-39. '
+                  'Exact subject+action with key elements visible (old/bearded man, journal/old book, candle/night, statue/Rome, empty seats, lone man dawn, reading student)=90-100; clear metaphor missing one key element=80-89; generic writing/reading/mountain/landscape with no key element, modern office/classroom/phone/laptop/typewriter, woman/girl/young person for emperor/man lines=0-69; mismatch=0-39. '
                   'Reply ONLY JSON {"score":N,"seen":"short description"}')
         for m in ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash"]:
             try:
@@ -151,8 +153,7 @@ def web_candidates(query):
 def candidates(query, cue_i=None):
     out = []
     for tg in (SHORT_TAGS[cue_i] if cue_i is not None else [query]):
-        out += web_candidates(tg)[:4]
-    # yt download bot-blocked on runner (0/16 proven), wiki/archive 0 added: web stock only
+        out += web_candidates(tg)[:8]
     return out
     print("keys present pexels", bool(os.environ.get("PEXELS_API_KEY")), "pixabay", bool(os.environ.get("PIXABAY_API_KEY")), "coverr", bool(os.environ.get("COVERR_API_KEY")), flush=True)
     k = os.environ.get("PEXELS_API_KEY", "")
@@ -261,12 +262,12 @@ if not CAPTURE_ONLY:
  run(["ffmpeg", "-v", "error", "-y", "-i", narr, "-af",
       "acompressor=threshold=-20dB:ratio=4:attack=5:release=120:makeup=2,loudnorm=I=-14:TP=-2.0:LRA=9:linear=false",
       "-ar", "48000", "-ac", "2", narr_n])
- for _ in range(3):
+ for _ in range(5):
      r = subprocess.run(["ffmpeg", "-i", narr_n, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"], capture_output=True, text=True)
      fm0 = json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr, re.S).group(0))
      adj = min(-14.0 - float(fm0["input_i"]), -1.9 - float(fm0["input_tp"]))
      print(f"loudness iter I {fm0['input_i']} TP {fm0['input_tp']} adj {adj:.2f}", flush=True)
-     if abs(adj) < 0.25: break
+     if abs(adj) < 0.10: break
      tmpn = os.path.join(OUT, "narration-adj.wav")
      run(["ffmpeg","-v","error","-y","-i",narr_n,"-af",f"volume={adj:.2f}dB","-ar","48000","-ac","2",tmpn])
      os.replace(tmpn, narr_n)
@@ -276,7 +277,7 @@ for i, line in enumerate(LINES):
     cands = [c for c in candidates(QUERIES[i][0], i) if c['id'] not in used]
     print(f"cue{i} candidates {len(cands)}", flush=True)
     scored = []
-    for c in cands[:12]:
+    for c in cands[:24]:
         img = os.path.join(OUT, f"cand{i}-{c['id']}.jpg")
         try:
             if c["src"]=="youtube-fairuse":
@@ -286,7 +287,7 @@ for i, line in enumerate(LINES):
             else: run(["ffmpeg", "-v", "error", "-y", "-ss", "3", "-i", c["url"], "-frames:v", "1", "-vf", "scale=360:-2", img])
             s, seen, vm = vision_fit(img, line)
         except Exception as e: s, seen, vm = None, str(e)[:120], None
-        REJECT = {0:["young","woman","girl","child"],6:["child","kid","children","woman","girl","fort"]}
+        REJECT = {i:["young","woman","girl","child","kid","children","typewriter","laptop","computer","phone","office","classroom","school","fort"] for i in range(7)}
         if s is not None and any(w in seen.lower() for w in REJECT.get(i,[])): s = min(s, 40)
         if s is not None:
             sw = set(re.findall(r"[a-z]+", seen.lower()))
@@ -295,11 +296,11 @@ for i, line in enumerate(LINES):
                 if sw and len(sw & pw) / max(1, len(sw | pw)) > 0.45: s = min(s, 40)
         scored.append({**c, "fit_score": s, "seen": seen, "vision_model": vm})
         print(f"  {c['id']} fit={s} {seen}", flush=True)
-        if s is not None and s >= 85: break
+        if s is not None and s >= 92: break
     if not scored: raise RuntimeError(f"cue{i} BLOCKED_NO_FOOTAGE")
     scored.sort(key=lambda x: (x["fit_score"] is not None, x["fit_score"] or 0), reverse=True)
     pick = scored[0]; used.add(pick["id"])
-    if (pick["fit_score"] is None or pick["fit_score"] < 50) and not CAPTURE_ONLY:
+    if (pick["fit_score"] is None or pick["fit_score"] < 88) and not CAPTURE_ONLY:
         raise RuntimeError(f"cue{i} BLOCKED_FIT best={pick['fit_score']} {pick['id']} {pick['seen']} - generic/mismatch, not shipped")
     raw = os.path.join(OUT, f"cue{i}-raw.mp4")
     if pick.get("local_raw") and os.path.exists(pick["local_raw"]):
@@ -339,8 +340,12 @@ if CAPTURE_ONLY:
 whisper_words, transcript, whisper_err = [], "", None
 try:
     from faster_whisper import WhisperModel
-    model = WhisperModel("base", device="cpu", compute_type="int8")
-    segs, _ = model.transcribe(narr_n, word_timestamps=True, language="en")
+    import numpy as np
+    model = WhisperModel("small", device="cpu", compute_type="int8")
+    _w16 = os.path.join(OUT, "asr16k.wav")
+    run(["ffmpeg","-v","error","-y","-i",narr_n,"-ac","1","-ar","16000",_w16])
+    with wave.open(_w16) as _wf: _audio = np.frombuffer(_wf.readframes(_wf.getnframes()), dtype=np.int16).astype(np.float32)/32768.0
+    segs, _ = model.transcribe(_audio, word_timestamps=True, language="en", beam_size=5, vad_filter=False)
     for s in segs:
         transcript += s.text + " "
         for w in (s.words or []): whisper_words.append({"word": w.word.strip(), "start": round(w.start, 3), "end": round(w.end, 3)})
@@ -362,7 +367,8 @@ if not whisper_words:
                 break
             except Exception as e: whisper_err = f"{whisper_err} | gemini-asr {m}: {str(e)[:160]}"
     except Exception as e: whisper_err = f"{whisper_err} | gemini-asr: {str(e)[:160]}"
-norm = lambda s: re.findall(r"[a-z0-9']+", s.lower())
+_SYN={"twelve":"12","one":"1","two":"2","three":"3","four":"4","five":"5","self":"self"}
+norm = lambda s: [_SYN.get(x,x) for x in re.findall(r"[a-z0-9']+", s.lower())]
 script_words = []
 for i, line in enumerate(LINES):
     for w in line.split(): script_words.append({"word": w, "line": i})
@@ -373,13 +379,13 @@ for w in script_words: w["start"] = None
 sm = difflib.SequenceMatcher(a=s_norm, b=w_norm, autojunk=False)
 for tag, i1, i2, j1, j2 in sm.get_opcodes():
     if tag == "equal":
-        for k in range(i2 - i1): script_words[i1 + k]["start"] = whisper_words[j1 + k]["start"]
+        for k in range(i2 - i1): script_words[i1 + k]["start"] = whisper_words[j1 + k]["start"] + 0.18
 # interpolate missing within known line windows
 for i, line in enumerate(LINES):
     ws = [w for w in script_words if w["line"] == i]
     lo, hi = starts[i], starts[i] + line_dur[i]
     for idx, w in enumerate(ws):
-        if w["start"] is None or not (lo - 0.05 <= w["start"] <= hi): w["start"] = lo + (hi - lo) * idx / max(1, len(ws))
+        if w["start"] is None or not (lo - 0.05 <= w["start"] <= hi): w["start"] = lo + 0.18 + (hi - lo) * idx / max(1, len(ws))
     for idx in range(1, len(ws)):
         if ws[idx]["start"] <= ws[idx-1]["start"]: ws[idx]["start"] = ws[idx-1]["start"] + 0.05
     for idx, w in enumerate(ws):
@@ -408,6 +414,10 @@ ass = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n[V4
  "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n" + "\n".join(events) + "\n")
 ass_path = os.path.join(OUT, "captions.ass"); open(ass_path, "w").write(ass)
 
+_ratio = difflib.SequenceMatcher(a=s_norm, b=w_norm, autojunk=False).ratio() if w_norm else 0
+_mapped = sum(1 for w in script_words if w.get("start") is not None)
+print("ASR ratio", _ratio, "words", len(whisper_words), "err", whisper_err, flush=True)
+if _ratio < 0.85: raise RuntimeError(f"CAPTION_ASR_GATE ratio {_ratio:.3f} <0.85 err={whisper_err}")
 # 4) Render (Walter Murch edit / Ridley Scott GitHub)
 lstv = os.path.join(OUT, "vconcat.txt")
 open(lstv, "w").write("".join(f"file '{os.path.join(OUT, f'cue{i}.mp4')}'\n" for i in range(len(LINES))))
@@ -430,6 +440,11 @@ try:
     sheet.save(os.path.join(OUT, "contact-sheet.jpg"), quality=85)
 except Exception as e: print("contact sheet err", e, flush=True)
 
+import shutil as _sh
+_thumb_src = os.path.join(ROOT, "lyOxQ9l_laU.jpg")
+if not os.path.exists(_thumb_src): raise RuntimeError("THUMBNAIL_MISSING_IN_REPO")
+_sh.copy(_thumb_src, os.path.join(OUT, "thumbnail-lyOxQ9l_laU.jpg"))
+if sha(os.path.join(OUT, "thumbnail-lyOxQ9l_laU.jpg")) != "1bc85d266bef64ba49b4176f045ca679f686a7e2b6cf1b489b49bee5fa9efcc0": raise RuntimeError("THUMBNAIL_SHA_MISMATCH")
 # 5) QC evidence
 r = subprocess.run(["ffmpeg", "-i", final, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"],
                    capture_output=True, text=True)
@@ -471,6 +486,7 @@ qc = {
      "The emperor wrote twelve books to himself and published none of them. Meditations was a private journal, "
      "written at night on campaign to correct himself — no audience, no applause, just honest accounting. "
      "Write your own page tonight. Nobody has to see it.\n\n"
+     "Get The Sovereign Wealth Architecture - 90-Day Playbook ($39.99): https://buy.stripe.com/7sY4gA5xH8hOe1E4HrbMQ0Q\n\n"
      f"Footage (fair use, source audio muted, our script/voice/captions): {credits}\n"
      "#Shorts #Stoic #MarcusAurelius #Meditations #Discipline"),
    "tags": ["stoic", "marcus aurelius", "meditations", "stoicism", "discipline", "journaling",
@@ -478,7 +494,8 @@ qc = {
    "ai_disclosure": "YES - altered/synthetic content (AI voice Algenib + AI thumbnail)",
    "playlist": "ASSIGN_AT_UPLOAD: Stoic Focus Shorts/Marcus playlist in Studio (exact playlist name/id not in staged records - verify, do not invent)",
    "related_end_screen": "Shorts related-video = Studio-only, set at upload; no full episode identified in staged records - never invent episode; end screen n/a Shorts",
-   "description_link_blocker": "No verified live Stoic affiliate/digital-product URL found in staged records searched (Sovereign Wealth Playbook $39.99 named in channels detail, no URL recorded) - description-link law SEND_BACK until parent supplies verified link; none invented"},
+   "monetization_link": "https://buy.stripe.com/7sY4gA5xH8hOe1E4HrbMQ0Q",
+   "monetization_verified": "Stripe live 2026-12-22: plink_1Uni9rJxlzVS5gS5WpQnxmYo active, product prod_Vhv8Y4PteFjifX The Sovereign Wealth Architecture - 90-Day Playbook, 3999 USD cents"},
  "upload": "NONE - no upload/delete this seat; independent judge next, then private upload + 12h hold",
 }
 open(os.path.join(OUT, "rebuild-qc.json"), "w").write(json.dumps(qc, indent=1))
