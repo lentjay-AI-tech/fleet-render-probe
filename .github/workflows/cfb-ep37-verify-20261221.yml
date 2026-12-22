@@ -1,0 +1,40 @@
+name: cfb-ep37-verify-20261221
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Download rebuild artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cfb-ep37-rebuild-50939587298
+          path: art
+          run-id: 50939587298
+          github-token: "${{ github.token }}"
+      - name: Decrypt + verify
+        env:
+          EP37_REBUILD_KEY: "${{ secrets.EP37_REBUILD_KEY }}"
+        run: |
+          set -euo pipefail
+          ls -lh art/
+          cat art/final.sha256 art/final-probe.json
+          tail -n 60 art/rebuild.log
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP37_REBUILD_KEY -in art/EP37-REBUILD-2026-12-21.mp4.enc -out final.mp4
+          sha256sum final.mp4
+          python3 scripts/ep37_verify.py final.mp4 | tee verify.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep37-verify-${{ github.run_id }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            verify.json
+            verify.log
+            frames/
