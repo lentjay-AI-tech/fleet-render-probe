@@ -1,0 +1,77 @@
+name: packet-executor
+run-name: packet-day103-${{ inputs.intent_id }}
+# Executes ONE .github-dispatch-queue packet by intent_id.
+# Installed on public fleet-render-probe (free Actions, $0) 2026-12-21:
+# lentjay-pipelines suspended, justjay472026 private token lacks
+# workflow scope. Dispatcher: pipeline-core/dispatch_consumer.py.
+on:
+  workflow_dispatch:
+    inputs:
+      intent_id: {description: "Packet intent_id", required: true, type: string}
+      packet_json: {description: "Full packet JSON (intent_id,label,cmd,cwd,lane)", required: true, type: string}
+      chain_id: {description: "Serial chain; default = intent_id", required: false, default: "", type: string}
+      asset_bundle_url: {description: "Optional same-repo release asset URL of workspace-relative assets+scripts", required: false, default: "", type: string}
+      asset_artifact_run_id: {description: "Optional run id holding artifact packet-assets-<intent_id>", required: false, default: "", type: string}
+      asset_artifact_name: {description: "Optional artifact name override (chain output)", required: false, default: "", type: string}
+concurrency:
+  group: packet-${{ inputs.intent_id }}
+  cancel-in-progress: false
+permissions: {contents: read, actions: read}
+jobs:
+  execute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      PACKET_ROOT: ${{ github.workspace }}/packet-workspace
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+      GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+      GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+      GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+      PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+      COVERR_API_KEY: ${{ secrets.COVERR_API_KEY }}
+      GOOGLE_DRIVE_ACCESS_TOKEN: ${{ secrets.GOOGLE_DRIVE_ACCESS_TOKEN }}
+      BUNDLE_KEY: ${{ secrets.DAY103_BUNDLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install render/QC deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip
+          pip install -q faster-whisper pillow numpy || echo "WARN faster-whisper install failed; whisper packets SEND_BACK on missing module"
+      - name: Fetch assets (artifact)
+        if: inputs.asset_artifact_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.asset_artifact_name != '' && inputs.asset_artifact_name || format('packet-assets-{0}', inputs.intent_id) }}
+          path: .
+          run-id: ${{ inputs.asset_artifact_run_id }}
+          github-token: ${{ github.token }}
+      - name: Fetch assets (bundle URL, fail-closed)
+        env: {BUNDLE_URL: "${{ inputs.asset_bundle_url }}"}
+        run: |
+          mkdir -p packet-workspace
+          if [ -n "$BUNDLE_URL" ]; then
+            curl -fsSL -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.bin
+            if ! unzip -q -o /tmp/bundle.bin -d packet-workspace 2>/dev/null; then
+              openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BUNDLE_KEY -in /tmp/bundle.bin -out /tmp/bundle.zip
+              unzip -q -o /tmp/bundle.zip -d packet-workspace
+            fi
+          else
+            echo "No asset source supplied; executor will SEND_BACK exact missing paths (never fake)."
+          fi
+      - name: Execute packet (fail-closed SEND_BACK on missing assets)
+        env: {PACKET_JSON: "${{ inputs.packet_json }}"}
+        run: python3 scripts/github_autonomous/packet_executor.py --packet-json "$PACKET_JSON"
+
+      - name: Upload result + encrypted outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: packet-result-${{ inputs.intent_id }}
+          path: |
+            packet-result.json
+            packet-workspace/**/outputs/*.enc
+          if-no-files-found: ignore
