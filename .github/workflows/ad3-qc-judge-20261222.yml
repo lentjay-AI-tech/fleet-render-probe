@@ -84,26 +84,28 @@ jobs:
           dWRnZS9yZWdpc3RyeS1zdW1tYXJ5LnR4dCcsJ3cnKS53cml0ZSgnRVJSICcrcmVwcihlKSkKIyBBU1IKZnJvbSBmYXN0ZXJfd2hp
           c3BlciBpbXBvcnQgV2hpc3Blck1vZGVsCm1vZGVsPVdoaXNwZXJNb2RlbCgnc21hbGwnLGRldmljZT0nY3B1Jyxjb21wdXRlX3R5
           cGU9J2ludDgnKQpkZWYgbm9ybShzKToKICAgIHM9cmUuc3ViKHIiW15hLXowLTknIF0iLCcgJyxzLmxvd2VyKCkucmVwbGFjZSgn
-          LScsJyAnKSkKICAgIHJldHVybiBbdCBmb3IgdCBpbiBzLnNwbGl0KCkgaWYgdF0KZm9yIG5hbWUgaW4gVklEUzoKICAgIHNlZ3Ms
-          aW5mbz1tb2RlbC50cmFuc2NyaWJlKGYnanVkZ2Uve25hbWV9Lndhdicsd29yZF90aW1lc3RhbXBzPVRydWUsbGFuZ3VhZ2U9J2Vu
-          JyxiZWFtX3NpemU9NSx2YWRfZmlsdGVyPUZhbHNlKQogICAgd29yZHM9W107IGxpbmVzPVtdCiAgICBmb3IgcyBpbiBzZWdzOgog
-          ICAgICAgIGxpbmVzLmFwcGVuZChmIlt7cy5zdGFydDouMmZ9LXtzLmVuZDouMmZ9XSB7cy50ZXh0LnN0cmlwKCl9IikKICAgICAg
-          ICBmb3IgdyBpbiAocy53b3JkcyBvciBbXSk6IHdvcmRzLmFwcGVuZCh7J3dvcmQnOncud29yZC5zdHJpcCgpLCdzdGFydCc6cm91
-          bmQody5zdGFydCwzKSwnZW5kJzpyb3VuZCh3LmVuZCwzKSwncHJvYic6cm91bmQody5wcm9iYWJpbGl0eSwzKX0pCiAgICBqc29u
-          LmR1bXAod29yZHMsb3BlbihmJ2p1ZGdlL3tuYW1lfS1hc3Itd29yZHMuanNvbicsJ3cnKSxpbmRlbnQ9MSkKICAgIG9wZW4oZidq
-          dWRnZS97bmFtZX0tYXNyLnR4dCcsJ3cnKS53cml0ZShmIldPUkRTIHtsZW4od29yZHMpfVxuIisiXG4iLmpvaW4obGluZXMpKQog
-          ICAgIyBjb21wYXJlIGVhY2ggc3J0IGluIGJ1bmRsZQogICAgZm9yIHNydCBpbiBzb3J0ZWQoZ2xvYi5nbG9iKCcqLnNydCcpKToK
-          ICAgICAgICB0eHQ9b3BlbihzcnQsZXJyb3JzPSdpZ25vcmUnKS5yZWFkKCkKICAgICAgICBjdWVzPXJlLmZpbmRhbGwocicoXGQr
-          KTooXGQrKTooXGQrKVssLl0oXGQrKVxzKi0tPlxzKihcZCspOihcZCspOihcZCspWywuXShcZCspXG4oW15cbl0rKScsdHh0KQog
-          ICAgICAgIGNhcHdvcmRzPVtdCiAgICAgICAgZm9yIGMgaW4gY3VlczoKICAgICAgICAgICAgc3Q9aW50KGNbMF0pKjM2MDAraW50
-          KGNbMV0pKjYwK2ludChjWzJdKStpbnQoY1szXSkvMTAwMAogICAgICAgICAgICBmb3IgdyBpbiBub3JtKGNbOF0pOiBjYXB3b3Jk
-          cy5hcHBlbmQoKHcsc3QpKQogICAgICAgIGE9W3cgZm9yIHcsXyBpbiBjYXB3b3Jkc107IGI9W10KICAgICAgICBmb3IgdyBpbiB3
-          b3JkczogYis9bm9ybSh3Wyd3b3JkJ10pCiAgICAgICAgc209ZGlmZmxpYi5TZXF1ZW5jZU1hdGNoZXIoYT1hLGI9YixhdXRvanVu
-          az1GYWxzZSkKICAgICAgICB3aXRoIG9wZW4oZidqdWRnZS97bmFtZX0tY2FwdGlvbi12cy1hc3IudHh0JywnYScpIGFzIGZoOgog
-          ICAgICAgICAgICBmaC53cml0ZShmIntzcnR9IGN1ZXM9e2xlbihjdWVzKX0gY2Fwd29yZHM9e2xlbihhKX0gYXNyd29yZHM9e2xl
-          bihiKX0gcmF0aW89e3NtLnJhdGlvKCk6LjRmfVxuIikKICAgICAgICAgICAgZmgud3JpdGUoJ0NBUF9GSVJTVDIwICcrc3RyKGNh
-          cHdvcmRzWzoyMF0pKydcbkNBUF9MQVNUMTAgJytzdHIoY2Fwd29yZHNbLTEwOl0pKydcbicpCiAgICBvcy5yZW1vdmUoZidqdWRn
-          ZS97bmFtZX0ud2F2JykKcHJpbnQoJ0pVREdFX0RPTkUnLCBvcy5saXN0ZGlyKCdqdWRnZScpKQo=
+          LScsJyAnKSkKICAgIHJldHVybiBbdCBmb3IgdCBpbiBzLnNwbGl0KCkgaWYgdF0KZm9yIG5hbWUgaW4gVklEUzoKICAgIGltcG9y
+          dCB3YXZlLG51bXB5IGFzIG5wCiAgICB3Zj13YXZlLm9wZW4oZidqdWRnZS97bmFtZX0ud2F2Jyk7IHJhdz13Zi5yZWFkZnJhbWVz
+          KHdmLmdldG5mcmFtZXMoKSk7IGF1ZGlvPW5wLmZyb21idWZmZXIocmF3LGR0eXBlPW5wLmludDE2KS5hc3R5cGUobnAuZmxvYXQz
+          MikvMzI3NjguMAogICAgc2VncyxpbmZvPW1vZGVsLnRyYW5zY3JpYmUoYXVkaW8sd29yZF90aW1lc3RhbXBzPVRydWUsbGFuZ3Vh
+          Z2U9J2VuJyxiZWFtX3NpemU9NSx2YWRfZmlsdGVyPUZhbHNlKQogICAgd29yZHM9W107IGxpbmVzPVtdCiAgICBmb3IgcyBpbiBz
+          ZWdzOgogICAgICAgIGxpbmVzLmFwcGVuZChmIlt7cy5zdGFydDouMmZ9LXtzLmVuZDouMmZ9XSB7cy50ZXh0LnN0cmlwKCl9IikK
+          ICAgICAgICBmb3IgdyBpbiAocy53b3JkcyBvciBbXSk6IHdvcmRzLmFwcGVuZCh7J3dvcmQnOncud29yZC5zdHJpcCgpLCdzdGFy
+          dCc6cm91bmQody5zdGFydCwzKSwnZW5kJzpyb3VuZCh3LmVuZCwzKSwncHJvYic6cm91bmQody5wcm9iYWJpbGl0eSwzKX0pCiAg
+          ICBqc29uLmR1bXAod29yZHMsb3BlbihmJ2p1ZGdlL3tuYW1lfS1hc3Itd29yZHMuanNvbicsJ3cnKSxpbmRlbnQ9MSkKICAgIG9w
+          ZW4oZidqdWRnZS97bmFtZX0tYXNyLnR4dCcsJ3cnKS53cml0ZShmIldPUkRTIHtsZW4od29yZHMpfVxuIisiXG4iLmpvaW4obGlu
+          ZXMpKQogICAgIyBjb21wYXJlIGVhY2ggc3J0IGluIGJ1bmRsZQogICAgZm9yIHNydCBpbiBzb3J0ZWQoZ2xvYi5nbG9iKCcqLnNy
+          dCcpKToKICAgICAgICB0eHQ9b3BlbihzcnQsZXJyb3JzPSdpZ25vcmUnKS5yZWFkKCkKICAgICAgICBjdWVzPXJlLmZpbmRhbGwo
+          cicoXGQrKTooXGQrKTooXGQrKVssLl0oXGQrKVxzKi0tPlxzKihcZCspOihcZCspOihcZCspWywuXShcZCspXG4oW15cbl0rKScs
+          dHh0KQogICAgICAgIGNhcHdvcmRzPVtdCiAgICAgICAgZm9yIGMgaW4gY3VlczoKICAgICAgICAgICAgc3Q9aW50KGNbMF0pKjM2
+          MDAraW50KGNbMV0pKjYwK2ludChjWzJdKStpbnQoY1szXSkvMTAwMAogICAgICAgICAgICBmb3IgdyBpbiBub3JtKGNbOF0pOiBj
+          YXB3b3Jkcy5hcHBlbmQoKHcsc3QpKQogICAgICAgIGE9W3cgZm9yIHcsXyBpbiBjYXB3b3Jkc107IGI9W10KICAgICAgICBmb3Ig
+          dyBpbiB3b3JkczogYis9bm9ybSh3Wyd3b3JkJ10pCiAgICAgICAgc209ZGlmZmxpYi5TZXF1ZW5jZU1hdGNoZXIoYT1hLGI9Yixh
+          dXRvanVuaz1GYWxzZSkKICAgICAgICB3aXRoIG9wZW4oZidqdWRnZS97bmFtZX0tY2FwdGlvbi12cy1hc3IudHh0JywnYScpIGFz
+          IGZoOgogICAgICAgICAgICBmaC53cml0ZShmIntzcnR9IGN1ZXM9e2xlbihjdWVzKX0gY2Fwd29yZHM9e2xlbihhKX0gYXNyd29y
+          ZHM9e2xlbihiKX0gcmF0aW89e3NtLnJhdGlvKCk6LjRmfVxuIikKICAgICAgICAgICAgZmgud3JpdGUoJ0NBUF9GSVJTVDIwICcr
+          c3RyKGNhcHdvcmRzWzoyMF0pKydcbkNBUF9MQVNUMTAgJytzdHIoY2Fwd29yZHNbLTEwOl0pKydcbicpCiAgICBvcy5yZW1vdmUo
+          ZidqdWRnZS97bmFtZX0ud2F2JykKcHJpbnQoJ0pVREdFX0RPTkUnLCBvcy5saXN0ZGlyKCdqdWRnZScpKQo=
           B64
           base64 -d /tmp/judge.b64 > ad3/judge.py
           cd ad3 && python3 -u judge.py
