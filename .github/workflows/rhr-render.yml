@@ -45,8 +45,9 @@ jobs:
           openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:RHR_BUNDLE_PASS -in /tmp/final.tar -out /tmp/final.tar.enc
           TAG="rhr-final-${{ inputs.video_id }}"
           gh release delete "$TAG" -R "$GITHUB_REPOSITORY" -y --cleanup-tag || true
-          gh release create "$TAG" /tmp/final.tar.enc -R "$GITHUB_REPOSITORY" -t "RHR final ${{ inputs.video_id }} (encrypted)" -n "QC-passed final.mp4+captions+thumbnail+studio packet, openssl aes-256-cbc pbkdf2"
-          ls -lh /tmp/final.tar.enc
+          split -b 1900M /tmp/final.tar.enc /tmp/final.tar.enc.part-
+          gh release create "$TAG" /tmp/final.tar.enc.part-* -R "$GITHUB_REPOSITORY" -t "RHR final ${{ inputs.video_id }} (encrypted)" -n "QC-passed final.mp4+captions+thumbnail+studio packet, openssl aes-256-cbc pbkdf2; cat part-* > final.tar.enc"
+          ls -lh /tmp/final.tar.enc*
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: "rhr-result-${{ inputs.video_id }}", path: "bundle/result.json\nbundle/sheet.jpg\nbundle/captions.srt\nbundle/studio-packet.json", retention-days: 90, if-no-files-found: ignore}
