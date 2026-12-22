@@ -1,0 +1,44 @@
+name: stoic-outlier-audio-20261222
+run-name: stoic-outlier-audio O1-O3 Algenib synth
+on: {workflow_dispatch: {}}
+concurrency: {group: stoic-outlier-audio-20261222, cancel-in-progress: false}
+permissions: {contents: write}
+jobs:
+  synth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+      GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+      GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+      GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+      GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+      GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+      GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+      GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+      GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg zip
+          pip install -q faster-whisper || echo "WARN faster-whisper failed; ASR QC logged missing"
+      - name: Synth O1-O2-O3 sequential, assemble gaps, loudnorm, QC
+        id: synth
+        run: python3 scripts/stoic_outlier_audio_20261222.py
+      - name: Package + durable release (always, partials preserved)
+        if: always()
+        run: |
+          ls -R out || true
+          zip -r -q stoic-outlier-audio-20261222.zip out
+          sha256sum stoic-outlier-audio-20261222.zip | tee zip.sha256
+          TAG="stoic-outlier-audio-20261222-${{ github.run_id }}"
+          gh release create "$TAG" stoic-outlier-audio-20261222.zip zip.sha256 out/audio-log.json out/SHA256SUMS.txt \
+            --title "Stoic outlier O1-O3 audio $TAG" \
+            --notes "Algenib synth 40 chunks sequential O1>O2>O3, breath gaps, -14 LUFS. See audio-log.json denominators." \
+            || gh release upload "$TAG" stoic-outlier-audio-20261222.zip zip.sha256 out/audio-log.json out/SHA256SUMS.txt --clobber
+          echo "RELEASE https://github.com/${{ github.repository }}/releases/tag/$TAG"
