@@ -1,0 +1,26 @@
+name: bb-ep39-v5-probe-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - env: {GH_TOKEN: "${{ github.token }}", K: "${{ secrets.BB_EP39_RB_KEY }}", K4: "${{ secrets.BB_EP39_V4_KEY }}"}
+        run: |
+          set -euo pipefail
+          mkdir -p dl work && cd work
+          gh release download bb-ep39-rebuild-20261222 -R "${{ github.repository }}" -D ../dl -p 'ep39-rebuild-bundle.tar.enc'
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in ../dl/ep39-rebuild-bundle.tar.enc | tar -xf -
+          gh release download bb-ep39-v4-20261222 -R "${{ github.repository }}" -D ../dl -p 'ep39-v4-bundle.tar.enc'
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K4 -in ../dl/ep39-v4-bundle.tar.enc | tar -xf -
+          ls -la; echo ===; wc -l build_v4.py script-v4.txt 2>/dev/null || true; ls imgs 2>/dev/null | head; ls | head -n 60
+          python3 - <<'PY'
+          import ast,json,glob,os
+          src=open('build_v4.py').read()
+          print('build_v4 chars',len(src))
+          for i,l in enumerate(src.splitlines(),1):
+              s=l.strip()
+              if s.startswith(('def ','import ','from ','# ==','# --')) or 'ffmpeg' in s[:40] or 'zoompan' in s or 'black' in s.lower() or 'shots' in s[:30]:
+                  print(i,s[:180])
+          PY
