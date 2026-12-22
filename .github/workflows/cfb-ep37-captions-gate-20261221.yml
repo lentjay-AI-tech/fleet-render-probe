@@ -38,7 +38,7 @@ jobs:
           done
           cat ocr.txt
           ffmpeg -y -loglevel error -i final.mp4 -vn -ac 1 -ar 16000 audio16k.wav
-          pip install -q faster-whisper
+          pip install -q faster-whisper "av==12.3.0"
           python3 - <<'PY'
           import json
           from faster_whisper import WhisperModel
