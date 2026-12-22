@@ -1,0 +1,59 @@
+name: stoic-o1-lane2-probe2-20261222
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -U "yt-dlp[default]" curl_cffi pillow; yt-dlp --version
+      - name: stock access variants
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+          for u in "https://www.pexels.com/search/videos/traffic%20jam/" "https://pixabay.com/videos/search/traffic%20jam/" "https://www.videvo.net/search/traffic/" "https://mazwai.com/search?q=traffic" "https://www.pexels.com/api/v3/search/videos?query=traffic&per_page=3" "https://pixabay.com/api/videos/?q=traffic"; do
+            echo "== $u"
+            curl -s -o /tmp/p.html -w "%{http_code} %{size_download}\n" -A "$UA" -H "Accept: text/html,application/xhtml+xml" -H "Accept-Language: en-US,en;q=0.9" "$u" || true
+            grep -oE "(videos\.pexels\.com/video-files|cdn\.pixabay\.com/video)[^\"' ]+" /tmp/p.html | head -3 || true
+            head -c 200 /tmp/p.html; echo
+          done
+          echo "== curl_cffi pexels/pixabay"
+          python3 - <<'PY'
+          try:
+              from curl_cffi import requests
+              for u in ["https://www.pexels.com/search/videos/traffic%20jam/","https://pixabay.com/videos/search/traffic%20jam/","https://www.videvo.net/search/traffic/","https://mazwai.com/search?q=traffic"]:
+                  try:
+                      r=requests.get(u,impersonate="chrome",timeout=30)
+                      print(u,r.status_code,len(r.content))
+                      import re; print(re.findall(r'(videos\.pexels\.com/video-files[^\s"\'\\]+|cdn\.pixabay\.com/video[^\s"\'\\]+)',r.text)[:3])
+                  except Exception as e: print(u,"ERR",e)
+          except Exception as e: print("curl_cffi ERR",e)
+          PY
+      - name: yt clients
+        run: |
+          for c in default android ios tv web_safari mweb; do
+            echo "== client $c"
+            if [ "$c" = default ]; then yt-dlp --no-playlist --print "%(id)s %(channel)s %(title)s %(duration)s" "https://www.youtube.com/watch?v=kTYbLgiTLGY" 2>&1 | head -5;
+            else yt-dlp --no-playlist --extractor-args "youtube:player_client=$c" --print "%(id)s %(channel)s %(title)s %(duration)s" "https://www.youtube.com/watch?v=kTYbLgiTLGY" 2>&1 | head -5; fi
+          done
+          echo "== impersonate"
+          yt-dlp --impersonate chrome --no-playlist --print "%(id)s %(channel)s %(title)s" "https://www.youtube.com/watch?v=kTYbLgiTLGY" 2>&1 | head -5
+      - name: met cleveland archive loc
+        run: |
+          python3 - <<'PY'
+          import urllib.request,urllib.parse,json
+          def get(u):
+              req=urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0"})
+              with urllib.request.urlopen(req,timeout=30) as r: return r.status,json.loads(r.read())
+          for name,u in [
+           ("met-marcus","https://collectionapi.metmuseum.org/public/collection/v1/search?hasImages=true&q="+urllib.parse.quote("Marcus Aurelius")),
+           ("met-seneca","https://collectionapi.metmuseum.org/public/collection/v1/search?hasImages=true&q="+urllib.parse.quote("Seneca")),
+           ("cleveland","https://openaccess-api.clevelandart.org/api/artworks/?q="+urllib.parse.quote("Marcus Aurelius")+"&has_image=1&cc0=1&limit=5"),
+           ("archive","https://archive.org/advancedsearch.php?"+urllib.parse.urlencode({"q":'traffic AND mediatype:movies AND licenseurl:(*publicdomain* OR *creativecommons*)',"fl[]":"identifier,title,licenseurl","rows":5,"output":"json"})),
+           ("loc","https://www.loc.gov/search/?"+urllib.parse.urlencode({"q":"Marcus Aurelius","fo":"json","c":5})),
+          ]:
+              try:
+                  st,d=get(u); print(name,st,str(d)[:600])
+              except Exception as e: print(name,"ERR",getattr(e,'code',None),e)
+          PY
