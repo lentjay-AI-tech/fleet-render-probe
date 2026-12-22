@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip zip fonts-dejavu-core openssl tesseract-ocr > /dev/null
+          (command -v ffmpeg && command -v tesseract) || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip zip fonts-dejavu-core openssl tesseract-ocr > /dev/null)
           pip install -q pillow
       - name: download decrypt full-decode verify
         env: {AID: "${{ inputs.bundle_artifact_id }}"}
@@ -40,7 +40,6 @@ jobs:
            lj=json.loads(loud.stderr[loud.stderr.rindex('{'):loud.stderr.rindex('}')+1])
            sil=run(['ffmpeg','-hide_banner','-i',f,'-vn','-af','silencedetect=noise=-60dB:d=0.5','-f','null','-'])
            srt=open(f'ad3/out/{vid}.v4.srt').read()
-           times=[(float(a.replace(',','.')),float(b.replace(',','.'))) for a,b in re.findall(r'(\d+:\d+:\d+,\d+) --> (\d+:\d+:\d+,\d+)',srt)]
            def sec(t):
             h,m,s=t.split(':'); return int(h)*3600+int(m)*60+float(s)
            last=max(sec(b) for a,b in [(x[0],x[1]) for x in re.findall(r'(\d+:\d+:\d+,\d+) --> (\d+:\d+:\d+,\d+)',srt)])
