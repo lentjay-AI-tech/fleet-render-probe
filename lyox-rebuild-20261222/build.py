@@ -380,8 +380,10 @@ for i, line in enumerate(LINES):
     lo, hi = starts[i], starts[i] + line_dur[i]
     for idx, w in enumerate(ws):
         if w["start"] is None or not (lo - 0.05 <= w["start"] <= hi): w["start"] = lo + (hi - lo) * idx / max(1, len(ws))
+    for idx in range(1, len(ws)):
+        if ws[idx]["start"] <= ws[idx-1]["start"]: ws[idx]["start"] = ws[idx-1]["start"] + 0.05
     for idx, w in enumerate(ws):
-        w["end"] = ws[idx + 1]["start"] if idx + 1 < len(ws) else hi
+        w["end"] = (ws[idx + 1]["start"] - 0.02) if idx + 1 < len(ws) else hi
 def ass_t(s): return f"{int(s//3600)}:{int(s%3600//60):02d}:{s%60:05.2f}"
 events = []
 # spoken chunks <=3 words, sequential, no duplication (gate word-exact)
