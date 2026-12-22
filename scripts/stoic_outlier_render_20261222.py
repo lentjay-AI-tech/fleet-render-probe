@@ -164,7 +164,7 @@ def segment(job):
         credit=f",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:textfile={tf}:fontsize=26:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=8:x=24:y=24:enable='between(t,0,{min(3.5,d):.2f})'"
     frames=max(1,int(round(d*30)))
     if p.endswith((".jpg",".png")) or cdur==0:
-        vf=f"scale=2200:-2,crop=1920:1080,zoompan=z='1+0.07*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1920x1080:fps=30,setsar=1{credit}"
+        vf=f"split[a][b];[a]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,gblur=sigma=40,eq=brightness=-0.15[bg];[b]scale=-2:1080[fg];[bg][fg]overlay=(W-w)/2:0,zoompan=z='1+0.05*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1920x1080:fps=30,setsar=1{credit}"
         cmd=["ffmpeg","-y","-v","error","-loop","1","-i",p,"-vf",vf,"-frames:v",str(frames),"-r","30","-c:v","libx264","-preset","veryfast","-crf","18","-pix_fmt","yuv420p","-an",out]
     else:
         ins=float(src.get("in_s") or 0)
@@ -179,7 +179,7 @@ assert not bad
 pathlib.Path("concat.txt").write_text("".join(f"file 'segs/{k:03d}.mp4'\n" for k in range(len(cues))))
 sh(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i","concat.txt","-c","copy","video-only.mp4"])
 final=f"{ep}-final-1080p.mp4"
-sh(["ffmpeg","-y","-v","error","-i","video-only.mp4","-i",wav,"-vf",f"ass={ep}.ass","-map","0:v","-map","1:a","-c:v","libx264","-preset","veryfast","-crf","20","-maxrate","9M","-bufsize","18M","-pix_fmt","yuv420p","-r","30","-af","alimiter=limit=0.891","-c:a","aac","-b:a","192k","-ar","48000","-shortest","-movflags","+faststart",final])
+sh(["ffmpeg","-y","-v","error","-i","video-only.mp4","-i",wav,"-vf",f"ass={ep}.ass","-map","0:v","-map","1:a","-c:v","libx264","-preset","veryfast","-crf","20","-maxrate","9M","-bufsize","18M","-pix_fmt","yuv420p","-r","30","-af","alimiter=limit=0.891:level=false","-c:a","aac","-b:a","192k","-ar","48000","-shortest","-movflags","+faststart",final])
 print("final",final,pathlib.Path(final).stat().st_size,sha(final),flush=True)
 # QC full decode
 pr=json.loads(sh(["ffprobe","-v","error","-show_entries","format=duration,size:stream=codec_type,codec_name,width,height,r_frame_rate","-of","json",final]).stdout)
@@ -238,7 +238,13 @@ final_cfg={"ep":ep,"title":item["title"],"description":desc2,"description_chars"
  "duration_s":round(fdur,2)}
 json.dump(final_cfg,open(f"{ep}-final-upload-config.json","w"),indent=1)
 shutil.copy(thumb,f"{ep}-thumb.jpg")
-qc={"ep":ep,"final_file":final,"final_sha256":sha(final),"bytes":pathlib.Path(final).stat().st_size,
+from PIL import ImageStat
+blank=[]
+for k in range(len(cues)):
+    im=Image.open(f"frames/{k:03d}.jpg").convert("L"); st=ImageStat.Stat(im)
+    if st.stddev[0]<12: blank.append({"cue":cues[k]["cue_id"],"mean":round(st.mean[0],1),"std":round(st.stddev[0],1)})
+print("blank_frames",blank,flush=True)
+qc={"ep":ep,"blank_frames":blank,"final_file":final,"final_sha256":sha(final),"bytes":pathlib.Path(final).stat().st_size,
  "duration_s":round(fdur,2),"narration_s":round(dur,2),"probe":pr,
  "loudness_lufs":float(loud["input_i"]),"true_peak":float(loud["input_tp"]),
  "black_segments":blacks,"freeze_segments":freezes,"silence_segments":silences,
