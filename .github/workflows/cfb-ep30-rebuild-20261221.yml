@@ -25,7 +25,7 @@ jobs:
           ls -lh parts/
           for f in $(ls parts/ep30-bundle-part*.tar.enc | sort); do
             openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP30_REBUILD_KEY -in "$f"
-          done | tar -xf -
+          done | tar -ixf -
           rm -rf parts
           ls home/workspace/new-channel/ep30-viacom | head -n 30
       - name: Rebuild Ep30
