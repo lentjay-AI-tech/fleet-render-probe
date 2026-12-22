@@ -17,7 +17,7 @@ jobs:
         with: {python-version: "3.12"}
       - name: deps
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip zip fonts-dejavu-core tesseract-ocr openssl
+          (command -v ffmpeg && command -v tesseract && command -v zip) || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip zip fonts-dejavu-core tesseract-ocr openssl)
           pip install -q pillow numpy
       - name: fetch + decrypt bundle
         env: {BUNDLE_URL: "${{ inputs.bundle_url }}"}
