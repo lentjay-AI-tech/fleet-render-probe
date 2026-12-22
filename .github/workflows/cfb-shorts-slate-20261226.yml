@@ -1,0 +1,84 @@
+name: cfb-shorts-slate-20261226
+on:
+  workflow_dispatch:
+jobs:
+  short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {date: "2026-12-26", ep: ep44, dk: D2}
+          - {date: "2026-12-27", ep: ep45, dk: D20261222}
+          - {date: "2026-12-28", ep: ep46, dk: D2}
+          - {date: "2026-12-29", ep: ep44, dk: D3}
+          - {date: "2026-12-30", ep: ep45, dk: D20261223}
+          - {date: "2026-12-31", ep: ep46, dk: D3}
+          - {date: "2027-01-01", ep: ep45, dk: D20261224}
+    env:
+      PACKET_PASS: ${{ secrets.CFB_SLATE_PASS }}
+      GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+      GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+      GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+      GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+      GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+      GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+      GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+      GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-liberation
+          pip install -q faster-whisper pillow numpy google-auth requests
+      - name: Fetch decrypt packet
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p /tmp/pkt && cd /tmp/pkt
+          gh release download cfb-slate-20261226 --repo "$GITHUB_REPOSITORY" --pattern 'packet.part*' --dir /tmp/pkt
+          cat packet.part* > /tmp/packet.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/packet.enc -out /tmp/packet.tgz
+          tar -xzf /tmp/packet.tgz -C "$HOME"
+          ls "$HOME/workspace/new-channel/shorts/${{ matrix.ep }}/${{ matrix.dk }}"
+      - name: TTS Algenib
+        run: python3 "$HOME/workspace/new-channel/shorts/slate-code/tts.py" "${{ matrix.ep }}" "${{ matrix.dk }}"
+      - name: Build
+        run: python3 "$HOME/workspace/new-channel/shorts/slate-code/build.py" "${{ matrix.ep }}" "${{ matrix.dk }}"
+      - name: QC
+        run: python3 "$HOME/workspace/new-channel/shorts/slate-code/qc.py" "${{ matrix.ep }}" "${{ matrix.dk }}"
+      - name: Shrink 4K frames
+        run: |
+          python3 - <<'PY'
+          import sys,os,subprocess,json
+          sys.path.insert(0,os.path.expanduser('~/workspace/pipeline-core'))
+          import shrink_gate,resolution_4k_gate as r4k
+          ep,dk="${{ matrix.ep }}","${{ matrix.dk }}"
+          p=os.path.expanduser(f'~/workspace/new-channel/shorts/{ep}/{ep}-short-{dk}-final.mp4')
+          ev=shrink_gate.shrink_master(p); print(ev)
+          print(r4k.ensure_4k(ev['master'],dest=p.replace('-final.mp4','-final-4k.mp4'),short=True))
+          d=os.path.expanduser(f'~/workspace/new-channel/shorts/{ep}/{dk}')
+          for t in [5,45,85]:
+           subprocess.run(['ffmpeg','-y','-v','error','-ss',str(t),'-i',p,'-frames:v','1','-vf','scale=360:640',f'{d}/frame-{t}.jpg'],check=False)
+          print('sha256',__import__('hashlib').sha256(open(p,'rb').read()).hexdigest(),os.path.getsize(p))
+          PY
+      - name: Upload private publishAt
+        env:
+          CFB_YT_TOKEN_JSON: ${{ secrets.CFB_YT_TOKEN_JSON }}
+        run: |
+          mkdir -p "$HOME/workspace/youtube-tokens"
+          printf '%s' "$CFB_YT_TOKEN_JSON" > "$HOME/workspace/youtube-tokens/token_closed-for-business.json"
+          python3 "$HOME/workspace/new-channel/shorts/slate-code/upload.py" "${{ matrix.ep }}" "${{ matrix.dk }}"
+      - name: Evidence
+        if: always()
+        run: |
+          d="$HOME/workspace/new-channel/shorts/${{ matrix.ep }}/${{ matrix.dk }}"
+          mkdir -p /tmp/ev && cp "$d"/segment.json "$d"/qc-results.json "$d"/config.json "$d"/tts-log.json "$d"/frame-*.jpg /tmp/ev/ 2>/dev/null || true
+          ls -la /tmp/ev; cat /tmp/ev/qc-results.json 2>/dev/null; cat /tmp/ev/segment.json 2>/dev/null
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cfb-slate-${{ matrix.date }}-${{ matrix.ep }}-${{ matrix.dk }}
+          path: /tmp/ev
+          retention-days: 7
