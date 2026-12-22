@@ -106,12 +106,17 @@ def coverr(query):
  cache[query]=slugs; return slugs
 def pick(query,fallback):
  kw=[w for w in re.findall(r'[a-z]+',query.lower()) if len(w)>3]
- cands=[x for x in sorted(coverr(query),key=lambda s:-sum(1 for k in kw if k in s)) if sum(1 for k in kw if k in x)>=1]
- for s in cands:
-  if s in used: continue
-  used.add(s); used.add(s); return {'title':s,'direct':f'https://cdn.coverr.co/videos/{s}/720p.mp4','source':'Coverr','license':'Coverr License free commercial incl monetized YouTube'}
+ queries=[]
+ for q in [query,' '.join(kw[:2]),kw[0] if kw else query,kw[-1] if kw else query,' '.join(kw[-2:])]:
+  if q and q not in queries: queries.append(q)
+ for q in queries:
+  cands=[x for x in sorted(coverr(q),key=lambda s:-sum(1 for k in kw if k in s)) if sum(1 for k in kw if k in x)>=1]
+  for s_ in cands:
+   if s_ in used: continue
+   used.add(s_); return {'title':s_,'direct':f'https://cdn.coverr.co/videos/{s_}/720p.mp4','source':'Coverr','license':'Coverr License free commercial incl monetized YouTube'}
  for a in fallback:
-  if a and a['direct'] not in used and a.get('title') not in used and 'premium' not in (a.get('title','')+a['direct']).lower():
+  t=(a.get('title','')+' '+a['direct']).lower() if a else ''
+  if a and a['direct'] not in used and a.get('title') not in used and not any(x in t for x in BAD):
    used.add(a['direct']); used.add(a.get('title')); return a
  return None
 def contact(frames_labels,path,cols=4):
