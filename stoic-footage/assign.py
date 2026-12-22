@@ -50,12 +50,27 @@ VISUAL_REJECT.update({
 })
 ARTIFACT_TITLE_REJECT=re.compile(r'tribe|sallustius|plato|psalmorum|confessariorum|clericale|cornuti|sententia|theatri orbis|manualis|militis|student.s roman|english conferences|drama|biography|later stoics|apology',re.I)
 
-visual_reject_ids = set()
+
+# pool3 appended-index visual rejects + Kurosawa cue override
+VISUAL_REJECT['anger-man'] += [32,36,38]+list(range(41,52))
+VISUAL_REJECT['carry-weight'] += [13,14,15,18]
+VISUAL_REJECT['chains'] += [18,19,20,21,22]
+VISUAL_REJECT['waiting-man'] += [24]
+VISUAL_REJECT['house-interior'] += [29,31,33,36,37,38]
+VISUAL_REJECT['sleep-wake'] += list(range(26,40))
+VISUAL_REJECT['office-work'] += [38]
+VISUAL_REJECT['cold-shower'] += list(range(26,60))
+CUE_OVERRIDE = {
+'O2-C055': ('still-man','literal beat: exhausted man at end of day, seated still; not a carry action'),
+'O2-C057': ('journal-writing','literal beat: sorting day into mine/not-mine = man writing two-column list'),
+'O2-C114': ('still-man','literal beat: eliminate the pause = man still/pausing before reaction'),
+'O2-C115': ('still-man','literal beat: deliberate pause before reaction = man still/breathing, not bench waiting'),
+'O3-C092': ('house-interior','fragment "of your own preferences" completes chair/coffee comfort beat C091; literal comfort setting, not chains metaphor')}
+
+visual_reject_ids = {}
 for beat, idxs in VISUAL_REJECT.items():
     framed = [c for c in pool.get(beat, []) if c.get('frames')]
-    for i in idxs:
-        if i < len(framed):
-            visual_reject_ids.add(framed[i]['source_id'])
+    visual_reject_ids[beat] = {framed[i]['source_id'] for i in idxs if i < len(framed)}
 
 def title_rejected(beat, title):
     if beat in ALLOW and ALLOW[beat].search(title) and not re.search(r'premium|topless|shirtless|girl|teenage|child|baby', title, re.I):
@@ -82,7 +97,7 @@ CORE = {
 'house-interior':['house','kitchen','home','room','table'],
 'plain-meal':['meal','breakfast','coffee','eating','bread','food','table'],
 'cliff-waves':['waves','cliff','rocks','sea','ocean','shore'],
-'carry-weight':['carrying','carry','lifting','box','sack','load'],
+'carry-weight':['carrying','carry','lifting','box','sack','load','backpack','weights','kettlebell'],
 'looking-man':['looking','mirror','reflection','watch','staring'],
 'money-coins':['coins','money','counting','banknotes'],
 'walking-street':['walking','walk','street','park','city'],
@@ -123,7 +138,7 @@ def fit_score(cue, cand):
 usable = {}
 all_usable = []
 for beat, lst in pool.items():
-    u = [c for c in lst if c.get('frames') and c['source_id'] not in visual_reject_ids
+    u = [c for c in lst if c.get('frames') and c['source_id'] not in visual_reject_ids.get(beat,set())
          and not title_rejected(beat, c['title']) and not ARTIFACT_TITLE_REJECT.search(c['title'])
          and not (c.get('still_bytes') and c['still_bytes'] < 18000)
          and (c.get('duration_s') is None or c['duration_s'] >= 6.5)]
@@ -134,7 +149,10 @@ print('usable per beat', {b: len(v) for b, v in usable.items()})
 usage = defaultdict(Counter)
 seg_index = Counter()
 results = []
-for cue in briefs['cues']:
+for cue in sorted(briefs['cues'], key=lambda c:(len(usable.get(c['beat'],[])), c['episode'], c['index'])):
+    if cue['cue_id'] in CUE_OVERRIDE:
+        cue = {**cue, 'beat': CUE_OVERRIDE[cue['cue_id']][0],
+               'rebrief': cue['rebrief'] + ' | OVERRIDE: ' + CUE_OVERRIDE[cue['cue_id']][1]}
     beat, ep = cue['beat'], cue['episode']
     best = None
     for c in usable.get(beat, []):
