@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip && pip install -q numpy 'faster-whisper==1.0.3' 'av==12.3.0'
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip && pip install -q numpy 'faster-whisper==1.0.3' 'av==12.3.0' requests
       - name: Scan master ep${{ matrix.ep }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -39,7 +39,7 @@ jobs:
           from scan_core import analyze_audio,whisper_hits
           vid=os.environ['VID']
           res=analyze_audio('work/final.mp4',vid); res['source']='sha_bound_master_artifact_'+os.environ['AID']; res['sha256']=os.environ['SHA']
-          res['asr']=whisper_hits('work/final.mp4',vid)
+          json.dump(res,open(f'out/pending-{vid}.json','w'),indent=1); res['asr']=whisper_hits('work/final.mp4',vid)
           json.dump(res,open(f'out/pending-{vid}.json','w'),indent=1); print(json.dumps(res)[:2000])
           PYEOF
           python3 do.py
