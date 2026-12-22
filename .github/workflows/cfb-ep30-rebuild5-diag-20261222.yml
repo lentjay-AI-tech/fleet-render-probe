@@ -1,0 +1,22 @@
+name: cfb-ep30-rebuild5-diag-20261222
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Decrypt v3 bundle and inspect script
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EP30_REBUILD_KEY: ${{ secrets.EP30_REBUILD_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p home parts
+          gh release download cfb-ep30-v3-20261222 -R "${{ github.repository }}" -p "ep30b3-part*.tar.enc" -D parts
+          for f in $(ls parts/*.enc | sort); do openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP30_REBUILD_KEY -in "$f"; done | tar -ixf - -C home
+          find home -type f | sort | head -n 80
+          S=$(find home -name rebuild_ep30_v3.py | head -1); echo "SCRIPT $S $(wc -l < $S)"
+          grep -nE "pause|trim|TRIM|map_time|PIECES|INSERT|CUT_|place\(|spans|REVOICE|INFO_DUR|NARR_DUR|TOTAL|decode\(narr" "$S" | head -n 120
