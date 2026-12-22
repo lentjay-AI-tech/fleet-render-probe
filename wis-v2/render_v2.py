@@ -42,6 +42,10 @@ CHIPS={
 }
 SECOND={"blood":"nile","frog":"house_light","gnat":"dust_soot","fly":"house_light","cow":"pyramid","boils":"magician","hail":"darkness","locust":"hail","darkness":"house_light","lamb":"doorpost","pharaoh":"stone_heart","staff":"nile","magician":"pharaoh","elder":"crown","feast":"wine_cup","gold_vessel":"temple","hand_writing":"lamp","scales":"crown","army":"city_wall","idol":"gold_vessel","wine_cup":"idol","purple_robe":"crown","lion":"crown","exodus":"staff","house_light":"darkness","stone_heart":"pharaoh","moon_night":"doorpost","ziggurat":"city_wall","scroll":"elder","tablet":"hand_writing","crown":"broken_crown","broken_crown":"moon_night","temple":"gold_vessel","city_wall":"army","lamp":"hand_writing","doorpost":"lamb","pyramid":"pharaoh","nile":"blood","dust_soot":"boils","ishtar_gate":"ziggurat"}
 
+ICON_OVERRIDE={"wis-plagues":{12:"magician",26:"cow",32:"stone_heart",49:"crown"},
+"wis-babylon":{6:"gold_vessel",12:"crown",23:"lion",37:"tablet",39:"stone_heart",42:"lamp"}}
+SECOND_OVERRIDE={"wis-plagues":{12:"pharaoh",49:"idol"},
+"wis-babylon":{6:"temple",12:"hand_writing",23:"crown",37:"elder",39:"crown",42:"scales"}}
 def wrap(d,text,font,maxw):
     words=text.split(); lines=[]; cur=""
     for wd in words:
@@ -135,7 +139,7 @@ def scene_frame(name,scene,frac,prog,total):
         img.paste(crop,(40,228),Image.composite(crop.split()[3],Image.new("L",crop.size,0),mask))
         d=ImageDraw.Draw(img,"RGBA")
     else:
-        icon=pick_biblical_icon(scene); icon2=SECOND.get(icon,"scroll")
+        icon=ICON_OVERRIDE[name].get(idx,pick_biblical_icon(scene)); icon2=SECOND_OVERRIDE[name].get(idx,SECOND.get(icon,"scroll"))
         layout=idx%3
         if layout==0:  # hero left, text right
             cx,cy,r=520,520,int(300*(0.82+0.18*reveal))
