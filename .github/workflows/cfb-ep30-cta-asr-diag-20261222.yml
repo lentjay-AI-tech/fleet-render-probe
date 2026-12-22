@@ -11,7 +11,7 @@ jobs:
         with: {python-version: "3.12"}
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          pip install -q "faster-whisper==1.0.3"
+          pip install -q requests "faster-whisper==1.0.3"
       - name: ASR variants on rebuild6 final
         env:
           GH_TOKEN: ${{ github.token }}
