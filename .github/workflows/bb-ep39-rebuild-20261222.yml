@@ -1,0 +1,50 @@
+name: bb-ep39-rebuild-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu
+          pip install -q faster-whisper pillow
+      - env: {GH_TOKEN: "${{ github.token }}", K: "${{ secrets.BB_EP39_RB_KEY }}"}
+        run: |
+          set -euo pipefail
+          mkdir -p dl out work && cd work
+          gh release download bb-ep39-rebuild-20261222 -R "${{ github.repository }}" -D ../dl -p 'ep39-rebuild-bundle.tar.enc'
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in ../dl/ep39-rebuild-bundle.tar.enc | tar -xf -
+          sha256sum -c SHA256.txt
+          python3 render.py 2>&1 | tee ../out/render.log
+          {
+            echo "== sha =="; sha256sum ep39-v3.mp4 thumb-v3.jpg captions.srt
+            ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height -of default=noprint_wrappers=1 ep39-v3.mp4
+            echo "== loudnorm =="; ffmpeg -i ep39-v3.mp4 -vn -af loudnorm=print_format=json -f null - 2>&1 | tail -15
+            echo "== holes -60dB 0.5s =="; ffmpeg -i ep39-v3.mp4 -vn -af silencedetect=noise=-60dB:d=0.5 -f null - 2>&1 | grep -E "silence_(start|end)" || echo "HOLES 0"
+            echo "== blackdetect =="; ffmpeg -i ep39-v3.mp4 -vf blackdetect=d=0.5:pix_th=0.10 -an -f null - 2>&1 | grep black_start || echo "BLACK 0"
+            echo "== captions =="; grep -c '\[music\]' captions.srt || true; tail -4 captions.srt
+          } | tee ../out/verify.txt
+          for t in 0 2 30 600 1200 1500 2000 2350; do ffmpeg -v error -ss $t -i ep39-v3.mp4 -frames:v 1 ../out/frame-$t.jpg || true; done
+          python3 - <<'PY'
+          import json,os
+          from PIL import Image,ImageDraw
+          shots=json.load(open('shots.json')); imgs=sorted(os.listdir('imgs'))
+          for sheet in range((len(imgs)+59)//60):
+              batch=imgs[sheet*60:(sheet+1)*60]
+              W,H=6*320,10*200; im=Image.new('RGB',(W,H),'black'); d=ImageDraw.Draw(im)
+              for j,f in enumerate(batch):
+                  try: t=Image.open('imgs/'+f).convert('RGB'); t.thumbnail((320,180))
+                  except Exception: continue
+                  x,y=(j%6)*320,(j//6)*200; im.paste(t,(x,y)); d.text((x+4,y+182),f"{f} {shots[int(f[:4])]['query'][:38]}",fill=(255,255,0))
+              im.save(f'../out/contact-{sheet}.jpg',quality=80)
+          print('contact sheets done',len(imgs))
+          PY
+          cp captions.srt captions.ass words.json package-final.json thumb-v3.jpg ../out/
+          tar -cf - -C ../out . | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -out ../out/ep39-v3-evidence.tar.enc
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in ep39-v3.mp4 -out ../out/ep39-v3.mp4.enc
+          ls -lh ../out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: bb-ep39-rebuild, retention-days: 14, path: "out/*.enc", if-no-files-found: ignore}
