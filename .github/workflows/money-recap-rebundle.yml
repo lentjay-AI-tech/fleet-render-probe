@@ -5,6 +5,7 @@ on:
       bundle_url: {required: true, type: string}
       out_asset: {required: true, default: "money-recap-20261221-v2.zip.enc", type: string}
       cues: {required: false, default: "", type: string}
+      force: {required: false, default: "", type: string}
 permissions: {contents: read, actions: read}
 jobs:
   run:
@@ -51,6 +52,7 @@ jobs:
       - name: source footage 57 cues (fail loud)
         env:
           CUES: ${{ inputs.cues }}
+          FORCE: ${{ inputs.force }}
         run: |
           cd packet-workspace/money-recap-pkg && python3 source_footage2.py
           ls footage/ | wc -l; du -sh footage; head -n 70 footage-credits.md
