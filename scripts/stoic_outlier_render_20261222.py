@@ -25,8 +25,13 @@ pr=json.loads(sh(["ffprobe","-v","error","-show_entries","format=duration","-of"
 dur=float(pr["format"]["duration"]); print(ep,"dur",dur,"words",len(words),"cues",len(cues),flush=True)
 # ASR word timings
 from faster_whisper import WhisperModel
+import wave as _w, numpy as np
+def load16(src,out):
+    sh(["ffmpeg","-y","-v","error","-i",src,"-ar","16000","-ac","1",out])
+    with _w.open(out) as wf: raw=wf.readframes(wf.getnframes())
+    return np.frombuffer(raw,dtype=np.int16).astype(np.float32)/32768.0
 wm=WhisperModel("base",device="cpu",compute_type="int8",cpu_threads=4)
-segs,_=wm.transcribe(wav,language="en",vad_filter=True,beam_size=1,word_timestamps=True)
+segs,_=wm.transcribe(load16(wav,"narration-16k.wav"),language="en",vad_filter=True,beam_size=1,word_timestamps=True)
 aw=[]
 for s in segs:
     for w in (s.words or []): aw.append((w.word.strip(),float(w.start),float(w.end)))
@@ -179,8 +184,7 @@ sd=run(["ffmpeg","-hide_banner","-i",final,"-af","silencedetect=noise=-45dB:d=2.
 silences=re.findall(r"silence_start: ([\d.]+).*?silence_duration: ([\d.]+)",sd.stderr,re.S)
 print("loud",loud["input_i"],loud["input_tp"],"black",blacks,"freeze",freezes[:10],"silence",silences,flush=True)
 # ASR final
-sh(["ffmpeg","-y","-v","error","-i",final,"-vn","-ar","16000","-ac","1","final-16k.wav"])
-segs2,_=wm.transcribe("final-16k.wav",language="en",vad_filter=True,beam_size=1)
+segs2,_=wm.transcribe(load16(final,"final-16k.wav"),language="en",vad_filter=True,beam_size=1)
 heard=" ".join(s.text for s in segs2)
 asr_ratio=round(difflib.SequenceMatcher(None,norm(spoken),norm(heard)).ratio(),4)
 print("final ASR",asr_ratio,flush=True)
