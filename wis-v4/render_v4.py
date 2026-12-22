@@ -17,28 +17,28 @@ run(["ffmpeg","-nostdin","-v","error","-y","-i","wis-v3/wis-plagues/final-v2.mp4
 w=wave.open("work/audio.wav"); sr=w.getframerate(); n=w.getnframes()
 raw=w.readframes(n); w.close()
 import array; a=array.array("h"); a.frombytes(raw)
-def speech_bounds(t0,t1):
-    i0,i1=int(t0*sr),min(len(a),int(t1*sr)); thr=900  # ~-31dBFS peak-ish
-    first=last=None
-    # 10ms windows RMS
-    win=sr//100
-    for i in range(i0,i1-win,win):
-        seg=a[i:i+win]; rms=math.sqrt(sum(x*x for x in seg)/len(seg))
-        if rms>thr:
-            if first is None: first=i
-            last=i+win
-    if first is None: return t0,t1
-    return first/sr,last/sr
+# global utterance detection: 52 speech segments separated by ~1s silence
+win=sr//100; vals=[]
+for j in range(0,len(a)-win,win):
+    seg=a[j:j+win]; vals.append(math.sqrt(sum(x*x for x in seg)/len(seg)))
+segs=[]; cur=None
+for k,v in enumerate(vals):
+    if v>700:
+        if cur is None: cur=[k,k]
+        else: cur[1]=k
+    elif cur and k-cur[1]>35:
+        segs.append(cur); cur=None
+if cur: segs.append(cur)
+assert len(segs)==len(scenes), f"utterances {len(segs)} != scenes {len(scenes)}"
 new_durs=[]; pieces=[]
 for i,s in enumerate(scenes):
-    sp0,sp1=speech_bounds(starts[i],starts[i]+s["duration"])
-    cut0=max(starts[i],sp0-0.08); cut1=min(starts[i]+s["duration"],sp1+0.38)
-    if i==len(scenes)-1: cut1=min(starts[i]+s["duration"],sp1+0.7)
+    sp0,sp1=segs[i][0]/100,(segs[i][1]+1)/100
+    cut0=max(0,sp0-0.10); cut1=sp1+(0.70 if i==len(scenes)-1 else 0.38)
     dur=cut1-cut0; new_durs.append(dur)
     p=f"work/a{i:02d}.wav"; pieces.append(p)
     run(["ffmpeg","-nostdin","-v","error","-y","-ss",f"{cut0:.3f}","-i","work/audio.wav",
          "-t",f"{dur:.3f}","-c:a","pcm_s16le",p])
-    print("scene",i,"old",round(s["duration"],2),"new",round(dur,2),"speech",round(sp0-starts[i],2),round(sp1-starts[i],2),flush=True)
+    print("scene",i,"old",round(s["duration"],2),"new",round(dur,2),"speech",round(sp0,2),round(sp1,2),flush=True)
 open("work/alist.txt","w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in pieces))
 run(["ffmpeg","-nostdin","-v","error","-y","-f","concat","-safe","0","-i","work/alist.txt","-c:a","pcm_s16le","work/audio-tight.wav"])
 new_starts=[]; t=0.0
