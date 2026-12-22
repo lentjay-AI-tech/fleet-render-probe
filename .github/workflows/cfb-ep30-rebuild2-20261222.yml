@@ -57,6 +57,13 @@ jobs:
           assert old in s
           open(p,'w').write(s.replace(old,new)); print('duration probe patched')
           PYEOF
+      - name: Debug seg0
+        run: |
+          export HOME="$PWD/home"
+          W=$HOME/workspace/audio-sweep-2026-12-21/ep30-rebuild
+          ls -lh $W/assets2/shot000.jpg $W/thumbnail-ep30-viacom-gta-mix.jpg
+          ffprobe -v error -show_entries stream=codec_name,width,height -of csv $W/assets2/shot000.jpg || true
+          python3 -c "import json;p=json.load(open('$W/SHOTPLAN2.json'));print(p[0]);print(p[2])"
       - name: Rebuild Ep30 v2
         run: |
           set -o pipefail
