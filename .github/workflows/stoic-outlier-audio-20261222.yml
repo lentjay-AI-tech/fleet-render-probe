@@ -37,6 +37,7 @@ jobs:
           zip -r -q stoic-outlier-audio-20261222.zip out
           sha256sum stoic-outlier-audio-20261222.zip | tee zip.sha256
           TAG="stoic-outlier-audio-20261222-${{ github.run_id }}"
+          touch out/audio-log.json out/SHA256SUMS.txt
           gh release create "$TAG" stoic-outlier-audio-20261222.zip zip.sha256 out/audio-log.json out/SHA256SUMS.txt \
             --title "Stoic outlier O1-O3 audio $TAG" \
             --notes "Algenib synth 40 chunks sequential O1>O2>O3, breath gaps, -14 LUFS. See audio-log.json denominators." \
