@@ -12,7 +12,7 @@ jobs:
         with: {python-version: "3.12"}
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          pip install -q pillow
+          pip install -q pillow numpy
           ffmpeg -version | head -1; df -h . | tail -1; nproc
       - name: Fetch encrypted bundle
         env:
