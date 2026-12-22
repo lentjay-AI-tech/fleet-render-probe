@@ -1,0 +1,34 @@
+name: cfb-ep30-qc-judge3-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  qc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q requests "faster-whisper==1.0.3" "av==12.3.0"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          EP30_REBUILD_KEY: "${{ secrets.EP30_REBUILD_KEY }}"
+        run: |
+          set -euo pipefail
+          mkdir -p qc
+          gh run download 50986371197 -R "${{ github.repository }}" -n cfb-ep30-final-50986371197 -D art
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP30_REBUILD_KEY -in art/EP30-REBUILD-2026-12-21.mp4.enc -out final.mp4
+          sha256sum final.mp4
+          ffmpeg -nostdin -v error -ss 700 -i final.mp4 -t 660 -vf "fps=1/20,scale=384:216,tile=6x6:margin=4:padding=4" -frames:v 1 qc/sheet-700-1360.jpg
+          for s in 2560 2580 2590 2594 2598; do echo "== $s"; ffmpeg -nostdin -ss $s -i final.mp4 -t 6 -vn -af volumedetect -f null - 2>&1 | grep -E 'mean_volume|max_volume'; done | tee qc/end-volume.txt
+          ffmpeg -nostdin -y -loglevel error -ss 2555 -i final.mp4 -vn -ac 1 -ar 16000 end.wav
+          python3 - << 'PY'
+          from faster_whisper import WhisperModel
+          m=WhisperModel('base',device='cpu',compute_type='int8')
+          segs,_=m.transcribe('end.wav',word_timestamps=True)
+          for s in segs: print(round(s.start+2555,2),round(s.end+2555,2),s.text)
+          PY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "cfb-ep30-qc3-${{ github.run_id }}", retention-days: 14, path: qc}
