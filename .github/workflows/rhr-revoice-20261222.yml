@@ -1,0 +1,81 @@
+name: rhr-revoice-20261222
+# Owner 2026-12-22 16:08: RHR voiceover horrible. Revoice 4 checker-FAIL privates:
+# humanized single narrator (Sulafat, Google Gemini TTS), 150wpm, breathing pauses,
+# ASR WER + word captions, real B-roll, 2-pass loudnorm, voice gate >90 or SEND_BACK.
+# NO deletes. Upload only mode=upload (private 12h); default render-only staged final.
+on:
+  workflow_dispatch:
+    inputs:
+      old_id: {required: true, type: string}
+      asset_bundle_url: {required: true, type: string}
+      mode: {required: false, type: string, default: 'render-only'}
+concurrency: {group: "rhr-revoice-${{ inputs.old_id }}", cancel-in-progress: false}
+permissions: {contents: write, actions: read}
+jobs:
+  revoice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: "rhr"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q requests google-auth huggingface_hub tokenizers onnxruntime ctranslate2 faster-whisper
+          python3 rhr/test_voice_gate.py && python3 rhr/test_runner_finish_packet_gate.py
+      - name: fetch bundle + shared pool
+        env: {BUNDLE_URL: "${{ inputs.asset_bundle_url }}", BUNDLE_PAT: "${{ secrets.BUNDLE_PAT }}", RHR_BUNDLE_PASS: "${{ secrets.RHR_BUNDLE_PASS }}", GH_TOKEN: "${{ secrets.BUNDLE_PAT }}"}
+        run: |
+          mkdir -p bundle /tmp/rhr-shared
+          curl -fsSL --retry 3 -H "Authorization: Bearer $BUNDLE_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:RHR_BUNDLE_PASS -in /tmp/bundle.enc -out /tmp/bundle.tar
+          tar -xf /tmp/bundle.tar -C bundle
+          gh release download rhr-shared-20261221 -R "$GITHUB_REPOSITORY" -p 'shared.tar.enc.part-*' -D /tmp/rhr-shared --clobber
+          cat /tmp/rhr-shared/shared.tar.enc.part-* > /tmp/shared.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:RHR_BUNDLE_PASS -in /tmp/shared.tar.enc -out /tmp/shared.tar
+          tar -xf /tmp/shared.tar -C bundle
+          cp rhr/revoice.py rhr/voice_gate.py rhr/rhr_hybrid_render.py rhr/runner_finish.py bundle/
+          ls bundle; du -sh bundle
+      - uses: actions/cache@v4
+        with:
+          path: bundle/tts-cache
+          key: rhr-revoice-tts-${{ inputs.old_id }}-${{ hashFiles('bundle/script.json') }}
+      - name: revoice (Gemini TTS + ASR WER + word captions)
+        env:
+          GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
+          GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+          GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
+          GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+          GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
+          GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
+          GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
+          GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
+          GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
+        run: cd bundle && python3 revoice.py
+      - name: render final (real B-roll, captions, 2-pass loudnorm)
+        run: |
+          cd bundle
+          python3 rhr_hybrid_render.py validate --manifest manifest.json
+          python3 rhr_hybrid_render.py render --manifest manifest.json --out final.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 final.mp4
+      - name: QC + voice gate (+ upload private if mode=upload)
+        env: {YT_TOKEN_RHR_JSON: "${{ secrets.YT_TOKEN_RHR_JSON }}"}
+        run: |
+          cd bundle
+          if [ "${{ inputs.mode }}" = "upload" ]; then python3 runner_finish.py --manifest manifest.json --final final.mp4; else python3 runner_finish.py --manifest manifest.json --final final.mp4 --render-only; fi
+          cat result.json
+      - name: store final encrypted release asset
+        if: always() && hashFiles('bundle/final.mp4') != ''
+        env: {RHR_BUNDLE_PASS: "${{ secrets.RHR_BUNDLE_PASS }}", GH_TOKEN: "${{ secrets.BUNDLE_PAT }}"}
+        run: |
+          cd bundle
+          tar -cf /tmp/final.tar final.mp4 captions.srt studio-packet.json result.json sheet.jpg manifest.json voice-evidence.json $(python3 -c "import json;print(json.load(open('manifest.json'))['thumbnail']['file'])") 2>/dev/null || tar -cf /tmp/final.tar final.mp4 captions.srt studio-packet.json result.json manifest.json voice-evidence.json
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:RHR_BUNDLE_PASS -in /tmp/final.tar -out /tmp/final.tar.enc
+          TAG="rhr-revoice-final-${{ inputs.old_id }}"
+          gh release delete "$TAG" -R "$GITHUB_REPOSITORY" -y --cleanup-tag || true
+          split -b 1900M /tmp/final.tar.enc /tmp/final.tar.enc.part-
+          gh release create "$TAG" /tmp/final.tar.enc.part-* -R "$GITHUB_REPOSITORY" -t "RHR revoice final ${{ inputs.old_id }} (encrypted)" -n "Sulafat revoice final.mp4+captions+packet+voice evidence; private12h, NO delete old"
+          ls -lh /tmp/final.tar.enc*
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "rhr-revoice-result-${{ inputs.old_id }}", path: "bundle/result.json\nbundle/sheet.jpg\nbundle/captions.srt\nbundle/studio-packet.json\nbundle/voice-evidence.json", retention-days: 90, if-no-files-found: ignore}

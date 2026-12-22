@@ -41,6 +41,15 @@ else:
     expected=dur(m['source_audio'])+dur(m['infomercial']['file']); res['expected_duration_s']=round(expected,1)
     # contact sheet (12 frames across full runtime) for human judge
     run(['ffmpeg','-y','-v','error','-i',a.final,'-vf',f"fps=12/{res['duration_s']:.0f},scale=384:216,format=yuvj420p,tile=4x3",'-frames:v','1','sheet.jpg'])
+    # silence/hole + tail sweep (owner 2026-12-22: 8.0s tail, holes unproven)
+    r=run(['ffmpeg','-i',a.final,'-vn','-af','silencedetect=noise=-45dB:d=1.0','-f','null','-'])
+    _ss=[float(x) for x in re.findall(r'silence_start: ([0-9.]+)',r.stderr)]
+    _se=[float(x) for x in re.findall(r'silence_end: ([0-9.]+) \| silence_duration: ([0-9.]+)',r.stderr)]
+    _durs=[float(d) for _,d in _se]
+    res['silences_gt1s']=len(_durs); res['holes_gt_2p5s']=sum(1 for d in _durs if d>2.5)
+    res['max_silence_s']=max(_durs) if _durs else 0
+    res['tail_silence_s']=round(res['duration_s']-_se[-1][0]+_durs[-1],2) if _se and abs(_se[-1][0]-res['duration_s'])<2 else 0
+    import hashlib as _hl; res['final_sha256']=_hl.sha256(open(a.final,'rb').read()).hexdigest()
     checks={'full_decode':res['full_decode_ok'],'no_black_gt2s':len(black)==0,'no_freeze_gt8s':len(freeze)==0,
      'lufs_-14±1.5':-15.5<=res['lufs']<=-12.5,'4k':(res['width'],res['height'])==(3840,2160),
      'duration_match':-3<=(res['duration_s']-expected)<=max(30,expected*0.015)}
@@ -53,7 +62,7 @@ if not res['qc_pass']:
 if a.skip_qc and os.path.exists('captions.srt'):
     res['captions_srt']='captions.srt (stored final)'
 try:
-    if a.skip_qc and os.path.exists('captions.srt'): raise RuntimeError('keep stored captions.srt')
+    if os.path.exists('captions.srt') and os.path.exists('voice-evidence.json'): raise RuntimeError('keep word-timestamp captions.srt')
     cs=json.load(open(m['cue_sheet'])); splice=min(cs['cues'],key=lambda c:abs(c['start_s']-dur(m['source_audio'])/2))['start_s']
     shift=dur(m['infomercial']['file'])
     def _ts(t): return f"{int(t//3600):02d}:{int(t%3600//60):02d}:{t%60:06.3f}".replace('.',',')
@@ -160,9 +169,22 @@ _merged.update({'old_video_id':vid,'queue_n':m.get('queue_n'),'title':_title,'de
  'thumbnail_file':m['thumbnail']['file'],'thumbnail_score':m['thumbnail']['score'],
  'captions_file':'captions.srt','final_file':'final.mp4','channel_id':'UCezqPzKnTT_rqfj-oHl-c_g',
  'privacy':'private','hold':'private 12h checker verify, then public; delete old only after public verified',
- 'made_for_kids':False,'contains_synthetic_media':True,'delete_old_after_live_verify':vid})
+ 'made_for_kids':False,'contains_synthetic_media':True,'delete_old_after_live_verify':vid if m.get('delete_old') is True else None})
 res['studio_packet']=_merged
 json.dump(res['studio_packet'],open('studio-packet.json','w'),indent=1)
+# --- VOICE/HUMANIZER GATE (owner 2026-12-22, all 116): horrible voice cannot upload ---
+try:
+    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0,'rhr'); sys.path.insert(0,'.')
+    from voice_gate import evaluate as _veval
+    _ev=json.load(open('voice-evidence.json')) if os.path.exists('voice-evidence.json') else {}
+    _ev.update({'lufs':res.get('lufs'),'true_peak':res.get('true_peak'),'holes_gt_2p5s':res.get('holes_gt_2p5s'),
+                'tail_silence_s':res.get('tail_silence_s'),'final_sha256':res.get('final_sha256')})
+    res['voice_gate']=_veval(_ev); res['voice_evidence']={k:v for k,v in _ev.items() if k!='tts_log'}
+except Exception as _ex:
+    res['voice_gate']={'verdict':'SEND_BACK','reasons':[f'voice gate error {_ex}'],'scores':{},'overall_min_part':0}
+print('VOICE_GATE',json.dumps(res['voice_gate']),flush=True)
+if res['voice_gate']['verdict']!='PASS' and not a.render_only:
+    res['verdict']='SEND_BACK'; json.dump(res,open('result.json','w'),indent=1); sys.exit(3)
 if a.render_only:
     res['mode']='render_only_qc_pass_stored'; json.dump(res,open('result.json','w'),indent=1)
     print('RENDER_ONLY_DONE',json.dumps(res)); sys.exit(0)
@@ -231,7 +253,7 @@ assert items and items[0]['snippet']['channelId']=='UCezqPzKnTT_rqfj-oHl-c_g', r
 res['privacy']=items[0]['status']['privacyStatus']; res['verified_live']=res['privacy']=='public'; res['uploaded_private_hold12h']=res['privacy']=='private'
 print('VERIFY_LIVE',new_id,res['privacy'],flush=True)
 # --- delete old exact ID only after replacement verified public ---
-if res['verified_live'] and vid!=new_id:
+if res['verified_live'] and vid!=new_id and m.get('delete_old') is True:
     r=requests.delete(f'{API}/youtube/v3/videos',params={'id':vid},headers=H,timeout=60)
     res['delete_old_status']=r.status_code
     r=requests.get(f'{API}/youtube/v3/videos',params={'part':'id','id':vid},headers=H,timeout=60)

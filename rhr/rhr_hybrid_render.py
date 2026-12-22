@@ -59,6 +59,9 @@ def validate(m):
         if (c.get('source_out_s') or 0)-(c.get('source_in_s') or 0) < (c['end_s']-c['start_s'])-0.15: bad['short_window']+=1
     for k,v in bad.items():
         if v: b.append(f'cues failing {k}: {v}/{len(cues)}')
+    v=m.get('voice') or {}
+    if m.get('revoice_2026_12_22') and v.get('voice') not in ('Sulafat','Aoede','Kore','Leda','Vindemiatrix','Achernar','Algenib'):
+        b.append(f"voice gate: named Google voice required, got {v.get('voice')!r}")
     cov=sum(c['end_s']-c['start_s'] for c in cues); ad=dur(resolve(m['source_audio']))
     if ad and cov<0.95*ad: b.append(f'cue coverage {cov:.0f}s < 95% audio {ad:.0f}s')
     return b
@@ -117,17 +120,34 @@ def render(m,out):
     body=f'{work}/body.mp4'
     r=run(['ffmpeg','-y','-v','error','-f','concat','-safe','0','-i',lst,'-c','copy',body])
     if r.returncode: raise SystemExit('concat failed: '+r.stderr[-400:])
-    ass=f'{work}/captions.ass'; write_ass(chunk_captions(cues,splice,inf_d),ass)
-    # Prebuild audio separately: loudnorm+concat in final mux graph stalls
-    # (frame frozen, 2026-12-21 runs hung 4-5h). Audio-only graph proven.
-    audio=f'{work}/audio.wav'
-    afc=(f"[0:a]atrim=0:{splice},asetpts=PTS-STARTPTS,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,asetpts=PTS-STARTPTS[a1];"
-        f"[0:a]atrim={splice},asetpts=PTS-STARTPTS,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,asetpts=PTS-STARTPTS[a2];"
-        f"[1:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,asetpts=PTS-STARTPTS[ai];[a1][ai][a2]concat=n=3:v=0:a=1[aout]")
+    ass=f'{work}/captions.ass'
+    if m.get('captions_ass') and os.path.exists(resolve(m['captions_ass'])):
+        import shutil; shutil.copy(resolve(m['captions_ass']),ass)  # word-timestamp, never-ahead
+    else:
+        write_ass(chunk_captions(cues,splice,inf_d),ass)
+    # Audio: narration split at splice, infomercial 80ms crossfades, ONE chain,
+    # 2-pass linear loudnorm I=-14 TP=-1.5 (owner 2026-12-22 voice fix; was 3
+    # separately-loudnormed pieces hard-concatenated, TP -0.46..-1.11).
+    audio=f'{work}/audio.wav'; joined=f'{work}/joined.wav'
+    afc=(f"[0:a]atrim=0:{splice},asetpts=PTS-STARTPTS,aresample=48000[a1];"
+        f"[0:a]atrim={splice},asetpts=PTS-STARTPTS,aresample=48000[a2];"
+        f"[1:a]aresample=48000[ai];[a1][ai]acrossfade=d=0.08:c1=tri:c2=tri[x1];"
+        f"[x1][a2]acrossfade=d=0.08:c1=tri:c2=tri[aout]")
     print(f'segments+concat done body_dur={dur(body):.0f}s, audio prebuild start',flush=True); t0=time.time()
     r=run(['ffmpeg','-nostdin','-y','-v','error','-i',resolve(m['source_audio']),'-i',inf_f,
-           '-filter_complex',afc,'-map','[aout]','-c:a','pcm_s16le',audio])
-    if r.returncode: raise SystemExit('audio prebuild failed: '+r.stderr[-400:])
+           '-filter_complex',afc,'-map','[aout]','-c:a','pcm_s16le',joined])
+    if r.returncode: raise SystemExit('audio join failed: '+r.stderr[-400:])
+    r=run(['ffmpeg','-i',joined,'-vn','-af','loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json','-f','null','-'])
+    import re as _re
+    mm={k:_re.search(rf'"{k}"\s*:\s*"(-?[0-9.]+)"',r.stderr) for k in ('input_i','input_tp','input_lra','input_thresh','target_offset')}
+    if all(mm.values()):
+        af2=(f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={mm['input_i'].group(1)}:measured_TP={mm['input_tp'].group(1)}"
+             f":measured_LRA={mm['input_lra'].group(1)}:measured_thresh={mm['input_thresh'].group(1)}"
+             f":offset={mm['target_offset'].group(1)}:linear=true,aresample=48000")
+    else:
+        af2='loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000'
+    r=run(['ffmpeg','-nostdin','-y','-v','error','-i',joined,'-af',af2,'-c:a','pcm_s16le',audio])
+    if r.returncode: raise SystemExit('audio loudnorm failed: '+r.stderr[-400:])
     print(f'audio prebuild done {time.time()-t0:.0f}s dur={dur(audio):.0f}s, final encode start',flush=True); t0=time.time()
     p=subprocess.Popen(['ffmpeg','-nostdin','-y','-v','error','-stats','-stats_period','30','-i',body,'-i',audio,
            '-filter_complex',f'[0:v]ass={ass},scale=3840:2160:flags=bilinear[vout]','-map','[vout]','-map','1:a','-c:v','libx264','-preset','ultrafast','-crf','27',
