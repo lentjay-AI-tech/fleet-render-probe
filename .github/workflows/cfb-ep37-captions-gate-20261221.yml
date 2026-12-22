@@ -1,0 +1,65 @@
+name: cfb-ep37-captions-gate-20261221
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg tesseract-ocr
+      - uses: actions/download-artifact@v4
+        with:
+          name: cfb-ep37-final-50945731839
+          path: art
+          run-id: 50945731839
+          github-token: ${{ github.token }}
+      - name: Decrypt, verify hash, frames, OCR, ASR
+        env:
+          EP37_REBUILD_KEY: "${{ secrets.EP37_REBUILD_KEY }}"
+        run: |
+          set -euo pipefail
+          ls -lh art/ art/out/ 2>/dev/null || ls -R art | head -n 50
+          ENC=$(find art -name '*.mp4.enc' | head -1); echo "enc=$ENC"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP37_REBUILD_KEY -in "$ENC" -out final.mp4
+          sha256sum final.mp4 | tee sha.txt
+          grep -q 046f8c1982b6655d8dd762ae873181522c0b884bdc4e682507f60e14b875559f sha.txt
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 final.mp4 | tee probe.txt
+          mkdir -p frames
+          for t in 2.0 5.0 35.0 96.5 150.7 529.4 832.4 1200.0 1452.5 1723.5 2158.5 2218.8 2364.5; do
+            ffmpeg -y -loglevel error -ss $t -i final.mp4 -frames:v 1 -q:v 3 frames/f_$t.jpg
+          done
+          : > ocr.txt
+          for f in frames/*.jpg; do
+            echo "== $f" >> ocr.txt
+            ffmpeg -y -loglevel error -i $f -vf "crop=1920:220:0:860,scale=1920:440" /tmp/crop.png
+            tesseract /tmp/crop.png stdout --psm 6 2>/dev/null >> ocr.txt || true
+          done
+          cat ocr.txt
+          ffmpeg -y -loglevel error -i final.mp4 -vn -ac 1 -ar 16000 audio16k.wav
+          pip install -q faster-whisper
+          python3 - <<'PY'
+          import json
+          from faster_whisper import WhisperModel
+          m=WhisperModel("base",device="cpu",compute_type="int8")
+          segs,info=m.transcribe("audio16k.wav",word_timestamps=True,vad_filter=False,language="en")
+          words=[]
+          for s in segs:
+              for w in (s.words or []):
+                  words.append({"w":w.word.strip(),"s":round(w.start,3),"e":round(w.end,3)})
+          json.dump(words,open("asr-words.json","w"))
+          print("ASR words",len(words),"span",words[0] if words else None,words[-1] if words else None)
+          PY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep37-captions-gate-${{ github.run_id }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            frames/
+            asr-words.json
+            ocr.txt
+            sha.txt
+            probe.txt
