@@ -1,0 +1,34 @@
+name: bb-ep39-render-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - env: {GH_TOKEN: "${{ github.token }}", K: "${{ secrets.BB_EP39_KEY }}"}
+        run: |
+          set -euo pipefail
+          mkdir -p dl out
+          gh release download bb-ep39-20261222 -R "${{ github.repository }}" -D dl
+          ls -lh dl
+          for i in $(seq 0 11); do openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in dl/ep39-video.part$i.enc -out dl/part$i.bin; done
+          cat dl/part0.bin dl/part1.bin dl/part2.bin dl/part3.bin dl/part4.bin dl/part5.bin dl/part6.bin dl/part7.bin dl/part8.bin dl/part9.bin dl/part10.bin dl/part11.bin > ep39.video.mp4
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in dl/ep39-bundle.tar.enc | tar -xf -
+          sha256sum -c SHA256.txt
+          ffmpeg -v error -y -i ep39.video.mp4 -i ep39.fixed-audio.m4a -map 0:v:0 -map 1:a:0 -c:v copy -c:a copy -movflags +faststart -metadata "title=\$3 Billion Netscape In 1 Day (Free Browser Killed It)" sLVHE8FGmvw.fixed.mp4
+          {
+            sha256sum sLVHE8FGmvw.fixed.mp4; ls -lh sLVHE8FGmvw.fixed.mp4
+            ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,sample_rate,channels -of default=noprint_wrappers=1 sLVHE8FGmvw.fixed.mp4
+            echo "--- loudnorm ---"; ffmpeg -i sLVHE8FGmvw.fixed.mp4 -vn -af loudnorm=print_format=json -f null - 2>&1 | tail -15
+            echo "--- holes -60dB 0.5s ---"; ffmpeg -i sLVHE8FGmvw.fixed.mp4 -vn -af silencedetect=noise=-60dB:d=0.5 -f null - 2>&1 | grep -E "silence_(start|end)" || echo "HOLES 0"
+          } | tee out/verify.txt
+          for t in 30 600 1200 1889 2350; do ffmpeg -v error -ss $t -i sLVHE8FGmvw.fixed.mp4 -frames:v 1 frame-$t.jpg; done
+          tar -cf - frame-*.jpg sLVHE8FGmvw.fixed.srt sLVHE8FGmvw.pkg.json sLVHE8FGmvw.thumb.jpg | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -out out/ep39-evidence.tar.enc
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in sLVHE8FGmvw.fixed.mp4 -out out/sLVHE8FGmvw.fixed.mp4.enc
+          ls -lh out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: bb-ep39-render, retention-days: 14, path: "out/*", if-no-files-found: ignore}
