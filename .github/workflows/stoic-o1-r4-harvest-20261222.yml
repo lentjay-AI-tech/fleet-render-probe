@@ -1,0 +1,129 @@
+name: stoic-o1-r4-harvest-20261222
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  harvest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q requests pillow
+      - run: |
+          cat > harvest.py << 'PYEOF'
+          
+          import subprocess,re,json,time,urllib.parse,os,concurrent.futures,requests
+          from PIL import Image,ImageDraw
+          QS="man handing keys gate|man closing iron gate latch|man calm office desk working|people arguing difficult|man standing gate guard|man writing list notebook|hand drawing line notebook page|man writing journal desk thinking|hand holding house keys|office building exterior people|man walking through open gate field|man walking strong wind coat street|person grabbing phone hand|frustrated man head in hands desk|man sorting papers desk piles|writing notebook two columns pen|phone notification text message desk|man typing phone angry|man calmly typing reply phone|water leaking through hands|man shouting speaking mouth close|man reading letter disappointed desk|man working late desk checking work|man focused working desk computer|man closing journal breathing calm|traffic jam bridge cars stopped|driver sitting traffic car calm|driver using navigation map car|waves crashing cliff rocks|hand writing journal pen close up|crossing out writing notebook pen|man ignoring phone text message|dropped phone floor hand|man signing contract paper desk|tearing paper contract hands|journal pen phone buzzing desk|hand writing plain notebook page|empty dinner table evening|man relaxing couch evening home|laptop email reply screen|busy man typing office desk|business meeting presentation correction|laptop chart data graph screen|man talking mirror himself|hand turning car key ignition off|hand holding plain stone rock|angry man shouting indoors|angry man throwing objects room|man waiting looking clock|phone face down table hand|fire embers burning out fireplace|sunrise window morning room|man silent argument lips closed|man standing cliff edge ocean|man typing email laptop night|man deleting email laptop|man typing notes phone app|man reading email laptop office|angry man typing laptop|man morning coffee typing laptop|man frustrated reading phone comment|couple arguing kitchen|man walking away argument|large stone blocking road|man climbing over barrier road|hands sanding wood workshop|man stepping on rock mountain|man moving stone road|man writing calendar planner|man waiting clock morning delay|man reading book relaxed chair|man sorting papers backlog desk|man leaving office walking out|stock chart falling laptop screen|men shaking hands business meeting|man resting injured leg elevated|man reading stack books home|man walking road obstacles|man pushing large boulder stone|apple falling tree gravity|man bad news phone shocked|man standing cliff waves ocean|man writing weekly planner journal|difficult colleague office argument|slow traffic commute cars|family arguing kitchen table|hand writing tally marks notebook|man standing strong wind firm|crowd applauding man approval|man walking through revolving door|man walking ignoring phone street|crowd praising smiling man|man alone empty room|man checking likes phone social media|hand holding tv remote control|man fixing door hinge tools|man writing page notebook alone|strangers glancing street man walking|man waiting staring phone screen|man standing calm crowd people|man reviewing list journal writing|phone screen like subscribe button|man sharing phone friend|phone notification bell screen|man opening workbook diary desk|man closing gate walking away|hourglass sand falling time|man deep breathing eyes closed calm|roman columns ancient temple|man carrying heavy burden stone".split("|")
+          H={'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36'}
+          os.makedirs('out/frames',exist_ok=True); os.makedirs('work',exist_ok=True)
+          def discover(q):
+           hits=[]
+           for host,prefix in [('html.duckduckgo.com/html/','site:pexels.com/video '),('lite.duckduckgo.com/lite/','pexels video '),('html.duckduckgo.com/html/','pexels video ')]:
+            try:
+             r=requests.get(f'https://{host}',params={'q':prefix+q},headers=H,timeout=25)
+             for m in re.finditer(r'pexels\.com(?:%2F|/)video(?:%2F|/)([a-z0-9\-]+)-(\d+)',r.text):
+              if m.group(2) not in [h[1] for h in hits]: hits.append([m.group(1),m.group(2)])
+            except Exception as e: print('ERR',q,e)
+            if hits: break
+            time.sleep(2)
+           print(q,len(hits),hits[:1],flush=True)
+           return q,hits[:5]
+          ddg={}
+          with concurrent.futures.ThreadPoolExecutor(3) as ex:
+           for q,h in ex.map(discover,QS): ddg[q]=h
+          json.dump(ddg,open('out/ddg.json','w'),indent=1)
+          print('filled',sum(1 for v in ddg.values() if v),'/',len(ddg))
+          # unique ids, keep first query
+          items={}; 
+          for q in QS:
+           for slug,vid in ddg.get(q,[]):
+            if vid not in items: items[vid]={'provider':'Pexels','id':vid,'slug':slug,'query':q,'page_url':f'https://www.pexels.com/video/{slug}-{vid}/','license':'Pexels License (free, credit Pexels + creator page)'}
+          print('unique ids',len(items))
+          def probe(vid):
+           cands=[f'https://videos.pexels.com/video-files/{vid}/{vid}-{pre}_{w}_{h}_{fps}fps.mp4' for pre,w,h in [('sd',960,540),('sd',540,960),('sd',640,360),('sd',360,640),('hd',1280,720),('hd',720,1280)] for fps in (24,25,30,50,60)]
+           def head(u):
+            try:
+             r=requests.head(u,headers=H,timeout=12); return u if r.status_code==200 else None
+            except: return None
+           with concurrent.futures.ThreadPoolExecutor(20) as ex:
+            for r in ex.map(head,cands):
+             if r: return r
+           return None
+          def process(x):
+           vid=x['id']; url=probe(vid)
+           if not url: print('NOPROBE',vid,x['slug']); return None
+           x['direct_url']=url; p=f'work/{vid}.mp4'
+           try:
+            r=requests.get(url,headers=H,timeout=90); open(p,'wb').write(r.content)
+            d=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',p]).decode())
+            wh=subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0',p]).decode().strip()
+            fr=f'out/frames/pexels-{vid}.jpg'
+            subprocess.run(['ffmpeg','-v','error','-y','-ss',str(d/2),'-i',p,'-frames:v','1','-vf','scale=320:-2',fr],check=True)
+            x.update(duration_s=round(d,2),wh=wh,frame=fr.replace('out/',''))
+            print('OK',vid,x['slug'],round(d,1),wh,flush=True)
+           except Exception as e:
+            print('FAIL',vid,e); return None
+           finally:
+            if os.path.exists(p): os.remove(p)
+           return x
+          results=[]
+          with concurrent.futures.ThreadPoolExecutor(6) as ex:
+           for r in ex.map(process,list(items.values())):
+            if r: results.append(r)
+          results.sort(key=lambda x:(QS.index(x['query']),x['id']))
+          # Archive.org PD clusters
+          arch=[]
+          try:
+           for tq in ['anger','traffic','office','frustration','telephone','commuter','business','diary','self control','argument']:
+            u='https://archive.org/advancedsearch.php?'+urllib.parse.urlencode({'q':f'collection:(prelinger OR ephemeral_films) AND title:({tq})','fl[]':['identifier','title','licenseurl'],'rows':6,'output':'json'},doseq=True)
+            docs=requests.get(u,timeout=25).json()['response']['docs']
+            for doc in docs:
+             if doc['identifier'] in [a['id'] for a in arch]: continue
+             meta=requests.get(f"https://archive.org/metadata/{doc['identifier']}",timeout=25).json()
+             files=[f for f in meta.get('files',[]) if f['name'].lower().endswith(('.mp4','.ogv')) and int(f.get('size',999999999))<120_000_000]
+             if not files: continue
+             f=min(files,key=lambda z:int(z.get('size',0)))
+             arch.append({'provider':'Archive.org','id':doc['identifier'],'slug':doc.get('title',''),'query':'archive:'+tq,'page_url':f"https://archive.org/details/{doc['identifier']}",'direct_url':f"https://archive.org/download/{doc['identifier']}/{urllib.parse.quote(f['name'])}",'license':doc.get('licenseurl') or 'Prelinger/ephemeral PD (verify per item)','file':f['name'],'size':f.get('size')})
+             if len([a for a in arch if a['query']=='archive:'+tq])>=3: break
+          except Exception as e: print('ARCHERR',e)
+          print('archive candidates',len(arch))
+          def process_arch(x):
+           p='work/arch-'+re.sub(r'[^A-Za-z0-9]','_',x['id'])+'.mp4'
+           try:
+            with requests.get(x['direct_url'],headers=H,timeout=180,stream=True) as r:
+             r.raise_for_status()
+             with open(p,'wb') as fh:
+              for chunk in r.iter_content(1<<20): fh.write(chunk)
+            d=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',p]).decode())
+            wh=subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0',p]).decode().strip()
+            frs=[]
+            for i,frac in enumerate([0.1,0.5,0.9]):
+             fr=f"out/frames/arch-{re.sub(r'[^A-Za-z0-9]','_',x['id'])}_{i}.jpg"
+             subprocess.run(['ffmpeg','-v','error','-y','-ss',str(d*frac),'-i',p,'-frames:v','1','-vf','scale=320:-2',fr],check=True); frs.append(fr.replace('out/',''))
+            x.update(duration_s=round(d,2),wh=wh,frames=frs,frame=frs[1]); print('ARCHOK',x['id'],round(d,1),flush=True); return x
+           except Exception as e: print('ARCHFAIL',x['id'],e); return None
+           finally:
+            if os.path.exists(p): os.remove(p)
+          with concurrent.futures.ThreadPoolExecutor(4) as ex:
+           for r in ex.map(process_arch,arch):
+            if r: results.append(r)
+          json.dump(results,open('out/manifest.json','w'),indent=1)
+          print('RESULTS',len(results))
+          # sheets 12 per sheet (3x4), label query|slug id
+          for si in range(0,len(results),12):
+           chunk=results[si:si+12]; cw,ch=330,235
+           im=Image.new('RGB',(3*cw,4*ch),'white'); dr=ImageDraw.Draw(im)
+           for i,x in enumerate(chunk):
+            ri,ci=divmod(i,3)
+            try:
+             t=Image.open('out/'+x['frame']).convert('RGB'); t.thumbnail((320,180)); im.paste(t,(ci*cw+5,ri*ch+5))
+            except Exception as e: print('sheet',e)
+            dr.text((ci*cw+5,ri*ch+188),f"{x['query'][:42]}",fill='black')
+            dr.text((ci*cw+5,ri*ch+203),f"{x['slug'][:38]} {x['id']}",fill='black')
+            dr.text((ci*cw+5,ri*ch+218),f"{x.get('duration_s')}s {x.get('wh')}",fill='black')
+           im.save(f'out/sheet{si//12:02d}.jpg',quality=80)
+          print('sheets',(len(results)+11)//12)
+          PYEOF
+          python3 harvest.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: o1r4-harvest, retention-days: 7, path: "out/**"}
