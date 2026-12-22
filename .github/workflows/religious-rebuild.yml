@@ -31,16 +31,17 @@ jobs:
       - name: script override (latest render script)
         env: {BUNDLE_PAT: "${{ secrets.BUNDLE_PAT }}"}
         run: |
-          curl -fsSL -H "Authorization: Bearer $BUNDLE_PAT" -H "Accept: application/octet-stream" "https://api.github.com/repos/lentjay-AI-tech/video-pipeline/releases/assets/919196490" -o bundle/render_rebuild.py && echo script-override-ok || echo script-override-failed-using-bundle
+          curl -fsSL -H "Authorization: Bearer $BUNDLE_PAT" -H "Accept: application/octet-stream" "https://api.github.com/repos/lentjay-AI-tech/video-pipeline/releases/assets/920462913" -o bundle/render_rebuild.py && echo script-override-ok || echo script-override-failed-using-bundle
       - name: voice cache restore
         uses: actions/cache/restore@v4
         with:
           path: bundle/out/${{ inputs.episode }}/voice
-          key: rel-voice-${{ inputs.episode }}-${{ github.run_id }}
-          restore-keys: rel-voice-${{ inputs.episode }}-
+          key: rel-voice-v3-${{ inputs.episode }}-${{ github.run_id }}
+          restore-keys: rel-voice-v3-${{ inputs.episode }}-
       - name: run
         working-directory: bundle
         env:
+          BUNDLE_PAT: ${{ secrets.BUNDLE_PAT }}
           MODE: ${{ inputs.mode }}
           YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_JSON }}
           GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
@@ -59,7 +60,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: bundle/out/${{ inputs.episode }}/voice
-          key: rel-voice-${{ inputs.episode }}-${{ github.run_id }}
+          key: rel-voice-v3-${{ inputs.episode }}-${{ github.run_id }}
       - name: preserve final to private release
         if: inputs.mode == 'render'
         env:
