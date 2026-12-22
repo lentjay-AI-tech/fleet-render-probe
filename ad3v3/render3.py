@@ -105,6 +105,15 @@ def coverr(query):
  for s in re.findall(r'cdn\.coverr\.co/videos/(coverr-[a-z0-9-]+)/720p\.mp4',r.stdout):
   if s not in slugs and not any(x in s for x in BAD): slugs.append(s)
  cache[query]=slugs; return slugs
+
+mixcache={}
+def mixkit(cat):
+ if cat in mixcache: return mixcache[cat]
+ r=subprocess.run(['curl','-s','-L','--max-time','30','-A',UA,f'https://mixkit.co/free-stock-video/{cat}/'],capture_output=True,text=True)
+ out=[]
+ for slug,i in re.findall(r'/free-stock-video/([a-z0-9-]+)-(\d+)/',r.stdout):
+  if slug not in [x[0] for x in out] and not any(x in slug for x in BAD): out.append((slug,i))
+ mixcache[cat]=out; return out
 def pick(query,fallback):
  kw=[w for w in re.findall(r'[a-z]+',query.lower()) if len(w)>3]
  queries=[]
@@ -122,6 +131,13 @@ def pick(query,fallback):
   for s_ in cands:
    if s_ in used: continue
    used.add(s_); return {'title':s_,'direct':f'https://cdn.coverr.co/videos/{s_}/720p.mp4','source':'Coverr','license':'Coverr License free commercial incl monetized YouTube'}
+ CAT={'factory':'factory','warehouse':'warehouse','money':'money','counting':'money','data':'data','dashboard':'data','analytics':'data','chart':'chart','graph':'chart','writing':'writing','notebook':'writing','story':'writing','mountain':'mountain','journey':'mountain','brain':'brain','phone':'smartphone','scrolling':'smartphone','book':'book','audience':'audience','assembly':'factory','production':'factory','quality':'factory','inspection':'factory','forklift':'warehouse','business':'business','office':'business','team':'business','meeting':'business','professional':'business','customer':'business','headset':'business','cinema':'cinema','mathematics':'chart'}
+ for k in kw:
+  cat=CAT.get(k)
+  if not cat: continue
+  for slug,i in mixkit(cat):
+   if slug in used: continue
+   used.add(slug); return {'title':slug,'direct':f'https://assets.mixkit.co/videos/{i}/{i}-720.mp4','source':'Mixkit','license':'Mixkit License free'}
  for a in fallback:
   t=(a.get('title','')+' '+a['direct']).lower() if a else ''
   if a and a['direct'] not in used and a.get('title') not in used and not any(x in t for x in BAD):
