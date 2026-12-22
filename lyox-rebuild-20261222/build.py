@@ -9,13 +9,13 @@ os.makedirs(OUT, exist_ok=True)
 PKG = json.load(open(os.path.join(ROOT, "lyOxQ9l_laU.json")))
 LINES = PKG["script_lines"]
 QUERIES = [
- ["man writing old book library", "ancient roman statue books rome", "stack of old books"],
- ["writing private journal desk", "hand writing journal close up"],
- ["man writing candlelight night", "writing by candle night"],
- ["empty theater stage seats", "empty auditorium stage spotlight"],
- ["hand writing notebook night lamp", "man writing notebook evening"],
- ["man alone sunrise meditation", "man discipline dawn alone"],
- ["roman statue rome books", "student reading old book library"],
+ ["Marcus Aurelius statue Rome museum", "Meditations Marcus Aurelius old book", "ancient roman emperor statue"],
+ ["hand writing journal close up", "writing in notebook diary pen", "Meditations Marcus Aurelius book pages"],
+ ["writing by candlelight night hand", "man writing candle dark room", "roman soldier camp night"],
+ ["empty theatre seats stage", "empty auditorium no audience", "empty theater spotlight"],
+ ["hand writing notebook pen close up", "writing journal evening lamp", "person writing diary night"],
+ ["man alone sunrise mountain discipline", "lone man dawn meditation alone", "man standing alone sunrise"],
+ ["Marcus Aurelius bust statue museum", "student reading old book library", "roman emperor statue Rome"],
 ]
 KEYS = []
 for ln in os.environ.get("GEMINI_KEYS_ENV", "").splitlines():
@@ -83,8 +83,34 @@ def vision_fit(img_path, line):
 def http_json(url, headers={}):
     req = urllib.request.Request(url, headers={"User-Agent": "stoic-rebuild", **headers})
     return json.load(urllib.request.urlopen(req, timeout=30))
+
+def yt_candidates(query, n=8):
+    out=[]
+    try:
+        r=subprocess.run(["yt-dlp","--flat-playlist","--dump-json","--no-warnings",f"ytsearch{n}:{query}"],capture_output=True,text=True,timeout=120)
+        for ln in r.stdout.splitlines():
+            try: v=json.loads(ln)
+            except Exception: continue
+            durv=v.get("duration") or 0
+            if not (8<=durv<=900): continue
+            title=(v.get("title") or "")
+            if any(x in title.lower() for x in ("#shorts","lyrics","music video","trailer","reaction","podcast","audiobook","full movie")): continue
+            out.append({"src":"youtube-fairuse","id":f"yt-{v['id']}","url":f"https://www.youtube.com/watch?v={v['id']}",
+              "credit":f"YouTube / {v.get('channel') or v.get('uploader') or 'unknown'} - {title[:80]}",
+              "page":f"https://www.youtube.com/watch?v={v['id']}","w":1280,"h":720,"image":"","yt_dur":durv,"yt_title":title})
+        print("yt raw",query,len(out),r.stderr[-200:] if r.returncode else "",flush=True)
+    except Exception as e: print("yt err",query,str(e)[:160],flush=True)
+    return out
+def yt_fetch(c,dst):
+    durv=c.get("yt_dur") or 60
+    start=int(min(max(durv*0.18,5),max(5,durv-20))); end=start+16
+    r=subprocess.run(["yt-dlp","--no-warnings","--no-playlist","--download-sections",f"*{start}-{end}",
+      "--force-keyframes-at-cuts","-f","bv*[height<=720][ext=mp4]/bv*[height<=720]/b[height<=720]/b",
+      "--merge-output-format","mp4","-o",dst,c["url"]],capture_output=True,text=True,timeout=300)
+    if r.returncode or not os.path.exists(dst): raise RuntimeError(f"yt-dlp {c['id']}: {r.stderr[-300:]}")
+    c["section"]=f"{start}-{end}s of source"; return dst
 def candidates(query):
-    out = []
+    out = yt_candidates(query)
     print("keys present pexels", bool(os.environ.get("PEXELS_API_KEY")), "pixabay", bool(os.environ.get("PIXABAY_API_KEY")), "coverr", bool(os.environ.get("COVERR_API_KEY")), flush=True)
     k = os.environ.get("PEXELS_API_KEY", "")
     if k:
@@ -200,20 +226,29 @@ for i, line in enumerate(LINES):
         if len(cands) >= 6: break
     print(f"cue{i} candidates {len(cands)}", flush=True)
     scored = []
-    for c in cands[:5]:
+    for c in cands[:8]:
         img = os.path.join(OUT, f"cand{i}-{c['id']}.jpg")
         try:
-            if c["image"]: fetch(c["image"], img)
+            if c["src"]=="youtube-fairuse":
+                rawc=os.path.join(OUT,f"cand{i}-{c['id']}.mp4"); yt_fetch(c,rawc); c["local_raw"]=rawc
+                run(["ffmpeg","-v","error","-y","-ss","4","-i",rawc,"-frames:v","1","-vf","scale=360:-2",img])
+            elif c["image"]: fetch(c["image"], img)
             else: run(["ffmpeg", "-v", "error", "-y", "-ss", "1.5", "-i", c["url"], "-frames:v", "1", "-vf", "scale=360:-2", img])
             s, seen, vm = vision_fit(img, line)
         except Exception as e: s, seen, vm = None, str(e)[:120], None
         scored.append({**c, "fit_score": s, "seen": seen, "vision_model": vm})
         print(f"  {c['id']} fit={s} {seen}", flush=True)
-        if s is not None and s >= 88: break
+        if s is not None and s >= 85: break
     if not scored: raise RuntimeError(f"cue{i} BLOCKED_NO_FOOTAGE")
     scored.sort(key=lambda x: (x["fit_score"] is not None, x["fit_score"] or 0), reverse=True)
     pick = scored[0]; used.add(pick["id"])
-    raw = os.path.join(OUT, f"cue{i}-raw.mp4"); fetch(pick["url"], raw)
+    if pick["fit_score"] is None or pick["fit_score"] < 50:
+        raise RuntimeError(f"cue{i} BLOCKED_FIT best={pick['fit_score']} {pick['id']} {pick['seen']} - generic/mismatch, not shipped")
+    raw = os.path.join(OUT, f"cue{i}-raw.mp4")
+    if pick.get("local_raw") and os.path.exists(pick["local_raw"]):
+        import shutil; shutil.copy(pick["local_raw"], raw)
+    elif pick["src"]=="youtube-fairuse": yt_fetch(pick, raw)
+    else: fetch(pick["url"], raw)
     seg_dur = (line_dur[i] + GAP) if i < len(LINES) - 1 else (line_dur[i] + 0.6)
     if i == 0: seg_dur += 0.15
     seg = os.path.join(OUT, f"cue{i}.mp4")
@@ -225,7 +260,7 @@ for i, line in enumerate(LINES):
     cues.append({"i": i, "spoken": line, "query": QUERIES[i], "source": pick["src"], "source_id": pick["id"],
                  "credit": pick["credit"], "source_page": pick["page"], "src_w": pick["w"], "src_h": pick["h"],
                  "vertical_native": pick["h"] > pick["w"], "fit_score": pick["fit_score"], "seen": pick["seen"],
-                 "candidates_scored": len(scored), "seg_dur": round(seg_dur, 3), "frame": os.path.basename(frame),
+                 "candidates_scored": len(scored), "source_section": pick.get("section","full/loop"), "seg_dur": round(seg_dur, 3), "frame": os.path.basename(frame),
                  "frame_sha256": sha(frame), "audio": "source muted/stripped, own Algenib only"})
 
 if CAPTURE_ONLY:
@@ -274,9 +309,10 @@ events = []
 # spoken chunks <=3 words, sequential, no duplication (gate word-exact)
 for i in range(len(LINES)):
     ws = [w for w in script_words if w["line"] == i]
-    for j in range(0, len(ws), 3):
-        ch = ws[j:j + 3]
-        events.append(f"Dialogue: 0,{ass_t(ch[0]['start'])},{ass_t(ch[-1]['end'])},CAP,,0,0,0,,{' '.join(w['word'] for w in ch)}")
+    for j, w in enumerate(ws):
+        shown = ws[max(0, j-5):j+1]
+        txt = "\\N".join(" ".join(x["word"] for x in shown[k:k+3]) for k in range(0, len(shown), 3))
+        events.append(f"Dialogue: 0,{ass_t(w['start'])},{ass_t(w['end'])},CAP,,0,0,0,,{txt}")
 # accumulating numbered list FS80
 list_items = []
 for i in range(1, 6):
@@ -339,7 +375,7 @@ qc = {
  "audio": {"lufs": float(fm["input_i"]), "true_peak": float(fm["input_tp"]),
            "silences_ge_0.8s_at_-45dB": len(silences), "silence_durations": silences,
            "transition_gaps_s": GAP},
- "captions": {"ass_sha256": sha(ass_path), "spoken_style": "CAP FS110 Alignment8 MarginV480 middle-top, <=3-word chunks populate-as-spoken, word-exact vs script",
+ "captions": {"ass_sha256": sha(ass_path), "spoken_style": "CAP FS110 Alignment8 MarginV480 middle-top, word-by-word populate-as-spoken (last <=6 words, never ahead), word-exact vs script",
               "list_style": "LIST FS80 Alignment8 MarginV980 accumulating numbered list",
               "whisper_transcript": transcript.strip(), "whisper_word_ratio_vs_script": round(ratio, 4),
               "whisper_error": whisper_err, "word_timestamps": script_words},
