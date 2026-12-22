@@ -27,14 +27,14 @@ KEYS += [os.environ.get("GEMINI_API_KEY", "")]
 KEYS = [k for k in dict.fromkeys(KEYS) if k]
 _ki = [0]
 def run(cmd, **kw):
-    r = subprocess.run(cmd, capture_output=True, text=True, **kw)
+    kw.setdefault('timeout',240); r = subprocess.run(cmd, capture_output=True, text=True, **kw)
     if r.returncode: raise RuntimeError(f"{cmd[0]} fail: {r.stderr[-500:]}")
     return r
 def sha(p): return hashlib.sha256(open(p, "rb").read()).hexdigest()
 def dur(p): return float(run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", p]).stdout)
 def gemini(model, parts, gen=None, timeout=180):
     last = None
-    for _ in range(max(2, len(KEYS) * 2)):
+    for _ in range(5):
         if not KEYS: raise RuntimeError("no Gemini keys in env")
         key = KEYS[_ki[0] % len(KEYS)]; _ki[0] += 1
         body = {"contents": [{"parts": parts}]}
@@ -48,7 +48,7 @@ def gemini(model, parts, gen=None, timeout=180):
             return d["candidates"][0]["content"]["parts"]
         except urllib.error.HTTPError as e:
             last = f"HTTP{e.code} {e.read().decode(errors='replace')[:200]}"
-            if e.code in (429, 403, 401, 402, 503, 500, 404): time.sleep(6); continue
+            if e.code in (429, 403, 401, 402, 503, 500, 404): time.sleep(3); continue
             raise RuntimeError(last)
         except Exception as e: last = str(e); time.sleep(4)
     raise RuntimeError(f"gemini {model}: {last}")
@@ -161,7 +161,8 @@ def candidates(query, cue_i=None):
     for tg in (SHORT_TAGS[cue_i] if cue_i is not None else [query]):
         out += web_candidates(tg)
         if len(out) >= 6: break
-    out += yt_candidates(query)
+    # yt download bot-blocked on runner (0/16 proven), wiki/archive 0 added: web stock only
+    return out
     print("keys present pexels", bool(os.environ.get("PEXELS_API_KEY")), "pixabay", bool(os.environ.get("PIXABAY_API_KEY")), "coverr", bool(os.environ.get("COVERR_API_KEY")), flush=True)
     k = os.environ.get("PEXELS_API_KEY", "")
     if k:
@@ -277,7 +278,7 @@ for i, line in enumerate(LINES):
         if len(cands) >= 6: break
     print(f"cue{i} candidates {len(cands)}", flush=True)
     scored = []
-    for c in cands[:12]:
+    for c in cands[:8]:
         img = os.path.join(OUT, f"cand{i}-{c['id']}.jpg")
         try:
             if c["src"]=="youtube-fairuse":
