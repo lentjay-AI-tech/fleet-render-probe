@@ -23,6 +23,9 @@ res['full_decode_ok']=r.returncode==0
 r=run(['ffmpeg','-i',a.final,'-vf','scale=640:360,blackdetect=d=2:pix_th=0.10,freezedetect=n=-60dB:d=8','-an','-f','null','-'])
 black=re.findall(r'black_duration:([\d.]+)',r.stderr); freeze=re.findall(r'freeze_duration: ([\d.]+)',r.stderr)
 res['black_stretches_gt2s']=len(black); res['freeze_stretches_gt8s']=len(freeze)
+res['freeze_starts']=[float(x) for x in re.findall(r'freeze_start: ([\d.]+)',r.stderr)]
+res['freeze_durations']=[float(x) for x in freeze]
+res['black_starts']=[float(x) for x in re.findall(r'black_start:([\d.]+)',r.stderr)]
 r=run(['ffmpeg','-i',a.final,'-vn','-af','loudnorm=print_format=json','-f','null','-'])
 import re as _re
 _mi=_re.search(r'"input_i"\s*:\s*"(-?[0-9.]+)"',r.stderr); _mp=_re.search(r'"input_tp"\s*:\s*"(-?[0-9.]+)"',r.stderr)
