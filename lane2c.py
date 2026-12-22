@@ -4,7 +4,7 @@ os.makedirs('out',exist_ok=True); os.makedirs('yt',exist_ok=True); os.makedirs('
 try:
  from curl_cffi import requests as creq
  def cget(u):
-  r=creq.get(u,impersonate='chrome124',timeout=25); return r.status,r.text
+  r=creq.get(u,impersonate='chrome124',timeout=25); return r.status_code,r.text
 except Exception as e:
  print('curl_cffi import fail',e); cget=lambda u:(0,'')
 for name,u in [('pexels','https://www.pexels.com/search/videos/hourglass/'),('pixabay','https://pixabay.com/videos/search/hourglass/'),('videvo','https://www.videvo.net/search/hourglass/'),('mazwai','https://mazwai.com/search?q=hourglass'),('dareful','https://dareful.com/sitemap.xml')]:
