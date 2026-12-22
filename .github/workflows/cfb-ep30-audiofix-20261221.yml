@@ -38,7 +38,7 @@ jobs:
           import subprocess, json, numpy as np
           # sorted frame PTS gaps
           r=subprocess.run(['ffprobe','-v','error','-select_streams','v','-show_entries','frame=pts_time','-of','csv=p=0','EP30-REBUILD-2026-12-21.mp4'],capture_output=True,text=True)
-          pts=sorted(float(x) for x in r.stdout.split() if x)
+          pts=sorted(float(x.strip(',')) for x in r.stdout.replace(',',' ').split() if x)
           gaps=[pts[i+1]-pts[i] for i in range(len(pts)-1)]
           print('frames',len(pts),'max_gap',max(gaps),'gaps_over_1frame',sum(1 for g in gaps if g>1/30+0.001))
           # zero-run + former-hole RMS
