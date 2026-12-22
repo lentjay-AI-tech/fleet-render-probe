@@ -23,9 +23,12 @@ jobs:
           cd bundle
           python3 render.py ${{ inputs.part }}
           ffprobe -v error -show_entries format=duration,size -of default=nw=1 final-${{ inputs.part }}.mp4
-          for t in 30 200 400 600 800 855; do ffmpeg -v error -y -ss $t -i final-${{ inputs.part }}.mp4 -frames:v 1 -vf scale=426:240 frame-$t.jpg; done
-          ffmpeg -v error -y -i frame-30.jpg -i frame-200.jpg -i frame-400.jpg -i frame-600.jpg -i frame-800.jpg -i frame-855.jpg -filter_complex "hstack=inputs=6" contact.jpg
+          D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 final-${{ inputs.part }}.mp4)
+          for f in 0.04 0.25 0.45 0.65 0.85 0.97; do t=$(python3 -c "print($D*$f)"); ffmpeg -v error -y -ss $t -i final-${{ inputs.part }}.mp4 -frames:v 1 -vf scale=426:240,format=yuvj420p frame-$f.jpg || true; done
+          ffmpeg -v error -y -i frame-0.04.jpg -i frame-0.25.jpg -i frame-0.45.jpg -i frame-0.65.jpg -i frame-0.85.jpg -i frame-0.97.jpg -filter_complex "hstack=inputs=6" contact.jpg || true
       - uses: actions/upload-artifact@v4
         with: {name: "etp-final-${{ inputs.part }}", path: "bundle/final-${{ inputs.part }}.mp4", retention-days: 7}
       - uses: actions/upload-artifact@v4
         with: {name: "etp-contact-${{ inputs.part }}", path: "bundle/contact.jpg", retention-days: 7}
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-qc-${{ inputs.part }}", path: "bundle/qc-${{ inputs.part }}.json", retention-days: 7}
