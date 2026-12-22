@@ -62,3 +62,7 @@ rep["a5e_ass_chunks"]=ass(vt,"out/a5e-captions-fs60.ass",60,2,60,(1920,1080),44)
 rep["bwig_ass_chunks"]=ass(rep["bwig"]["words"],"out/bwig-captions-fs110.ass",110,8,346,(1080,1920),22)
 json.dump(rep,open("out/bc2-asr.json","w"),indent=1)
 print("DONE",rep["a5e_asr_vs_vtt"],"chunks",rep["a5e_ass_chunks"],rep["bwig_ass_chunks"])
+# bwig speech-presence check
+for vad in [True, False]:
+    segs,info=m.transcribe("out/bwig.wav",word_timestamps=True,vad_filter=vad)
+    print("BWIG_VAD",vad,[(s.text.strip(),round(s.no_speech_prob,3),round(s.avg_logprob,3)) for s in segs],flush=True)
