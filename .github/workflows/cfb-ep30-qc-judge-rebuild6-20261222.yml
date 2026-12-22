@@ -1,0 +1,172 @@
+name: cfb-ep30-qc-judge-rebuild6-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - name: Download decrypt verify sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EP30_REBUILD_KEY: ${{ secrets.EP30_REBUILD_KEY }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/17572986807/zip > art.zip
+          unzip -o -q art.zip -d art
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP30_REBUILD_KEY -in art/EP30-REBUILD6-2026-12-22.mp4.enc -out final.mp4
+          echo "bb6aac1e032d4c59d4a88580ddc6f6f505a40a2852022507435ba803e3aaca6d  final.mp4" | sha256sum -c -
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels -show_entries format=duration,size -of default=nw=1 final.mp4 | tee probe.txt
+          ls art/ | tee artlist.txt
+
+      - name: Full decode black freeze silence loudnorm zerorun links captions-srt
+        run: |
+          set -o pipefail
+          ffmpeg -v info -i final.mp4 -vf "blackdetect=d=0.5:pix_th=0.10,freezedetect=n=-60dB:d=3" -af "silencedetect=noise=-45dB:d=0.8" -f null - 2> decode.log || true
+          grep -E "black_start|freeze_start|freeze_duration|silence_start|silence_end|frame=" decode.log | tail -n 200 > decode-gates.txt || true
+          echo "BLACK $(grep -c black_start decode.log || true) FREEZE $(grep -c freeze_start decode.log || true) SILENCE $(grep -c silence_start decode.log || true)" | tee -a decode-gates.txt
+          ffmpeg -i final.mp4 -af loudnorm=I=-14:TP=-1:LRA=11:print_format=json -f null - 2>&1 | tail -n 15 | tee loudnorm.txt
+          ffmpeg -i final.mp4 -vn -af volumedetect -f null - 2>&1 | grep -E "mean_volume|max_volume" | tee volume.txt
+          for seg in "1300 1373" "1373 1455" "1455 1530" "2540 2585"; do set -- $seg; echo "SEG $1 $2"; ffmpeg -v error -ss $1 -to $2 -i final.mp4 -vn -af volumedetect -f null - 2>&1 | grep -E 'mean_volume|max_volume'; done | tee segvol.txt
+          python3 - <<'PY' | tee audio-srt-links.txt
+          import subprocess,struct,re,urllib.request,json,os
+          raw=subprocess.check_output(['ffmpeg','-v','error','-i','final.mp4','-ac','1','-ar','48000','-f','s16le','-'])
+          v=struct.unpack(f'<{len(raw)//2}h',raw); runs=[]; st=None
+          for i,x in enumerate(v):
+              if x==0 and st is None: st=i
+              if x!=0 and st is not None:
+                  if i-st>14400: runs.append((round(st/48000,3),round(i/48000,3)))
+                  st=None
+          print('ZERO_RUNS_GT0.3S',runs)
+          import glob; sf=glob.glob('art/*.srt'); print('SRT_FILES',sf); srt=open(sf[0],errors='ignore').read() if sf else ''
+          cues=re.findall(r'(\d+:\d+:\d+,\d+) --> (\d+:\d+:\d+,\d+)\n([\s\S]*?)(?=\n\n|\Z)',srt)
+          def sec(t):
+              h,m,s=t.replace(',','.').split(':'); return int(h)*3600+int(m)*60+float(s)
+          multi=[c for c in cues if len([l for l in c[2].strip().splitlines() if l.strip()])>1]
+          over=sum(1 for a,b in zip(cues,cues[1:]) if sec(b[0])<sec(a[1])-0.001)
+          print('SRT_CUES',len(cues),'MULTILINE',len(multi),'OVERLAPS',over,'MAXCHARS',max((len(l) for c in cues for l in c[2].splitlines()),default=0))
+          print('SRT_FIRST',cues[:2]); print('SRT_LAST',cues[-3:])
+          for f in ['captions-gate.json','segment-gate.json','final.json','verify6.json','asr6-gate.json','loudnorm6.json']:
+              if os.path.exists('art/'+f): print(f,open('art/'+f).read()[:800])
+          urls=['https://buy.stripe.com/7sY5kEbW541y6zc0rbbMQ0b', 'https://buy.stripe.com/cNi00ke4ddC89Lo6PzbMQ0c', 'https://buy.stripe.com/eVqdRa7FPeGc2iW2zjbMQ05', 'https://buy.stripe.com/bJebJ2d090Pmg9M8XHbMQ0F', 'https://buy.stripe.com/14A6oIgcl0Pm2iW2zjbMQ0G', 'https://buy.stripe.com/9B6aEY8JTeGc5v87TDbMQ0H', 'https://buy.stripe.com/eVqdRa8JTdC84r4a1LbMQ0I', 'https://buy.stripe.com/aFafZi6BLdC8aPs0rbbMQ06', 'https://buy.stripe.com/fZufZif8hcy40aO5LvbMQ07', 'https://buy.stripe.com/14AfZi4tD1TqbTw6PzbMQ08', 'https://buy.stripe.com/4gM6oId097dKaPs2zjbMQ09', 'https://buy.stripe.com/9B6eVe7FPgOk6zcc9TbMQ0a', 'https://buy.stripe.com/9B6eVebW52Xu7Dg3DnbMQ00', 'https://buy.stripe.com/5kQeVef8hfKgaPsb5PbMQ01', 'https://buy.stripe.com/28EbJ23pzfKgcXA3DnbMQ02', 'https://buy.stripe.com/6oUbJ20dnfKg9Lo7TDbMQ03', 'https://buy.stripe.com/3cIfZi6BL0Pm5v8ei1bMQ04', 'https://buy.stripe.com/28EcN69NXcy4cXAddXbMQ0d', 'https://buy.stripe.com/fZu14oaS169G9Lo6PzbMQ0e', 'https://buy.stripe.com/14AdRa4tD69G4r4fm5bMQ0f', 'https://buy.stripe.com/14AeVeaS1apW2iWc9TbMQ0g', 'https://buy.stripe.com/fZu14o4tD1Tq8Hkgq9bMQ0h', 'https://buy.stripe.com/cNi6oI3pzcy43n03DnbMQ0i', 'https://buy.stripe.com/dRmeVee4d2Xu2iWgq9bMQ0j', 'https://buy.stripe.com/5kQ14o2lvfKgf5I4HrbMQ0k', 'https://buy.stripe.com/fZu7sM9NXgOkg9M0rbbMQ0l', 'https://buy.stripe.com/cNi3cw2lvbu0cXA2zjbMQ0m', 'https://buy.stripe.com/3cIdRa4tD41ye1E5LvbMQ0n', 'https://buy.stripe.com/00w9AU3pzcy4bTw6PzbMQ0o', 'https://buy.stripe.com/5kQ9AUbW5gOk3n05LvbMQ0x', 'https://buy.stripe.com/eVq00k8JT1Tq3n0gq9bMQ0y', 'https://buy.stripe.com/cNi5kEaS17dK4r41vfbMQ0z', 'https://buy.stripe.com/5kQ28sgcl1Tqg9M7TDbMQ0A', 'https://buy.stripe.com/cNifZif8hgOk1eSa1LbMQ0B', 'https://buy.stripe.com/fZu5kE6BLdC84r44HrbMQ0C', 'https://buy.stripe.com/00w14o6BL1Tq1eS4HrbMQ0D', 'https://buy.stripe.com/28E28s0dn9lS8HkddXbMQ0E', 'https://drive.google.com/file/d/1dy7RCbQTxd9Vw2IksLhmqvXy41DIRt1Z/view?usp=drivesdk', 'https://justjay472026.github.io/newark-ai-audits/']
+          codes={}
+          for u in urls:
+              try:
+                  req=urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0','Range':'bytes=0-1023'})
+                  with urllib.request.urlopen(req,timeout=25) as r: codes[u]=r.status
+              except Exception as e: codes[u]=str(getattr(e,'code',e))
+          print('LINKS',json.dumps(codes))
+          print('LINKS_OK',sum(1 for v in codes.values() if v in (200,206,302,303)),'/',len(codes))
+          PY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep30-judge6-decode-${{ github.run_id }}
+          retention-days: 14
+          path: |
+            probe.txt
+            decode-gates.txt
+            loudnorm.txt
+            volume.txt
+            audio-srt-links.txt
+            segvol.txt
+            artlist.txt
+  asr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - name: Download decrypt verify sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EP30_REBUILD_KEY: ${{ secrets.EP30_REBUILD_KEY }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/17572986807/zip > art.zip
+          unzip -o -q art.zip -d art
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP30_REBUILD_KEY -in art/EP30-REBUILD6-2026-12-22.mp4.enc -out final.mp4
+          echo "bb6aac1e032d4c59d4a88580ddc6f6f505a40a2852022507435ba803e3aaca6d  final.mp4" | sha256sum -c -
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels -show_entries format=duration,size -of default=nw=1 final.mp4 | tee probe.txt
+          ls art/ | tee artlist.txt
+
+      - run: pip install -q requests "faster-whisper==1.0.3"
+      - name: Full ASR small word timestamps
+        run: |
+          ffmpeg -y -loglevel error -i final.mp4 -ac 1 -ar 16000 audio.wav
+          python3 - <<'PY' | tee asr.txt
+          from faster_whisper import WhisperModel
+          import json,re
+          segs,info=WhisperModel('small',device='cpu',compute_type='int8',cpu_threads=4).transcribe('audio.wav',word_timestamps=True,vad_filter=False,beam_size=5)
+          words=[]
+          for s in segs:
+              for w in (s.words or []): words.append((round(w.start,2),round(w.end,2),w.word.strip()))
+          json.dump(words,open('asr-words.json','w'))
+          print('ASR_WORDS',len(words),'FIRST',words[:15],'LAST',words[-40:])
+          gaps=[(words[i][1],words[i+1][0],words[i][2],words[i+1][2]) for i in range(len(words)-1) if words[i+1][0]-words[i][1]>1.5]
+          print('GAPS_GT1.5S',gaps)
+          print('MAX_GAP',max((words[i+1][0]-words[i][1],words[i][1],words[i+1][0]) for i in range(len(words)-1)))
+          print('WIN_1300_1480',' '.join(w[2] for w in words if 1300<=w[0]<=1480))
+          txt=' '.join(w[2].lower() for w in words)
+          for ph in ['wednesdays','saturdays','buy link goes live','read aloud','pause and do it','use earphone','new episodes drop every night','like, subscribe']:
+              print('PHRASE',ph,txt.count(ph))
+          print('INFOMERCIAL_WORDS',sum(1 for w in words if 1241.5<=w[0]<=1323))
+          print('TAIL_2550',' '.join(w[2] for w in words if w[0]>=2500))
+          PY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep30-judge6-asr-${{ github.run_id }}
+          retention-days: 14
+          path: |
+            probe.txt
+            asr.txt
+            asr-words.json
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - name: Download decrypt verify sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EP30_REBUILD_KEY: ${{ secrets.EP30_REBUILD_KEY }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/17572986807/zip > art.zip
+          unzip -o -q art.zip -d art
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP30_REBUILD_KEY -in art/EP30-REBUILD6-2026-12-22.mp4.enc -out final.mp4
+          echo "bb6aac1e032d4c59d4a88580ddc6f6f505a40a2852022507435ba803e3aaca6d  final.mp4" | sha256sum -c -
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels -show_entries format=duration,size -of default=nw=1 final.mp4 | tee probe.txt
+          ls art/ | tee artlist.txt
+
+      - name: Contact sheets 20s + spot frames low-mid-hook-info-end
+        run: |
+          mkdir -p sheets spots
+          ffmpeg -y -loglevel error -i final.mp4 -vf "fps=1/20,scale=384:216,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='%{pts\\:hms}':x=6:y=6:fontsize=22:fontcolor=yellow:box=1:boxcolor=black@0.7,tile=6x4:margin=4:padding=4" -frames:v 6 sheets/sheet-%d.jpg
+          python3 - <<'PY'
+          import subprocess
+          spots=[0.5, 2, 3.5, 6, 12, 40, 80, 146, 196, 269, 340, 434, 620, 720, 846, 900, 1078, 1100, 1245, 1265, 1300, 1320, 1400, 1628, 1669, 1800, 1828, 1996, 2086, 2200, 2400, 2500, 1330, 1450, 2550, 2565, 2575, 2579, 2583]
+          for i,t in enumerate(spots):
+              subprocess.run(['ffmpeg','-y','-loglevel','error','-ss',str(t),'-i','final.mp4','-frames:v','1','-vf',f"scale=480:270,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='{t}s':x=6:y=6:fontsize=26:fontcolor=yellow:box=1:boxcolor=black@0.7",f'spots/spot-{i:02d}-{int(t)}.jpg'],check=True)
+          # tile spots 4 per row via ffmpeg glob
+          subprocess.run(['ffmpeg','-y','-loglevel','error','-framerate','1','-pattern_type','glob','-i','spots/spot-*.jpg','-vf','tile=4x4:margin=4:padding=4','-frames:v','4','spots-tile-%d.jpg'],check=True)
+          print('SPOTS',spots)
+          PY
+          ls -lh sheets/ spots-tile-*.jpg | tee frames-list.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep30-judge6-frames-${{ github.run_id }}
+          retention-days: 14
+          path: |
+            probe.txt
+            frames-list.txt
+            sheets/
+            spots-tile-*.jpg
