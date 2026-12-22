@@ -1,0 +1,35 @@
+name: bc4-sadie-rebuild-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - env: {GH_TOKEN: "${{ github.token }}", K: "${{ secrets.BC4_SADIE_KEY }}"}
+        run: |
+          set -euo pipefail
+          mkdir -p dl out build
+          gh release download bc4-sadie-20261222 -R "${{ github.repository }}" -D dl
+          echo "60a6f763d1b0af45b5aff1cb8656535599d771e9010e561874ccdcf4c2c10c45  dl/bc4-sadie-bundle.tar.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in dl/bc4-sadie-bundle.tar.enc | tar -xf - -C build
+          cd build && python3 build.py
+          ls -lh
+          {
+            sha256sum BwIgEpkZ0Zc-rebuild.mp4 thumbnail.jpg packaging.json work/captions.ass build-meta.json
+            ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate,channels -of default=noprint_wrappers=1 BwIgEpkZ0Zc-rebuild.mp4
+            echo "--- loudnorm ---"
+            ffmpeg -i BwIgEpkZ0Zc-rebuild.mp4 -vn -af loudnorm=print_format=json -f null - 2>&1 | tail -15
+            echo "--- holes -60dB 0.5s ---"
+            ffmpeg -i BwIgEpkZ0Zc-rebuild.mp4 -vn -af silencedetect=noise=-60dB:d=0.5 -f null - 2>&1 | grep -E "silence_(start|end)" || echo "HOLES 0"
+            echo "--- captions head ---"; head -40 work/captions.ass
+            cat build-meta.json
+          } | tee ../out/verify.txt
+          for t in 1 6 11 16 21 26; do ffmpeg -v error -ss $t -i BwIgEpkZ0Zc-rebuild.mp4 -frames:v 1 frame-$t.jpg || true; done
+          tar -cf - BwIgEpkZ0Zc-rebuild.mp4 thumbnail.jpg packaging.json work/captions.ass build-meta.json frame-*.jpg | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -out ../out/bc4-sadie-out.tar.enc
+          ls -lh ../out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: bc4-sadie-rebuild, retention-days: 14, path: "out/*", if-no-files-found: ignore}
