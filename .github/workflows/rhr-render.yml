@@ -40,6 +40,7 @@ jobs:
         run: |
           curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/rhr_hybrid_render.py -o bundle/rhr_hybrid_render.py
           curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/runner_finish.py -o bundle/runner_finish.py
+          if [ "${{ inputs.mode }}" = "upload-final" ]; then curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/packets/${{ inputs.video_id }}.json -o bundle/studio-packet.json || true; fi
       - name: validate + render
         if: inputs.mode != 'upload-final'
         run: |
