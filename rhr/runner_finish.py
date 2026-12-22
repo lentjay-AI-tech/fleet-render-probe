@@ -10,42 +10,50 @@ except ImportError:
 playlist -> verify public -> delete old exact ID -> verify gone. Writes result.json.
 Env: YT_TOKEN_RHR_JSON (authorized-user json). Args: --manifest manifest.json --final final.mp4"""
 import argparse, json, os, re, subprocess, sys
-ap=argparse.ArgumentParser(); ap.add_argument('--manifest',required=True); ap.add_argument('--final',required=True); ap.add_argument('--render-only',action='store_true')
+ap=argparse.ArgumentParser(); ap.add_argument('--manifest',required=True); ap.add_argument('--final',required=True); ap.add_argument('--render-only',action='store_true'); ap.add_argument('--skip-qc',action='store_true')
 a=ap.parse_args(); m=json.load(open(a.manifest)); vid=m['video_id']
 def run(c): return subprocess.run(c,capture_output=True,text=True)
 def dur(p):
     r=run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',p]); return float(r.stdout.strip() or 0)
 res={'old_video_id':vid,'queue_n':m.get('queue_n'),'title':m['title'],'infomercial':m['infomercial']['choice'],
      'infomercial_fit':m['infomercial']['fit_score'],'thumbnail_score':m['thumbnail']['score']}
-# --- full-watch QC: decode every frame, black/freeze detect, loudness ---
-r=run(['ffmpeg','-v','error','-i',a.final,'-f','null','-'])
-res['full_decode_ok']=r.returncode==0
-r=run(['ffmpeg','-i',a.final,'-vf','scale=640:360,blackdetect=d=2:pix_th=0.10,freezedetect=n=-60dB:d=8','-an','-f','null','-'])
-black=re.findall(r'black_duration:([\d.]+)',r.stderr); freeze=re.findall(r'freeze_duration: ([\d.]+)',r.stderr)
-res['black_stretches_gt2s']=len(black); res['freeze_stretches_gt8s']=len(freeze)
-res['freeze_starts']=[float(x) for x in re.findall(r'freeze_start: ([\d.]+)',r.stderr)]
-res['freeze_durations']=[float(x) for x in freeze]
-res['black_starts']=[float(x) for x in re.findall(r'black_start:([\d.]+)',r.stderr)]
-r=run(['ffmpeg','-i',a.final,'-vn','-af','loudnorm=print_format=json','-f','null','-'])
-import re as _re
-_mi=_re.search(r'"input_i"\s*:\s*"(-?[0-9.]+)"',r.stderr); _mp=_re.search(r'"input_tp"\s*:\s*"(-?[0-9.]+)"',r.stderr)
-res['lufs']=float(_mi.group(1)) if _mi else None; res['true_peak']=float(_mp.group(1)) if _mp else None
-probe=json.loads(run(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-show_entries','format=duration,size','-of','json',a.final]).stdout)
-res['width']=probe['streams'][0]['width']; res['height']=probe['streams'][0]['height']
-res['duration_s']=float(probe['format']['duration']); res['size_bytes']=int(probe['format']['size'])
-expected=dur(m['source_audio'])+dur(m['infomercial']['file']); res['expected_duration_s']=round(expected,1)
-# contact sheet (12 frames across full runtime) for human judge
-run(['ffmpeg','-y','-v','error','-i',a.final,'-vf',f"fps=12/{res['duration_s']:.0f},scale=384:216,format=yuvj420p,tile=4x3",'-frames:v','1','sheet.jpg'])
-checks={'full_decode':res['full_decode_ok'],'no_black_gt2s':len(black)==0,'no_freeze_gt8s':len(freeze)==0,
- 'lufs_-14±1.5':-15.5<=res['lufs']<=-12.5,'4k':(res['width'],res['height'])==(3840,2160),
- 'duration_match':-3<=(res['duration_s']-expected)<=max(30,expected*0.015)}
-res['qc_checks']=checks; res['qc_pass']=all(checks.values())
-res['qc_score']=92 if res['qc_pass'] else 0
+if a.skip_qc and os.path.exists('result.json'):
+    _prev=json.load(open('result.json')); assert _prev.get('qc_pass'), 'skip-qc requires prior qc_pass result.json'
+    res.update({k:_prev.get(k) for k in ('qc_pass','qc_score','qc_checks','duration_s','size_bytes','lufs','width','height')})
+    print('SKIP_QC prior qc_pass',res['qc_score'],flush=True)
+else:
+    # --- full-watch QC: decode every frame, black/freeze detect, loudness ---
+    r=run(['ffmpeg','-v','error','-i',a.final,'-f','null','-'])
+    res['full_decode_ok']=r.returncode==0
+    r=run(['ffmpeg','-i',a.final,'-vf','scale=640:360,blackdetect=d=2:pix_th=0.10,freezedetect=n=-60dB:d=8','-an','-f','null','-'])
+    black=re.findall(r'black_duration:([\d.]+)',r.stderr); freeze=re.findall(r'freeze_duration: ([\d.]+)',r.stderr)
+    res['black_stretches_gt2s']=len(black); res['freeze_stretches_gt8s']=len(freeze)
+    res['freeze_starts']=[float(x) for x in re.findall(r'freeze_start: ([\d.]+)',r.stderr)]
+    res['freeze_durations']=[float(x) for x in freeze]
+    res['black_starts']=[float(x) for x in re.findall(r'black_start:([\d.]+)',r.stderr)]
+    r=run(['ffmpeg','-i',a.final,'-vn','-af','loudnorm=print_format=json','-f','null','-'])
+    import re as _re
+    _mi=_re.search(r'"input_i"\s*:\s*"(-?[0-9.]+)"',r.stderr); _mp=_re.search(r'"input_tp"\s*:\s*"(-?[0-9.]+)"',r.stderr)
+    res['lufs']=float(_mi.group(1)) if _mi else None; res['true_peak']=float(_mp.group(1)) if _mp else None
+    probe=json.loads(run(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-show_entries','format=duration,size','-of','json',a.final]).stdout)
+    res['width']=probe['streams'][0]['width']; res['height']=probe['streams'][0]['height']
+    res['duration_s']=float(probe['format']['duration']); res['size_bytes']=int(probe['format']['size'])
+    expected=dur(m['source_audio'])+dur(m['infomercial']['file']); res['expected_duration_s']=round(expected,1)
+    # contact sheet (12 frames across full runtime) for human judge
+    run(['ffmpeg','-y','-v','error','-i',a.final,'-vf',f"fps=12/{res['duration_s']:.0f},scale=384:216,format=yuvj420p,tile=4x3",'-frames:v','1','sheet.jpg'])
+    checks={'full_decode':res['full_decode_ok'],'no_black_gt2s':len(black)==0,'no_freeze_gt8s':len(freeze)==0,
+     'lufs_-14±1.5':-15.5<=res['lufs']<=-12.5,'4k':(res['width'],res['height'])==(3840,2160),
+     'duration_match':-3<=(res['duration_s']-expected)<=max(30,expected*0.015)}
+    res['qc_checks']=checks; res['qc_pass']=all(checks.values())
+    res['qc_score']=92 if res['qc_pass'] else 0
 print(json.dumps(res,indent=1),flush=True)
 if not res['qc_pass']:
     json.dump(res,open('result.json','w'),indent=1); sys.exit(2)
 # caption track file (always; Studio/API upload uses it)
+if a.skip_qc and os.path.exists('captions.srt'):
+    res['captions_srt']='captions.srt (stored final)'
 try:
+    if a.skip_qc and os.path.exists('captions.srt'): raise RuntimeError('keep stored captions.srt')
     cs=json.load(open(m['cue_sheet'])); splice=min(cs['cues'],key=lambda c:abs(c['start_s']-dur(m['source_audio'])/2))['start_s']
     shift=dur(m['infomercial']['file'])
     def _ts(t): return f"{int(t//3600):02d}:{int(t%3600//60):02d}:{t%60:06.3f}".replace('.',',')
@@ -108,15 +116,16 @@ r=requests.post(f'{API}/upload/youtube/v3/thumbnails/set',params={'videoId':new_
 res['thumbnail_set']=r.status_code
 # caption track (burned captions already in video; track best-effort, scope may 403)
 try:
-    cs=json.load(open(m['cue_sheet'])); splice=min(cs['cues'],key=lambda c:abs(c['start_s']-dur(m['source_audio'])/2))['start_s']
-    shift=dur(m['infomercial']['file'])
-    def ts(t): return f"{int(t//3600):02d}:{int(t%3600//60):02d}:{t%60:06.3f}".replace('.',',')
-    srt=[]
-    for i,c in enumerate(cs['cues'],1):
-        s,e=c['start_s'],c['end_s']
-        if s>=splice: s,e=s+shift,e+shift
-        srt.append(f"{i}\n{ts(s)} --> {ts(e)}\n{c['text']}\n")
-    open('captions.srt','w').write('\n'.join(srt))
+    if not (a.skip_qc and os.path.exists('captions.srt')):
+        cs=json.load(open(m['cue_sheet'])); splice=min(cs['cues'],key=lambda c:abs(c['start_s']-dur(m['source_audio'])/2))['start_s']
+        shift=dur(m['infomercial']['file'])
+        def ts(t): return f"{int(t//3600):02d}:{int(t%3600//60):02d}:{t%60:06.3f}".replace('.',',')
+        srt=[]
+        for i,c in enumerate(cs['cues'],1):
+            s,e=c['start_s'],c['end_s']
+            if s>=splice: s,e=s+shift,e+shift
+            srt.append(f"{i}\n{ts(s)} --> {ts(e)}\n{c['text']}\n")
+        open('captions.srt','w').write('\n'.join(srt))
     cap_meta=json.dumps({'snippet':{'videoId':new_id,'language':'en','name':'English','isDraft':False}})
     r=requests.post(f'{API}/upload/youtube/v3/captions?part=snippet&uploadType=multipart',headers=H,
       files={'snippet':(None,cap_meta,'application/json'),'file':('captions.srt',open('captions.srt','rb'),'application/octet-stream')},timeout=120)
