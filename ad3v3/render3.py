@@ -96,7 +96,7 @@ def write_srt(cues,path):
 # footage sourcing
 UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36'
 used=set(); cache={}
-BAD=('blurry','police-car','hud','temp-','strobe','flashing')
+BAD=('blurry','police-car','hud','temp-','strobe','flashing','premium','vr-','vr-headset','crypto','euro','popcorn','barista','toilet','nft','printer','extension-cord','electric-fan','garbage','shoveling-trash','coins-in-a-jar')
 def coverr(query):
  if query in cache: return cache[query]
  r=subprocess.run(['curl','-s','-L','--max-time','30','-A',UA,'https://coverr.co/s?q='+urllib.parse.quote(query)],capture_output=True,text=True)
@@ -109,10 +109,10 @@ def pick(query,fallback):
  cands=[x for x in sorted(coverr(query),key=lambda s:-sum(1 for k in kw if k in s)) if sum(1 for k in kw if k in x)>=1]
  for s in cands:
   if s in used: continue
-  used.add(s); return {'title':s,'direct':f'https://cdn.coverr.co/videos/{s}/720p.mp4','source':'Coverr','license':'Coverr License free commercial incl monetized YouTube'}
+  used.add(s); used.add(s); return {'title':s,'direct':f'https://cdn.coverr.co/videos/{s}/720p.mp4','source':'Coverr','license':'Coverr License free commercial incl monetized YouTube'}
  for a in fallback:
-  if a and a['direct'] not in used:
-   used.add(a['direct']); return a
+  if a and a['direct'] not in used and a.get('title') not in used and 'premium' not in (a.get('title','')+a['direct']).lower():
+   used.add(a['direct']); used.add(a.get('title')); return a
  return None
 def contact(frames_labels,path,cols=4):
  from PIL import Image,ImageDraw
