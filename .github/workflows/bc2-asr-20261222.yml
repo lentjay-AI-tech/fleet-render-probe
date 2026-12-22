@@ -1,0 +1,22 @@
+name: bc2-asr-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  asr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q "faster-whisper==1.1.1" yt-dlp
+      - run: python3 bc2/audit.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: bc2-report, retention-days: 7, path: "out/bc2-report.json"}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: bc2-media, retention-days: 7, path: "out/a5e-1080.*", if-no-files-found: ignore}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: bc2-thumbs-vtt, retention-days: 7, path: "out/*.webp\nout/*.jpg\nout/*.vtt", if-no-files-found: ignore}
