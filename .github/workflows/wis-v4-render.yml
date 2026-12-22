@@ -15,7 +15,7 @@ jobs:
       - name: deps
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
-          pip install -q "faster-whisper==1.1.1" "huggingface_hub>=0.23,<1.0" ctranslate2 tokenizers onnxruntime "av==12.3.0"
+          pip install -q faster-whisper "huggingface_hub>=0.23,<1.0"
       - name: clips
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
