@@ -64,6 +64,29 @@ jobs:
           ls -lh $W/assets2/shot000.jpg $W/thumbnail-ep30-viacom-gta-mix.jpg
           ffprobe -v error -show_entries stream=codec_name,width,height -of csv $W/assets2/shot000.jpg || true
           python3 -c "import json;p=json.load(open('$W/SHOTPLAN2.json'));print(p[0]);print(p[2])"
+      - name: Normalize footage segments to mp4
+        run: |
+          export HOME="$PWD/home"
+          python3 - << 'PYEOF'
+          import json,os,subprocess
+          W=os.path.expanduser('~/workspace/audio-sweep-2026-12-21/ep30-rebuild')
+          plan=json.load(open(f'{W}/SHOTPLAN2.json'))
+          for sh in plan:
+              if sh['type']!='footage': continue
+              src=sh['asset'].replace('/home/hatch/',os.path.expanduser('~/'))
+              dst=f"{W}/assets2/shot{sh['i']:03d}.mp4"
+              r=subprocess.run(['ffmpeg','-y','-loglevel','error','-i',src,'-vf','scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=30,tpad=stop_mode=clone:stop_duration=3','-t',str(sh['dur']+3),'-an','-c:v','libx264','-crf','23','-preset','veryfast',dst])
+              print(sh['i'],src,'->',dst,r.returncode,os.path.getsize(dst) if os.path.exists(dst) else 0)
+              if r.returncode or not os.path.exists(dst) or os.path.getsize(dst)<10000:
+                  # fallback: first frame as still
+                  dst2=f"{W}/assets2/shot{sh['i']:03d}.jpg"
+                  subprocess.run(['ffmpeg','-y','-loglevel','error','-ss','1','-i',src,'-frames:v','1','-update','1',dst2])
+                  sh['type']='still'; sh['asset']=dst2.replace(os.path.expanduser('~/'),'/home/hatch/')
+              else:
+                  sh['asset']=dst.replace(os.path.expanduser('~/'),'/home/hatch/'); sh['in']=0.0
+          json.dump(plan,open(f'{W}/SHOTPLAN2.json','w'),indent=1)
+          print('footage normalized')
+          PYEOF
       - name: Rebuild Ep30 v2
         run: |
           set -o pipefail
