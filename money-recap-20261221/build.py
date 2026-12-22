@@ -121,14 +121,14 @@ def main():
           "-map","[v]","-map","[a]","-c:v","libx264","-preset","veryfast","-crf","21","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k",str(withcta)])
         import shutil; shutil.copy(withcta,final); print("REGINALD_CTA_APPENDED",flush=True)
     # Iterative LUFS/TP converge: gain to -14, hard limiter -4dB ceiling
-    for attempt in range(5):
+    for attempt in range(7):
         m2=measure(final); lufs=float(m2["input_i"]); tp=float(m2["input_tp"])
         print(f"LUFS attempt {attempt}: {lufs} TP {tp}",flush=True)
-        if abs(lufs+14)<=0.4 and tp<=-1.2: break
-        gain=max(-3.0,min(3.0,-14.0-lufs))
+        if abs(lufs+14)<=0.4 and tp<=-1.3: break
+        gain=max(-3.0,min(3.0,-13.8-lufs))
         fixed=HERE/"final-lufs.mp4"
         run(["ffmpeg","-y","-v","error","-i",str(final),"-c:v","copy","-af",
-          f"volume={gain:.2f}dB,alimiter=limit=0.63:level=false:attack=5:release=50",
+          f"volume={gain:.2f}dB,alimiter=limit=0.5:level=false:attack=5:release=50",
           "-c:a","aac","-b:a","192k",str(fixed)])
         fixed.replace(final)
     v=measure(final); lufs=float(v["input_i"]); tp=float(v["input_tp"])
