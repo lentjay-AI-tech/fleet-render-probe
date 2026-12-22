@@ -1,0 +1,30 @@
+name: bb-ep39-audiofix-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - env: {GH_TOKEN: "${{ github.token }}", K: "${{ secrets.BB_EP39_RB_KEY }}"}
+        run: |
+          set -euo pipefail
+          mkdir -p dl out
+          gh run download 51079968911 -R "${{ github.repository }}" -n bb-ep39-rebuild -D dl
+          ls -lh dl
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in dl/ep39-v3.mp4.enc -out ep39-v3.mp4
+          sha256sum ep39-v3.mp4
+          ffmpeg -v error -y -i ep39-v3.mp4 -c:v copy -af "volume=1.74dB,alimiter=limit=0.84:level=false" -c:a aac -b:a 192k -movflags +faststart -metadata "title=\$3 Billion in 1 Day. Then Microsoft Crushed Netscape." ep39-v3-final.mp4
+          {
+            sha256sum ep39-v3-final.mp4
+            ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 ep39-v3-final.mp4
+            echo "== loudnorm =="; ffmpeg -i ep39-v3-final.mp4 -vn -af loudnorm=print_format=json -f null - 2>&1 | tail -15
+            echo "== holes =="; ffmpeg -i ep39-v3-final.mp4 -vn -af silencedetect=noise=-60dB:d=0.5 -f null - 2>&1 | grep -E "silence_(start|end)" || echo "HOLES 0"
+          } | tee out/verify-final.txt
+          cp dl/ep39-v3-evidence.tar.enc out/
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in ep39-v3-final.mp4 -out out/ep39-v3-final.mp4.enc
+          ls -lh out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: bb-ep39-rebuild-final, retention-days: 14, path: "out/*", if-no-files-found: ignore}
