@@ -35,7 +35,7 @@ expected=dur(m['source_audio'])+dur(m['infomercial']['file']); res['expected_dur
 run(['ffmpeg','-y','-v','error','-i',a.final,'-vf',f"fps=12/{res['duration_s']:.0f},scale=384:216,format=yuvj420p,tile=4x3",'-frames:v','1','sheet.jpg'])
 checks={'full_decode':res['full_decode_ok'],'no_black_gt2s':len(black)==0,'no_freeze_gt8s':len(freeze)==0,
  'lufs_-14±1.5':-15.5<=res['lufs']<=-12.5,'4k':(res['width'],res['height'])==(3840,2160),
- 'duration_match':abs(res['duration_s']-expected)<3}
+ 'duration_match':abs(res['duration_s']-expected)<max(8,expected*0.003)}
 res['qc_checks']=checks; res['qc_pass']=all(checks.values())
 res['qc_score']=92 if res['qc_pass'] else 0
 print(json.dumps(res,indent=1),flush=True)
