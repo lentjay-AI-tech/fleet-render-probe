@@ -258,17 +258,9 @@ if not CAPTURE_ONLY:
                     capture_output=True, text=True)
  m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr, re.S); meas = json.loads(m.group(0))
  narr_n = os.path.join(OUT, "narration-norm.wav")
- run(["ffmpeg", "-v", "error", "-y", "-i", narr, "-af",
-      f"loudnorm=I=-12.9:TP=-2.5:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:"
-      f"measured_LRA={meas['input_lra']}:measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=false,alimiter=limit=0.65:level=false",
-      "-ar", "48000", "-ac", "2", narr_n])
- r = subprocess.run(["ffmpeg", "-i", narr_n, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"], capture_output=True, text=True)
- fm0 = json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr, re.S).group(0))
- if float(fm0["input_tp"]) > -1.6:
-     red = float(fm0["input_tp"]) + 1.8
-     tmpn = os.path.join(OUT, "narration-tp.wav")
-     run(["ffmpeg","-v","error","-y","-i",narr_n,"-af",f"volume=-{red:.2f}dB,alimiter=limit=0.65:level=false","-ar","48000","-ac","2",tmpn])
-     os.replace(tmpn, narr_n); print(f"TP correction -{red:.2f}dB from {fm0['input_tp']}", flush=True)
+ gain = min(-14.0 - float(meas["input_i"]), -1.8 - float(meas["input_tp"]))
+ print(f"gain-only norm {gain:.2f}dB (I {meas['input_i']} TP {meas['input_tp']})", flush=True)
+ run(["ffmpeg", "-v", "error", "-y", "-i", narr, "-af", f"volume={gain:.2f}dB", "-ar", "48000", "-ac", "2", narr_n])
 # 2) Footage capture per cue (Ken Burns), vision FIT pick best of candidates
 used, cues = set(), []
 for i, line in enumerate(LINES):
