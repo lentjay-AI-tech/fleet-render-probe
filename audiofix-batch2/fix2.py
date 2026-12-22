@@ -41,21 +41,35 @@ def holes(path, thresh_db=-60.0, min_s=0.5):
         else: i+=1
     return out, round(n*0.01,2)
 
+CLIENTS=[None,'android_vr','tv','ios','web_safari','mweb']
+def yt(args):
+    """Root-cause fix 2026-12-22: runner IP bot-check on default client (run 50997311756).
+    Try player clients in order; first success wins. No cookies fabricated."""
+    last=None
+    for c in CLIENTS:
+        cmd=[YT,'--no-check-certificates','--js-runtimes','node','--remote-components','ejs:github','-N','4','--no-playlist']
+        if c: cmd+=['--extractor-args',f'youtube:player_client={c}']
+        try:
+            r=run(cmd+args); print('yt client',c or 'default','OK',flush=True); return r
+        except Exception as e:
+            last=e; print('yt client',c or 'default','fail',str(e)[-160:],flush=True)
+    raise last
+
 def fetch(vid):
     base = f'{W}/{vid}'
     if not os.path.exists(base+'.info.json'):
-        run([YT,'--no-check-certificates','--js-runtimes','node','--no-playlist','--write-auto-subs','--sub-lang','en-orig,en',
+        yt(['--write-auto-subs','--sub-lang','en-orig,en',
              '--sub-format','json3','--skip-download','--write-info-json','--write-thumbnail',
              '--convert-thumbnails','jpg','-o',base+'.%(ext)s',f'https://www.youtube.com/watch?v={vid}'])
     # audio 140 else bestaudio
     if not any(os.path.exists(base+f'.audio.{e}') for e in ('m4a','webm','opus')):
-        try: run([YT,'--no-check-certificates','--js-runtimes','node','--no-playlist','-f','140','-o',base+'.audio.%(ext)s',f'https://www.youtube.com/watch?v={vid}'])
-        except Exception: run([YT,'--no-check-certificates','--js-runtimes','node','--no-playlist','-f','bestaudio','-o',base+'.audio.%(ext)s',f'https://www.youtube.com/watch?v={vid}'])
+        try: yt(['-f','140','-o',base+'.audio.%(ext)s',f'https://www.youtube.com/watch?v={vid}'])
+        except Exception: yt(['-f','bestaudio','-o',base+'.audio.%(ext)s',f'https://www.youtube.com/watch?v={vid}'])
     import glob as _g
     if not _g.glob(base+'.video.*'):
         for f in ('399','398','137','136','bv*[height<=1080][ext=mp4]','bv*[height<=1080]'):
             try:
-                run([YT,'--no-check-certificates','--js-runtimes','node','--no-playlist','-f',f,'-o',base+'.video.%(ext)s',f'https://www.youtube.com/watch?v={vid}'])
+                yt(['-f',f,'-o',base+'.video.%(ext)s',f'https://www.youtube.com/watch?v={vid}'])
                 if _g.glob(base+'.video.*'): break
             except Exception as e: print('fmt',f,'fail',str(e)[:200],flush=True)
     audio = next(base+f'.audio.{e}' for e in ('m4a','webm','opus') if os.path.exists(base+f'.audio.{e}'))
