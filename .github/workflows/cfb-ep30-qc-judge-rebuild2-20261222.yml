@@ -91,7 +91,7 @@ jobs:
           ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels -show_entries format=duration,size -of default=nw=1 final.mp4 | tee probe.txt
           ls art/ | tee artlist.txt
 
-      - run: pip install -q "faster-whisper==1.0.3"
+      - run: pip install -q requests "faster-whisper==1.0.3"
       - name: Full ASR small word timestamps
         run: |
           ffmpeg -y -loglevel error -i final.mp4 -ac 1 -ar 16000 audio.wav
