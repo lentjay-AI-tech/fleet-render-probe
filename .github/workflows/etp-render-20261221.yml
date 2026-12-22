@@ -1,0 +1,45 @@
+name: etp-render-20261221
+on:
+  workflow_dispatch:
+    inputs:
+      part: {required: true, type: string}
+      bundle_url: {required: true, type: string}
+concurrency: {group: "etp-render-20261221-${{ inputs.part }}", cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
+      GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+      GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
+      GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+      GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
+      GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
+      GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
+      GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
+      GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
+    steps:
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - name: fetch bundle
+        env: {BUNDLE_URL: "${{ inputs.bundle_url }}"}
+        run: |
+          mkdir -p bundle && curl -fsSL --retry 3 "$BUNDLE_URL" -o /tmp/bundle.zip
+          unzip -q -o /tmp/bundle.zip -d bundle && ls -R bundle | head -60
+      - name: render
+        run: |
+          cd bundle
+          python3 render.py ${{ inputs.part }}
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 final-${{ inputs.part }}.mp4
+          D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 final-${{ inputs.part }}.mp4)
+          for f in 0.04 0.25 0.45 0.65 0.85 0.97; do t=$(python3 -c "print($D*$f)"); ffmpeg -v error -y -ss $t -i final-${{ inputs.part }}.mp4 -frames:v 1 -vf scale=426:240,format=yuvj420p frame-$f.jpg || true; done
+          ffmpeg -v error -y -i frame-0.04.jpg -i frame-0.25.jpg -i frame-0.45.jpg -i frame-0.65.jpg -i frame-0.85.jpg -i frame-0.97.jpg -filter_complex "hstack=inputs=6" contact.jpg || true
+          sha256sum final-${{ inputs.part }}.mp4 qc-${{ inputs.part }}.json
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-final-${{ inputs.part }}", path: "bundle/final-${{ inputs.part }}.mp4", retention-days: 7}
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-contact-${{ inputs.part }}", path: "bundle/contact.jpg", retention-days: 7}
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-qc-${{ inputs.part }}", path: "bundle/qc-${{ inputs.part }}.json", retention-days: 7}
