@@ -259,9 +259,16 @@ if not CAPTURE_ONLY:
  m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr, re.S); meas = json.loads(m.group(0))
  narr_n = os.path.join(OUT, "narration-norm.wav")
  run(["ffmpeg", "-v", "error", "-y", "-i", narr, "-af",
-      f"loudnorm=I=-13.4:TP=-2.5:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:"
+      f"loudnorm=I=-12.9:TP=-2.5:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:"
       f"measured_LRA={meas['input_lra']}:measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=false,alimiter=limit=0.65:level=false",
       "-ar", "48000", "-ac", "2", narr_n])
+ r = subprocess.run(["ffmpeg", "-i", narr_n, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"], capture_output=True, text=True)
+ fm0 = json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr, re.S).group(0))
+ if float(fm0["input_tp"]) > -1.6:
+     red = float(fm0["input_tp"]) + 1.8
+     tmpn = os.path.join(OUT, "narration-tp.wav")
+     run(["ffmpeg","-v","error","-y","-i",narr_n,"-af",f"volume=-{red:.2f}dB,alimiter=limit=0.65:level=false","-ar","48000","-ac","2",tmpn])
+     os.replace(tmpn, narr_n); print(f"TP correction -{red:.2f}dB from {fm0['input_tp']}", flush=True)
 # 2) Footage capture per cue (Ken Burns), vision FIT pick best of candidates
 used, cues = set(), []
 for i, line in enumerate(LINES):
@@ -346,9 +353,8 @@ if not whisper_words:
                                    {"inlineData": {"mimeType": "audio/wav", "data": b64}}], timeout=180)
                 txt = "".join(x.get("text", "") for x in parts)
                 whisper_words = []
-                for ln in txt.splitlines():
-                    mm = re.match(r"\s*(\S+)\s+([\d.]+)\s+([\d.]+)", ln)
-                    if mm: whisper_words.append({"word": mm.group(1), "start": float(mm.group(2)), "end": float(mm.group(3))})
+                for mm in re.finditer(r"([A-Za-z][A-Za-z']*)[^\d\n]{0,4}(\d+\.\d+)[^\d\n]{0,4}(\d+\.\d+)", txt):
+                    whisper_words.append({"word": mm.group(1), "start": float(mm.group(2)), "end": float(mm.group(3))})
                 if len(whisper_words) < 40: raise RuntimeError(f"asr words {len(whisper_words)}")
                 transcript = " ".join(w["word"] for w in whisper_words)
                 whisper_err = f"faster-whisper failed ({whisper_err}); Gemini ASR {m} used"
@@ -372,7 +378,7 @@ for i, line in enumerate(LINES):
     ws = [w for w in script_words if w["line"] == i]
     lo, hi = starts[i], starts[i] + line_dur[i]
     for idx, w in enumerate(ws):
-        if w["start"] is None: w["start"] = lo + (hi - lo) * idx / max(1, len(ws))
+        if w["start"] is None or not (lo - 0.05 <= w["start"] <= hi): w["start"] = lo + (hi - lo) * idx / max(1, len(ws))
     for idx, w in enumerate(ws):
         w["end"] = ws[idx + 1]["start"] if idx + 1 < len(ws) else hi
 def ass_t(s): return f"{int(s//3600)}:{int(s%3600//60):02d}:{s%60:05.2f}"
