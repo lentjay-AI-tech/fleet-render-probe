@@ -33,8 +33,11 @@ jobs:
           import json,subprocess,re,urllib.request,hashlib,sys
           dur=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','final.mp4']))
           subprocess.run(['ffmpeg','-y','-loglevel','error','-ss',str(dur-22),'-i','final.mp4','-ac','1','-ar','16000','tail.wav'],check=True)
+          subprocess.run(['ffmpeg','-y','-loglevel','error','-ss','2592','-i','final.mp4','-t','10','-ac','1','-ar','16000','-af','volume=6dB','cta.wav'],check=True)
+          _s,_=WhisperModel('small',device='cpu',compute_type='int8').transcribe('cta.wav',word_timestamps=True,vad_filter=False,beam_size=5)
+          print('ASR_CTA_ONLY',' '.join(w.word for s in _s for w in (s.words or [])))
           from faster_whisper import WhisperModel
-          m=WhisperModel('base',device='cpu',compute_type='int8')
+          m=WhisperModel('small',device='cpu',compute_type='int8')
           segs,_=m.transcribe('tail.wav',word_timestamps=True,vad_filter=False,beam_size=5)
           import struct,math
           raw=subprocess.check_output(['ffmpeg','-v','error','-i','tail.wav','-ac','1','-ar','16000','-f','s16le','-'])
