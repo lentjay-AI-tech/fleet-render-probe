@@ -1,0 +1,123 @@
+name: bc5-qc-judge-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          pip install -q 'faster-whisper==1.1.1' 'huggingface-hub==0.25.2' pillow
+      - name: Decrypt verify hash probe
+        env: {GH_TOKEN: "${{ github.token }}", K: "${{ secrets.BC5_SADIE_KEY }}"}
+        run: |
+          set -euo pipefail
+          mkdir -p judge art dec
+          gh api repos/${{ github.repository }}/actions/artifacts/17549490202/zip > art.zip
+          unzip -o -q art.zip -d art
+          ls -lh art | tee judge/artlist.txt
+          cat art/verify.txt > judge/builder-verify.txt
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in art/bc5-sadie-out.tar.enc | tar -xf - -C dec
+          ls -lhR dec | tee judge/dec-list.txt
+          cp dec/BwIgEpkZ0Zc-rebuild-bc5.mp4 final.mp4
+          sha256sum final.mp4 dec/thumbnail.jpg dec/packaging.json dec/work/captions.ass dec/build-meta.json dec/contact-sheet.jpg | tee judge/sha.txt
+          grep -q '^c4954e94a5b5f9fdda46676756d97af1919a1fe97320c06eed61cf90f4aac077' judge/sha.txt && echo FINAL_SHA_MATCH | tee -a judge/sha.txt
+          grep -q '^fbeb907229817ef309f741b92fb9b8b8618123180c9cefe069952d18b6d6309c' judge/sha.txt && echo THUMB_SHA_MATCH | tee -a judge/sha.txt
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate,sample_rate,channels,bit_rate -show_entries format=duration,size,bit_rate -of default=nw=1 final.mp4 | tee judge/probe.txt
+          cp dec/packaging.json judge/packaging.json
+          cp dec/work/captions.ass judge/captions.ass
+          cp dec/build-meta.json judge/build-meta.json
+          cp dec/thumbnail.jpg judge/thumbnail.jpg
+          cp dec/contact-sheet.jpg judge/contact-sheet.jpg
+      - name: Full decode gates
+        run: |
+          set -o pipefail
+          ffmpeg -v info -i final.mp4 -vf "blackdetect=d=0.3:pix_th=0.10,freezedetect=n=-60dB:d=2.5,select='gt(scene,0.35)',showinfo" -af "silencedetect=noise=-45dB:d=0.5" -f null - 2> decode.log || true
+          grep -E "black_start|freeze_start|freeze_duration|silence_start|silence_end" decode.log > judge/decode-gates.txt || true
+          echo "BLACK $(grep -c black_start decode.log || true) FREEZE $(grep -c freeze_start decode.log || true) SILENCE45_05 $(grep -c silence_start decode.log || true)" | tee -a judge/decode-gates.txt
+          grep -oE "pts_time:[0-9.]+" decode.log > judge/scene-cuts.txt || true
+          cat judge/scene-cuts.txt
+          ffmpeg -i final.mp4 -af loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json -f null - 2>&1 | tail -n 15 | tee judge/loudnorm.txt
+          ffmpeg -i final.mp4 -vn -af volumedetect -f null - 2>&1 | grep -E "mean_volume|max_volume" | tee judge/volume.txt
+          ffmpeg -i final.mp4 -vn -af silencedetect=noise=-60dB:d=0.5 -f null - 2>&1 | grep -E "silence_(start|end)" > judge/holes60.txt || echo "HOLES60 0" > judge/holes60.txt
+          cat judge/holes60.txt judge/decode-gates.txt
+          python3 - <<'PY' | tee judge/zero-runs.txt
+          import subprocess,struct,math
+          raw=subprocess.check_output(['ffmpeg','-v','error','-i','final.mp4','-ac','1','-ar','48000','-f','s16le','-'])
+          v=struct.unpack(f'<{len(raw)//2}h',raw); runs=[]; st=None
+          for i,x in enumerate(v):
+              if x==0 and st is None: st=i
+              if x!=0 and st is not None:
+                  if i-st>9600: runs.append((round(st/48000,3),round(i/48000,3),round((i-st)/48000,3)))
+                  st=None
+          if st is not None and len(v)-st>9600: runs.append((round(st/48000,3),round(len(v)/48000,3)))
+          print('ZERO_RUNS_GT0.2S',runs)
+          for s in range(int(len(v)/48000)+1):
+              seg=v[s*48000:(s+1)*48000]
+              if not seg: break
+              rms=math.sqrt(sum(x*x for x in seg)/len(seg))
+              print(s, round(20*math.log10(rms/32768),1) if rms else -99)
+          PY
+      - name: Frames 1fps sheets
+        run: |
+          set -euo pipefail
+          mkdir -p fr
+          ffmpeg -v error -y -i final.mp4 -vf "fps=1,scale=270:480,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='%{pts\\:hms}':fontsize=28:fontcolor=yellow:borderw=2:bordercolor=black:x=8:y=8" fr/f%03d.jpg
+          ls fr | wc -l
+          ffmpeg -v error -y -i final.mp4 -vf "fps=1,scale=270:480,tile=7x4:margin=4:padding=4" -frames:v 1 judge/sheet-1fps.jpg
+          ffmpeg -v error -y -ss 0 -i final.mp4 -frames:v 1 judge/frame-first.jpg
+          ffmpeg -v error -y -ss 26.0 -i final.mp4 -frames:v 1 judge/frame-last.jpg
+          ls -lh judge/
+      - name: ASR vs script vs captions
+        run: |
+          set -o pipefail
+          ffmpeg -v error -y -i final.mp4 -vn -ac 1 -ar 16000 judge-audio.wav
+          python3 -u - <<'PY' | tee judge/asr-caption-gate.txt
+          import json,re,difflib
+          from faster_whisper import WhisperModel
+          SCRIPT="Thirty-three dollars. That's everything I spent in week one in New York. Subway: twelve dollars, four rides, no cabs. My legs filed a complaint. Groceries: fourteen dollars. Eggs, rice, greens, and the world's saddest banana bunch. At the table, I added it up. Twelve, plus fourteen, plus seven for apartment stuff. Thirty-three. Exactly. Soap, a sponge, and one thrifted mug. Week one: survived, fed, and still smiling. Follow for week two."
+          def toks(s):
+              s=s.lower().replace('-',' ')
+              s=re.sub(r"[^a-z0-9' ]",' ',s)
+              return [t for t in s.split() if t]
+          SYN={'33':'thirty three','12':'twelve','14':'fourteen','7':'seven','1':'one','2':'two'}
+          def normlist(s):
+              out=[]
+              for t in toks(s):
+                  out.extend(SYN.get(t,t).split())
+              return out
+          s_norm=normlist(SCRIPT)
+          model=WhisperModel("small",device="cpu",compute_type="int8")
+          import wave,numpy as np
+          wf=wave.open("judge-audio.wav"); raw=wf.readframes(wf.getnframes())
+          audio=np.frombuffer(raw,dtype=np.int16).astype(np.float32)/32768.0
+          segs,info=model.transcribe(audio,word_timestamps=True,language="en",beam_size=5,vad_filter=False)
+          words=[]
+          for s in segs:
+              for w in (s.words or []): words.append({"word":w.word.strip(),"start":round(w.start,3),"end":round(w.end,3),"prob":round(w.probability,3)})
+          print("ASR_WORDS",len(words),"SCRIPT_TOKENS",len(s_norm))
+          print("ASR_TEXT"," ".join(w["word"] for w in words))
+          w_norm=[]
+          for w in words: w_norm.extend(normlist(w["word"]))
+          print("RATIO",round(difflib.SequenceMatcher(a=s_norm,b=w_norm,autojunk=False).ratio(),4))
+          print("FIRST_WORD",words[:3],"LAST_WORD",words[-3:])
+          gaps=[(round(words[i+1]["start"]-words[i]["end"],3),words[i]["word"],words[i+1]["word"]) for i in range(len(words)-1)]
+          print("MAX_WORD_GAPS",sorted(gaps,reverse=True)[:5])
+          json.dump(words,open("judge/asr-words.json","w"),indent=1)
+          ass=open("judge/captions.ass").read()
+          print("ASS_HEAD",[l for l in ass.splitlines() if l.startswith(("Style:","PlayRes"))])
+          def sec(t):
+              h,m,s=t.split(":"); return int(h)*3600+int(m)*60+float(s)
+          cap=[]
+          for l in ass.splitlines():
+              if l.startswith("Dialogue:"):
+                  p=l.split(",",9); cap.append((round(sec(p[1]),3),round(sec(p[2]),3),p[3],p[9]))
+          print("CAP_EVENTS",len(cap))
+          for c in cap: print("CAP",c)
+          print("CAP_MAX_CHARS",max(len(c[3]) for c in cap))
+          PY
+      - uses: actions/upload-artifact@v4
+        with: {name: bc5-qc-judge, retention-days: 14, path: "judge/*"}
