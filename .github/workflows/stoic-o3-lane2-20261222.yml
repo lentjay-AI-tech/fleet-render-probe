@@ -8,9 +8,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          pip install -q pillow yt-dlp curl-cffi
-          python3 lane2d.py || true
-          ls out | head -80; du -sh out frames yt 2>/dev/null || true
+          pip install -q pillow yt-dlp curl-cffi bgutil-ytdlp-pot-provider
+          git clone -q --depth 1 https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git /tmp/bgutil || true
+          (cd /tmp/bgutil/server && npm ci -s && npx tsc && node build/main.js > /tmp/bgutil.log 2>&1 &) || true
+          sleep 5; cat /tmp/bgutil.log 2>/dev/null | head -5
+          python3 lane2e.py || true
+          ls out | head -40
       - uses: actions/upload-artifact@v4
         with:
           name: stoic-o3-lane2
