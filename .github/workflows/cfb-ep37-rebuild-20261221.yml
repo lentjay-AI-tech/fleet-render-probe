@@ -1,0 +1,60 @@
+name: cfb-ep37-rebuild-20261221
+# Ep37 Tyco rebuild only. Public repo: bundle/final AES-256 encrypted.
+on: workflow_dispatch
+concurrency: {group: cfb-ep37-rebuild-20261221, cancel-in-progress: false}
+permissions: {contents: read}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q pillow
+          ffmpeg -version | head -1; df -h . | tail -1; nproc
+      - name: Fetch encrypted bundle
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          EP37_REBUILD_KEY: "${{ secrets.EP37_REBUILD_KEY }}"
+        run: |
+          set -euo pipefail
+          mkdir -p home parts
+          gh release download cfb-ep37-rebuild-enc-20261221 -R "${{ github.repository }}" -p "ep37-bundle-part*.tar.enc" -D parts
+          ls -lh parts/
+          for f in parts/ep37-bundle-part*.tar.enc; do
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP37_REBUILD_KEY -in "$f" | tar -xf - -C home
+          done
+          rm -rf parts
+          ls home/workspace/new-channel/ep37-tyco | head -n 30
+      - name: Rebuild Ep37
+        run: |
+          set -o pipefail
+          export HOME="$PWD/home"
+          python3 -u home/workspace/new-channel/ep37-tyco/rebuild-2026-12-21/rebuild_ep37.py 2>&1 | tee rebuild.log
+      - name: Encrypt final + logs
+        if: always()
+        env:
+          EP37_REBUILD_KEY: "${{ secrets.EP37_REBUILD_KEY }}"
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          F=home/workspace/new-channel/ep37-tyco/EP37-REBUILD-2026-12-21.mp4
+          if [ -f "$F" ]; then
+            sha256sum "$F" | tee out/final.sha256
+            ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,nb_frames -show_entries format=duration,size -of json "$F" | tee out/final-probe.json
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP37_REBUILD_KEY -in "$F" -out out/EP37-REBUILD-2026-12-21.mp4.enc
+          fi
+          cp rebuild.log out/ || true
+          cp home/workspace/new-channel/ep37-tyco/rebuild-2026-12-21/segment-gate.json out/ || true
+          cp home/workspace/new-channel/ep37-tyco/rebuild-2026-12-21/loudnorm-pass1.json out/ || true
+          ls -lh out/
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep37-rebuild-${{ github.run_id }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: out/
