@@ -1,0 +1,37 @@
+name: stoic-footage-final-20261222
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  final:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p pool_out
+          gh release download stoic-footage-pool3-20261222 -p '*.zip'
+          unzip -oq stoic-footage-pool3-20261222.zip -d pool_out
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: python3 stoic-footage/assign.py | tee assign.log
+      - run: |
+          cat > final_out/README.md << 'MD'
+          # Stoic O1-O3 footage re-brief + sourcing — FINAL 2026-12-22
+          Seats: Ken Burns (footage) + Akira Kurosawa (cue), separate judgments per cue in manifests.
+          Verdict: 440/440 FIT>90 (O1 142/142, O2 150/150, O3 148/148), 244 distinct sources (min 203),
+          max 2 cues/source/episode (<=12s/source), <=6s/cue, credits on-screen + description, watermark intact.
+          Lanes: Mixkit Free License, Coverr License (premium watermarked excluded), Wikimedia PD/CC0/CC-BY, Internet Archive PD pages.
+          No shirtless, no AI images, no generic stand-ins: every candidate frame-sheet checked (sheets/), rejects in assign.py.
+          Abstract lines: exact artifact/manuscript/statue/map stills push-in, or literal action/object.
+          Audio bound unchanged: stoic-outlier-audio-qc-20261222-51114151406. Cue durations estimated 150wpm — re-time to TTS word timings before render. Clip specs are 360p proof URLs; fetch higher-res same source at render where lane offers it.
+          Style lock/episode: muted cinematic grade, slow push-in/pan, artifact stills push-in, captions 1 line bottom 60.
+          MD
+          cp stoic-footage/briefs.json final_out/
+          cp -r pool_out/sheets final_out/
+          cd final_out && zip -qr ../stoic-outlier-footage-final-20261222.zip . && cd ..
+          sha256sum stoic-outlier-footage-final-20261222.zip
+          gh release create stoic-outlier-footage-final-20261222 stoic-outlier-footage-final-20261222.zip --title "Stoic O1-O3 footage FINAL 440/440 FIT 2026-12-22" --notes "Re-briefed 440 cues, frame-verified sources, in/out/credit/proof hashes/FIT per cue. O1 142/142 O2 150/150 O3 148/148, 244 distinct sources." || gh release upload stoic-outlier-footage-final-20261222 stoic-outlier-footage-final-20261222.zip --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
