@@ -23,7 +23,8 @@ for line in os.environ.get("GEMINI_KEYS_ENV", "").splitlines():
         if vv and vv not in KEYS: KEYS.append(vv)
 print("KEYS available", len(KEYS), flush=True)
 assert KEYS, "no Gemini keys in env"
-MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"]
+MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"]
+MODELS_USED = {}
 state = {"model": None, "ki": 0}
 
 def run(cmd, check=True):
@@ -36,19 +37,18 @@ def dur_of(path):
     r = run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path])
     return float(r.stdout.strip())
 
-def tts(text, voice, out):
-    """Sentence-level Google TTS. Plain narration text only, never instructions.
-    Quota-aware: rotate keys, fall back models, backoff rounds on 429/402."""
+def tts(text, voice, out, slot=0):
+    """Sentence-level Google TTS, plain narration only. Parallel across key
+    slots; rotate keys/models, backoff rounds on 429/402/403 quota."""
     last = ""
-    for rnd in range(8):
-        models = ([state["model"]] + [m for m in MODELS if m != state["model"]]) if state["model"] else MODELS
-        for model in models:
+    for rnd in range(10):
+        for mi, model in enumerate(MODELS):
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             body = {"contents": [{"parts": [{"text": text}]}],
                     "generationConfig": {"responseModalities": ["AUDIO"],
                         "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}
-            for _ in range(len(KEYS)):
-                key = KEYS[state["ki"] % len(KEYS)]; state["ki"] += 1
+            for k in range(len(KEYS)):
+                key = KEYS[(slot + k + mi) % len(KEYS)]
                 req = urllib.request.Request(url, data=json.dumps(body).encode(),
                     headers={"Content-Type": "application/json", "x-goog-api-key": key})
                 try:
@@ -58,17 +58,24 @@ def tts(text, voice, out):
                     if len(pcm) < 4000: raise ValueError("pcm too short")
                     w = wave.open(out, "wb"); w.setnchannels(1); w.setsampwidth(2)
                     w.setframerate(24000); w.writeframes(pcm); w.close()
-                    state["model"] = model; time.sleep(4)
+                    MODELS_USED[out] = model
+                    print("TTS OK", out, voice, model, flush=True)
                     return model
                 except urllib.error.HTTPError as e:
                     last = f"HTTP {e.code} {model}"
-                    print("TTS", last, voice, "round", rnd, flush=True)
                     if e.code in (400, 404): break
-                    time.sleep(2)
+                    time.sleep(3)
                 except Exception as e:
-                    last = f"{type(e).__name__} {model}"; print("TTS ERR", last, flush=True); time.sleep(2)
-        print("TTS backoff 45s round", rnd, last, flush=True); time.sleep(45)
-    print("TTS FAILED", voice, text[:60], last, flush=True); sys.exit(2)
+                    last = f"{type(e).__name__} {model}"; time.sleep(3)
+        print("TTS backoff 30s", out, "round", rnd, last, flush=True); time.sleep(30)
+    print("TTS FAILED", voice, text[:60], last, flush=True); raise SystemExit(2)
+
+def tts_parallel(tasks):
+    """tasks: list of (text, voice, out). One worker per key slot."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=min(9, len(KEYS))) as ex:
+        futs = [ex.submit(tts, t, v, o, i) for i, (t, v, o) in enumerate(tasks)]
+        for f in futs: f.result()
 
 def trim_wav(path, thresh=0.012, pad=0.04):
     """Energy-trim leading/trailing silence, keep small pad. Returns duration."""
@@ -88,11 +95,13 @@ def trim_wav(path, thresh=0.012, pad=0.04):
 opening = [SCENES[i]["narration"] for i in range(3)]
 open_words = sum(len(t.split()) for t in opening)
 audition = {}
+tts_parallel([(" ".join(opening), v, f"{OUT}/audition-{v}.wav")
+              for v in ["Algenib", "Charon", "Sadaltager"]])
 for voice in ["Algenib", "Charon", "Sadaltager"]:
-    p = f"{OUT}/audition-{voice}.wav"
-    tts(" ".join(opening), voice, p); d = trim_wav(p)
-    audition[voice] = {"speech_s": round(d, 2), "wpm": round(open_words / d * 60)}
-    print("AUDITION", voice, audition[voice], "model", state["model"], flush=True)
+    d = trim_wav(f"{OUT}/audition-{voice}.wav")
+    audition[voice] = {"speech_s": round(d, 2), "wpm": round(open_words / d * 60),
+                       "model": MODELS_USED.get(f"{OUT}/audition-{voice}.wav")}
+    print("AUDITION", voice, audition[voice], flush=True)
 
 # Pick: Algenib proven Chronos narrator unless pacing clearly off (wpm outside
 # 125-175) while another voice sits inside; else most natural pacing ~150wpm.
@@ -104,12 +113,12 @@ VOICE = "Algenib" if pace_score("Algenib") <= min(pace_score(v) for v in auditio
 print("VOICE PICKED", VOICE, audition, flush=True)
 
 # ---------- 2. Sentence-level TTS, all 45 scenes ----------
+tts_parallel([(s["narration"], VOICE, f"work/s{i:02d}.wav") for i, s in enumerate(SCENES)])
 sent_dur = []
 for i, s in enumerate(SCENES):
-    p = f"work/s{i:02d}.wav"
-    tts(s["narration"], VOICE, p)
-    d = trim_wav(p); sent_dur.append(d)
-    print(f"SENT {i:02d} {d:.2f}s {len(s['narration'].split())}w", flush=True)
+    d = trim_wav(f"work/s{i:02d}.wav"); sent_dur.append(d)
+    print(f"SENT {i:02d} {d:.2f}s {len(s['narration'].split())}w {MODELS_USED.get(f'work/s{i:02d}.wav')}", flush=True)
+state["model"] = ",".join(sorted(set(MODELS_USED.values())))
 
 # Breathing gaps 0.35-0.60: longer after hook/reveal beats, list beats 0.55.
 LONG = {2, 6, 27, 30, 34, 36, 43}
@@ -277,7 +286,7 @@ for j, at in enumerate([2, 30, 60, 100, 140, fdur - 5]):
     run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{at:.1f}", "-i", FINAL,
          "-frames:v", "1", "-q:v", "3", f"{OUT}/frame{j}.jpg"])
 
-ledger = {"voice": VOICE, "model": state["model"], "audition": audition,
+ledger = {"voice": VOICE, "model": state["model"], "sentence_models": [MODELS_USED.get(f"work/s{i:02d}.wav") for i in range(N)], "audition": audition,
           "scenes": N, "words": len(script_words), "gaps_s": gaps, "lead": LEAD, "tail": TAIL,
           "sentence_dur_s": [round(x, 2) for x in sent_dur],
           "scene_retime_factors": factors, "caption_sizes": cap_sizes,
