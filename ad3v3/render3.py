@@ -106,7 +106,7 @@ def coverr(query):
  cache[query]=slugs; return slugs
 def pick(query,fallback):
  kw=[w for w in re.findall(r'[a-z]+',query.lower()) if len(w)>3]
- cands=sorted(coverr(query),key=lambda s:-sum(1 for k in kw if k in s))
+ cands=[x for x in sorted(coverr(query),key=lambda s:-sum(1 for k in kw if k in s)) if sum(1 for k in kw if k in x)>=1]
  for s in cands:
   if s in used: continue
   used.add(s); return {'title':s,'direct':f'https://cdn.coverr.co/videos/{s}/720p.mp4','source':'Coverr','license':'Coverr License free commercial incl monetized YouTube'}
@@ -152,7 +152,7 @@ def render_piece(name,vid,cues,audio,ass,fallback):
   for s in segs: fh.write(f"file '{os.path.abspath(s)}'\n")
  piece=f'out/{vid}.piece.mp4'
  run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',f'out/{name}-concat.txt','-i',audio,
-  '-vf',f'ass={ass}','-c:v','libx264','-preset','veryfast','-crf','20','-c:a','aac','-b:a','192k','-ar','48000','-shortest','-movflags','+faststart',piece])
+  '-c:v','copy','-c:a','aac','-b:a','192k','-ar','48000','-shortest','-movflags','+faststart',piece])
  return piece,manifest
 def gates(final):
  dur,size=probe(final)
@@ -213,7 +213,7 @@ tfb=[c['asset'] for c in json.load(open('footage-truths.json')) if c.get('asset'
 piece,tman=render_piece('truths','oG8oO1DBeCE',tc,'out/truths-audio.m4a','out/truths.ass',tfb)
 dur,_=probe(piece)
 run(['ffmpeg','-v','error','-y','-i',piece,'-vf',
- f"drawbox=x=1420:y=36:w=464:h=92:color=black@0.55:t=fill:enable='gte(t,{dur-20})',drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='SUBSCRIBE + NEXT VIDEO':fontcolor=white:fontsize=34:x=1452:y=64:enable='gte(t,{dur-20})'",
+ f"ass=out/truths.ass,drawbox=x=1420:y=36:w=464:h=92:color=black@0.55:t=fill:enable='gte(t,{dur-20})',drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='SUBSCRIBE + NEXT VIDEO':fontcolor=white:fontsize=34:x=1452:y=64:enable='gte(t,{dur-20})'",
  '-af','loudnorm=I=-14:TP=-1.5:LRA=11','-c:v','libx264','-preset','veryfast','-crf','20','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','out/oG8oO1DBeCE.v3.mp4'])
 qc['truths']=gates('out/oG8oO1DBeCE.v3.mp4'); qc['truths']['cues']=len(tman); qc['truths_ocr']=ocr_gate('out/oG8oO1DBeCE.v3.mp4',tcues,'truths')
 # MONEY
@@ -239,8 +239,8 @@ run(['ffmpeg','-v','error','-y','-i',piece,'-i','pig-cta-lipsync-fixed.mp4',
  f"[vc]ass=out/money.ass,drawbox=x=1420:y=36:w=464:h=92:color=black@0.55:t=fill:enable='gte(t,{pdur+70.466})',"
  f"drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='SUBSCRIBE + NEXT VIDEO':fontcolor=white:fontsize=34:x=1452:y=64:enable='gte(t,{pdur+70.466})'[v];"
  f"anoisesrc=color=brown:duration=90.466:sample_rate=48000,lowpass=f=400,volume=-38dB[bed];[1:a][bed]amix=inputs=2:duration=first:dropout_transition=0[cta];"
- f"[0:a][cta]concat=n=2:v=0:a=1[a]",
- '-map','[v]','-map','[a]','-af','loudnorm=I=-14:TP=-1.5:LRA=11','-c:v','libx264','-preset','veryfast','-crf','20','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','out/wvxph21rjmQ.v3.mp4'])
+ f"[0:a][cta]concat=n=2:v=0:a=1[araw];[araw]loudnorm=I=-14:TP=-1.5:LRA=11[a]",
+ '-map','[v]','-map','[a]','-c:v','libx264','-preset','veryfast','-crf','20','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','out/wvxph21rjmQ.v3.mp4'])
 qc['money']=gates('out/wvxph21rjmQ.v3.mp4'); qc['money']['cues']=len(mman); qc['money']['piece_s']=pdur
 qc['money_ocr']=ocr_gate('out/wvxph21rjmQ.v3.mp4',[c for c in mcues if c[0]<pdur],'money')
 qc['cta_ocr']=ocr_gate('out/wvxph21rjmQ.v3.mp4',[c for c in mcues if c[0]>=pdur],'cta')
