@@ -50,6 +50,7 @@ def parse_srt(p):
 def retime(cues,cs):
  out=[]
  for a,b,t in cues:
+  if any(x in t.lower() for x in ['welcome to this explainer','wrap up this explainer','dive right into section one','in the next explainer']): continue
   if any(a>=x and b<=y for x,y in cs): continue
   # clamp overlaps
   for x,y in cs:
@@ -75,7 +76,7 @@ def ass_time(t):
 def build_ass(cues,path):
  lines=['[Script Info]','ScriptType: v4.00+','PlayResX: 1920','PlayResY: 1080','WrapStyle: 2','[V4+ Styles]',
  'Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding',
- 'Style: Cap,DejaVu Sans,60,&H00FFFFFF,&H0000FFFF,&H00000000,&H80000000,-1,0,0,0,100,100,2,0,1,4,2,2,80,80,48,1',
+ 'Style: Cap,DejaVu Sans,60,&H00FFFFFF,&H0000FFFF,&H00000000,&H80000000,-1,0,0,0,100,100,4,0,1,4,2,2,80,80,48,1',
  '[Events]','Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text']
  events=0;maxlen=0
  for a,b,t in cues:
@@ -96,7 +97,7 @@ def write_srt(cues,path):
 # footage sourcing
 UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36'
 used=set(); cache={}
-BAD=('blurry','police-car','hud','temp-','strobe','flashing','premium','vr-','vr-headset','crypto','euro','popcorn','barista','toilet','nft','printer','extension-cord','electric-fan','garbage','shoveling-trash','coins-in-a-jar')
+BAD=('blurry','police-car','hud','temp-','strobe','flashing','premium','vr-','vr-headset','crypto','euro','popcorn','barista','toilet','nft','printer','extension-cord','electric-fan','garbage','shoveling-trash','coins-in-a-jar','watching-tv','video-game','playing-video','dog-','beach','reading','park','eyeliner','makeup','fisherman','vacuum','boots','cashier','ultrasound','gopro','air-lines','tv-remote','movie','funny-video','laughing','relax','serene','tranquil','seaside','solitude','cozy','festive','clothes','clothing','ground-floor','shadows-on')
 def coverr(query):
  if query in cache: return cache[query]
  r=subprocess.run(['curl','-s','-L','--max-time','30','-A',UA,'https://coverr.co/s?q='+urllib.parse.quote(query)],capture_output=True,text=True)
@@ -110,13 +111,16 @@ def pick(query,fallback):
  for q in [query,' '.join(kw[:2]),kw[0] if kw else query,kw[-1] if kw else query,' '.join(kw[-2:])]:
   if q and q not in queries: queries.append(q)
  for q in queries:
-  cands=[x for x in sorted(coverr(q),key=lambda s:-sum(1 for k in kw if k in s)) if sum(1 for k in kw if k in x)>=1]
+  STRONG={'factory','warehouse','forklift','assembly','production','quality','inspection','data','dashboard','analytics','counting','money','business','office','team','meeting','customer','headset','professional','writing','notebook','story','book','mountain','journey','brain','phone','scrolling','audience','cinema','chart','graph','mathematics'}
+  need=[k for k in kw if k in STRONG] or kw
+  cands=[x for x in sorted(coverr(q),key=lambda s:-sum(1 for k in kw if k in s)) if sum(1 for k in need if k in x)>=1]
   for s_ in cands:
    if s_ in used: continue
    used.add(s_); return {'title':s_,'direct':f'https://cdn.coverr.co/videos/{s_}/720p.mp4','source':'Coverr','license':'Coverr License free commercial incl monetized YouTube'}
- for q in ['person watching video','reading book','factory workers','office team meeting','writing notebook','counting money','mountain journey']:
+ for q in ['factory workers','warehouse forklift','quality inspection','data dashboard','counting money','office team meeting','assembly line production','business office','writing notebook','mountain journey','person scrolling phone','reading book']:
+  qk=[w for w in q.split() if len(w)>3]
   for s_ in coverr(q):
-   if s_ not in used:
+   if s_ not in used and sum(1 for k in qk if k in s_)>=1:
     used.add(s_); return {'title':s_,'direct':f'https://cdn.coverr.co/videos/{s_}/720p.mp4','source':'Coverr','license':'Coverr License free commercial incl monetized YouTube'}
  for a in fallback:
   t=(a.get('title','')+' '+a['direct']).lower() if a else ''
@@ -187,7 +191,9 @@ def ocr_gate(final,cues,name):
 # links / desc
 reg=json.load(open('all-links-registry.json'))['links']
 def short_url(u):
- u=u.replace('https://www.','').replace('https://','')
+ u=urllib.parse.unquote(u).replace('—','-').replace('https://www.','').replace('https://','')
+ if 'amazon.com/s?k=' in u and '&tag=' in u:
+  k,tag=u.split('&tag=',1); k=re.split(r'\+-\+| - ',k)[0]; u=k+'&tag='+tag
  return re.sub(r'(amazon\.com/dp/[A-Z0-9]+)/\?tag=',r'\1?tag=',u)
 def price_key(item):
  u,v=item; p=(v.get('price') or '').lower()
@@ -199,9 +205,10 @@ HUB='lentjay-AI-tech.github.io/fleet-render-probe/links/'
 def desc(line1,hook,chapters,tags):
  ch='\n'.join(f'{int(s//60)}:{int(s%60):02d} {t}' for s,t in chapters)
  links='\n'.join(short_url(u) for u,v in ordered)
- d=(f'{line1}\n\n{hook}\n\nCHAPTERS\n{ch}\n\nFREE FIRST: free Collapse Scorecard + every link labeled:\n{HUB}\n'
-    f'Free Scorecard: {SCORECARD}\nAll 87 links (free trials first, then cheapest first):\n{links}\n'
-    f'(As an Amazon Associate I earn from qualifying purchases.)\n{tags}')
+ d=(f'{line1}\n{hook}\nCHAPTERS\n{ch}\nFREE FIRST (Scorecard + all 87 labeled, free/cheapest first): {HUB}\n'
+    f'Free Scorecard: {SCORECARD}\nAll 87 links:\n{links}\n'
+    f'Amazon Associate: I earn from qualifying purchases.\n{tags}')
+ assert len(d)<=5000, len(d)
  return d
 def hub_html():
  rows=[]
@@ -275,10 +282,10 @@ def pkg(vid,line1,hook,chapters,tags,extra):
  d['end_screen_plan']='Studio exact: Subscribe element top-right + best-for-viewer video right, last 20s; burned SUBSCRIBE+NEXT VIDEO bug top-right last 20s in file (safe zone, clear of captions/Reginald center); Studio apply proof owed after private upload (browser seat)'
  d.update(extra); json.dump(d,open(f'out/{vid}.pkg.json','w'),indent=1)
  print(vid,'desc chars',len(d['description'])); return d
-pkg('oG8oO1DBeCE','Under 10 Minute Truths — big ideas, proven fast. Subscribe for a new truth in under 10 minutes.',
+pkg('oG8oO1DBeCE','Under 10 Minute Truths — big ideas, proven fast. Subscribe!',
  '3 acts, a hero journey, 15 beats at exact percentages: the hidden skeleton every viral video steals.',TCH,
  '#Storytelling #SaveTheCat #HerosJourney #ViralVideo',{'duration_s':qc['truths']['duration_s'],'sha256_v3':qc['truths']['sha256']})
-pkg('wvxph21rjmQ','Under 10 Minute Money — money systems that pay. Subscribe for a new money system in under 10 minutes.',
+pkg('wvxph21rjmQ','Under 10 Minute Money — money systems that pay. Subscribe!',
  'Lean Six Sigma: 3.4 defects per million, 8 wastes, DMAIC — where the money hides and how to keep it.',MCH,
  '#LeanSixSigma #SixSigma #BusinessSystems #MakeMoney',{'duration_s':qc['money']['duration_s'],'sha256_v3':qc['money']['sha256'],'piece_s':pdur})
 # rabbit pkg desc refresh (chapters from old desc)
@@ -287,7 +294,7 @@ rch=[]
 for line in rd['description'].splitlines():
  m=re.match(r'(\d+):(\d\d) (.+)',line)
  if m: rch.append((int(m.group(1))*60+int(m.group(2)),m.group(3)))
-pkg('0rKk5W-VasQ','Rabbit Hole Radio — the history they skipped. Subscribe and go down the rabbit hole with us.',
+pkg('0rKk5W-VasQ','Rabbit Hole Radio — the history they skipped. Subscribe!',
  'Reconstruction 1865-1877: freedom, voting, schools — and how it was taken apart.',rch or [(0,'Reconstruction')],
  '#Reconstruction #AmericanHistory #CivilWar',{'rebuild_note':'B-roll 16/16 staged v3; podcast audio owed Becky/browser; explainer audio NOT reused'})
 json.dump(qc,open('out/qc-v3.json','w'),indent=1); print(json.dumps(qc,indent=1)[:4000])
