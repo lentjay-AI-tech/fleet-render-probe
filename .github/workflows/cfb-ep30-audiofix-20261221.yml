@@ -1,0 +1,95 @@
+name: cfb-ep30-audiofix-20261221
+on: workflow_dispatch
+concurrency: {group: cfb-ep30-audiofix-20261221, cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q numpy faster-whisper
+      - name: Fetch + decrypt final
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          EP30_REBUILD_KEY: "${{ secrets.EP30_REBUILD_KEY }}"
+        run: |
+          set -euo pipefail
+          gh run download 50977474774 -R "${{ github.repository }}" -n cfb-ep30-rebuild-50977474774 -D art
+          ls -lh art/
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP30_REBUILD_KEY -in art/EP30-REBUILD-2026-12-21.mp4.enc -out final.mp4
+          sha256sum final.mp4
+      - name: Loudness fix + verify
+        run: |
+          set -euo pipefail
+          ffmpeg -y -loglevel error -i final.mp4 -map 0:v -map 0:a -c:v copy \
+            -af "volume=0.55dB,alimiter=limit=0.84:attack=5:release=50:level=false,aresample=48000" \
+            -c:a aac -b:a 192k -ar 48000 -ac 2 -movflags +faststart fixed.mp4
+          mv fixed.mp4 EP30-REBUILD-2026-12-21.mp4
+          sha256sum EP30-REBUILD-2026-12-21.mp4 | tee final.sha256
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,nb_frames -show_entries format=duration,size -of json EP30-REBUILD-2026-12-21.mp4 | tee final-probe.json
+          ffmpeg -i EP30-REBUILD-2026-12-21.mp4 -af loudnorm=I=-14.0:TP=-1.0:LRA=11:print_format=json -f null - 2>&1 | tail -n 20 | tee loudnorm.txt
+          ffmpeg -i EP30-REBUILD-2026-12-21.mp4 -af silencedetect=noise=-45dB:d=0.8 -f null - 2>&1 | grep -E 'silence_(start|end)' | tee silence.txt || true
+          python3 - << 'PY'
+          import subprocess, json, numpy as np
+          # sorted frame PTS gaps
+          r=subprocess.run(['ffprobe','-v','error','-select_streams','v','-show_entries','frame=pts_time','-of','csv=p=0','EP30-REBUILD-2026-12-21.mp4'],capture_output=True,text=True)
+          pts=sorted(float(x) for x in r.stdout.split() if x)
+          gaps=[pts[i+1]-pts[i] for i in range(len(pts)-1)]
+          print('frames',len(pts),'max_gap',max(gaps),'gaps_over_1frame',sum(1 for g in gaps if g>1/30+0.001))
+          # zero-run + former-hole RMS
+          raw=subprocess.run(['ffmpeg','-v','error','-i','EP30-REBUILD-2026-12-21.mp4','-ac','2','-ar','48000','-f','s16le','-'],capture_output=True).stdout
+          a=np.frombuffer(raw,dtype='<i2').reshape(-1,2)
+          zero=np.all(a==0,axis=1)
+          runs=[]; s=None
+          for i,z in enumerate(zero):
+              if z and s is None: s=i
+              if not z and s is not None:
+                  if (i-s)/48000>0.30: runs.append([round(s/48000,3),round(i/48000,3)])
+                  s=None
+          print('zero_runs',runs)
+          for t in [1.5,621,626,1828.5,1833]:
+              seg=a[int(t*48000):int((t+2)*48000)].astype(float)
+              print('hole_spot',t,'rms_db',round(20*np.log10(np.sqrt((seg**2).mean())/32768),2))
+          json.dump({'frames':len(pts),'max_gap':max(gaps),'gaps_over_1frame':sum(1 for g in gaps if g>1/30+0.001),'zero_runs':runs},open('verify2.json','w'),indent=1)
+          PY
+      - name: ASR word check
+        run: |
+          ffmpeg -y -loglevel error -i EP30-REBUILD-2026-12-21.mp4 -vn -ac 1 -ar 16000 audio16k.wav
+          python3 - << 'PY'
+          from faster_whisper import WhisperModel
+          import json, re
+          m=WhisperModel('base',device='cpu',compute_type='int8')
+          segs,info=m.transcribe('audio16k.wav',word_timestamps=False)
+          text=' '.join(s.text for s in segs)
+          open('asr.txt','w').write(text)
+          words=re.findall(r"[a-z0-9']+",text.lower())
+          print('asr_words',len(words))
+          print(text[:400])
+          json.dump({'asr_words':len(words)},open('asr.json','w'))
+          PY
+      - name: Encrypt + artifact
+        if: always()
+        env:
+          EP30_REBUILD_KEY: "${{ secrets.EP30_REBUILD_KEY }}"
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          if [ -f EP30-REBUILD-2026-12-21.mp4 ]; then
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP30_REBUILD_KEY -in EP30-REBUILD-2026-12-21.mp4 -out out/EP30-REBUILD-2026-12-21.mp4.enc
+          fi
+          cp final.sha256 final-probe.json loudnorm.txt silence.txt verify2.json asr.json asr.txt out/ 2>/dev/null || true
+          cp art/ep30-captions-rebuild.srt art/segment-gate.json art/captions-gate.json out/ 2>/dev/null || true
+          mkdir -p out/frames && cp art/frames/*.jpg out/frames/ 2>/dev/null || true
+          ls -lh out/
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep30-final-${{ github.run_id }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: out/
