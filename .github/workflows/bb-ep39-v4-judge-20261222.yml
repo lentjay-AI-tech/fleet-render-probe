@@ -13,7 +13,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dl out work && cd work
-          gh run download 51185534799 -R "${{ github.repository }}" -n bb-ep39-v4 -D ../dl
+          gh run download 51194937207 -R "${{ github.repository }}" -n bb-ep39-v4 -D ../dl
           ls -lh ../dl
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K4 -in ../dl/ep39-v4.mp4.enc -out ep39-v4.mp4
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K4 -in ../dl/ep39-v4-evidence.tar.enc | tar -xf -
