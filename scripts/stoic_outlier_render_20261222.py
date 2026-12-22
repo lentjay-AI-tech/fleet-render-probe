@@ -163,6 +163,16 @@ def segment(job):
         tf=f"segs/{k:03d}.txt"; pathlib.Path(tf).write_text(txt)
         credit=f",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:textfile={tf}:fontsize=26:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=8:x=24:y=24:enable='between(t,0,{min(3.5,d):.2f})'"
     frames=max(1,int(round(d*30)))
+    if p.endswith((".jpg",".png")):
+        try:
+            from PIL import Image as _Im
+            _im=_Im.open(p).convert("RGB"); _g=_im.convert("L").point(lambda v:255 if v<205 else 0)
+            _bb=_g.getbbox()
+            if _bb and (_bb[2]-_bb[0])<_im.width*0.92 or _bb and (_bb[3]-_bb[1])<_im.height*0.92:
+                _m=40; _bb=(max(0,_bb[0]-_m),max(0,_bb[1]-_m),min(_im.width,_bb[2]+_m),min(_im.height,_bb[3]+_m))
+                if _bb[2]-_bb[0]>200 and _bb[3]-_bb[1]>200:
+                    _tp=f"segs/{k:03d}-trim.jpg"; _im.crop(_bb).save(_tp,quality=90); p=_tp
+        except Exception: pass
     if p.endswith((".jpg",".png")) or cdur==0:
         vf=f"split[a][b];[a]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,gblur=sigma=40,eq=brightness=-0.15[bg];[b]scale=-2:1080[fg];[bg][fg]overlay=(W-w)/2:0,zoompan=z='1+0.05*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1920x1080:fps=30,setsar=1{credit}"
         cmd=["ffmpeg","-y","-v","error","-loop","1","-i",p,"-vf",vf,"-frames:v",str(frames),"-r","30","-c:v","libx264","-preset","veryfast","-crf","18","-pix_fmt","yuv420p","-an",out]
@@ -179,7 +189,7 @@ assert not bad
 pathlib.Path("concat.txt").write_text("".join(f"file 'segs/{k:03d}.mp4'\n" for k in range(len(cues))))
 sh(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i","concat.txt","-c","copy","video-only.mp4"])
 final=f"{ep}-final-1080p.mp4"
-sh(["ffmpeg","-y","-v","error","-i","video-only.mp4","-i",wav,"-vf",f"ass={ep}.ass","-map","0:v","-map","1:a","-c:v","libx264","-preset","veryfast","-crf","20","-maxrate","9M","-bufsize","18M","-pix_fmt","yuv420p","-r","30","-af","alimiter=limit=0.891:level=false","-c:a","aac","-b:a","192k","-ar","48000","-shortest","-movflags","+faststart",final])
+sh(["ffmpeg","-y","-v","error","-i","video-only.mp4","-i",wav,"-vf",f"ass={ep}.ass","-map","0:v","-map","1:a","-c:v","libx264","-preset","veryfast","-crf","20","-maxrate","9M","-bufsize","18M","-pix_fmt","yuv420p","-r","30","-af","alimiter=limit=0.84:level=false","-c:a","aac","-b:a","192k","-ar","48000","-shortest","-movflags","+faststart",final])
 print("final",final,pathlib.Path(final).stat().st_size,sha(final),flush=True)
 # QC full decode
 pr=json.loads(sh(["ffprobe","-v","error","-show_entries","format=duration,size:stream=codec_type,codec_name,width,height,r_frame_rate","-of","json",final]).stdout)
@@ -249,7 +259,7 @@ qc={"ep":ep,"blank_frames":blank,"final_file":final,"final_sha256":sha(final),"b
  "loudness_lufs":float(loud["input_i"]),"true_peak":float(loud["input_tp"]),
  "black_segments":blacks,"freeze_segments":freezes,"silence_segments":silences,
  "asr_final_ratio":asr_ratio,"align_seq":seq,"align_matched":matched,"align_tokens":len(tok),
- "cues":len(cues),"cue_dur_max":round(max(en-st for st,en in cue_t),2),"cue_dur_min":round(min(en-st for st,en in cue_t),2),
+ "cues":len(cues),"cue_dur_top":sorted([{"cue":cues[k]["cue_id"],"dur":round(cue_t[k][1]-cue_t[k][0],2),"start":round(cue_t[k][0],2)} for k in range(len(cues))],key=lambda x:-x["dur"])[:5],"cue_dur_max":round(max(en-st for st,en in cue_t),2),"cue_dur_min":round(min(en-st for st,en in cue_t),2),
  "sources_unique":len(uniq),"source_resolutions":dict(res),"fetch_fails":fails,
  "caption_lines":len(lines),"caption_events":len(words),"caption_fs":60,"caption_never_ahead_vs_asr":True,
  "credits_onscreen_first_use":len(uniq),"chapters":chaps,"sheets":sheets,
