@@ -1,0 +1,76 @@
+name: ad3-judge-v4-20261222
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_artifact_id: {required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      K: ${{ secrets.AD3_PACKET_PASS }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip zip fonts-dejavu-core openssl tesseract-ocr > /dev/null
+          pip install -q pillow
+      - name: download decrypt full-decode verify
+        env: {AID: "${{ inputs.bundle_artifact_id }}"}
+        run: |
+          set -euo pipefail
+          gh api repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/$AID/zip > /tmp/art.zip
+          mkdir -p /tmp/art && unzip -q -o /tmp/art.zip -d /tmp/art && ls -lh /tmp/art
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/art/ad3-rebuild-v4-20261222-out.zip.enc -out /tmp/out.zip -pass env:K
+          mkdir -p ad3 judge && unzip -q -o /tmp/out.zip -d ad3 && ls -lh ad3/out | head -40
+          python3 - <<'PY'
+          import subprocess,json,hashlib,re,os
+          def sha(f):
+           h=hashlib.sha256()
+           for c in iter(lambda:open(f,'rb').read(1<<20),b''): h.update(c)
+           return h.hexdigest()
+          def run(c): return subprocess.run(c,capture_output=True,text=True)
+          qc=json.load(open('ad3/out/qc-v4.json')); out={}
+          for name,vid in [('truths','oG8oO1DBeCE'),('money','wvxph21rjmQ')]:
+           f=f'ad3/out/{vid}.v4.mp4'; pkg=json.load(open(f'ad3/out/{vid}.pkg.json'))
+           dec=run(['ffmpeg','-v','error','-i',f,'-f','null','-'])
+           loud=run(['ffmpeg','-hide_banner','-i',f,'-vn','-af','loudnorm=print_format=json','-f','null','-'])
+           lj=json.loads(loud.stderr[loud.stderr.rindex('{'):loud.stderr.rindex('}')+1])
+           sil=run(['ffmpeg','-hide_banner','-i',f,'-vn','-af','silencedetect=noise=-60dB:d=0.5','-f','null','-'])
+           srt=open(f'ad3/out/{vid}.v4.srt').read()
+           times=[(float(a.replace(',','.')),float(b.replace(',','.'))) for a,b in re.findall(r'(\d+:\d+:\d+,\d+) --> (\d+:\d+:\d+,\d+)',srt)]
+           def sec(t):
+            h,m,s=t.split(':'); return int(h)*3600+int(m)*60+float(s)
+           last=max(sec(b) for a,b in [(x[0],x[1]) for x in re.findall(r'(\d+:\d+:\d+,\d+) --> (\d+:\d+:\d+,\d+)',srt)])
+           desc=pkg['description']; https=[l for l in desc.splitlines() if 'https://' in l]
+           bare=[l for l in desc.splitlines() if re.search(r'(^|\s)([a-z0-9-]+\.)+(com|to|io)/',l) and 'https://' not in l]
+           out[name]={'file':f,'sha256_file':sha(f),'sha256_qc':qc[name]['sha256'],'sha256_pkg':pkg['sha256_v4'],
+            'hash_assert':sha(f)==qc[name]['sha256']==pkg['sha256_v4'],'full_decode_exit':dec.returncode,'decode_stderr':dec.stderr[-300:],
+            'duration_s':qc[name]['duration_s'],'loudness_i':lj.get('input_i'),'true_peak':lj.get('input_tp'),
+            'holes':sil.stderr.count('silence_start'),'srt_last_end_s':last,'srt_first':srt.splitlines()[2],
+            'desc_chars':len(desc),'desc_https_lines':len(https),'desc_bare_lines':len(bare),'thumbnail_hook':pkg.get('thumbnail_hook')}
+           assert out[name]['hash_assert'] and dec.returncode==0 and last<=qc[name]['duration_s']+0.01 and len(https)==88 and not bare,out[name]
+          # frames every 15s + CTA
+          for name,vid,dur in [('truths','oG8oO1DBeCE',qc['truths']['duration_s']),('money','wvxph21rjmQ',qc['money']['duration_s'])]:
+           frs=[]; t=7
+           while t<dur:
+            fr=f'judge/{name}-{int(t):03d}.jpg'
+            run(['ffmpeg','-v','error','-y','-ss',str(t),'-i',f'ad3/out/{vid}.v4.mp4','-frames:v','1','-vf','scale=480:270',fr]); frs.append((fr,f'{name} {t:.0f}s')); t+=15
+           from PIL import Image,ImageDraw
+           cols=4; rows=(len(frs)+cols-1)//cols; sheet=Image.new('RGB',(cols*480,rows*300),'black'); dr=ImageDraw.Draw(sheet)
+           for i,(fr,lab) in enumerate(frs):
+            x,y=(i%cols)*480,(i//cols)*300; sheet.paste(Image.open(fr).convert('RGB'),(x,y)); dr.text((x+6,y+274),lab,fill='yellow')
+           sheet.save(f'judge/contact-{name}-15s.jpg',quality=82)
+          json.dump(out,open('judge/verify-v4.json','w'),indent=1); print(json.dumps(out,indent=1))
+          PY
+          cp ad3/out/contact-*.jpg ad3/out/qc-v4.json ad3/out/*.pkg.json ad3/out/*.v4.srt ad3/out/footage-*-v4.json ad3/out/HASH-RECONCILE.md ad3/out/SOURCES.md ad3/out/links-hub.html judge/ 2>/dev/null || true
+          cp ad3/*.thumb.jpg judge/ 2>/dev/null || true
+          ls -lh judge/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ad3-v4-thelma-packet-${{ github.run_id }}
+          path: judge/
+          retention-days: 14
