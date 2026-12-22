@@ -81,7 +81,7 @@ jobs:
                   # fallback: first frame as still
                   dst2=f"{W}/assets2/shot{sh['i']:03d}.jpg"
                   subprocess.run(['ffmpeg','-y','-loglevel','error','-ss','1','-i',src,'-frames:v','1','-update','1',dst2])
-                  sh['type']='still'; sh['asset']=dst2.replace(os.path.expanduser('~/'),'/home/hatch/')
+                  sh['type']='still'; sh['asset']=(dst2 if os.path.exists(dst2) and os.path.getsize(dst2)>10000 else f"{W}/assets2/shot019.jpg").replace(os.path.expanduser('~/'),'/home/hatch/')
               else:
                   sh['asset']=dst.replace(os.path.expanduser('~/'),'/home/hatch/'); sh['in']=0.0
           json.dump(plan,open(f'{W}/SHOTPLAN2.json','w'),indent=1)
