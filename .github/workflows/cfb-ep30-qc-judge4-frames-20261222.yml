@@ -1,0 +1,42 @@
+name: cfb-ep30-qc-judge4-frames-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core imagemagick
+      - name: Download decrypt verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EP30_REBUILD_KEY: ${{ secrets.EP30_REBUILD_KEY }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/17562852763/zip > art.zip
+          unzip -o -q art.zip -d art; ls art | head -50
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP30_REBUILD_KEY -in art/EP30-REBUILD4-2026-12-22.mp4.enc -out final.mp4
+          echo "c3e5a634a70c4bfd1956f695c780a1ab2c4ea4a2ce9063e7db9e2251954d626f  final.mp4" | sha256sum -c -
+      - name: Sheets and spots
+        run: |
+          set -x
+          mkdir -p sheets spots
+          ffmpeg -y -loglevel error -i final.mp4 -vf "fps=1/20,scale=384:216,tile=6x4:margin=4:padding=4" -frames:v 6 sheets/sheet-%d.jpg
+          ls -lh sheets/
+          python3 - <<'PY'
+          import subprocess
+          spots=[0.5,2,3.5,6,12,40,80,146,196,269,340,434,620,720,846,900,1078,1100,1245,1265,1300,1320,1400,1628,1669,1800,1828,1996,2086,2200,2400,2500,2550,2565,2575,2579]
+          for i,t in enumerate(spots):
+              subprocess.run(['ffmpeg','-y','-loglevel','error','-ss',str(t),'-i','final.mp4','-frames:v','1','-vf','scale=480:270',f'spots/spot-{i:02d}-{int(t)}.jpg'],check=True)
+          print(spots)
+          PY
+          montage spots/spot-*.jpg -tile 4x -geometry +4+4 -label '%f' spots-tile.jpg || montage spots/spot-*.jpg -tile 4x -geometry +4+4 spots-tile.jpg
+          ls -lh sheets/ spots-tile.jpg
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep30-judge4-frames2-${{ github.run_id }}
+          retention-days: 14
+          path: |
+            sheets/
+            spots-tile.jpg
