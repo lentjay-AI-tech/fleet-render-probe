@@ -18,7 +18,13 @@ jobs:
         env: {BUNDLE_URL: "${{ inputs.asset_bundle_url }}", BUNDLE_PAT: "${{ secrets.BUNDLE_PAT }}", RHR_BUNDLE_PASS: "${{ secrets.RHR_BUNDLE_PASS }}"}
         run: |
           mkdir -p bundle
-          curl -fsSL --retry 3 -H "Authorization: Bearer $BUNDLE_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.enc
+          if [ "${{ inputs.mode }}" = "upload-final" ]; then
+            mkdir -p /tmp/finalparts
+            GH_TOKEN="$BUNDLE_PAT" gh release download "rhr-final-${{ inputs.video_id }}" -R "$GITHUB_REPOSITORY" -D /tmp/finalparts --clobber
+            cat /tmp/finalparts/final.tar.enc.part-* > /tmp/bundle.enc 2>/dev/null || cp /tmp/finalparts/final.tar.enc /tmp/bundle.enc
+          else
+            curl -fsSL --retry 3 -H "Authorization: Bearer $BUNDLE_PAT" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.enc
+          fi
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:RHR_BUNDLE_PASS -in /tmp/bundle.enc -out /tmp/bundle.bin
           (tar -xf /tmp/bundle.bin -C bundle || unzip -q -o /tmp/bundle.bin -d bundle) && du -sh bundle
       - name: fetch shared pool/literal/infomercial (slim bundles)
