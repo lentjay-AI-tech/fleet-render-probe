@@ -1,6 +1,9 @@
 name: wis-babylon-revoice
 on:
   workflow_dispatch:
+  push:
+    branches: [wis-babylon-revoice-20261222]
+    paths: ['wis-babylon-revoice/**', '.github/workflows/wis-babylon-revoice.yml']
 permissions:
   contents: write
   actions: read
