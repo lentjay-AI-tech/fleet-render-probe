@@ -1,0 +1,14 @@
+name: o2r4-probe3-20261222
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: run
+        run: |
+          echo aW1wb3J0IHVybGxpYi5yZXF1ZXN0LHVybGxpYi5wYXJzZSxyZSxodG1sLGJhc2U2NApVQT17J1VzZXItQWdlbnQnOidNb3ppbGxhLzUuMCAoV2luZG93cyBOVCAxMC4wOyBXaW42NDsgeDY0KSBBcHBsZVdlYktpdC81MzcuMzYgQ2hyb21lLzEyNCBTYWZhcmkvNTM3LjM2JywnQWNjZXB0LUxhbmd1YWdlJzonZW4tVVMnfQpmb3IgbmFtZSx1IGluIFsoJ2JpbmcnLCdodHRwczovL3d3dy5iaW5nLmNvbS9zZWFyY2g/Y291bnQ9MzAmcT0nK3VybGxpYi5wYXJzZS5xdW90ZSgnc2l0ZTpwZXhlbHMuY29tL3ZpZGVvIG1hbiBjb2xkIHNob3dlcicpKSwKKCdicmF2ZScsJ2h0dHBzOi8vc2VhcmNoLmJyYXZlLmNvbS9zZWFyY2g/cT0nK3VybGxpYi5wYXJzZS5xdW90ZSgnc2l0ZTpwZXhlbHMuY29tL3ZpZGVvIG1hbiBjb2xkIHNob3dlcicpKV06CiB0PXVybGxpYi5yZXF1ZXN0LnVybG9wZW4odXJsbGliLnJlcXVlc3QuUmVxdWVzdCh1LGhlYWRlcnM9VUEpLHRpbWVvdXQ9MjApLnJlYWQoKS5kZWNvZGUoJ3V0Zi04JywnaWdub3JlJykKIHByaW50KG5hbWUsJ3BleGVscyBjb3VudCcsdC5sb3dlcigpLmNvdW50KCdwZXhlbHMnKSkKIGZvciBtIGluIGxpc3QocmUuZmluZGl0ZXIocidwZXhlbHMnLHQscmUuSSkpWzo2XToKICBwcmludChyZXByKHRbbWF4KDAsbS5zdGFydCgpLTE2MCk6bS5zdGFydCgpKzIwMF0pKQogIyBiaW5nIHJlZGlyZWN0IGRlY29kZQogZm9yIGEgaW4gcmUuZmluZGFsbChyJ3U9YTEoW0EtWmEtejAtOV8tXSspJyx0KVs6MTBdOgogIHRyeTogcHJpbnQoJ3JlZGlyJyxiYXNlNjQudXJsc2FmZV9iNjRkZWNvZGUoYSsnPT0nKS5kZWNvZGUoJ3V0Zi04JywnaWdub3JlJylbOjE2MF0pCiAgZXhjZXB0IEV4Y2VwdGlvbjogcGFzcwo= | base64 -d > probe2.py
+          python3 probe2.py > result.txt 2>&1; cat result.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: o2r4-probe3, path: result.txt}
