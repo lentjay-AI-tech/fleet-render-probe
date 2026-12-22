@@ -1,0 +1,24 @@
+name: cfb-ep30-rebuild5-diag2-20261222
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect v3 script sections + whisper around insert
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EP30_REBUILD_KEY: ${{ secrets.EP30_REBUILD_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p home parts
+          gh release download cfb-ep30-v3-20261222 -R "${{ github.repository }}" -p "ep30b3-part*.tar.enc" -D parts
+          for f in $(ls parts/*.enc | sort); do openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP30_REBUILD_KEY -in "$f"; done | tar -ixf - -C home
+          S=$(find home -name rebuild_ep30_v3.py | head -1)
+          sed -n '40,130p' "$S"
+          echo ====AUDIO====
+          sed -n '355,420p' "$S"
+          echo ====SHOTS====
+          sed -n '270,300p' "$S"
