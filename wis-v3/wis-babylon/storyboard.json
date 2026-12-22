@@ -1,0 +1,632 @@
+{
+ "title": "1 Night Babylon Fell Shock (Writing on Wall)",
+ "style": "whiteboard",
+ "kind": "bible",
+ "voice": "Gacrux",
+ "google_video_option": "Flow Veo 3.1 Lite / Gemini Omni Flash (free 50 credits/day) \u2014 scene prompts in flow_prompts.txt",
+ "scenes": [
+  {
+   "idx": 0,
+   "narration": "A hand appeared from nowhere and wrote on the palace wall.",
+   "title": "A Hand Appeared From Nowhere And",
+   "keywords": [
+    "appeared",
+    "nowhere",
+    "wrote",
+    "palace"
+   ],
+   "diagram": "title",
+   "duration": 4.15,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 1,
+   "narration": "That same night, the greatest empire on earth fell.",
+   "title": "That Same Night, The Greatest Empire",
+   "keywords": [
+    "night",
+    "greatest",
+    "empire",
+    "earth"
+   ],
+   "diagram": "list",
+   "duration": 3.98,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 2,
+   "narration": "Stay, because four strange words explain why Babylon died.",
+   "title": "Stay, Because Four Strange Words Explain",
+   "keywords": [
+    "stay",
+    "because",
+    "strange",
+    "words"
+   ],
+   "diagram": "flow",
+   "duration": 5.03,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 3,
+   "narration": "King Belshazzar threw a feast for a thousand of his nobles.",
+   "title": "King Belshazzar Threw A Feast For",
+   "keywords": [
+    "belshazzar",
+    "threw",
+    "feast",
+    "thousand"
+   ],
+   "diagram": "recap",
+   "duration": 4.77,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 4,
+   "narration": "Outside the walls, enemy armies were already closing in.",
+   "title": "Outside The Walls, Enemy Armies Were",
+   "keywords": [
+    "outside",
+    "walls",
+    "enemy",
+    "armies"
+   ],
+   "diagram": "timeline",
+   "duration": 4.63,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 5,
+   "narration": "Inside, the king drank wine and praised gods of gold.",
+   "title": "Inside, The King Drank Wine And",
+   "keywords": [
+    "inside",
+    "drank",
+    "praised",
+    "gold"
+   ],
+   "diagram": "list",
+   "duration": 4.53,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 6,
+   "narration": "Then he crossed a line no king should cross.",
+   "title": "Then He Crossed A Line No",
+   "keywords": [
+    "crossed",
+    "should",
+    "cross"
+   ],
+   "diagram": "flow",
+   "duration": 3.74,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 7,
+   "narration": "He ordered the sacred vessels from God's temple in Jerusalem.",
+   "title": "He Ordered The Sacred Vessels From",
+   "keywords": [
+    "ordered",
+    "sacred",
+    "vessels",
+    "god's"
+   ],
+   "diagram": "recap",
+   "duration": 4.79,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 8,
+   "narration": "Those gold cups were made for worship, not for partying.",
+   "title": "Those Gold Cups Were Made For",
+   "keywords": [
+    "worship",
+    "partying"
+   ],
+   "diagram": "timeline",
+   "duration": 4.43,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 9,
+   "narration": "Belshazzar drank from them while praising idols of stone.",
+   "title": "Belshazzar Drank From Them While Praising",
+   "keywords": [
+    "belshazzar",
+    "drank",
+    "praising",
+    "idols"
+   ],
+   "diagram": "list",
+   "duration": 4.36,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 10,
+   "narration": "Suddenly, fingers of a human hand appeared in the lamplight.",
+   "title": "Suddenly, Fingers Of A Human Hand",
+   "keywords": [
+    "suddenly",
+    "fingers",
+    "human",
+    "appeared"
+   ],
+   "diagram": "flow",
+   "duration": 4.6,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 11,
+   "narration": "The hand wrote on the plaster of the palace wall.",
+   "title": "The Hand Wrote On The Plaster",
+   "keywords": [
+    "wrote",
+    "plaster",
+    "palace",
+    "wall"
+   ],
+   "diagram": "recap",
+   "duration": 3.69,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 12,
+   "narration": "The king's face turned pale and his knees knocked together.",
+   "title": "The King'S Face Turned Pale And",
+   "keywords": [
+    "king's",
+    "turned",
+    "knees",
+    "knocked"
+   ],
+   "diagram": "timeline",
+   "duration": 4.34,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 13,
+   "narration": "He screamed for his wise men to read the writing.",
+   "title": "He Screamed For His Wise Men",
+   "keywords": [
+    "screamed",
+    "writing"
+   ],
+   "diagram": "list",
+   "duration": 3.74,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 14,
+   "narration": "Whoever reads this, he promised, will rule third in the kingdom.",
+   "title": "Whoever Reads This, He Promised, Will",
+   "keywords": [
+    "whoever",
+    "reads",
+    "promised",
+    "third"
+   ],
+   "diagram": "flow",
+   "duration": 5.44,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 15,
+   "narration": "But Babylon's wisest men could not read a single word.",
+   "title": "But Babylon'S Wisest Men Could Not",
+   "keywords": [
+    "babylon's",
+    "wisest",
+    "could",
+    "word"
+   ],
+   "diagram": "recap",
+   "duration": 4.41,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 16,
+   "narration": "The queen mother remembered an old man from Judah.",
+   "title": "The Queen Mother Remembered An Old",
+   "keywords": [
+    "queen",
+    "mother",
+    "remembered",
+    "judah"
+   ],
+   "diagram": "timeline",
+   "duration": 3.81,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 17,
+   "narration": "Daniel, she said, has the spirit of the holy gods.",
+   "title": "Daniel, She Said, Has The Spirit",
+   "keywords": [
+    "daniel",
+    "said",
+    "spirit",
+    "gods"
+   ],
+   "diagram": "list",
+   "duration": 4.94,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 18,
+   "narration": "Daniel had served Babylon since he was a young captive.",
+   "title": "Daniel Had Served Babylon Since He",
+   "keywords": [
+    "daniel",
+    "served",
+    "babylon",
+    "since"
+   ],
+   "diagram": "flow",
+   "duration": 4.34,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 19,
+   "narration": "He had read dreams that no other man could read.",
+   "title": "He Had Read Dreams That No",
+   "keywords": [
+    "dreams",
+    "other",
+    "could",
+    "read"
+   ],
+   "diagram": "recap",
+   "duration": 3.71,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 20,
+   "narration": "Now, near eighty years old, he stood before the king.",
+   "title": "Now, Near Eighty Years Old, He",
+   "keywords": [
+    "eighty",
+    "years",
+    "stood",
+    "before"
+   ],
+   "diagram": "timeline",
+   "duration": 4.7,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 21,
+   "narration": "Keep your gifts, Daniel said, but I will read the words.",
+   "title": "Keep Your Gifts, Daniel Said, But",
+   "keywords": [
+    "gifts",
+    "daniel",
+    "said",
+    "words"
+   ],
+   "diagram": "list",
+   "duration": 4.94,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 22,
+   "narration": "First he reminded Belshazzar of a king before him.",
+   "title": "First He Reminded Belshazzar Of A",
+   "keywords": [
+    "first",
+    "reminded",
+    "belshazzar",
+    "before"
+   ],
+   "diagram": "flow",
+   "duration": 4.19,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 23,
+   "narration": "Nebuchadnezzar had grown proud and God humbled him like a beast.",
+   "title": "Nebuchadnezzar Had Grown Proud And God",
+   "keywords": [
+    "nebuchadnezzar",
+    "grown",
+    "proud",
+    "humbled"
+   ],
+   "diagram": "recap",
+   "duration": 4.94,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 24,
+   "narration": "He lived with wild animals until he honored heaven.",
+   "title": "He Lived With Wild Animals Until",
+   "keywords": [
+    "lived",
+    "animals",
+    "until",
+    "honored"
+   ],
+   "diagram": "timeline",
+   "duration": 4.03,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 25,
+   "narration": "You knew all this, Daniel told Belshazzar, yet you stayed proud.",
+   "title": "You Knew All This, Daniel Told",
+   "keywords": [
+    "daniel",
+    "belshazzar",
+    "stayed",
+    "proud"
+   ],
+   "diagram": "list",
+   "duration": 5.66,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 26,
+   "narration": "You lifted yourself against the Lord of heaven tonight.",
+   "title": "You Lifted Yourself Against The Lord",
+   "keywords": [
+    "lifted",
+    "yourself",
+    "against",
+    "heaven"
+   ],
+   "diagram": "flow",
+   "duration": 3.93,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 27,
+   "narration": "So God sent the hand that wrote these words.",
+   "title": "So God Sent The Hand That",
+   "keywords": [
+    "wrote",
+    "words"
+   ],
+   "diagram": "recap",
+   "duration": 3.71,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 28,
+   "narration": "Mene, God has numbered your kingdom and finished it.",
+   "title": "Mene, God Has Numbered Your Kingdom",
+   "keywords": [
+    "mene",
+    "numbered",
+    "kingdom",
+    "finished"
+   ],
+   "diagram": "timeline",
+   "duration": 4.1,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 29,
+   "narration": "Tekel, you have been weighed and found wanting.",
+   "title": "Tekel, You Have Been Weighed And",
+   "keywords": [
+    "tekel",
+    "weighed",
+    "found",
+    "wanting"
+   ],
+   "diagram": "list",
+   "duration": 3.55,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 30,
+   "narration": "Peres, your kingdom is divided and given to others.",
+   "title": "Peres, Your Kingdom Is Divided And",
+   "keywords": [
+    "peres",
+    "kingdom",
+    "divided",
+    "given"
+   ],
+   "diagram": "flow",
+   "duration": 4.46,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 31,
+   "narration": "The Medes and Persians would take Babylon that night.",
+   "title": "The Medes And Persians Would Take",
+   "keywords": [
+    "medes",
+    "persians",
+    "babylon",
+    "night"
+   ],
+   "diagram": "recap",
+   "duration": 3.91,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 32,
+   "narration": "Belshazzar still honored Daniel with purple and gold.",
+   "title": "Belshazzar Still Honored Daniel With Purple",
+   "keywords": [
+    "belshazzar",
+    "still",
+    "honored",
+    "daniel"
+   ],
+   "diagram": "timeline",
+   "duration": 4.19,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 33,
+   "narration": "But purple robes cannot stop a sentence from heaven.",
+   "title": "But Purple Robes Cannot Stop A",
+   "keywords": [
+    "purple",
+    "robes",
+    "cannot",
+    "sentence"
+   ],
+   "diagram": "list",
+   "duration": 4.24,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 34,
+   "narration": "That very night, Belshazzar the king was killed.",
+   "title": "That Very Night, Belshazzar The King",
+   "keywords": [
+    "night",
+    "belshazzar",
+    "killed"
+   ],
+   "diagram": "flow",
+   "duration": 3.79,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 35,
+   "narration": "Darius the Mede received the kingdom at sixty two years old.",
+   "title": "Darius The Mede Received The Kingdom",
+   "keywords": [
+    "darius",
+    "received",
+    "kingdom",
+    "sixty"
+   ],
+   "diagram": "recap",
+   "duration": 4.63,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 36,
+   "narration": "Babylon, the golden empire, fell between dinner and dawn.",
+   "title": "Babylon, The Golden Empire, Fell Between",
+   "keywords": [
+    "babylon",
+    "golden",
+    "empire",
+    "between"
+   ],
+   "diagram": "timeline",
+   "duration": 4.79,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 37,
+   "narration": "Notice, God did not strike Belshazzar for ignorance.",
+   "title": "Notice, God Did Not Strike Belshazzar",
+   "keywords": [
+    "notice",
+    "strike",
+    "belshazzar",
+    "ignorance"
+   ],
+   "diagram": "list",
+   "duration": 4.63,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 38,
+   "narration": "He struck him because he knew, and mocked God anyway.",
+   "title": "He Struck Him Because He Knew",
+   "keywords": [
+    "struck",
+    "because",
+    "knew",
+    "mocked"
+   ],
+   "diagram": "flow",
+   "duration": 4.31,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 39,
+   "narration": "Pride is not just thinking too highly of yourself.",
+   "title": "Pride Is Not Just Thinking Too",
+   "keywords": [
+    "pride",
+    "thinking",
+    "highly",
+    "yourself"
+   ],
+   "diagram": "recap",
+   "duration": 3.88,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 40,
+   "narration": "Pride is treating holy things like they belong to you.",
+   "title": "Pride Is Treating Holy Things Like",
+   "keywords": [
+    "pride",
+    "treating",
+    "things",
+    "belong"
+   ],
+   "diagram": "timeline",
+   "duration": 3.88,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 41,
+   "narration": "The scales that weighed Belshazzar still weigh every heart.",
+   "title": "The Scales That Weighed Belshazzar Still",
+   "keywords": [
+    "scales",
+    "weighed",
+    "belshazzar",
+    "still"
+   ],
+   "diagram": "list",
+   "duration": 4.1,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 42,
+   "narration": "The good news is that mercy is offered before midnight.",
+   "title": "The Good News Is That Mercy",
+   "keywords": [
+    "mercy",
+    "offered",
+    "before",
+    "midnight"
+   ],
+   "diagram": "flow",
+   "duration": 4.05,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 43,
+   "narration": "Humble yourself now, while the hand has not yet written.",
+   "title": "Humble Yourself Now, While The Hand",
+   "keywords": [
+    "humble",
+    "yourself",
+    "written"
+   ],
+   "diagram": "recap",
+   "duration": 4.29,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  },
+  {
+   "idx": 44,
+   "narration": "Next, watch how ten plagues broke Egypt and every god fell.",
+   "title": "Next, Watch How Ten Plagues Broke",
+   "keywords": [
+    "next",
+    "watch",
+    "plagues",
+    "broke"
+   ],
+   "diagram": "timeline",
+   "duration": 5.37,
+   "tts_engine": "google-translate-tts (mapped Gacrux)"
+  }
+ ],
+ "duration": 195.7,
+ "final": "/home/runner/work/whiteboard-forge/whiteboard-forge/projects/wis-babylon/final.mp4"
+}
