@@ -95,17 +95,20 @@ pathlib.Path(f"{ep}.ass").write_text("\n".join(ass))
 print("caption lines",len(lines),"events",len(ass)-13,flush=True)
 # download footage higher-res same source
 pathlib.Path("clips").mkdir(exist_ok=True)
-def variants(u,lane):
+def variants(u,lane,title=""):
     v=[]
     if lane=="mixkit" and "-360.mp4" in u: v.append(u.replace("-360.mp4","-720.mp4"))
     if lane=="coverr" and "/360p.mp4" in u: v += [u.replace("/360p.mp4","/720p.mp4"),u.replace("/360p.mp4","/1080p.mp4")]
     if "960px-" in u: v.append(u.replace("/960px-","/1920px-").replace("960px-","1920px-"))
     v.append(u)
+    if lane=="wikimedia-commons" and title:
+        import urllib.parse
+        v.append("https://commons.wikimedia.org/wiki/Special:FilePath/"+urllib.parse.quote(title)+"?width=1920")
     if "?" in u: v.append(u.split("?")[0])
     return v
 def fetch(src):
     sid=re.sub(r"[^A-Za-z0-9_.-]","_",src["source_id"])
-    for u in variants(src["media_url"],src["lane"]):
+    for u in variants(src["media_url"],src["lane"],src.get("title","")):
         ext=".mp4" if ".mp4" in u else (".png" if ".png" in u.lower() else ".jpg")
         p=pathlib.Path(f"clips/{sid}{ext}")
         if p.exists() and p.stat().st_size>3000: return sid,str(p),u,"cache"
@@ -117,7 +120,12 @@ def fetch(src):
                 data=r.read()
             if len(data)<3000: continue
             p.write_bytes(data); return sid,str(p),u,ct
-        except Exception as e: continue
+        except Exception as e:
+            r=run(["curl","-sL","--max-time","90","-A","Mozilla/5.0","-o",str(p),u])
+            if p.exists() and p.stat().st_size>3000:
+                pr2=run(["ffprobe","-v","error","-show_entries","stream=codec_type","-of","csv=p=0",str(p)])
+                if "video" in pr2.stdout: return sid,str(p),u,"curl"
+            continue
     return sid,None,src["media_url"],"FAIL"
 uniq={}
 for c in cues: uniq[c["verified_source"]["source_id"]]=c["verified_source"]
