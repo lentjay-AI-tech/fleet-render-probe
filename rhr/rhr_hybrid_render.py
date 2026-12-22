@@ -92,7 +92,8 @@ def render(m,out):
     inf_f=resolve(m['infomercial']['file']); inf_d=dur(inf_f); segs=[]
     def make_seg(ic):
         i,c=ic; seg=f'{work}/seg{i:04d}.mp4'; d=c['end_s']-c['start_s']; t0=time.time()
-        if (c.get('clip_file') or '').endswith('lighting.mp4'): c=dict(c,source_in_s=2.0)  # bulb-off black tail 14.9-17.7s; lit window 2-14.9
+        if (c.get('clip_file') or '').endswith('lighting.mp4'): c=dict(c,source_in_s=2.0)
+        if c.get('footage_source')=='S4zOf8NFQP0' and 30<=c['source_in_s']<=40: c=dict(c,source_in_s=50.0)  # black 37.5-43.4  # bulb-off black tail 14.9-17.7s; lit window 2-14.9
         vf="scale=1344:756:force_original_aspect_ratio=increase,crop=1280:720:x='(in_w-out_w)/2+20*sin(t*0.5)':y='(in_h-out_h)/2+10*cos(t*0.37)',fps=30,setpts=N/(30*TB),format=yuv420p"  # slow pan: static-slide freeze gate fix
         cmds=[['ffmpeg','-nostdin','-y','-v','error','-stream_loop','-1','-ss',str(c['source_in_s']),'-i',cue_file(m,c),'-t',str(d),'-vf',vf,'-an','-c:v','libx264','-preset','ultrafast','-crf','20','-threads','1','-video_track_timescale','30000',seg],
               ['ffmpeg','-nostdin','-y','-v','error','-stream_loop','-1','-i',cue_file(m,c),'-ss',str(c['source_in_s']),'-t',str(d),'-vf',vf,'-an','-c:v','libx264','-preset','ultrafast','-crf','20','-threads','1','-video_track_timescale','30000',seg]]
