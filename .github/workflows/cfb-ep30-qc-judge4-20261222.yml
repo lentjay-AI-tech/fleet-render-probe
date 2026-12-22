@@ -1,0 +1,24 @@
+name: cfb-ep30-qc-judge4-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  qc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          EP30_REBUILD_KEY: "${{ secrets.EP30_REBUILD_KEY }}"
+        run: |
+          set -euo pipefail
+          mkdir -p qc frames
+          gh run download 50986371197 -R "${{ github.repository }}" -n cfb-ep30-final-50986371197 -D art
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP30_REBUILD_KEY -in art/EP30-REBUILD-2026-12-21.mp4.enc -out final.mp4
+          sha256sum final.mp4
+          ffprobe -v error -show_entries stream=codec_type,start_time,duration -show_entries format=start_time,duration -of default=nw=1 final.mp4
+          for t in 720 780 840 900 960 1020 1080 1140 1200 1240; do ffmpeg -nostdin -v error -ss $t -i final.mp4 -frames:v 1 -vf "scale=480:270,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='${t}s':x=8:y=8:fontsize=36:fontcolor=yellow:box=1:boxcolor=black@0.7" frames/f-$t.jpg; done
+          ffmpeg -nostdin -v error -pattern_type glob -i 'frames/f-*.jpg' -vf "tile=5x2:margin=4:padding=4" -frames:v 1 qc/sheet-720-1240.jpg
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "cfb-ep30-qc4-${{ github.run_id }}", retention-days: 14, path: qc}
