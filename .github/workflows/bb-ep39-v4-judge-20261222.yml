@@ -1,0 +1,55 @@
+name: bb-ep39-v4-judge-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu >/dev/null
+          pip install -q pillow
+      - env: {GH_TOKEN: "${{ github.token }}", K4: "${{ secrets.BB_EP39_V4_KEY }}"}
+        run: |
+          set -euo pipefail
+          mkdir -p dl out work && cd work
+          gh run download 51185534799 -R "${{ github.repository }}" -n bb-ep39-v4 -D ../dl
+          ls -lh ../dl
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K4 -in ../dl/ep39-v4.mp4.enc -out ep39-v4.mp4
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K4 -in ../dl/ep39-v4-evidence.tar.enc | tar -xf -
+          sha256sum ep39-v4.mp4 thumb-v4.jpg
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,sample_rate -of default=noprint_wrappers=1 ep39-v4.mp4
+          cat verify-v4.json
+          echo "== loudnorm =="; ffmpeg -i ep39-v4.mp4 -vn -af loudnorm=print_format=json -f null - 2>&1 | tail -14
+          echo "== holes60 =="; ffmpeg -i ep39-v4.mp4 -vn -af silencedetect=noise=-60dB:d=0.5 -f null - 2>&1 | grep silence_start || echo HOLES60_0
+          echo "== holes45 =="; ffmpeg -i ep39-v4.mp4 -vn -af silencedetect=noise=-45dB:d=1.0 -f null - 2>&1 | grep silence_start || echo HOLES45_0
+          echo "== black =="; ffmpeg -i ep39-v4.mp4 -vf blackdetect=d=0.5:pix_th=0.10 -an -f null - 2>&1 | grep black_start || echo BLACK_0
+          echo "== freeze =="; ffmpeg -i ep39-v4.mp4 -vf freezedetect=n=-60dB:d=6 -an -f null - 2>&1 | grep freeze_start | head || echo FREEZE_0
+          python3 - <<'PY'
+          import json,re
+          p=json.load(open('package-v4.json')); v=json.load(open('verify-v4.json'))
+          print('TITLE',p['title']); print('CHAPTERS'); print('\n'.join(p['chapters']))
+          d=p['description']; print('desc phone present','740-258-4752' in d,'invented browser','invented the web browser' in d.lower())
+          print('desc first line',d.split('\n')[0])
+          links=re.findall(r'https?://\S+',d); print('desc links',len(links))
+          import urllib.request
+          for u in links:
+              try:
+                  r=urllib.request.urlopen(urllib.request.Request(u,method='GET',headers={'User-Agent':'Mozilla/5.0'}),timeout=30)
+                  print(r.status,u[:90])
+              except Exception as e: print('LINKFAIL',e,u[:90])
+          srt=open('captions-v4.srt').read(); script=open('script-v4.txt').read().split()
+          toks=[]
+          for block in srt.strip().split('\n\n'):
+              lines=block.split('\n'); toks+=lines[2].split() if len(lines)>2 else []
+          print('caption tokens',len(toks),'script',len(script),'exact',toks==script)
+          print('banned in script', [x for x in ['invented the browser','inventor of the browser','Gekko','Mark Andreessen'] if x in open('script-v4.txt').read()])
+          print('verify',v)
+          PY
+          for t in 0 2 30 300 600 900 1200 1500 1800 2100 2400 2600; do ffmpeg -v error -ss $t -i ep39-v4.mp4 -frames:v 1 ../out/jframe-$t.jpg; done
+          ffmpeg -v error -sseof -12 -i ep39-v4.mp4 -frames:v 1 ../out/jframe-end.jpg
+          cp verify-v4.json package-v4.json thumb-v4.jpg contact-v4-*.jpg ../out/ 2>/dev/null || true
+          tar -cf - -C ../out . | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K4 -out ../judge-evidence.tar.enc
+          mkdir -p ../final && mv ../judge-evidence.tar.enc ../final/ && ls -lh ../final
+      - uses: actions/upload-artifact@v4
+        with: {name: bb-ep39-v4-judge, retention-days: 14, path: "final/*"}
