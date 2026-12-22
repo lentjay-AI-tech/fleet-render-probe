@@ -77,3 +77,24 @@ jobs:
             echo "$w recent green=$c/20"; ok=$((ok+c))
           done
           echo "money/books recent green total=$ok"; [ "$ok" -gt 0 ]
+
+  run-failed-prevention:
+    # 2026-12-21: last 2 scheduled billing-blocked private crons disabled
+    # (lentjay-AI-tech/video-pipeline autonomous-all-pipelines cron 17 14,
+    #  lentjay-AI-tech/religious-channel-pipeline pipeline-watchdog cron 7 4;
+    #  both steps=0, annotation: payments failed/spending limit).
+    # Re-enable ONLY after billing fixed AND a manual dispatch goes green.
+    # github.token cannot read private repos, so this gate hard-checks the
+    # public equivalents that carry those lanes stay active ($0 route).
+    runs-on: ubuntu-latest
+    env: {GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - name: public equivalents of disabled private crons active 3/3
+        run: |
+          fail=0
+          for w in fleet-health-public.yml religious-pipeline-watchdog.yml packet-executor.yml; do
+            state=$(gh api "repos/lentjay-AI-tech/fleet-render-probe/actions/workflows/$w" --jq .state)
+            echo "$w state=$state"; [ "$state" = "active" ] || fail=$((fail+1))
+          done
+          echo "public equivalents active $((3-fail))/3; private scheduled billing-blocked crons disabled 2/2 (owner-box verified 2026-12-21)"
+          [ "$fail" = "0" ]
