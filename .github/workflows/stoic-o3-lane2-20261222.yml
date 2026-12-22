@@ -1,0 +1,19 @@
+name: stoic-o3-lane2-20261222
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  lane2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install -q pillow yt-dlp
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          python3 lane2.py || true
+          python3 yt.py || true
+          ls -la out frames yt 2>/dev/null | head -80; du -sh out frames yt 2>/dev/null
+      - uses: actions/upload-artifact@v4
+        with: {name: stoic-o3-lane2, retention-days: 14, path: "out/*
+            frames/*.jpg
+            yt/*.jpg"}
