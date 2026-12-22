@@ -22,7 +22,7 @@ jobs:
           echo "feab170941c131be589facf71ac6cbb8ae11d084bbd0a5245b749172b63d2fc6  final.mp4" | sha256sum -c -
       - name: Upload private + packaging
         env:
-          YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"
+          YT_TOKEN_CFB_JSON: "${{ secrets.CFB_YT_TOKEN_JSON }}"
         run: |
           python3 - <<'PY'
           import os,json,requests
