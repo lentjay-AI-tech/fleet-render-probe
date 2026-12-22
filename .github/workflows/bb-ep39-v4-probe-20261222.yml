@@ -1,0 +1,24 @@
+name: bb-ep39-v4-probe-20261222
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - env: {GH_TOKEN: "${{ github.token }}", K: "${{ secrets.BB_EP39_RB_KEY }}"}
+        run: |
+          set -euo pipefail
+          mkdir -p dl work && cd work
+          gh release download bb-ep39-rebuild-20261222 -R "${{ github.repository }}" -D ../dl -p 'ep39-rebuild-bundle.tar.enc'
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in ../dl/ep39-rebuild-bundle.tar.enc | tar -xf -
+          echo "== files =="; find . -maxdepth 2 -type f | sort | head -n 100
+          echo "== counts =="; ls imgs | wc -l; du -sh . imgs
+          echo "== render.py lines =="; wc -l render.py; grep -n "def \|loudnorm\|alimiter\|volume\|caption\|chapter\|thumb\|shots\|narration\|audio\|plug\|infomercial\|ffmpeg" render.py | head -n 120
+          python3 - <<'PY'
+          import json
+          s=json.load(open('shots.json')); print('shots',len(s)); print(s[0]); print(s[len(s)//2]); print(s[-1])
+          p=json.load(open('package-final.json')); print('pkg keys',list(p.keys()))
+          print('title',p.get('title')); print('desc len',len(p.get('description','')))
+          import re; print('chapters in desc:',re.findall(r'(?m)^\d+:\d\d.*$',p.get('description','')))
+          PY
