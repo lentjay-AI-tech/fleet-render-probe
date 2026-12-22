@@ -12,7 +12,7 @@ jobs:
         with: {python-version: "3.12"}
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          pip install -q pillow numpy faster-whisper
+          pip install -q pillow numpy "av==12.3.0" "faster-whisper==1.0.3"
           ffmpeg -version | head -1; df -h . | tail -1; nproc
       - name: Fetch encrypted bundle2
         env:
@@ -86,6 +86,23 @@ jobs:
                   sh['asset']=dst.replace(os.path.expanduser('~/'),'/home/hatch/'); sh['in']=0.0
           json.dump(plan,open(f'{W}/SHOTPLAN2.json','w'),indent=1)
           print('footage normalized')
+          PYEOF
+      - name: Patch black footage + loudness + bed duck
+        run: |
+          export HOME="$PWD/home"
+          python3 - << 'PYEOF'
+          import json,os
+          W=os.path.expanduser('~/workspace/audio-sweep-2026-12-21/ep30-rebuild')
+          plan=json.load(open(f'{W}/SHOTPLAN2.json'))
+          for idx,rep in [(98,'shot100.jpg'),(349,'shot350.jpg')]:
+              plan[idx]['type']='still'
+              plan[idx]['asset']=f'/home/hatch/workspace/audio-sweep-2026-12-21/ep30-rebuild/assets2/{rep}'
+          json.dump(plan,open(f'{W}/SHOTPLAN2.json','w'),indent=1)
+          p=f'{W}/rebuild_ep30_v2.py'; s=open(p).read()
+          s=s.replace("        if b > NARR_DUR - 12: b = NARR_DUR - 12\n        if b - a < 0.1: continue\n","")
+          s=s.replace('alimiter=limit=0.891','alimiter=limit=0.708')
+          s=s.replace("gain = min(-14.0 - i, -1.2 - tp) if tp > -1.0 else -14.0 - i","gain = -14.2 - i")
+          open(p,'w').write(s); print('black/loudness/bed patched')
           PYEOF
       - name: Rebuild Ep30 v2
         run: |
