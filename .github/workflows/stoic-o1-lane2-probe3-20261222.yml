@@ -1,0 +1,53 @@
+name: stoic-o1-lane2-probe3-20261222
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -U "yt-dlp[default]" curl_cffi
+      - name: mazwai videvo dvidshub lifeofvids
+        run: |
+          python3 - <<'PY'
+          from curl_cffi import requests
+          import re
+          for name,u in [("mazwai","https://mazwai.com/search?q=traffic"),("mazwai-home","https://mazwai.com/"),("videvo","https://www.videvo.net/search/traffic/"),("dvidshub","https://www.dvidshub.net/search?query=training&type=video"),("lifeofvids","https://www.lifeofvids.com/"),("openbeelden","https://www.openbeelden.nl/search?q=traffic")]:
+              try:
+                  r=requests.get(u,impersonate="chrome",timeout=30)
+                  t=r.text
+                  mp4=re.findall(r'https?://[^\s"\'\\<>]+\.(?:mp4|webm)[^\s"\'\\<>]*',t)
+                  print(name,r.status_code,len(t),"mp4",len(mp4),mp4[:3])
+                  print(name,"hrefs",re.findall(r'href="([^"]*(?:video|stock)[^"]*)"',t)[:8])
+              except Exception as e: print(name,"ERR",e)
+          PY
+      - name: yt extra clients and watch page
+        run: |
+          for c in web_embedded tv_embedded android_vr web_creator ios_embedded; do
+            echo "== $c"; yt-dlp --no-playlist --extractor-args "youtube:player_client=$c" --print "%(id)s %(channel)s %(title)s" "https://www.youtube.com/watch?v=kTYbLgiTLGY" 2>&1 | head -3
+          done
+          python3 - <<'PY'
+          from curl_cffi import requests
+          import re
+          r=requests.get("https://www.youtube.com/watch?v=kTYbLgiTLGY",impersonate="chrome",timeout=30)
+          print("watch",r.status_code,len(r.text),"storyboard" in r.text,"ytInitialPlayerResponse" in r.text,"Sign in to confirm" in r.text)
+          print(re.findall(r'"author":"([^"]+)"',r.text)[:2], re.findall(r'storyboard[^"]{0,80}',r.text)[:2])
+          r2=requests.get("https://i.ytimg.com/vi/kTYbLgiTLGY/hqdefault.jpg",impersonate="chrome",timeout=30)
+          print("thumb",r2.status_code,len(r2.content))
+          PY
+      - name: archive sample
+        run: |
+          python3 - <<'PY'
+          import urllib.request,urllib.parse,json
+          def get(u):
+              req=urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0"})
+              with urllib.request.urlopen(req,timeout=30) as r: return json.loads(r.read())
+          for q in ["roman ruins","traffic jam","hourglass","crowd applauding"]:
+              qq=f'({q}) AND mediatype:movies AND licenseurl:(*publicdomain* OR *creativecommons.org/licenses/by/* OR *creativecommons.org/licenses/by-sa/*)'
+              u="https://archive.org/advancedsearch.php?"+urllib.parse.urlencode({"q":qq,"fl[]":["identifier","title","licenseurl"],"rows":4,"output":"json"},doseq=True)
+              try:
+                  d=get(u)["response"]; print(q,d["numFound"],[(x["identifier"],x.get("title","")[:50],x.get("licenseurl")) for x in d["docs"]])
+              except Exception as e: print(q,"ERR",e)
+          PY
