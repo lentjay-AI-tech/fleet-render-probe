@@ -1,0 +1,19 @@
+name: stoic-footage-pool-20261222
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  pool:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null && pip install -q pillow
+      - run: python3 stoic-footage/pool.py
+      - run: |
+          cd pool_out && zip -qr ../stoic-footage-pool-20261222.zip pool.json sheets frames && cd ..
+          sha256sum stoic-footage-pool-20261222.zip
+          gh release create stoic-footage-pool-20261222 stoic-footage-pool-20261222.zip --title "Stoic O1-O3 footage candidate pool 2026-12-22" --notes "Mixkit+Coverr free-license candidates + Wikimedia PD/CC0/CC-BY artifacts, frame sheets per beat. Stage A." || gh release upload stoic-footage-pool-20261222 stoic-footage-pool-20261222.zip --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
