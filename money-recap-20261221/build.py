@@ -78,12 +78,12 @@ def main():
     segs=[]; tcur=0.0; chapters=[]; seen_q=set(); timeline=[]
     for i,(o,c) in enumerate(zip(lines,cues),1):
         h=hashlib.md5((o["speaker"]+VOICE[o["speaker"]]+o["text"]).encode()).hexdigest()[:12]
-        wav=CACHE/f"line-{i:03d}-{h}.wav"; tts(o["text"],o["speaker"],wav); d=dur(wav)+0.22
+        wav=CACHE/f"line-{i:03d}-{h}.wav"; tts(o["text"],o["speaker"],wav); d=dur(wav)/0.815+0.22
         if o["quarter"] not in seen_q: seen_q.add(o["quarter"]); chapters.append((tcur,o["quarter"]))
-        seg=CACHE/f"seg-{i:03d}.mp4"; segs.append(seg)
+        seg=CACHE/f"seg-{i:03d}-p815.mp4"; segs.append(seg)
         if not seg.exists():
             run(["ffmpeg","-y","-v","error","-stream_loop","-1","-i",str(HERE/c["footage_file"]),"-i",str(wav),
-             "-filter_complex","[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30[v];[1:a]aresample=48000,apad=pad_dur=0.22[a]",
+             "-filter_complex","[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30[v];[1:a]aresample=48000,atempo=0.815,apad=pad_dur=0.22[a]",
              "-map","[v]","-map","[a]","-t",f"{d:.3f}","-c:v","libx264","-preset","veryfast","-crf","21","-pix_fmt","yuv420p","-c:a","pcm_s16le",str(seg)])
         timeline.append({"line":i,"start":tcur,"end":tcur+d,"speaker":o["speaker"],"section":o["section"]}); tcur+=d
         print(f"seg {i}/{len(lines)} t={tcur:.0f}s",flush=True)
@@ -119,6 +119,11 @@ def main():
          "-filter_complex","[0:v]fps=30,scale=1920:1080,setsar=1[v0];[1:v]fps=30,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1[v1];[0:a]aresample=48000[a0];[1:a]aresample=48000,volume=3dB[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]",
          "-map","[v]","-map","[a]","-c:v","libx264","-preset","veryfast","-crf","21","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k",str(withcta)])
         withcta.replace(final); print("REGINALD_CTA_APPENDED",flush=True)
+    m2=measure(final); fixed=HERE/"final-lufs.mp4"
+    run(["ffmpeg","-y","-v","error","-i",str(final),"-c:v","copy","-af",
+      f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={m2['input_i']}:measured_TP={m2['input_tp']}:measured_LRA={m2['input_lra']}:measured_thresh={m2['input_thresh']}:offset={m2['target_offset']}:linear=false",
+      "-c:a","aac","-b:a","192k",str(fixed)])
+    fixed.replace(final)
     v=measure(final); lufs=float(v["input_i"]); tp=float(v["input_tp"])
     assert abs(lufs+14)<=0.5 and tp<=-1.0, f"LUFS gate {lufs} TP {tp}"
     qc={"duration_s":dur(final),"lufs":lufs,"true_peak":tp,"host_voice":"Algenib","caller_voice":"Charon",
