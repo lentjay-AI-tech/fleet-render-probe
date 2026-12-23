@@ -23,7 +23,7 @@ for line in os.environ.get("GEMINI_KEYS_ENV", "").splitlines():
         if vv and vv not in KEYS: KEYS.append(vv)
 print("KEYS available", len(KEYS), flush=True)
 assert KEYS, "no Gemini keys in env"
-MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"]
+MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.1-flash-tts-preview", "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"]
 MODELS_USED = {}
 state = {"model": None, "ki": 0}
 
@@ -64,10 +64,10 @@ def tts(text, voice, out, slot=0):
                 except urllib.error.HTTPError as e:
                     last = f"HTTP {e.code} {model}"
                     if e.code in (400, 404): break
-                    time.sleep(3)
+                    time.sleep(12)
                 except Exception as e:
-                    last = f"{type(e).__name__} {model}"; time.sleep(3)
-        print("TTS backoff 30s", out, "round", rnd, last, flush=True); time.sleep(30)
+                    last = f"{type(e).__name__} {model}"; time.sleep(12)
+        print("TTS backoff 20s", out, "round", rnd, last, flush=True); time.sleep(20)
     print("TTS FAILED", voice, text[:60], last, flush=True); raise SystemExit(2)
 
 def tts_parallel(tasks):
@@ -94,30 +94,58 @@ def trim_wav(path, thresh=0.012, pad=0.04):
 # ---------- 1. Audition opening lines (scenes 0-2) ----------
 opening = [SCENES[i]["narration"] for i in range(3)]
 open_words = sum(len(t.split()) for t in opening)
-audition = {}
-tts_parallel([(" ".join(opening), v, f"{OUT}/audition-{v}.wav")
-              for v in ["Algenib", "Charon", "Sadaltager"]])
-for voice in ["Algenib", "Charon", "Sadaltager"]:
-    d = trim_wav(f"{OUT}/audition-{voice}.wav")
-    audition[voice] = {"speech_s": round(d, 2), "wpm": round(open_words / d * 60),
-                       "model": MODELS_USED.get(f"{OUT}/audition-{voice}.wav")}
-    print("AUDITION", voice, audition[voice], flush=True)
-
-# Pick: Algenib proven Chronos narrator unless pacing clearly off (wpm outside
-# 125-175) while another voice sits inside; else most natural pacing ~150wpm.
-def pace_score(v):
-    wpm = audition[v]["wpm"]
-    return abs(wpm - 150) + (0 if 125 <= wpm <= 175 else 100)
-VOICE = "Algenib" if pace_score("Algenib") <= min(pace_score(v) for v in audition) + 12 \
-        else min(audition, key=pace_score)
+audition = {"Algenib": {"speech_s": 13.74, "wpm": 127, "model": "gemini-3.1-flash-tts-preview"},
+            "Charon": {"speech_s": 12.66, "wpm": 137, "model": "gemini-3.8-flash-lite-tts"},
+            "Sadaltager": {"speech_s": 13.15, "wpm": 132, "model": "gemini-3.8-flash-lite-tts"}}
+VOICE = "Algenib"  # proven Chronos narrator; audition run 51200285756
 print("VOICE PICKED", VOICE, audition, flush=True)
 
 # ---------- 2. Sentence-level TTS, all 45 scenes ----------
-tts_parallel([(s["narration"], VOICE, f"work/s{i:02d}.wav") for i, s in enumerate(SCENES)])
+CH = 9
+chunks = [SCENES[i:i+CH] for i in range(0, N, CH)]
+tts_parallel([(" ".join(s["narration"] for s in c), VOICE, f"work/chunk{j}.wav")
+              for j, c in enumerate(chunks)])
+from faster_whisper import WhisperModel
+model = WhisperModel("base", device="cpu", compute_type="int8")
+def norm0(w): return re.sub(r"[^a-z0-9']", "", w.lower())
+for j, c in enumerate(chunks):
+    segs, _ = model.transcribe(f"work/chunk{j}.wav", language="en",
+                               word_timestamps=True, vad_filter=False, beam_size=5)
+    aw = [{"w": w.word.strip(), "start": w.start, "end": w.end}
+          for seg in segs for w in (seg.words or [])]
+    sw = [w for s in c for w in s["narration"].split()]
+    sm0 = difflib.SequenceMatcher(a=[norm0(x) for x in sw],
+                                  b=[norm0(x["w"]) for x in aw], autojunk=False)
+    st = [None]*len(sw); en = [None]*len(sw)
+    for tag, i1, i2, j1, j2 in sm0.get_opcodes():
+        if tag in ("equal", "replace") and i2-i1 == j2-j1:
+            for k in range(i2-i1):
+                st[i1+k] = aw[j1+k]["start"]; en[i1+k] = aw[j1+k]["end"]
+    # fill gaps by interpolation
+    known = [(k, st[k]) for k in range(len(sw)) if st[k] is not None]
+    cdur = dur_of(f"work/chunk{j}.wav")
+    for k in range(len(sw)):
+        if st[k] is None:
+            prev = [x for x in known if x[0] < k]; nxt = [x for x in known if x[0] > k]
+            lo = prev[-1][1] if prev else 0.0; hi = nxt[0][1] if nxt else cdur
+            lok = prev[-1][0] if prev else -1; hik = nxt[0][0] if nxt else len(sw)
+            st[k] = lo + (hi-lo)*(k-lok)/max(1, hik-lok)
+        if en[k] is None: en[k] = st[k] + 0.25
+    idx = 0; cuts = [0.0]
+    for s in c[:-1]:
+        idx += len(s["narration"].split())
+        cuts.append((en[idx-1] + st[idx]) / 2)
+    cuts.append(cdur)
+    for m, s in enumerate(c):
+        gi = j*CH + m
+        run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{cuts[m]:.3f}",
+             "-to", f"{cuts[m+1]:.3f}", "-i", f"work/chunk{j}.wav",
+             "-c:a", "pcm_s16le", f"work/s{gi:02d}.wav"])
+    print(f"CHUNK {j} asr_words={len(aw)} script={len(sw)} cuts={[round(x,2) for x in cuts]}", flush=True)
 sent_dur = []
 for i, s in enumerate(SCENES):
     d = trim_wav(f"work/s{i:02d}.wav"); sent_dur.append(d)
-    print(f"SENT {i:02d} {d:.2f}s {len(s['narration'].split())}w {MODELS_USED.get(f'work/s{i:02d}.wav')}", flush=True)
+    print(f"SENT {i:02d} {d:.2f}s {len(s['narration'].split())}w", flush=True)
 state["model"] = ",".join(sorted(set(MODELS_USED.values())))
 
 # Breathing gaps 0.35-0.60: longer after hook/reveal beats, list beats 0.55.
@@ -149,8 +177,6 @@ run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0",
 print("narration", dur_of("work/narration.wav"), flush=True)
 
 # ---------- 3. ASR word timing (faster-whisper) + alignment ----------
-from faster_whisper import WhisperModel
-model = WhisperModel("base", device="cpu", compute_type="int8")
 segs, info = model.transcribe("work/narration.wav", language="en", word_timestamps=True,
                               vad_filter=False, beam_size=5)
 asr = []
@@ -286,7 +312,7 @@ for j, at in enumerate([2, 30, 60, 100, 140, fdur - 5]):
     run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{at:.1f}", "-i", FINAL,
          "-frames:v", "1", "-q:v", "3", f"{OUT}/frame{j}.jpg"])
 
-ledger = {"voice": VOICE, "model": state["model"], "sentence_models": [MODELS_USED.get(f"work/s{i:02d}.wav") for i in range(N)], "audition": audition,
+ledger = {"voice": VOICE, "model": state["model"], "chunk_models": [MODELS_USED.get(f"work/chunk{j}.wav") for j in range(len(chunks))], "audition": audition,
           "scenes": N, "words": len(script_words), "gaps_s": gaps, "lead": LEAD, "tail": TAIL,
           "sentence_dur_s": [round(x, 2) for x in sent_dur],
           "scene_retime_factors": factors, "caption_sizes": cap_sizes,
