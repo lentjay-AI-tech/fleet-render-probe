@@ -206,20 +206,22 @@ def score(cue,tags):
 used_win=set(); recent_img=[]; assignments=[]; src_count={}
 for si,(a,b,idx) in enumerate(norm_shots):
     cue=" ".join(words[j][0] for j in idx) if idx else "empty store closed subscribe next episode"
-    best=None; best_sc=-1
+    bf=None; bf_sc=-1; bi=None; bi_sc=-1
     for wi,w in enumerate(windows):
         if wi in used_win or src_count.get(w['vid'],0)>=25: continue
         sc=score(cue,w["tags"])*3+(2 if "linens" in w["tags"] else 0)
-        if sc>best_sc: best_sc=sc; best=("foot",wi,w)
+        if sc>bf_sc: bf_sc=sc; bf=(wi,w)
     for im in images:
         if im["name"] in recent_img[-8:]: continue
         sc=score(cue,im["tags"])*3
-        if sc>best_sc: best_sc=sc; best=("img",None,im)
-    # prefer footage when any fit; else best image
-    if best and best[0]=="foot" and best_sc>=6:
-        used_win.add(best[1]); src_count[best[2]['vid']]=src_count.get(best[2]['vid'],0)+1; assignments.append(best[2]); recent_img.append("")
-    elif best and best[0]=='img':
-        assignments.append(best[2]); recent_img.append(best[2].get('name',''))
+        if sc>bi_sc: bi_sc=sc; bi=im
+    if si<3:
+        cand=[(wi,w) for wi,w in enumerate(windows) if w['vid']=='youtube-ViecxaGYs84' and wi not in used_win]
+        if cand: bf=cand[0]; bf_sc=99
+    if bf and bf_sc>=3 and bf_sc>=bi_sc-3:
+        used_win.add(bf[0]); src_count[bf[1]['vid']]=src_count.get(bf[1]['vid'],0)+1; assignments.append(bf[1]); recent_img.append("")
+    elif bi:
+        assignments.append(bi); recent_img.append(bi.get('name',''))
     else:
         assignments.append(images[si%len(images)]); recent_img.append("")
 foot_dur=sum(b-a for (a,b,_),x in zip(norm_shots,assignments) if x["kind"]=="foot")
