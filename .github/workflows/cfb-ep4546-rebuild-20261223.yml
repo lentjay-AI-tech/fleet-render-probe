@@ -1,0 +1,106 @@
+name: cfb-ep4546-rebuild-20261223
+on:
+  workflow_dispatch:
+    inputs:
+      episode: {description: "45|46", required: true, type: string}
+      mode: {description: "render|upload", required: true, type: string, default: "render"}
+      artifact_id: {description: "corrected finals artifact id (render)", required: false, type: string, default: ""}
+      render_run_id: {description: "render run id (upload)", required: false, type: string, default: ""}
+      allow_ids: {description: "scheduled original id allow-list (upload)", required: false, type: string, default: ""}
+permissions: {contents: read, actions: read}
+concurrency: {group: "cfb-ep4546-rebuild-${{ inputs.episode }}", cancel-in-progress: false}
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      EP: "${{ inputs.episode }}"
+      GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
+      GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+      GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
+      GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+      GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
+      GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
+      GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
+      GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
+      GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq unzip openssl ffmpeg fonts-dejavu-core
+          pip install -q "faster-whisper>=1.1" "av<14"
+          df -h . | tail -1
+      - name: Fetch finals + packet + infomercial (render)
+        if: inputs.mode == 'render'
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+        run: |
+          set -euo pipefail; mkdir -p work/a ev
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/${{ inputs.artifact_id }}/zip" -o work/a.zip
+          unzip -q work/a.zip -d work/a && rm work/a.zip && ls work/a
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in "work/a/final-ep${EP}-4k.mp4.enc" -out work/final.mp4
+          echo "final sha $(sha256sum work/final.mp4 | cut -c1-16)"
+          gh release download cfb-caption-fix-20261220 -R "${{ github.repository }}" -p "packet-ep${EP}.tar.enc" -O work/packet.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/packet.tar.enc -out work/packet.tar
+          mkdir -p work/packet && tar -xf work/packet.tar -C work/packet && ls work/packet
+          gh release download cfb-ep49-enc-20261221 -R "${{ github.repository }}" -p "infomercial.mp4.enc" -O work/infomercial.mp4.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/infomercial.mp4.enc -out work/infomercial.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 work/final.mp4 work/infomercial.mp4
+      - name: Rebuild cue-by-cue (render)
+        if: inputs.mode == 'render'
+        run: python3 scripts/cfb4546_rebuild/rebuild.py
+      - name: Prevention gate (render, evidence)
+        if: inputs.mode == 'render'
+        run: |
+          python3 - <<'PY'
+          import json,re
+          qc=json.load(open('ev/qc.json')); pkg=json.load(open('ev/package-fixed.json'))
+          chs=[]
+          for c in pkg['chapters']:
+              m=re.match(r'(\d+):(\d+)',c); chs.append(int(m[1])*60+int(m[2]))
+          json.dump(chs,open('ev/chapters.json','w'))
+          print(qc['insert_at'],qc['inf_dur'],chs)
+          PY
+          python3 scripts/cfb4546_rebuild/alignment_gate.py work/rebuilt.mp4 ev/captions.srt ev/cue-assignments.json "$(python3 -c "import json;print(json.load(open('ev/qc.json'))['insert_at'])")" "$(python3 -c "import json;print(json.load(open('ev/qc.json'))['inf_dur'])")" ev/chapters.json | tee ev/gate.log || true
+      - name: Encrypt rebuilt (render)
+        if: inputs.mode == 'render'
+        env: {CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"}
+        run: |
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/rebuilt.mp4 -out ev/rebuilt.mp4.enc
+          ls -lh ev/
+      - if: always() && inputs.mode == 'render'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep${{ inputs.episode }}-rebuild-${{ github.run_id }}
+          path: ev/
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Download render artifact (upload)
+        if: inputs.mode == 'upload'
+        uses: actions/download-artifact@v4
+        with:
+          name: cfb-ep${{ inputs.episode }}-rebuild-${{ inputs.render_run_id }}
+          run-id: ${{ inputs.render_run_id }}
+          github-token: "${{ github.token }}"
+          path: ev
+      - name: Decrypt + upload PRIVATE 12h + verify (upload)
+        if: inputs.mode == 'upload'
+        env:
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+          ALLOW_IDS: "${{ inputs.allow_ids }}"
+          YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"
+        run: |
+          set -euo pipefail; mkdir -p work
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in ev/rebuilt.mp4.enc -out work/rebuilt.mp4
+          GOT=$(sha256sum work/rebuilt.mp4 | cut -d' ' -f1); WANT=$(cat ev/rebuilt.sha256)
+          echo "sha $GOT $WANT"; [ "$GOT" = "$WANT" ]
+          python3 scripts/cfb4546_rebuild/upload.py
+      - if: always() && inputs.mode == 'upload'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep${{ inputs.episode }}-rebuild-upload-${{ github.run_id }}
+          path: result-ep${{ inputs.episode }}.json
+          if-no-files-found: warn
