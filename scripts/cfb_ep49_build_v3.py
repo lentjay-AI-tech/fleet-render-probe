@@ -50,7 +50,7 @@ for i,p in enumerate(paras):
         out=f"work/audio/para{i+1:02d}.wav"; print(i+1,tts(p,out),len(p.split()),flush=True); para_files[i]=out
 # ---- whisper adjudication ----
 from faster_whisper import WhisperModel
-wm=WhisperModel("small",device="cpu",compute_type="int8")
+wm=WhisperModel("medium",device="cpu",compute_type="int8")
 NUM={"zero":0,"one":1,"two":2,"three":3,"four":4,"five":5,"six":6,"seven":7,"eight":8,"nine":9,"ten":10,"eleven":11,"twelve":12,"thirteen":13,"fourteen":14,"fifteen":15,"sixteen":16,"seventeen":17,"eighteen":18,"nineteen":19,"twenty":20,"thirty":30,"forty":40,"fifty":50,"sixty":60,"seventy":70,"eighty":80,"ninety":90,"hundred":100,"thousand":1000}
 EQ={"horns":"horne","hornes":"horne","horne's":"horne","kaufmans":"kaufmann","kaufmann's":"kaufmann","macy's":"macy","macys":"macy",
 "dillard's":"dillard","honour":"honor","honours":"honor","favourite":"favorite","centre":"center","theatre":"theater","organised":"organized",
@@ -88,6 +88,9 @@ for i,p in enumerate(paras):
     if i==PLUG: continue
     h=transcribe(para_files[i]); r=ratio_of(p,h); heard_map[i]=(h,r)
     print(f"whisper para{i+1:02d} {r:.4f}",flush=True)
+    _a,_b=norm(p),norm(" ".join(x["w"] for x in h))
+    for _t,_i1,_i2,_j1,_j2 in difflib.SequenceMatcher(a=_a,b=_b,autojunk=False).get_opcodes():
+        if _t!="equal": print("  DIFF",_a[_i1:_i2],"->",_b[_j1:_j2],flush=True)
     if r<0.94 and KEYS:  # re-voice weak para once, keep better take
         alt=para_files[i]+".alt.wav"; tts(p,alt); h2=transcribe(alt); r2=ratio_of(p,h2)
         print(f"  re-tts para{i+1:02d} {r2:.4f} (was {r:.4f})",flush=True)
