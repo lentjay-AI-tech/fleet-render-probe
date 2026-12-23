@@ -6,6 +6,7 @@ on:
       mode: {description: "render or upload", required: true, type: string, default: "render"}
       render_run_id: {description: "Render run id (upload mode)", required: false, type: string, default: ""}
       judge_pass: {description: "Post-render judge14 >90 every part (upload mode)", required: false, type: string, default: "false"}
+      reuse_run_id: {description: "Reuse narration from run (render mode)", required: false, type: string, default: ""}
 concurrency: {group: cfb-ep44-d3-20261223, cancel-in-progress: false}
 jobs:
   run:
@@ -27,6 +28,18 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/cfb-packet.tgz.enc -out /tmp/cfb-packet.tgz
           tar -xzf /tmp/cfb-packet.tgz -C "$HOME"
           ls "$HOME/workspace/new-channel/shorts/ep44/D3"
+      - name: Reuse narration
+        if: inputs.mode == 'render' && inputs.reuse_run_id != ''
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p /tmp/reuse
+          gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n cfb-ep44-d3-out -D /tmp/reuse
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/reuse/cfb-out.tgz.enc -out /tmp/reuse/cfb-out.tgz
+          mkdir -p /tmp/reuse/x && tar -xzf /tmp/reuse/cfb-out.tgz -C /tmp/reuse/x
+          find /tmp/reuse/x -name narration-raw.mp3 -exec cp {} "$HOME/workspace/new-channel/shorts/ep44/D3/narration-raw.mp3" \;
+          find /tmp/reuse/x -name words.json -exec cp {} "$HOME/workspace/new-channel/shorts/ep44/D3/words.json" \;
+          find /tmp/reuse/x -name tts-log.json -exec cp {} "$HOME/workspace/new-channel/shorts/ep44/D3/tts-log.json" \;
+          ls -la "$HOME/workspace/new-channel/shorts/ep44/D3/"
       - name: TTS Algenib banked pool
         if: inputs.mode == 'render'
         env:
@@ -90,7 +103,7 @@ jobs:
         if: always()
         run: |
           cd "$HOME/workspace/new-channel/shorts"
-          tar -czf /tmp/cfb-out.tgz ep44/ep44-short-D3-final.mp4 ep44/ep44-short-D3-final-4k.mp4 ep44/D3/segment.json ep44/D3/qc-results.json ep44/D3/captions.ass ep44/D3/tts-log.json ep44/D3/frame-3.jpg ep44/D3/frame-25.jpg ep44/D3/frame-50.jpg ep44/D3/frame-75.jpg ep44/D3/frame-95.jpg 2>/dev/null || tar -czf /tmp/cfb-out.tgz ep44/D3
+          tar -czf /tmp/cfb-out.tgz ep44/ep44-short-D3-final.mp4 ep44/ep44-short-D3-final-4k.mp4 ep44/D3/segment.json ep44/D3/qc-results.json ep44/D3/captions.ass ep44/D3/tts-log.json ep44/D3/narration-raw.mp3 ep44/D3/words.json ep44/D3/frame-3.jpg ep44/D3/frame-25.jpg ep44/D3/frame-50.jpg ep44/D3/frame-75.jpg ep44/D3/frame-95.jpg 2>/dev/null || tar -czf /tmp/cfb-out.tgz ep44/D3 ep44/ep44-short-D3-final.mp4 2>/dev/null || tar -czf /tmp/cfb-out.tgz ep44/D3
           openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/cfb-out.tgz -out /tmp/cfb-out.tgz.enc
           tar -czf /tmp/small.tgz ep44/D3/segment.json ep44/D3/qc-results.json ep44/D3/tts-log.json ep44/D3/frame-3.jpg ep44/D3/frame-25.jpg ep44/D3/frame-50.jpg ep44/D3/frame-75.jpg ep44/D3/frame-95.jpg 2>/dev/null || tar -czf /tmp/small.tgz ep44/D3/qc-results.json
           openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/small.tgz -out /tmp/small.tgz.enc
