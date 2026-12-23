@@ -1,0 +1,24 @@
+name: cfb-ep40-footage-probe-20261223
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: pip install -q yt-dlp requests
+      - run: |
+          yt-dlp -f "b[height<=480]" -o /tmp/t.mp4 "https://www.youtube.com/watch?v=t0ntBLmhkow" 2>&1 | tail -5
+          yt-dlp --extractor-args "youtube:player_client=android,web" -f "b[height<=480]" -o /tmp/t2.mp4 "https://www.youtube.com/watch?v=05Swc2Ab-7M" 2>&1 | tail -5
+          ls -lh /tmp/*.mp4 2>/dev/null || true
+      - run: |
+          python3 - <<'PY'
+          import requests
+          hdr={'User-Agent':'CFB-pipeline/1.0'}
+          for q in ['Linens n Things','retail store closing liquidation','shopping mall interior','foreclosure house','department store','bedding store']:
+              r=requests.get('https://archive.org/advancedsearch.php',params={'q':q+' AND mediatype:movies','fl[]':['identifier','title'],'rows':5,'output':'json'},headers=hdr,timeout=30).json()
+              print('ARCHIVE',q,[(d['identifier'],d.get('title','')[:60]) for d in r['response']['docs']])
+          for q in ['shopping mall','retail store','department store','foreclosed house','suburban houses','warehouse shelves','cash register']:
+              r=requests.get('https://commons.wikimedia.org/w/api.php',params={'action':'query','format':'json','generator':'search','gsrsearch':q+' filetype:video','gsrnamespace':6,'gsrlimit':5,'prop':'imageinfo','iiprop':'url|size|mime'},headers=hdr,timeout=30).json()
+              print('COMMONSVID',q,[(p['title'][:70],p['imageinfo'][0].get('size')) for p in r.get('query',{}).get('pages',{}).values()])
+          PY
