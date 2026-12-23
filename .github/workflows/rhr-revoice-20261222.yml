@@ -75,7 +75,7 @@ jobs:
         env: {RHR_BUNDLE_PASS: "${{ secrets.RHR_BUNDLE_PASS }}", GH_TOKEN: "${{ secrets.BUNDLE_PAT }}"}
         run: |
           cd bundle
-          tar -cf /tmp/final.tar final.mp4 captions.srt studio-packet.json result.json sheet.jpg manifest.json voice-evidence.json $(python3 -c "import json;print(json.load(open('manifest.json'))['thumbnail']['file'])") 2>/dev/null || tar -cf /tmp/final.tar final.mp4 captions.srt studio-packet.json result.json manifest.json voice-evidence.json
+          FILES="final.mp4 captions.srt studio-packet.json manifest.json voice-evidence.json"; for f in result.json sheet.jpg $(python3 -c "import json;print(json.load(open('manifest.json'))['thumbnail']['file'])"); do [ -f "$f" ] && FILES="$FILES $f"; done; tar -cf /tmp/final.tar $FILES
           openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:RHR_BUNDLE_PASS -in /tmp/final.tar -out /tmp/final.tar.enc
           TAG="rhr-revoice-final-${{ inputs.old_id }}"
           gh release delete "$TAG" -R "$GITHUB_REPOSITORY" -y --cleanup-tag || true
