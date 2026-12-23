@@ -103,8 +103,17 @@ print("VOICE PICKED", VOICE, audition, flush=True)
 # ---------- 2. Sentence-level TTS, all 45 scenes ----------
 CH = 9
 chunks = [SCENES[i:i+CH] for i in range(0, N, CH)]
-tts_parallel([(" ".join(s["narration"] for s in c), VOICE, f"work/chunk{j}.wav")
-              for j, c in enumerate(chunks)])
+KNOWN_MODELS = {0: "gemini-3.1-flash-tts-preview", 1: "gemini-2.5-flash-preview-tts",
+                2: "gemini-3.1-flash-tts-preview", 3: "gemini-2.5-flash-preview-tts",
+                4: "gemini-3.8-flash-tts"}
+todo = []
+for j, c in enumerate(chunks):
+    p = f"work/chunk{j}.wav"
+    if os.path.exists(p) and os.path.getsize(p) > 100000:
+        MODELS_USED[p] = KNOWN_MODELS.get(j, "resumed"); print("RESUME", p, flush=True)
+    else:
+        todo.append((" ".join(s["narration"] for s in c), VOICE, p))
+if todo: tts_parallel(todo)
 from faster_whisper import WhisperModel
 model = WhisperModel("base", device="cpu", compute_type="int8")
 def norm0(w): return re.sub(r"[^a-z0-9']", "", w.lower())

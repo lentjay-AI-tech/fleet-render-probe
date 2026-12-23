@@ -21,7 +21,7 @@ jobs:
       - name: deps
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
-          pip install -q faster-whisper
+          pip install -q 'faster-whisper==1.1.1' 'huggingface-hub==0.26.2'
           ffmpeg -version | head -1
       - name: download v3 final artifact (run 50993189609)
         env: {GH_TOKEN: "${{ github.token }}"}
@@ -36,6 +36,15 @@ jobs:
           find . -name 'wis-babylon-final-v3.mp4' -exec cp {} ./wis-babylon-final-v3.mp4 \;
           ls -lh wis-babylon-final-v3.mp4
           ffprobe -v error -show_entries format=duration,size -of csv=p=0 wis-babylon-final-v3.mp4
+      - name: resume chunk wavs from run 51205795000
+        continue-on-error: true
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p work
+          aid=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json"             "https://api.github.com/repos/lentjay-AI-tech/fleet-render-probe/actions/runs/51205795000/artifacts"             | python3 -c "import json,sys; print([a['id'] for a in json.load(sys.stdin)['artifacts'] if a['name']=='wis-babylon-revoice-wavs'][0])")
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json"             "https://api.github.com/repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/$aid/zip" -o wavs.zip
+          unzip -q -o wavs.zip -d work
+          ls -lh work/
       - name: revoice (audition Algenib/Charon/Sadaltager, ASR captions, -14 LUFS)
         env:
           GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
