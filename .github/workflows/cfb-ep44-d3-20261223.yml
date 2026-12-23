@@ -92,6 +92,16 @@ jobs:
           tar -xzf /tmp/reuse/cfb-out.tgz -C "$HOME/workspace/new-channel/shorts"
           ls -la "$HOME/workspace/new-channel/shorts/ep44/"*D3* "$HOME/workspace/new-channel/shorts/ep44/D3/"
           cat "$HOME/workspace/new-channel/shorts/ep44/D3/qc-results.json"
+      - name: Shrink evidence (upload mode)
+        if: inputs.mode == 'upload'
+        run: |
+          python3 - <<'PYEOF'
+          import sys, os
+          sys.path.insert(0, os.path.expanduser('~/workspace/pipeline-core'))
+          import shrink_gate
+          p=os.path.expanduser('~/workspace/new-channel/shorts/ep44/ep44-short-D3-final.mp4')
+          print(shrink_gate.shrink_master(p))
+          PYEOF
       - name: Inject judge likeness
         if: inputs.mode == 'upload'
         run: python3 "$HOME/workspace/new-channel/shorts/ep44/inject_d3.py"
