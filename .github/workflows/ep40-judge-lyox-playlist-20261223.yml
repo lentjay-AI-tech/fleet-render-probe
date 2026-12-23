@@ -72,9 +72,13 @@ jobs:
               np=yt.playlists().insert(part='snippet,status',body={'snippet':{'title':'Stoic Focus Shorts','description':'Stoic Focus: one hard Stoic lesson a day - subscribe.'},'status':{'privacyStatus':'public'}}).execute()
               pls=[np]; out['created_playlist']=np['id']
               # force add: treat as old-containing
-              yt.playlistItems().insert(part='snippet',body={'snippet':{'playlistId':np['id'],'resourceId':{'kind':'youtube#video','videoId':NEW}}}).execute()
+              exec("try:\n yt.playlistItems().insert(part='snippet',body={'snippet':{'playlistId':np['id'],'resourceId':{'kind':'youtube#video','videoId':NEW}}}).execute(); out['add']='ok'\nexcept Exception as e: out['add']=str(e)")
               out['added_new_to_created']=True
           for p in pls:
+              if p['snippet']['title']=='Stoic Focus Shorts':
+                  try:
+                      yt.playlistItems().insert(part='snippet',body={'snippet':{'playlistId':p['id'],'resourceId':{'kind':'youtube#video','videoId':NEW}}}).execute(); out['add_existing']='ok'
+                  except Exception as e: out['add_existing']=str(e)
               pid=p['id']; ids=[]; tok=None
               while True:
                   r=yt.playlistItems().list(part='snippet',playlistId=pid,maxResults=50,pageToken=tok).execute()
