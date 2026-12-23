@@ -146,6 +146,12 @@ def main():
   if disp[i].endswith(('.','!','?')): gaps.append(times[i+1][0]-times[i][1])
  gaps=[g for g in gaps if -0.2<g<3]
  med_gap=statistics.median(gaps) if gaps else 0
+ # 2026-12-23: ASR word times contiguous (median 0.0 artifact) -> measure true pauses
+ _sr=run(['ffmpeg','-i','narration.wav','-af','silencedetect=noise=-45dB:d=0.15','-f','null','-'])
+ _sd=[float(x) for x in re.findall(r'silence_duration: ([0-9.]+)',_sr.stderr)]
+ _sd=[x for x in _sd if 0.15<=x<=2.0]
+ print(f"sentence gap ASRmedian{med_gap:.3f} silenceMedian{statistics.median(_sd) if _sd else 0:.3f} n{len(_sd)}",flush=True)
+ if _sd: med_gap=statistics.median(_sd)
  bursts=[]
  for t0 in range(0,int(d)-30,15):
   n=sum(1 for s,e in times if t0<=s<t0+30); bursts.append(n*2)
