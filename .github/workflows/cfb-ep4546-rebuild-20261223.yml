@@ -74,8 +74,21 @@ jobs:
       - if: always() && inputs.mode == 'render'
         uses: actions/upload-artifact@v4
         with:
+          name: cfb-ep${{ inputs.episode }}-rebuild-ev-${{ github.run_id }}
+          path: |
+            ev/*.json
+            ev/*.jpg
+            ev/*.srt
+            ev/*.log
+            ev/*.txt
+            ev/*.sha256
+          retention-days: 7
+          if-no-files-found: warn
+      - if: always() && inputs.mode == 'render'
+        uses: actions/upload-artifact@v4
+        with:
           name: cfb-ep${{ inputs.episode }}-rebuild-${{ github.run_id }}
-          path: ev/
+          path: ev/rebuilt.mp4.enc
           retention-days: 7
           if-no-files-found: warn
       - name: Download render artifact (upload)
@@ -83,6 +96,14 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: cfb-ep${{ inputs.episode }}-rebuild-${{ inputs.render_run_id }}
+          run-id: ${{ inputs.render_run_id }}
+          github-token: "${{ github.token }}"
+          path: ev
+      - name: Download evidence artifact (upload)
+        if: inputs.mode == 'upload'
+        uses: actions/download-artifact@v4
+        with:
+          name: cfb-ep${{ inputs.episode }}-rebuild-ev-${{ inputs.render_run_id }}
           run-id: ${{ inputs.render_run_id }}
           github-token: "${{ github.token }}"
           path: ev
