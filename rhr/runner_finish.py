@@ -44,7 +44,7 @@ else:
     # silence/hole + tail sweep (owner 2026-12-22: 8.0s tail, holes unproven)
     r=run(['ffmpeg','-i',a.final,'-vn','-af','silencedetect=noise=-45dB:d=1.0','-f','null','-'])
     _ss=[float(x) for x in re.findall(r'silence_start: ([0-9.]+)',r.stderr)]
-    _se=[float(x) for x in re.findall(r'silence_end: ([0-9.]+) \| silence_duration: ([0-9.]+)',r.stderr)]
+    _se=[(float(a),float(b)) for a,b in re.findall(r'silence_end: ([0-9.]+) \| silence_duration: ([0-9.]+)',r.stderr)]
     _durs=[float(d) for _,d in _se]
     res['silences_gt1s']=len(_durs); res['holes_gt_2p5s']=sum(1 for d in _durs if d>2.5)
     res['max_silence_s']=max(_durs) if _durs else 0
@@ -59,7 +59,7 @@ if not res.get('final_sha256'):
     import hashlib as _hl2; res['final_sha256']=_hl2.sha256(open(a.final,'rb').read()).hexdigest()
 if res.get('holes_gt_2p5s') is None:
     r=run(['ffmpeg','-i',a.final,'-vn','-af','silencedetect=noise=-45dB:d=1.0','-f','null','-'])
-    _se=[float(x) for x in re.findall(r'silence_end: ([0-9.]+) \| silence_duration: ([0-9.]+)',r.stderr)]
+    _se=[(float(a),float(b)) for a,b in re.findall(r'silence_end: ([0-9.]+) \| silence_duration: ([0-9.]+)',r.stderr)]
     _d=[float(d) for _,d in _se]; res['holes_gt_2p5s']=sum(1 for d in _d if d>2.5)
     _dur=res.get('duration_s') or dur(a.final)
     res['tail_silence_s']=round(_dur-_se[-1][0]+_d[-1],2) if _se and abs(_se[-1][0]-_dur)<2 else 0
