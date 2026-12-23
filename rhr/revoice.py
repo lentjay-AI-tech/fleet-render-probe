@@ -182,6 +182,14 @@ def main():
    gaps=[times[i+1][0]-times[i][1] for i in bounds]; gaps=[g for g in gaps if -0.2<g<3]
    med_gap=statistics.median(gaps) if gaps else 0
    print(f'sentence gaps inserted {len(cuts)} median {med_gap:.2f} dur {d:.1f} wpm {wpm:.1f}',flush=True)
+ # final pacing correction: gap insertion estimate variance left 159-160wpm (2026-12-23)
+ if wpm>154 or wpm<146:
+  _at=150.0/wpm; _sc=wpm/150.0
+  r=run(['ffmpeg','-y','-v','error','-i','narration.wav','-af',f'atempo={_at:.4f}','-c:a','pcm_s16le','narration-paced.wav'])
+  assert r.returncode==0,r.stderr[-300:]
+  os.replace('narration-paced.wav','narration.wav')
+  times=[(a*_sc,b*_sc) for a,b in times]; med_gap=med_gap*_sc; d=dur('narration.wav'); wpm=words_total/d*60
+  print(f'pacing correction atempo {_at:.3f} dur {d:.1f} wpm {wpm:.1f} gap {med_gap:.2f}',flush=True)
  bursts=[]
  for t0 in range(0,int(d)-30,15):
   n=sum(1 for s,e in times if t0<=s<t0+30); bursts.append(n*2)
