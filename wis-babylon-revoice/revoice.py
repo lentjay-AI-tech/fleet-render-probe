@@ -284,7 +284,10 @@ run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0",
      "-i", "work/all.txt", "-c", "copy", "work/video.mp4"])
 
 # ---------- 5. Mix: two-pass loudnorm -14 LUFS TP<=-1 (Paul Massey seat) ----------
-r = run(["ffmpeg", "-nostdin", "-i", "work/narration.wav", "-af",
+run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", "work/narration.wav", "-af",
+     "acompressor=threshold=-18dB:ratio=3:attack=5:release=200:makeup=2,"
+     "alimiter=limit=0.84:attack=5:release=50", "-c:a", "pcm_s16le", "work/narration-proc.wav"])
+r = run(["ffmpeg", "-nostdin", "-i", "work/narration-proc.wav", "-af",
          "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"], check=False)
 meas = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}") + 1])
 print("LOUDNORM meas", meas, flush=True)
@@ -292,7 +295,7 @@ af = (f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={meas['input_i']}:measured_TP={
       f"measured_LRA={meas['input_lra']}:measured_thresh={meas['input_thresh']}:"
       f"offset={meas['target_offset']}:linear=true,aresample=48000")
 FINAL = f"{OUT}/wis-babylon-final-v4-revoice.mp4"
-run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", "work/video.mp4", "-i", "work/narration.wav",
+run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", "work/video.mp4", "-i", "work/narration-proc.wav",
      "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", af, "-c:a", "aac", "-b:a", "192k",
      "-movflags", "+faststart", "-shortest", FINAL])
 
