@@ -1,0 +1,136 @@
+name: cfb-ep51-rinks
+# Ep51 Rink's Dec29 20:00 ET slot. Public repo: masters AES-encrypted,
+# secrets only as Actions secrets, never in repo/logs. Orus named voice.
+on:
+  workflow_dispatch:
+    inputs:
+      mode: {description: "render|upload", required: true, type: string, default: "render"}
+      render_run_id: {description: "render run id (upload mode)", required: false, type: string, default: ""}
+      reuse_tts_run_id: {description: "prior render run id with tts cache", required: false, type: string, default: ""}
+concurrency: {group: cfb-ep51, cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  ep51:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
+      GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
+      GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+      GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
+      GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+      GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
+      GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
+      GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
+      GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
+      GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install ffmpeg + deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip
+          pip install -q "faster-whisper>=1.1" "av<14" pillow google-auth requests
+          ffmpeg -version | head -1; df -h . | tail -1
+      - name: Reuse TTS cache (optional)
+        if: inputs.mode == 'render' && inputs.reuse_tts_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: cfb-ep51-render-${{ inputs.reuse_tts_run_id }}
+          run-id: ${{ inputs.reuse_tts_run_id }}
+          github-token: ${{ secrets.FLEET_PAT }}
+          path: tts-cache-in
+      - name: Render Ep51
+        if: inputs.mode == 'render'
+        env:
+          EP51_PACKET_PASS: "${{ secrets.EP51_PACKET_PASS }}"
+          EP51_INF_PASS: "${{ secrets.EP51_INF_PASS }}"
+          GH_TOKEN: "${{ secrets.FLEET_PAT }}"
+        run: |
+          set -euo pipefail
+          mkdir -p work/bundle
+          gh release download cfb-ep51-enc-20261223 -R "${{ github.repository }}" -p "ep51-bundle.tar.enc" -O work/bundle.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP51_PACKET_PASS -in work/bundle.tar.enc -out work/bundle.tar
+          tar -xf work/bundle.tar -C work/bundle && rm work/bundle.tar work/bundle.tar.enc
+          ls -R work/bundle | head -30
+          if [ -f tts-cache-in/tts-cache.tar.enc ]; then
+            mkdir -p work/tts
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP51_PACKET_PASS -in tts-cache-in/tts-cache.tar.enc -out work/tts-cache.tar
+            tar -xf work/tts-cache.tar -C work/tts && rm work/tts-cache.tar
+            ls work/tts | wc -l
+          fi
+          gh release download cfb-ep51-enc-20261223 -R "${{ github.repository }}" -p "ep51-infomercial.mp4.enc" -O work/infomercial.mp4.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP51_INF_PASS -in work/infomercial.mp4.enc -out work/infomercial.mp4
+          rm work/infomercial.mp4.enc
+          echo "305e9884b6a604321b54c5a5e8bcb9943b39fed75b1459afed573006d3fd1890  work/infomercial.mp4" | sha256sum -c -
+          python3 scripts/cfb_ep51/render_ep51.py
+      - name: Encrypt final, remove plaintext (render)
+        if: always() && inputs.mode == 'render'
+        env:
+          EP51_PACKET_PASS: "${{ secrets.EP51_PACKET_PASS }}"
+        run: |
+          for f in out-ep51/final-*.mp4; do
+            [ -f "$f" ] || continue
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP51_PACKET_PASS -in "$f" -out "$f.enc"
+            rm "$f"
+          done
+          if ls work/tts/*.wav >/dev/null 2>&1; then
+            mkdir -p out-ep51
+            tar -cf work/tts-cache.tar -C work/tts .
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP51_PACKET_PASS -in work/tts-cache.tar -out out-ep51/tts-cache.tar.enc
+          fi
+          rm -rf work
+          ls -lh out-ep51/ || true
+      - name: Upload encrypted final + QC packet (render)
+        if: always() && inputs.mode == 'render'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep51-render-${{ github.run_id }}
+          path: out-ep51/
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Download render artifact (upload mode)
+        if: inputs.mode == 'upload'
+        uses: actions/download-artifact@v4
+        with:
+          name: cfb-ep51-render-${{ inputs.render_run_id }}
+          run-id: ${{ inputs.render_run_id }}
+          github-token: ${{ secrets.FLEET_PAT }}
+          path: work/a
+      - name: Decrypt + upload + verify (upload mode)
+        if: inputs.mode == 'upload'
+        env:
+          EP51_PACKET_PASS: "${{ secrets.EP51_PACKET_PASS }}"
+          YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"
+          WORK: "work/a"
+        run: |
+          set -euo pipefail
+          ls -lh work/a
+          cat work/a/qc.json
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP51_PACKET_PASS -in work/a/final-ep51-4k.mp4.enc -out work/a/final-ep51-4k.mp4
+          rm work/a/final-ep51-4k.mp4.enc
+          sha256sum work/a/final-ep51-4k.mp4
+          python3 scripts/cfb_ep51/upload_ep51.py
+          python3 - <<'PY'
+          import json,os
+          from google.oauth2.credentials import Credentials
+          from google.auth.transport.requests import AuthorizedSession
+          vid=json.load(open("result-ep51.json"))["video_id"]
+          s=AuthorizedSession(Credentials.from_authorized_user_info(json.loads(os.environ["YT_TOKEN_CFB_JSON"])))
+          caps=s.get("https://www.googleapis.com/youtube/v3/captions",params={"part":"snippet","videoId":vid}).json()
+          print("CAPTIONS",json.dumps([{"language":c["snippet"].get("language"),"trackKind":c["snippet"].get("trackKind"),"isDraft":c["snippet"].get("isDraft")} for c in caps.get("items",[])]))
+          pl=s.get("https://www.googleapis.com/youtube/v3/playlistItems",params={"part":"snippet","playlistId":"PLT41D7aO35xQ","maxResults":50}).json()
+          print("PLAYLIST_HAS",vid in [i["snippet"]["resourceId"]["videoId"] for i in pl.get("items",[])])
+          v=s.get("https://www.googleapis.com/youtube/v3/videos",params={"part":"snippet,status","id":vid}).json()["items"][0]
+          print("FINAL_VERIFY",json.dumps({"id":vid,"privacy":v["status"].get("privacyStatus"),"publishAt":v["status"].get("publishAt"),"madeForKids":v["status"].get("madeForKids"),"thumbnails":list(v["snippet"].get("thumbnails",{}).keys())}))
+          PY
+          rm -f work/a/final-ep51-4k.mp4
+      - name: Upload result (upload mode)
+        if: always() && inputs.mode == 'upload'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep51-upload-${{ github.run_id }}
+          path: result-ep51.json
+          retention-days: 7
+          if-no-files-found: warn
