@@ -100,7 +100,12 @@ jobs:
           sys.path.insert(0, os.path.expanduser('~/workspace/pipeline-core'))
           import shrink_gate
           p=os.path.expanduser('~/workspace/new-channel/shorts/ep44/ep44-short-D3-final.mp4')
-          print(shrink_gate.shrink_master(p))
+          import shutil
+          ev=shrink_gate.shrink_master(p); print(ev)
+          if ev['master']!=p:
+              shutil.copy2(ev['master'],p)
+              shutil.copy2(ev['master']+'.shrink.json',p+'.shrink.json')
+          print(shrink_gate.check_master(p,short=True))
           PYEOF
       - name: Inject judge likeness
         if: inputs.mode == 'upload'
