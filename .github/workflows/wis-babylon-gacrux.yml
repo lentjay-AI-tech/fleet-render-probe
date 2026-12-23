@@ -1,0 +1,97 @@
+name: wis-babylon-gacrux
+on:
+  workflow_dispatch:
+  push:
+    branches: [wis-babylon-gacrux-20261223]
+    paths: ['wis-babylon-gacrux/**', '.github/workflows/wis-babylon-gacrux.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  revoice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: wis-babylon-gacrux-20261223
+          sparse-checkout: |
+            wis-v3
+            wis-babylon-gacrux
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          pip install -q 'faster-whisper==1.1.1' 'huggingface-hub==0.26.2'
+          ffmpeg -version | head -1
+      - name: download v3 final artifact (run 50993189609)
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -euo pipefail
+          aid=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/lentjay-AI-tech/fleet-render-probe/actions/runs/50993189609/artifacts" \
+            | python3 -c "import json,sys; print([a['id'] for a in json.load(sys.stdin)['artifacts'] if a['name']=='wis-v3-finals'][0])")
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/$aid/zip" -o v3.zip
+          unzip -q -o v3.zip
+          find . -name 'wis-babylon-final-v3.mp4' -exec cp {} ./wis-babylon-final-v3.mp4 \;
+          ls -lh wis-babylon-final-v3.mp4
+      - name: revoice Gacrux (Gemini TTS, ASR captions, -14 LUFS)
+        env:
+          GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
+          GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
+          GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+          GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
+          GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+          GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
+          GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
+          GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
+          GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
+          GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
+        run: python3 wis-babylon-gacrux/revoice.py
+      - name: stage packet
+        if: always()
+        run: |
+          mkdir -p out
+          cp wis-v3/wis-babylon/thumbnail.jpg out/thumbnail.jpg 2>/dev/null || true
+          cp wis-babylon-gacrux/metadata.md out/metadata.md 2>/dev/null || true
+          cp wis-babylon-gacrux/storyboard.json out/storyboard.json 2>/dev/null || true
+          ls -lh out/ || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wis-babylon-gacrux-final
+          path: |
+            out/wis-babylon-final-v5-gacrux.mp4
+            out/thumbnail.jpg
+            out/captions.srt
+            out/chapters.txt
+            out/ledger.json
+            out/STATUS-REVOICE.md
+            out/metadata.md
+            out/storyboard.json
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wis-babylon-gacrux-judge
+          path: |
+            out/contact.jpg
+            out/dense.jpg
+            out/frame*.jpg
+            out/ledger.json
+            out/asr-words.json
+            out/captions.srt
+            out/chapters.txt
+            out/STATUS-REVOICE.md
+          retention-days: 30
+          if-no-files-found: warn
+      - name: durable release asset
+        if: success()
+        continue-on-error: true
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release create wis-babylon-gacrux-v5 --repo lentjay-AI-tech/fleet-render-probe \
+            --title "Babylon revoice v5 Gacrux" \
+            --notes "Gacrux Gemini TTS revoice final + packet. See STATUS-REVOICE.md. No upload/delete." \
+            out/wis-babylon-final-v5-gacrux.mp4 out/thumbnail.jpg out/captions.srt out/chapters.txt out/ledger.json out/STATUS-REVOICE.md out/metadata.md \
+          || gh release upload wis-babylon-gacrux-v5 --repo lentjay-AI-tech/fleet-render-probe --clobber \
+            out/wis-babylon-final-v5-gacrux.mp4 out/thumbnail.jpg out/captions.srt out/chapters.txt out/ledger.json out/STATUS-REVOICE.md out/metadata.md
