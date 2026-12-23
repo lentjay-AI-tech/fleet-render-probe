@@ -38,7 +38,7 @@ segs=[]
 for i,(a,b) in enumerate([(0,CUT_S),(CUT_E,meta['duration'])]):
     o=f'out/seg{i}.mp4'
     run(['ffmpeg','-y','-loglevel','error','-ss',str(a),'-to',str(b),'-i',src,
-         '-c:v','libx264','-preset','veryfast','-crf','28','-pix_fmt','yuv420p','-r','30',
+         '-vf','setpts=PTS-STARTPTS','-af','asetpts=PTS-STARTPTS','-c:v','libx264','-preset','ultrafast','-crf','26','-pix_fmt','yuv420p','-r','30','-video_track_timescale','30000',
          '-c:a','aac','-b:a','192k','-ar','48000',o]); segs.append(o)
 open('out/concat.txt','w').write(''.join(f"file '{os.path.abspath(s)}'\n" for s in segs))
 run(['ffmpeg','-y','-loglevel','error','-f','concat','-safe','0','-i','out/concat.txt','-c','copy','out/cut.mp4'])
