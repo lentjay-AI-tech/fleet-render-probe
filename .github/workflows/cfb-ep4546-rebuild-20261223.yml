@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       episode: {description: "45|46", required: true, type: string}
-      mode: {description: "render|upload", required: true, type: string, default: "render"}
+      mode: {description: "render|upload|probe", required: true, type: string, default: "render"}
       artifact_id: {description: "corrected finals artifact id (render)", required: false, type: string, default: ""}
       render_run_id: {description: "render run id (upload)", required: false, type: string, default: ""}
       allow_ids: {description: "scheduled original id allow-list (upload)", required: false, type: string, default: ""}
@@ -32,6 +32,16 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq unzip openssl ffmpeg fonts-dejavu-core
           pip install -q "faster-whisper>=1.1" "av<14"
           df -h . | tail -1
+      - name: Pool probe (probe)
+        if: inputs.mode == 'probe'
+        run: python3 scripts/cfb4546_rebuild/pool_probe.py
+      - if: always() && inputs.mode == 'probe'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep${{ inputs.episode }}-poolprobe-${{ github.run_id }}
+          path: ev/
+          retention-days: 7
+          if-no-files-found: warn
       - name: Fetch finals + packet + infomercial (render)
         if: inputs.mode == 'render'
         env:
