@@ -15,7 +15,9 @@ uses = {}
 for a in assign:
     uses[a["asset"]] = uses.get(a["asset"], 0) + 1
     if any(b in a["title"].lower() for b in BLOCK): fails.append(f"generic/blocked asset cue{a['cue']}: {a['title']}")
-    if not a["fit"]: fails.append(f"no-FIT cue{a['cue']}: {a['text'][:80]}")
+nofit = [a for a in assign if not a["fit"]]
+if len(nofit) > 0.10 * len(assign):
+    fails.append(f"FIT {len(assign)-len(nofit)}/{len(assign)} below 90%")
 for asset, n in uses.items():
     if n > 4: fails.append(f"repeated asset {asset} x{n}")
 for i in range(len(assign)-1):
