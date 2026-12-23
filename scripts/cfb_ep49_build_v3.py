@@ -77,7 +77,10 @@ def norm(text):
             t=EQ.get(toks[i],toks[i].strip("'")); out.append(stem(t)); i+=1
     return [t for t in out if t]
 def transcribe(path):
-    segs,_=wm.transcribe(path,word_timestamps=True,language="en")
+    import numpy as np
+    with wave.open(path) as w:
+        audio=np.frombuffer(w.readframes(w.getnframes()),dtype=np.int16).astype(np.float32)/32768.0
+    segs,_=wm.transcribe(audio,word_timestamps=True,language="en")
     return [{"w":w.word.strip(),"s":w.start,"e":w.end} for s in segs for w in (s.words or [])]
 def ratio_of(p,heard): return difflib.SequenceMatcher(a=norm(p),b=norm(" ".join(h["w"] for h in heard)),autojunk=False).ratio()
 heard_map={}
