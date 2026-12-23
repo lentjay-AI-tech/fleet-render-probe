@@ -10,7 +10,7 @@ jobs:
       - env:
           GH_TOKEN: "${{ github.token }}"
         run: |
-          gh run download 51374400348 -R "${{ github.repository }}" -n cfb-ep40-fixed-v2-51374400348 -D art
+          gh run download 51382224462 -R "${{ github.repository }}" -n cfb-ep40-fixed-v2-51382224462 -D art
           ls -lh art art/frames
           cat art/verify-fixed.json
           echo OCR; tesseract art/thumbnail-fixed.jpg stdout
