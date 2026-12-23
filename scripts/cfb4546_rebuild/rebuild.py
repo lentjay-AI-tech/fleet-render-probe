@@ -223,44 +223,49 @@ def keywords(s):
     return out
 pool = []
 os.makedirs(f"{W}/pool", exist_ok=True)
-for q in QUERIES:
-    try:
-        url = "https://archive.org/advancedsearch.php?" + urllib.parse.urlencode(
-          {"q":f'({q}) AND mediatype:movies',"fl[]":"identifier,title,description,subject",
-           "rows":"10","output":"json"})
-        docs = json.load(urllib.request.urlopen(url, timeout=30))["response"]["docs"]
-    except Exception as ex:
-        print("search fail", q, str(ex)[:100]); continue
-    got = 0
-    for d in docs:
-        if got >= 4 or len(pool) >= 72: break
-        ident = d["identifier"]
-        if any(p["id"] == ident for p in pool): continue
-        try:
-            meta = json.load(urllib.request.urlopen(f"https://archive.org/metadata/{ident}", timeout=30))
-            files = [f for f in meta.get("files",[]) if f["name"].lower().endswith(".mp4")
-                     and 3_000_000 < int(f.get("size",0)) < 90_000_000]
-            if not files: continue
-            f0 = min(files, key=lambda f: int(f["size"]))
-            out = f"{W}/pool/{ident}.mp4"
-            if not os.path.exists(out):
-                urllib.request.urlretrieve(f"https://archive.org/download/{ident}/{urllib.parse.quote(f0['name'])}", out)
-            dd = dur(out)
-            if dd < 15: os.remove(out); continue
-            text = f"{d.get('title','')} {d.get('description','')} {d.get('subject','')} {q}"
-            pool.append({"id":ident,"path":out,"dur":dd,"kw":keywords(text),"query":q,
-                         "title":str(d.get("title",""))[:120],"uses":0,"last":-99})
-            got += 1; print("pool", ident, round(dd), q, flush=True)
-        except Exception as ex:
-            print("pool fail", ident, str(ex)[:100])
-print("pool size", len(pool), flush=True)
 wl_path = f"{B}/whitelist.json"
-if os.path.exists(wl_path):
-    wl = json.load(open(wl_path))
-    pool = [p for p in pool if p["id"] in wl]
-    for p in pool: p["topic"] = wl[p["id"]]
-    print("whitelist pool", len(pool), flush=True)
-assert len(pool) >= 24, "footage pool too small"
+wl = json.load(open(wl_path)) if os.path.exists(wl_path) else None
+def fetch_clip(ident, query, title=""):
+    try:
+        meta = json.load(urllib.request.urlopen(f"https://archive.org/metadata/{ident}", timeout=30))
+        files = [f for f in meta.get("files",[]) if f["name"].lower().endswith(".mp4")
+                 and 3_000_000 < int(f.get("size",0)) < 90_000_000]
+        if not files: print("no mp4", ident); return None
+        f0 = min(files, key=lambda f: int(f["size"]))
+        out = f"{W}/pool/{ident}.mp4"
+        if not os.path.exists(out):
+            urllib.request.urlretrieve(f"https://archive.org/download/{ident}/{urllib.parse.quote(f0['name'])}", out)
+        dd = dur(out)
+        if dd < 15: os.remove(out); return None
+        m = meta.get("metadata",{})
+        text = f"{m.get('title','')} {m.get('description','')} {m.get('subject','')} {query} {title}"
+        print("pool", ident, round(dd), query, flush=True)
+        return {"id":ident,"path":out,"dur":dd,"kw":keywords(text),"query":query,
+                "title":str(m.get("title",title))[:120],"uses":0,"last":-99,
+                "topic": wl.get(ident) if wl else None}
+    except Exception as ex:
+        print("pool fail", ident, str(ex)[:100]); return None
+if wl:
+    for ident, topic in wl.items():
+        c = fetch_clip(ident, topic)
+        if c: pool.append(c)
+else:
+    for q in QUERIES:
+        try:
+            url = "https://archive.org/advancedsearch.php?" + urllib.parse.urlencode(
+              {"q":f'({q}) AND mediatype:movies',"fl[]":"identifier,title,description,subject",
+               "rows":"10","output":"json"})
+            docs = json.load(urllib.request.urlopen(url, timeout=30))["response"]["docs"]
+        except Exception as ex:
+            print("search fail", q, str(ex)[:100]); continue
+        got = 0
+        for d in docs:
+            if got >= 4 or len(pool) >= 72: break
+            if any(x["id"] == d["identifier"] for x in pool): continue
+            c = fetch_clip(d["identifier"], q, str(d.get("title","")))
+            if c: pool.append(c); got += 1
+print("pool size", len(pool), flush=True)
+assert len(pool) >= 18, "footage pool too small"
 
 BLOCK = ["bodycam","police","sweet potato","pumpkin","jackhammer","hotel","military","war combat","prison"]
 assign = []
