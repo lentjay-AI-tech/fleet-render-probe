@@ -14,7 +14,7 @@ jobs:
         with: {python-version: "3.12"}
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip openssl
-          pip install -q "faster-whisper==1.0.3" "av==12.3.0" numpy
+          pip install -q "faster-whisper==1.0.3" "av==12.3.0" numpy requests
       - name: Fetch captionfix final + packet, decrypt, sha-verify
         env:
           GH_TOKEN: "${{ github.token }}"
