@@ -137,15 +137,15 @@ def render(m,out):
     r=run(['ffmpeg','-nostdin','-y','-v','error','-i',resolve(m['source_audio']),'-i',inf_f,
            '-filter_complex',afc,'-map','[aout]','-c:a','pcm_s16le',joined])
     if r.returncode: raise SystemExit('audio join failed: '+r.stderr[-400:])
-    r=run(['ffmpeg','-i',joined,'-vn','-af','loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json','-f','null','-'])
+    r=run(['ffmpeg','-i',joined,'-vn','-af','loudnorm=I=-14:TP=-2.0:LRA=11:print_format=json','-f','null','-'])
     import re as _re
     mm={k:_re.search(rf'"{k}"\s*:\s*"(-?[0-9.]+)"',r.stderr) for k in ('input_i','input_tp','input_lra','input_thresh','target_offset')}
     if all(mm.values()):
-        af2=(f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={mm['input_i'].group(1)}:measured_TP={mm['input_tp'].group(1)}"
+        af2=(f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={mm['input_i'].group(1)}:measured_TP={mm['input_tp'].group(1)}"
              f":measured_LRA={mm['input_lra'].group(1)}:measured_thresh={mm['input_thresh'].group(1)}"
-             f":offset={mm['target_offset'].group(1)}:linear=true,aresample=48000")
+             f":offset={mm['target_offset'].group(1)}:linear=true,alimiter=limit=0.65,aresample=48000")
     else:
-        af2='loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000'
+        af2='loudnorm=I=-14:TP=-2.0:LRA=11,alimiter=limit=0.65,aresample=48000'
     r=run(['ffmpeg','-nostdin','-y','-v','error','-i',joined,'-af',af2,'-c:a','pcm_s16le',audio])
     if r.returncode: raise SystemExit('audio loudnorm failed: '+r.stderr[-400:])
     print(f'audio prebuild done {time.time()-t0:.0f}s dur={dur(audio):.0f}s, final encode start',flush=True); t0=time.time()
