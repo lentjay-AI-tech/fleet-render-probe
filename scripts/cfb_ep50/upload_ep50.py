@@ -14,7 +14,7 @@ assert float(qc["true_peak"]) <= -1.0, "TP gate"
 tok = json.loads(os.environ["YT_TOKEN_CFB_JSON"])
 s = AuthorizedSession(Credentials.from_authorized_user_info(tok))
 API = "https://www.googleapis.com/youtube/v3"
-ch = s.get(f"{API}/channels", params={"part":"snippet,contentDetails","mine":"true"}).json()["items"][0]
+_r=s.get(f"{API}/channels", params={"part":"snippet,contentDetails","mine":"true"}); print("channels",_r.status_code,_r.text[:500]); ch=_r.json()["items"][0]
 print("channel", ch["id"], ch["snippet"]["title"])
 assert ch["id"] == pkg["channel_id"]
 uploads = ch["contentDetails"]["relatedPlaylists"]["uploads"]
