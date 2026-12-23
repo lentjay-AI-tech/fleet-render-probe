@@ -148,6 +148,14 @@ def render(m,out):
         af2='loudnorm=I=-14:TP=-2.0:LRA=11,alimiter=limit=0.65:level=false,aresample=48000'
     r=run(['ffmpeg','-nostdin','-y','-v','error','-i',joined,'-af',af2,'-c:a','pcm_s16le',audio])
     if r.returncode: raise SystemExit('audio loudnorm failed: '+r.stderr[-400:])
+    r=run(['ffmpeg','-i',audio,'-vn','-af','loudnorm=print_format=json','-f','null','-'])
+    _mi=_re.search(r'"input_i"\s*:\s*"(-?[0-9.]+)"',r.stderr); _mp=_re.search(r'"input_tp"\s*:\s*"(-?[0-9.]+)"',r.stderr)
+    if _mi and _mp:
+        _gain=min(-14.0-float(_mi.group(1)), -1.8-float(_mp.group(1)))
+        print(f'post-limiter I={_mi.group(1)} TP={_mp.group(1)} gain={_gain:.2f}dB',flush=True)
+        if abs(_gain)>0.2:
+            r=run(['ffmpeg','-nostdin','-y','-v','error','-i',audio,'-af',f'volume={_gain:.2f}dB','-c:a','pcm_s16le',audio+'.gain.wav'])
+            if r.returncode==0: os.replace(audio+'.gain.wav',audio)
     print(f'audio prebuild done {time.time()-t0:.0f}s dur={dur(audio):.0f}s, final encode start',flush=True); t0=time.time()
     p=subprocess.Popen(['ffmpeg','-nostdin','-y','-v','error','-stats','-stats_period','30','-i',body,'-i',audio,
            '-filter_complex',f'[0:v]ass={ass},scale=3840:2160:flags=bilinear[vout]','-map','[vout]','-map','1:a','-c:v','libx264','-preset','ultrafast','-crf','27',
