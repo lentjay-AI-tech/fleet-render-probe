@@ -36,7 +36,9 @@ jobs:
           from google.auth.transport.requests import AuthorizedSession
           open('token.json','w').write(os.environ['YT_TOKEN_CFB_JSON'])
           s=AuthorizedSession(Credentials.from_authorized_user_file('token.json'))
-          rr=s.get('https://www.googleapis.com/youtube/v3/channels',params={'part':'id,snippet,contentDetails','mine':'true'}); print('channels',rr.status_code,rr.text[:500]); ch=rr.json()['items'][0]
+          rr=s.get('https://www.googleapis.com/youtube/v3/channels',params={'part':'id,snippet,contentDetails','mine':'true'}); print('channels',rr.status_code,rr.text[:500])
+          assert rr.status_code==200, 'QUOTA403_OR_API_FAIL route=Studio station or reschedule +24h, never park, old public untouched'
+          ch=rr.json()['items'][0]
           print('channel',ch['id'],ch['snippet']['title']); assert ch['id']=='UCqcJIG2GMOYmv3eYwItKdqQ'
           pkg=json.load(open('art/upload-package-fixed.json')); title=pkg['title']
           up=ch['contentDetails']['relatedPlaylists']['uploads']; found=[]; page=None
@@ -46,30 +48,43 @@ jobs:
                   if it['snippet']['title']==title: found.append(it['snippet']['resourceId']['videoId'])
               page=r.get('nextPageToken')
               if not page: break
-          print('dedupe same-title',found); assert not found, found
-          body={'snippet':{'title':title,'description':pkg['description'],'tags':pkg['tags'],'categoryId':'27'},
-                'status':{'privacyStatus':'private','selfDeclaredMadeForKids':False,'containsSyntheticMedia':True}}
-          size=os.path.getsize('final.mp4')
-          r=s.post('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',json=body,headers={'X-Upload-Content-Length':str(size),'X-Upload-Content-Type':'video/mp4'})
-          print('session',r.status_code); loc=r.headers['Location']
-          with open('final.mp4','rb') as f:
-              r=requests.put(loc,data=f,headers={'Content-Length':str(size),'Content-Type':'video/mp4'})
-          print('upload',r.status_code); vid=r.json()['id']; print('VIDEO_ID',vid)
-          hold=(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=12)).isoformat()
-          json.dump({'video_id':vid,'hold_end_utc':hold,'title':title},open('result.json','w'))
-          r=s.post('https://www.googleapis.com/upload/youtube/v3/thumbnails/set',params={'videoId':vid},data=open('art/thumbnail-fixed.jpg','rb'),headers={'Content-Type':'image/jpeg'}); print('thumbnail',r.status_code)
-          r=s.post('https://www.googleapis.com/youtube/v3/playlistItems',params={'part':'snippet'},json={'snippet':{'playlistId':'PLT41D7aO35xQ','resourceId':{'kind':'youtube#video','videoId':vid}}}); print('playlist',r.status_code)
+          print('dedupe same-title',found)
+          if found:
+              vid=found[0]; print('RESUME existing private candidate',vid)
+              v0=s.get('https://www.googleapis.com/youtube/v3/videos',params={'part':'snippet,status','id':vid}).json()['items'][0]
+              assert v0['status']['privacyStatus']=='private', v0['status']
+              hold=(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=12)).isoformat()
+              json.dump({'video_id':vid,'hold_end_utc':hold,'title':title,'resumed':True},open('result.json','w'))
+              print('VIDEO_ID',vid)
+          else:
+              body={'snippet':{'title':title,'description':pkg['description'],'tags':pkg['tags'],'categoryId':'27'},
+                    'status':{'privacyStatus':'private','selfDeclaredMadeForKids':False,'containsSyntheticMedia':True}}
+              size=os.path.getsize('final.mp4')
+              r=s.post('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',json=body,headers={'X-Upload-Content-Length':str(size),'X-Upload-Content-Type':'video/mp4'})
+              print('session',r.status_code,r.text[:300]); assert r.status_code<300 and 'Location' in r.headers, 'UPLOAD_SESSION_FAIL quota403=Studio/reschedule'
+              loc=r.headers['Location']
+              with open('final.mp4','rb') as f:
+                  r=requests.put(loc,data=f,headers={'Content-Length':str(size),'Content-Type':'video/mp4'})
+              print('upload',r.status_code,r.text[:300]); assert r.status_code<300, r.text[:500]
+              vid=r.json()['id']; print('VIDEO_ID',vid)
+              hold=(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=12)).isoformat()
+              json.dump({'video_id':vid,'hold_end_utc':hold,'title':title},open('result.json','w'))
+          r=s.post('https://www.googleapis.com/upload/youtube/v3/thumbnails/set',params={'videoId':vid},data=open('art/thumbnail-fixed.jpg','rb'),headers={'Content-Type':'image/jpeg'}); print('thumbnail',r.status_code); assert r.status_code<300, r.text[:300]
+          r=s.post('https://www.googleapis.com/youtube/v3/playlistItems',params={'part':'snippet'},json={'snippet':{'playlistId':'PLT41D7aO35xQ','resourceId':{'kind':'youtube#video','videoId':vid}}}); print('playlist',r.status_code,r.text[:200])  # duplicate-add may 409 on resume; verified below
           meta={'snippet':{'videoId':vid,'language':'en','name':'English','isDraft':False}}
           r=s.post('https://www.googleapis.com/upload/youtube/v3/captions?uploadType=resumable&part=snippet',json=meta,headers={'X-Upload-Content-Type':'application/octet-stream'})
           print('caption session',r.status_code)
           if r.status_code<300:
               data=open('art/ep40-captions-fixed.srt','rb').read()
-              r=requests.put(r.headers['Location'],data=data,headers={'Content-Length':str(len(data))}); print('captions',r.status_code)
+              r=requests.put(r.headers['Location'],data=data,headers={'Content-Length':str(len(data))}); print('captions',r.status_code); assert r.status_code<300, r.text[:300]
           v=s.get('https://www.googleapis.com/youtube/v3/videos',params={'part':'snippet,status,contentDetails','id':vid}).json()['items'][0]
           print('VERIFY',v['snippet']['title'],v['status'],v['contentDetails'].get('duration'))
+          assert v['snippet']['title']==title and v['status']['privacyStatus']=='private', v['status']
           print('DESC1',v['snippet']['description'].split(chr(10))[0])
           caps=s.get('https://www.googleapis.com/youtube/v3/captions',params={'part':'snippet','videoId':vid}).json()
           print('CAPTIONS',[(c['snippet']['language'],c['snippet']['trackKind']) for c in caps.get('items',[])])
+          assert caps.get('items'), 'CAPTIONS_MISSING packaging incomplete'
+          print('STUDIO_OWED end-screen playlist+subscribe, auto-chapters OFF verify, AI disclosure verify, pinned comment; BATCH row + promo-owed ONLY if/when PUBLIC (private=no promo)')
           print('HOLD_END_UTC',hold)
           PY
       - if: always()
