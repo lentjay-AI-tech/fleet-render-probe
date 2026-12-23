@@ -1,0 +1,35 @@
+name: cfb-ep40-fix-probe-20261223
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Fetch decrypt bundle
+        env:
+          EP40_REBUILD_KEY: "${{ secrets.EP40_REBUILD_KEY }}"
+          GH_TOKEN: "${{ github.token }}"
+        run: |
+          set -euo pipefail
+          gh release download cfb-ep40-rebuild-enc-20261222 -R "${{ github.repository }}" -p bundle.tgz.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP40_REBUILD_KEY -in bundle.tgz.enc | tar xzf -
+          find bundle -type f | sort | head -n 300
+          du -sh bundle/* | sort -h
+      - name: Print build sources
+        working-directory: bundle
+        run: |
+          for f in build.py verify.py upload-package.json segment-gate.json; do echo "===== $f ====="; cat "$f" 2>/dev/null | head -n 500; done
+          wc -w narration.txt ep40-captions.srt 2>/dev/null || true
+          ls -lh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep40-probe-${{ github.run_id }}
+          retention-days: 7
+          path: |
+            bundle/build.py
+            bundle/verify.py
+            bundle/upload-package.json
+            bundle/narration.txt
+            bundle/ep40-captions.srt
+            bundle/thumbnail.jpg
