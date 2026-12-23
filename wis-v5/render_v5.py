@@ -152,8 +152,8 @@ with open("out/wis-plagues-captions-v5.srt","w") as f:
 for i,s in enumerate(scenes):
     dur=new_durs[i]; frames=round(dur*24)
     base=f"work/b{i:02d}.mp4"
-    run(["ffmpeg","-nostdin","-v","error","-y","-ss",f"{old_starts[i]:.3f}","-i","v4final.mp4",
-         "-t",f"{old_durs[i]:.3f}","-an","-vf",f"setpts={dur/old_durs[i]:.4f}*PTS,fps=24,scale=1920:1080,setsar=1",
+    run(["ffmpeg","-nostdin","-v","error","-y","-ss",f"{old_starts[i]:.3f}","-t",f"{old_durs[i]:.3f}","-i","v4final.mp4",
+         "-an","-vf",f"setpts={dur/old_durs[i]:.4f}*PTS,fps=24,scale=1920:1080,setsar=1",
          "-frames:v",str(frames),"-c:v","libx264","-preset","veryfast","-crf","18","-r","24",
          "-video_track_timescale","24000",base])
     draws=["drawbox=x=0:y=996:w=iw:h=84:color=0x14264a@1:t=fill"]
