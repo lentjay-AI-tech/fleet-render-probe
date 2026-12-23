@@ -223,7 +223,7 @@ def keywords(s):
     return out
 pool = []
 os.makedirs(f"{W}/pool", exist_ok=True)
-wl_path = f"{B}/whitelist.json"
+wl_path = f"{B}/whitelist2.json" if os.path.exists(f"{B}/whitelist2.json") else f"{B}/whitelist.json"
 wl = json.load(open(wl_path)) if os.path.exists(wl_path) else None
 def fetch_clip(ident, query, title=""):
     try:
@@ -246,9 +246,10 @@ def fetch_clip(ident, query, title=""):
     except Exception as ex:
         print("pool fail", ident, str(ex)[:100]); return None
 if wl:
-    for ident, topic in wl.items():
-        c = fetch_clip(ident, topic)
-        if c: pool.append(c)
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        for c in ex.map(lambda kv: fetch_clip(kv[0], kv[1]), list(wl.items())):
+            if c: pool.append(c)
 else:
     for q in QUERIES:
         try:
@@ -267,23 +268,35 @@ else:
 print("pool size", len(pool), flush=True)
 assert len(pool) >= 18, "footage pool too small"
 
-BLOCK = ["bodycam","police","sweet potato","pumpkin","jackhammer","hotel","military","war combat","prison"]
+BLOCK = ["bodycam","police","sweet potato","pumpkin","jackhammer","hotel","military","war combat","prison","drug addiction","narcotics","overdose"]
+CHAPTER_TOPICS = [(0,"closing"),(87,"customer"),(120,"pharmacy"),(247,"street"),(300,"counter"),(451,"street"),(552,"store"),(680,"counter"),(793,"office"),(901,"store"),(1051,"office"),(1191,"store"),(1413,"office"),(1703,"store"),(1913,"closing"),(2158,"closing"),(2209,"closing")]
+def chapter_topic(t):
+    cur="store"
+    for ct,topic in CHAPTER_TOPICS:
+        if t>=ct: cur=topic
+    return cur
+TOPIC_KW={"pharmacy":{"pharmacy","prescription","medicine","drugstore","bottle","counter"},"medicine":{"medicine","pharmacy","bottle"},"shelf":{"shelf","store","goods","aisle"},"store":{"store","shopping","customer","sign","price","goods"},"counter":{"counter","diner","soda","fountain","customer"},"street":{"street","town","neighborhood","corner","car","suburbs"},"suburbs":{"suburbs","street","neighborhood","car","family"},"office":{"office","building","worker","bank","sign"},"boardroom":{"office","building","worker"},"sign":{"sign","name","store","closing"},"customer":{"customer","family","store","counter"},"closing":{"closing","sign","empty","store","name"}}
 assign = []
+cap = max(12, int(len(split_cues)/max(1,len(pool))*1.9)+1)
+print("use cap",cap,flush=True)
 for ci,c in enumerate(split_cues):
-    ck = keywords(c["text"]); best = None
+    ck = keywords(c["text"]); ct = chapter_topic(c["s"]); best = None
     for p in pool:
         if any(x in p["title"].lower() for x in BLOCK): continue
-        if ci < 4 and p.get("topic") not in ("store","pharmacy","street","counter"): continue
-        score = len(ck & p["kw"]) * 2 - p["uses"] * 2.5
-        if p.get("topic") and p["topic"] in ck: score += 3
-        if ci - p["last"] < 8: score -= 10
-        if p["uses"] >= 25: score -= 100
-        if best is None or score > best[0]: best = (score, p, len(ck & p["kw"]))
-    score, p, overlap = best
+        if p["uses"] >= cap: continue
+        overlap = len(ck & p["kw"])
+        topic_hit = bool(p.get("topic") and (p["topic"] in ck or TOPIC_KW.get(p["topic"],set()) & ck))
+        score = overlap*3 + (4 if topic_hit else 0) + (3 if p.get("topic")==ct else 0) - p["uses"]*0.9
+        if ci - p["last"] < 10: score -= 12
+        if best is None or score > best[0]: best = (score, p, overlap, topic_hit)
+    if best is None:  # cap exhausted: least-used
+        p = min(pool, key=lambda x:x["uses"]); best=(0,p,len(ck&p["kw"]),False)
+    score, p, overlap, topic_hit = best
     p["uses"] += 1; p["last"] = ci
     assign.append({"cue":ci,"s":round(c["s"],2),"e":round(c["e"],2),"text":c["text"][:140],
                    "asset":p["id"],"title":p["title"],"query":p["query"],"overlap":overlap,
-                   "fit": overlap >= 1 or (p.get("topic") and p["topic"] in ck)})
+                   "chapter_topic":ct,"asset_topic":p.get("topic"),
+                   "fit": overlap >= 1 or topic_hit or p.get("topic")==ct})
 fit_n = sum(1 for x in assign if x["fit"])
 json.dump(assign, open(f"{EV}/cue-assignments.json","w"), indent=1)
 print(f"FIT {fit_n}/{len(assign)}", flush=True)
@@ -325,7 +338,7 @@ for i,(s,e,ci) in enumerate(tl):
     else:
         p = next(x for x in pool if x["id"] == assign[ci]["asset"])
         use_count[p["id"]] = use_count.get(p["id"],0) + 1
-        lo = p["dur"]*0.12; hi = max(lo+1, p["dur"]*0.82 - (e-s)); off = lo + (use_count[p["id"]] * 41) % max(1.0, hi-lo)
+        lo = p["dur"]*0.18; hi = max(lo+1, p["dur"]*0.78 - (e-s)); off = lo + (use_count[p["id"]] * 41) % max(1.0, hi-lo)
         run(["ffmpeg","-y","-v","error","-ss",str(off),"-t",str(e-s),"-i",p["path"],
              "-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p",
              "-an","-c:v","libx264","-preset","veryfast","-crf","19",out])
@@ -365,10 +378,15 @@ for c in split_cues:
 for s,e,t in inf_cues:
     srt_out.append((insert_at+s, insert_at+e, t))
 srt_out.sort()
+srt_out=[(s0, (srt_out[i+1][0] if i+1<len(srt_out) and 0<srt_out[i+1][0]-e0<2.5 else e0), t0) for i,(s0,e0,t0) in enumerate(srt_out)]
 header = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\nWrapStyle: 2\n\n"
  "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
  "Style: Default,DejaVu Sans,60,&H00FFFFFF,&H0000FFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,40,40,36,1\n\n"
  "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+# burn infomercial captions too (Varda: no caption holes mid-episode)
+for s0,e0,t0 in inf_cues:
+    events.append(f"Dialogue: 0,{ats(insert_at+s0)},{ats(insert_at+max(e0,s0+0.4))},Default,,0,0,0,,{t0}")
+events.sort(key=lambda x: x.split(",")[1])
 open(f"{EV}/captions.ass","w").write(header + "\n".join(events) + "\n")
 with open(f"{EV}/captions.srt","w") as f:
     for i,(s,e,t) in enumerate(srt_out,1): f.write(f"{i}\n{sts(s)} --> {sts(e)}\n{t}\n\n")
@@ -425,7 +443,7 @@ for u in sorted(set(re.findall(r"https?://\S+", pkg["description"]))):
 print("links", link_status, flush=True)
 
 # ---------- prevention gate: frame/caption/audio alignment ----------
-gate_times = [2.0, insert_at-5, insert_at+5, insert_at+INF_DUR/2, insert_at+INF_DUR+5] + [t+2 for t,_ in chs]
+gate_times = sorted(set([2.0, insert_at-5, insert_at+5, insert_at+INF_DUR/2, insert_at+INF_DUR+5] + [t+2 for t,_ in chs]))
 frames = []
 for t in gate_times:
     fp = f"{EV}/frame-{int(t)}.jpg"
