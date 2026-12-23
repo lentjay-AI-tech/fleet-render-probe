@@ -147,8 +147,9 @@ assert len(foot_files)>=4, foot_files
 # windows 8s stride, skip head/tail, dark-check sampled later per segment
 windows=[]
 for vid,path,tags,d in foot_files:
-    t=4.0
-    while t+8<d-2:
+    if vid in ('youtube-AJL2PAKPjp4',): continue
+    t=max(4.0,d*0.15)
+    while t+8<d*0.85:
         windows.append({"kind":"foot","src":path,"vid":vid,"in":t,"tags":tags}); t+=9.0
 random.shuffle(windows)
 print("footage windows",len(windows),flush=True)
@@ -217,8 +218,8 @@ for si,(a,b,idx) in enumerate(norm_shots):
     # prefer footage when any fit; else best image
     if best and best[0]=="foot" and best_sc>=6:
         used_win.add(best[1]); src_count[best[2]['vid']]=src_count.get(best[2]['vid'],0)+1; assignments.append(best[2]); recent_img.append("")
-    elif best:
-        assignments.append(best[2]); recent_img.append(best[2].get("name",""))
+    elif best and best[0]=='img':
+        assignments.append(best[2]); recent_img.append(best[2].get('name',''))
     else:
         assignments.append(images[si%len(images)]); recent_img.append("")
 foot_dur=sum(b-a for (a,b,_),x in zip(norm_shots,assignments) if x["kind"]=="foot")
