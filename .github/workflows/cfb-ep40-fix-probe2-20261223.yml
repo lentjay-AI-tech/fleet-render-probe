@@ -1,0 +1,41 @@
+name: cfb-ep40-fix-probe2-20261223
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg tesseract-ocr fonts-dejavu-core
+          pip install -q pillow yt-dlp requests
+      - name: Fetch bundle + inspect
+        env:
+          EP40_REBUILD_KEY: "${{ secrets.EP40_REBUILD_KEY }}"
+          GH_TOKEN: "${{ github.token }}"
+        run: |
+          set -euo pipefail
+          gh release download cfb-ep40-rebuild-enc-20261222 -R "${{ github.repository }}" -p bundle.tgz.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP40_REBUILD_KEY -in bundle.tgz.enc | tar xzf -
+          cd bundle
+          python3 - <<'PY'
+          from PIL import Image
+          im=Image.open('thumbnail.jpg'); print('THUMB',im.size,im.mode)
+          for name,box in [('top',(0,0,im.width,im.height//4)),('midL',(0,im.height//4,im.width//2,3*im.height//4)),('bot',(0,3*im.height//4,im.width,im.height))]:
+              im.crop(box).save(f'/tmp/{name}.jpg')
+          import json; print('EXTPLAN',open('ext-plan.json').read()[:1500])
+          print('BEDSPEC',open('bed-spec.json').read()[:1000])
+          print('COMMONS',open('tier1-commons/commons-meta.json').read()[:2000])
+          print('ASSHEAD',open('ep40-captions-v2.ass').read()[:1200])
+          PY
+          for f in /tmp/top.jpg /tmp/midL.jpg /tmp/bot.jpg thumbnail.jpg; do echo "OCR $f"; tesseract "$f" stdout 2>/dev/null; done
+          ffprobe -v error -show_entries format=duration -of csv=p=0 ep40-narration.mp3
+      - name: Footage + commons availability
+        run: |
+          for q in "Linens n Things going out of business store" "Linens 'n Things liquidation closing" "Bed Bath and Beyond store closing tour" "2008 foreclosure housing crisis news report"; do echo "=== $q"; yt-dlp --flat-playlist --print "%(id)s %(duration)s %(title)s" "ytsearch5:$q" 2>/dev/null | head -5; done
+          python3 - <<'PY'
+          import requests
+          for q in ["Linens 'n Things store","Linens n Things","Bed Bath & Beyond store","going out of business sale store","empty retail store interior"]:
+              r=requests.get('https://commons.wikimedia.org/w/api.php',params={'action':'query','format':'json','generator':'search','gsrsearch':q+' filetype:bitmap','gsrnamespace':6,'gsrlimit':5,'prop':'imageinfo','iiprop':'url|size|extmetadata','iiurlwidth':1600},headers={'User-Agent':'CFB-pipeline/1.0'},timeout=30).json()
+              print('COMMONS',q,[(p['title'],p['imageinfo'][0].get('width')) for p in r.get('query',{}).get('pages',{}).values()])
+          PY
