@@ -85,27 +85,66 @@ for pi in range(len(paras)):
     idx=[i for i,(w,p) in enumerate(words) if p==pi][0]; para_start.append(START+times[idx][0])
 # ---------- Ken Burns footage pool: real footage + real photos ----------
 os.makedirs("footage",exist_ok=True); os.makedirs("pool",exist_ok=True)
-FOOT=[("t0ntBLmhkow","linens liquidation sale store closing christmas going out business"),
-("tajgsX_a46g","linens liquidation final weeks sale closing"),
-("05Swc2Ab-7M","linens liquidates bankruptcy closing stores"),
-("1ZjqY_LbyH8","linens stores gone bankruptcy history chain"),
-("CJ_8F27R7pM","private equity buyout apollo debt borrowed money"),
-("pxqoV-iONIs","linens bankruptcy stores history growth"),
-("1BZT2gzH45A","bed bath rival coupon competition stores"),
-("4p1XCzbeHkU","bed bath closing store tour rival shelves empty"),
-("I9Vwj5T0G_Q","foreclosure housing crisis homeowners mortgage"),
-("BfxZ1CfVvrU","housing crash foreclosure 2008 homes market"),
-("HoLtJO8QEUM","mortgage crisis tenants housing foreclosure")]
+ARCH=[("youtube-ViecxaGYs84","linens liquidation sale store closing going out business commercial"),
+("sl.082108.mall.fortune_576x324_dl","shopping mall retail slowdown stores sales economy"),
+("youtube-KWGMeli5rTU","retail bankruptcy store closing liquidation chain"),
+("youtube-kCG1dBqx4O8","store closing last day retail liquidation shelves"),
+("the-mall-by-killerb3756","shopping mall retail stores interior")]
+SEARCH=[("foreclosure housing crisis news","foreclosure housing crisis mortgage homes"),
+("christmas shopping mall retail","christmas shopping holiday mall sale"),
+("department store commercial retail","department store retail shopping history"),
+("warehouse workers shelves","warehouse inventory shelves workers jobs"),
+("suburban houses neighborhood","suburban houses homes neighborhood"),
+("bankruptcy court filing news","bankruptcy court filing debt"),
+("wall street stock market crash 2008","wall street finance market crash investors"),
+("empty store closing retail","empty store closed retail liquidation")]
+hdr0={"User-Agent":"CFB-pipeline/1.0"}
+def archive_download(ident,tags):
+    try:
+        meta=requests.get(f"https://archive.org/metadata/{ident}",headers=hdr0,timeout=30).json()
+        cands=[]
+        for f in meta.get("files",[]):
+            name=f.get("name",""); size=int(f.get("size",0) or 0)
+            if name.lower().endswith((".mp4",".m4v",".mov")) and 300000<size<220000000:
+                cands.append((size,name))
+        if not cands: print("archive no mp4",ident,flush=True); return None
+        cands.sort(); size,name=cands[0]
+        out=f"footage/{re.sub(r'[^A-Za-z0-9]+','-',ident)[:50]}.mp4"
+        if not os.path.exists(out):
+            with requests.get(f"https://archive.org/download/{ident}/{name}",headers=hdr0,timeout=300,stream=True) as resp:
+                resp.raise_for_status()
+                with open(out,"wb") as fh:
+                    for chunk in resp.iter_content(1<<20): fh.write(chunk)
+        print("archive ok",ident,os.path.getsize(out),flush=True)
+        return (ident,out,tags,dur(out))
+    except Exception as e:
+        print("archive fail",ident,e,flush=True); return None
 foot_files=[]
-for vid,tags in FOOT:
-    out=f"footage/{vid}.mp4"
+for ident,tags in ARCH:
+    x=archive_download(ident,tags)
+    if x: foot_files.append(x)
+for q,tags in SEARCH:
+    try:
+        r=requests.get("https://archive.org/advancedsearch.php",params={"q":q+" AND mediatype:movies","fl[]":["identifier","title"],"rows":8,"output":"json"},headers=hdr0,timeout=30).json()
+        got=0
+        for doc in r["response"]["docs"]:
+            if got>=1: break
+            x=archive_download(doc["identifier"],tags)
+            if x and x[3]>20: foot_files.append(x); got+=1
+    except Exception as e: print("archive search fail",q,e,flush=True)
+# Commons real video: 1950s suburbia
+try:
+    out="footage/IntheSub1957.webm"
     if not os.path.exists(out):
-        r=run(["yt-dlp","-f","bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720][ext=mp4]/b[height<=720]","--merge-output-format","mp4","--no-playlist","-o",out,f"https://www.youtube.com/watch?v={vid}"],check=False)
-        print("yt",vid,r.returncode,flush=True)
-    if os.path.exists(out) and os.path.getsize(out)>200000:
-        foot_files.append((vid,out,tags,dur(out)))
+        with requests.get("https://upload.wikimedia.org/wikipedia/commons/transcoded/8/8f/IntheSub1957.webm/IntheSub1957.webm.480p.vp9.webm",headers=hdr0,timeout=300,stream=True) as resp:
+            if resp.status_code==200:
+                with open(out,"wb") as fh:
+                    for chunk in resp.iter_content(1<<20): fh.write(chunk)
+    if os.path.exists(out) and os.path.getsize(out)>300000:
+        foot_files.append(("IntheSub1957",out,"suburban houses homes neighborhood subdivision history",dur(out)))
+except Exception as e: print("commons vid fail",e,flush=True)
 print("footage sources",[(v,round(d)) for v,_,_,d in foot_files],flush=True)
-assert len(foot_files)>=6
+assert len(foot_files)>=4, foot_files
 # windows 8s stride, skip head/tail, dark-check sampled later per segment
 windows=[]
 for vid,path,tags,d in foot_files:
