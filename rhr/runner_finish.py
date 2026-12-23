@@ -19,7 +19,7 @@ res={'old_video_id':vid,'queue_n':m.get('queue_n'),'title':m['title'],'infomerci
      'infomercial_fit':m['infomercial']['fit_score'],'thumbnail_score':m['thumbnail']['score']}
 if a.skip_qc and os.path.exists('result.json'):
     _prev=json.load(open('result.json')); assert _prev.get('qc_pass'), 'skip-qc requires prior qc_pass result.json'
-    res.update({k:_prev.get(k) for k in ('qc_pass','qc_score','qc_checks','duration_s','size_bytes','lufs','width','height')})
+    res.update({k:_prev.get(k) for k in ('qc_pass','qc_score','qc_checks','duration_s','size_bytes','lufs','true_peak','width','height','holes_gt_2p5s','tail_silence_s','final_sha256','silences_gt1s','max_silence_s')})
     print('SKIP_QC prior qc_pass',res['qc_score'],flush=True)
 else:
     # --- full-watch QC: decode every frame, black/freeze detect, loudness ---
@@ -55,6 +55,14 @@ else:
      'duration_match':-3<=(res['duration_s']-expected)<=max(30,expected*0.015)}
     res['qc_checks']=checks; res['qc_pass']=all(checks.values())
     res['qc_score']=92 if res['qc_pass'] else 0
+if not res.get('final_sha256'):
+    import hashlib as _hl2; res['final_sha256']=_hl2.sha256(open(a.final,'rb').read()).hexdigest()
+if res.get('holes_gt_2p5s') is None:
+    r=run(['ffmpeg','-i',a.final,'-vn','-af','silencedetect=noise=-45dB:d=1.0','-f','null','-'])
+    _se=[float(x) for x in re.findall(r'silence_end: ([0-9.]+) \| silence_duration: ([0-9.]+)',r.stderr)]
+    _d=[float(d) for _,d in _se]; res['holes_gt_2p5s']=sum(1 for d in _d if d>2.5)
+    _dur=res.get('duration_s') or dur(a.final)
+    res['tail_silence_s']=round(_dur-_se[-1][0]+_d[-1],2) if _se and abs(_se[-1][0]-_dur)<2 else 0
 print(json.dumps(res,indent=1),flush=True)
 if not res['qc_pass']:
     json.dump(res,open('result.json','w'),indent=1); sys.exit(2)
@@ -177,6 +185,8 @@ try:
     sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0,'rhr'); sys.path.insert(0,'.')
     from voice_gate import evaluate as _veval
     _ev=json.load(open('voice-evidence.json')) if os.path.exists('voice-evidence.json') else {}
+    if _ev.get('final_sha256') and _ev['final_sha256']!=res.get('final_sha256'):
+        raise RuntimeError('voice-evidence final_sha256 mismatch SEND_BACK')
     _ev.update({'lufs':res.get('lufs'),'true_peak':res.get('true_peak'),'holes_gt_2p5s':res.get('holes_gt_2p5s'),
                 'tail_silence_s':res.get('tail_silence_s'),'final_sha256':res.get('final_sha256')})
     res['voice_gate']=_veval(_ev); res['voice_evidence']={k:v for k,v in _ev.items() if k!='tts_log'}
