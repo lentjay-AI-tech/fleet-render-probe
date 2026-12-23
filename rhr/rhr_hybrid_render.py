@@ -158,7 +158,7 @@ def render(m,out):
             if r.returncode==0: os.replace(audio+'.gain.wav',audio)
     print(f'audio prebuild done {time.time()-t0:.0f}s dur={dur(audio):.0f}s, final encode start',flush=True); t0=time.time()
     p=subprocess.Popen(['ffmpeg','-nostdin','-y','-v','error','-stats','-stats_period','30','-i',body,'-i',audio,
-           '-filter_complex',f'[0:v]ass={ass},scale=3840:2160:flags=bilinear[vout];[1:a]volume=3.05dB,alimiter=limit=0.55:attack=0.1:release=50:level=false,volume=0.9dB,alimiter=limit=0.35:attack=0.1:release=50:level=false,volume=2.3dB[aout]','-map','[vout]','-map','[aout]','-c:v','libx264','-preset','ultrafast','-crf','27',
+           '-filter_complex',f'[0:v]ass={ass},scale=3840:2160:flags=bilinear[vout];[1:a]volume=3.05dB,alimiter=limit=0.55:attack=0.1:release=50:level=false,volume=0.9dB,alimiter=limit=0.35:attack=0.1:release=50:level=false,volume=4.2dB[aout]','-map','[vout]','-map','[aout]','-c:v','libx264','-preset','ultrafast','-crf','27',
            '-c:a','aac','-b:a','192k','-movflags','+faststart',out],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     tail=[]
     for line in p.stdout:
