@@ -158,7 +158,7 @@ for i,s in enumerate(scenes):
          "-video_track_timescale","24000",base])
     draws=["drawbox=x=0:y=996:w=iw:h=84:color=0x14264a@1:t=fill"]
     if i not in footage_scenes:
-        draws.append(f"drawtext=fontfile={FONT}:text='Footage: BibleProject + Minno (fair use)':fontsize=24:fontcolor=white:borderw=2:bordercolor=black:x=48:y=958")
+        draws.append(f"drawtext=fontfile={FONT}:text='Footage\: BibleProject + Minno (fair use)':fontsize=24:fontcolor=white:borderw=2:bordercolor=black:x=48:y=958")
     ws=scene_words[i]; words=[w[0] for w in ws]; full=s["narration"]; sz=60
     while sz>30 and len(full)*0.56*sz>1920-140: sz-=2
     for k in range(len(words)):
