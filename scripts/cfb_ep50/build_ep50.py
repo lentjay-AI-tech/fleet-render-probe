@@ -90,7 +90,7 @@ inter = sum((Counter(script_w) & Counter(heard_w)).values())
 asr_ratio = inter / max(1, len(script_w)); print("ASR ratio", round(asr_ratio,4), len(script_w), len(heard_w))
 
 # ---------- Visuals: stills cycle, slow crop-pan variants ----------
-assets = sorted([f for f in os.listdir(f"{B}/assets") if f.lower().endswith((".jpg",".png")) and f not in ("storefront.jpg","toy-department.jpg","grocery-store-old.jpg","clothing-rack.jpg")])
+assets = sorted([f for f in os.listdir(f"{B}/assets") if f.lower().endswith((".jpg",".png")) and f not in ("storefront.jpg","toy-department.jpg","grocery-store-old.jpg","clothing-rack.jpg","grocery-1950s.jpg","closed-sign.jpg","price-tags.jpg")])
 print("assets", assets); assert len(assets) >= 8
 SEG = 8.0; nseg = int(ND // SEG) + 1
 os.makedirs(f"{W}/segs", exist_ok=True)
@@ -191,7 +191,7 @@ r = run(["ffmpeg","-i",f"{W}/spliced.mp4","-af","loudnorm=I=-14:TP=-1.5:LRA=11:p
 m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr, re.S); meas = json.loads(m.group(0)) if m else {}
 print("loudnorm meas", meas)
 ln = (f"acompressor=threshold=-18dB:ratio=4:attack=5:release=200,loudnorm=I=-14:TP=-3:LRA=11:measured_I={meas.get('input_i','-20')}:measured_TP={meas.get('input_tp','-3')}"
-      f":measured_LRA={meas.get('input_lra','11')}:measured_thresh={meas.get('input_thresh','-30')}:offset={meas.get('target_offset','0')}:linear=false,aresample=48000,alimiter=limit=0.70:level=false")
+      f":measured_LRA={meas.get('input_lra','11')}:measured_thresh={meas.get('input_thresh','-30')}:offset={meas.get('target_offset','0')}:linear=false,aresample=48000,volume=2.6dB,alimiter=limit=0.70:level=false")
 run(["ffmpeg","-y","-i",f"{W}/spliced.mp4","-vf",f"ass={OUT}/ep50-captions.ass,scale=3840:2160:flags=lanczos",
      "-af",ln,"-c:v","libx264","-preset","ultrafast","-crf","21","-c:a","aac","-b:a","192k","-ar","48000",
      "-movflags","+faststart",f"{OUT}/final-ep50-4k.mp4"])
