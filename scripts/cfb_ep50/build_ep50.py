@@ -23,7 +23,7 @@ for i in range(1, 9):
     if v: keys.append(v)
 for tok in re.split(r"[\s,;]+", os.environ.get("GEMINI_KEYS_ENV", "")):
     tok = tok.split("=", 1)[-1].strip().strip('"\'')
-    if len(tok) > 20 and tok not in keys: keys.append(tok)
+    if tok.startswith("AIza") and tok not in keys: keys.append(tok)
 if os.environ.get("GEMINI_API_KEY"): keys.append(os.environ["GEMINI_API_KEY"])
 print("gemini keys", len(keys)); assert keys
 VOICE = "Orus"; MODEL = "gemini-2.5-flash-preview-tts"
@@ -32,7 +32,7 @@ chunks = []  # (para_idx, text)
 for pi, p in enumerate(paras):
     sents = re.split(r"(?<=[.!?])\s+", p); cur = ""
     for s in sents:
-        if len(cur) + len(s) > 700 and cur: chunks.append((pi, cur)); cur = s
+        if len(cur) + len(s) > 2400 and cur: chunks.append((pi, cur)); cur = s
         else: cur = (cur + " " + s).strip()
     if cur: chunks.append((pi, cur))
 print("tts chunks", len(chunks))
@@ -45,7 +45,7 @@ for ci, (pi, text) in enumerate(chunks):
             "generationConfig": {"responseModalities": ["AUDIO"],
               "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": VOICE}}}}}
     ok = False
-    for attempt in range(24):
+    for attempt in range(60):
         k = keys[ki % len(keys)]; ki += 1
         try:
             r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
@@ -61,7 +61,7 @@ for ci, (pi, text) in enumerate(chunks):
                 ok = True; break
             except Exception as e: print(ci, "parse", e, r.text[:300])
         else:
-            print(ci, "http", r.status_code, r.text[:200]); time.sleep(8 if r.status_code == 429 else 4)
+            print(ci, "http", r.status_code, r.text[:200]); time.sleep(20 if r.status_code in (429,402,403) else 4)
     if not ok: raise SystemExit(f"TTS chunk {ci} failed")
     print("tts", ci, "/", len(chunks), round(dur(out),1), flush=True)
 
