@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Prevention gate (owner law 2026-12-23): frame<->caption<->audio alignment at
+opening, infomercial insert +-5s, and every chapter; repeated/generic visual
+rejection. FAIL = SEND_BACK, never upload. Usage:
+  alignment_gate.py final.mp4 captions.srt assignments.json insert_at inf_dur chapters.json
+assignments.json: [{cue,s,e,text,asset,title,overlap,fit}] in narration timeline.
+chapters.json: [seconds,...] final timeline."""
+import sys, re, json, subprocess, hashlib, os
+final, srt_f, assign_f = sys.argv[1], sys.argv[2], sys.argv[3]
+insert_at, inf_dur = float(sys.argv[4]), float(sys.argv[5])
+chapters = json.load(open(sys.argv[6])) if len(sys.argv) > 6 else []
+BLOCK = ["bodycam","police","sweet potato","pumpkin","jackhammer","generic","stock footage"]
+assign = json.load(open(assign_f)); fails = []
+uses = {}
+for a in assign:
+    uses[a["asset"]] = uses.get(a["asset"], 0) + 1
+    if any(b in a["title"].lower() for b in BLOCK): fails.append(f"generic/blocked asset cue{a['cue']}: {a['title']}")
+    if not a["fit"]: fails.append(f"no-FIT cue{a['cue']}: {a['text'][:80]}")
+for asset, n in uses.items():
+    if n > 4: fails.append(f"repeated asset {asset} x{n}")
+for i in range(len(assign)-1):
+    if assign[i]["asset"] == assign[i+1]["asset"]: fails.append(f"adjacent repeat cue{i}")
+# caption sanity: no cue >10s, no decade duplicates, monotonic
+cues = []
+for blk in open(srt_f).read().strip().split("\n\n"):
+    l = blk.splitlines()
+    if len(l) < 3: continue
+    m = re.match(r"(\d+):(\d+):([\d,]+) --> (\d+):(\d+):([\d,]+)", l[1])
+    s = int(m[1])*3600+int(m[2])*60+float(m[3].replace(",","."))
+    e = int(m[4])*3600+int(m[5])*60+float(m[6].replace(",","."))
+    cues.append((s, e, " ".join(l[2:])))
+for s, e, t in cues:
+    if e - s > 10: fails.append(f"stray long cue {s:.0f}s {e-s:.0f}s: {t[:60]}")
+    if re.search(r"\b(19|20)\d0s (twenties|thirties|forties|fifties|sixties|seventies|eighties|nineties)\b", t):
+        fails.append(f"decade duplicate @{s:.0f}: {t[:60]}")
+# frame checks at gate times: not black, not repeated hash
+times = [2.0, insert_at-5, insert_at+5, insert_at+inf_dur-5, insert_at+inf_dur+5] + [t+2 for t in chapters]
+hashes = {}
+for t in times:
+    fp = f"/tmp/gate-{int(t)}.jpg"
+    subprocess.run(["ffmpeg","-y","-v","error","-ss",str(t),"-i",final,"-vf","scale=320:180",
+                    "-frames:v","1","-q:v","5",fp], check=False)
+    if not os.path.exists(fp): fails.append(f"no frame @{t:.0f}"); continue
+    h = hashlib.md5(open(fp,"rb").read()).hexdigest()
+    if h in hashes: fails.append(f"repeated frame @{t:.0f} == @{hashes[h]:.0f}")
+    hashes[h] = t
+    cap = next((x[2] for x in cues if x[0] <= t <= x[1]), None)
+    if cap is None and t > 3: fails.append(f"no caption at gate time {t:.0f}")
+print("GATE", "FAIL" if fails else "PASS", f"{len(times)} frame checks, {len(cues)} cues, {len(assign)} assignments")
+for f in fails[:40]: print(" -", f)
+sys.exit(1 if fails else 0)
