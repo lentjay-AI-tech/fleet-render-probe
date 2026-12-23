@@ -1,0 +1,64 @@
+name: cfb-ep49-audiofix
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id: {description: "final artifact id", required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip openssl
+      - name: Download + decrypt final
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/${{ inputs.artifact_id }}/zip" -o a.zip
+          unzip -q a.zip -d out && rm a.zip && ls -lh out/
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in out/final-ep49-4k.mp4.enc -out in.mp4
+          rm out/final-ep49-4k.mp4.enc
+      - name: Loudnorm audio only, video copy
+        run: |
+          set -euo pipefail
+          ffmpeg -i in.mp4 -af loudnorm=I=-14.5:TP=-2:LRA=9:print_format=json -f null - 2>meas.txt || true
+          python3 - <<'PYEOF'
+          import json,subprocess
+          t=open('meas.txt').read(); m=json.loads(t[t.rfind('{'):t.rfind('}')+1]); print(m)
+          ln=(f"loudnorm=I=-14.5:TP=-2:LRA=9:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}"
+              f":measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true,alimiter=limit=0.7")
+          subprocess.run(["ffmpeg","-y","-loglevel","error","-i","in.mp4","-c:v","copy","-af",ln,
+            "-c:a","aac","-b:a","192k","-ar","48000","out/final-ep49-4k.mp4"],check=True)
+          PYEOF
+          rm in.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 out/final-ep49-4k.mp4
+      - name: Verify + update qc + encrypt
+        env: {CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"}
+        run: |
+          set -euo pipefail
+          ffmpeg -i out/final-ep49-4k.mp4 -af loudnorm=I=-14:TP=-1:LRA=9:print_format=json -f null - 2>meas2.txt || true
+          python3 - <<'PYEOF'
+          import json,hashlib,os,subprocess
+          t=open('meas2.txt').read(); m=json.loads(t[t.rfind('{'):t.rfind('}')+1])
+          q=json.load(open('out/qc.json'))
+          q['lufs']=float(m['input_i']); q['true_peak']=float(m['input_tp'])
+          q['duration_s']=round(float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0","out/final-ep49-4k.mp4"])),2)
+          q['sha256']=hashlib.sha256(open('out/final-ep49-4k.mp4','rb').read()).hexdigest()
+          q['bytes']=os.path.getsize('out/final-ep49-4k.mp4')
+          q['qc_pass']=bool(abs(q['duration_s']-q['expected_s'])<3 and -15<=q['lufs']<=-13 and q['true_peak']<=-1.0 and q['whisper_match']>=0.97 and not q['black_segments'])
+          json.dump(q,open('out/qc.json','w'),indent=1)
+          open('out/final-4k.sha256','w').write(q['sha256']+"  final-ep49-4k.mp4\n")
+          print(json.dumps(q,indent=1))
+          assert q['qc_pass'], 'QC STILL FAIL'
+          PYEOF
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in out/final-ep49-4k.mp4 -out out/final-ep49-4k.mp4.enc
+          rm out/final-ep49-4k.mp4 && ls -lh out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep49-v3-final-fixed-${{ github.run_id }}
+          retention-days: 7
+          path: out/
