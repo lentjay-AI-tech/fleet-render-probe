@@ -52,7 +52,7 @@ ratio=sm.ratio(); print("asr ratio",ratio,flush=True)
 lines=[]; cur=[]
 for i,(w,pi) in enumerate(words):
     cur.append(i)
-    if len(cur)>=7 or len(" ".join(words[j][0] for j in cur))>44 or re.search(r"[.!?]$",w):
+    if len(cur)>=7 or len(" ".join(words[j][0] for j in cur))>44 or re.search(r"[.!?,;:]$",w) and len(cur)>=4 or re.search(r"[.!?]$",w):
         lines.append(cur); cur=[]
 if cur: lines.append(cur)
 def ts_srt(t):
@@ -92,7 +92,10 @@ ARCH=[("youtube-ViecxaGYs84","linens liquidation sale store closing going out bu
 ("the-mall-by-killerb3756","shopping mall retail stores interior")]
 SEARCH=[("foreclosure housing crisis news","foreclosure housing crisis mortgage homes"),
 ("christmas shopping mall retail","christmas shopping holiday mall sale"),
-("bankruptcy court filing news","bankruptcy court filing debt"),
+("Retail Archaeology store closing","retail store closing empty shelves liquidation"),
+("Kmart store closing tour","store closing empty shelves liquidation retail"),
+("Sears store closing liquidation","store closing liquidation empty retail"),
+("Bed Bath Beyond store closing","bed bath rival store closing shelves"),
 ("empty store closing retail","empty store closed retail liquidation")]
 hdr0={"User-Agent":"CFB-pipeline/1.0"}
 def archive_download(ident,tags):
@@ -199,12 +202,12 @@ STOP=set("the a an and or of to in was were it its that this with for on as at b
 def score(cue,tags):
     cw=set(norm(w) for w in cue.split())-STOP; tw=set(tags.split())
     return len(cw&tw)
-used_win=set(); recent_img=[]; assignments=[]
+used_win=set(); recent_img=[]; assignments=[]; src_count={}
 for si,(a,b,idx) in enumerate(norm_shots):
     cue=" ".join(words[j][0] for j in idx) if idx else "empty store closed subscribe next episode"
     best=None; best_sc=-1
     for wi,w in enumerate(windows):
-        if wi in used_win: continue
+        if wi in used_win or src_count.get(w['vid'],0)>=25: continue
         sc=score(cue,w["tags"])*3+(2 if "linens" in w["tags"] else 0)
         if sc>best_sc: best_sc=sc; best=("foot",wi,w)
     for im in images:
@@ -212,8 +215,8 @@ for si,(a,b,idx) in enumerate(norm_shots):
         sc=score(cue,im["tags"])*3
         if sc>best_sc: best_sc=sc; best=("img",None,im)
     # prefer footage when any fit; else best image
-    if best and best[0]=="foot" and best_sc>=3:
-        used_win.add(best[1]); assignments.append(best[2]); recent_img.append("")
+    if best and best[0]=="foot" and best_sc>=6:
+        used_win.add(best[1]); src_count[best[2]['vid']]=src_count.get(best[2]['vid'],0)+1; assignments.append(best[2]); recent_img.append("")
     elif best:
         assignments.append(best[2]); recent_img.append(best[2].get("name",""))
     else:
@@ -276,10 +279,12 @@ for it in range(3):
 os.rename(cur,"EP40-FIXED-V2.mp4")
 # ---------- Saul Bass thumbnail: bottom-LEFT, headline != title ----------
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-bg=None
-for cand in sorted(os.listdir("pool")):
-    if "linens" in cand: bg=f"pool/{cand}"; break
-if not bg: bg="tier1-commons/liquidation-sale.jpg"
+bg="pool/linens-durham.jpg"
+try:
+    resp=requests.get("https://commons.wikimedia.org/wiki/Special:FilePath/2008-11-22%20Linens%20%27n%20Things%20store%20closing%20in%20Durham.jpg?width=1920",headers={"User-Agent":"CFB-pipeline/1.0"},timeout=60)
+    if resp.status_code==200 and len(resp.content)>30000: open(bg,"wb").write(resp.content)
+    else: bg="tier1-commons/dark-storefront.jpg"
+except Exception: bg="tier1-commons/dark-storefront.jpg"
 im=Image.open(bg).convert("RGB"); im=im.resize((1920,int(1920*im.height/im.width)))
 if im.height<1080: im=im.resize((int(1080*im.width/im.height),1080))
 im=im.crop(((im.width-1920)//2,(im.height-1080)//2,(im.width-1920)//2+1920,(im.height-1080)//2+1080))
