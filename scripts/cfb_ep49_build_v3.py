@@ -80,7 +80,7 @@ def transcribe(path):
     import numpy as np
     with wave.open(path) as w:
         audio=np.frombuffer(w.readframes(w.getnframes()),dtype=np.int16).astype(np.float32)/32768.0
-    segs,_=wm.transcribe(audio,word_timestamps=True,language="en")
+    segs,_=wm.transcribe(audio,word_timestamps=True,language="en",beam_size=1)
     return [{"w":w.word.strip(),"s":w.start,"e":w.end} for s in segs for w in (s.words or [])]
 def ratio_of(p,heard): return difflib.SequenceMatcher(a=norm(p),b=norm(" ".join(h["w"] for h in heard)),autojunk=False).ratio()
 heard_map={}
@@ -217,8 +217,8 @@ def render_seg(n):
     s,e,idx,sc,cue=plan[n]; frames=max(1,round((e-s)*FPS))
     z="min(1.12,1+0.12*on/%d)"%frames if n%2==0 else "max(1.0,1.12-0.12*on/%d)"%frames
     vf=f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1920x1080:fps={FPS},setsar=1"
-    run(["ffmpeg","-y","-loglevel","error","-threads","2","-i",pool_assets[idx][1],"-vf",vf,"-frames:v",str(frames),
-         "-c:v","libx264","-crf","28","-preset","veryfast","-pix_fmt","yuv420p",f"work/seg/shot{n:04d}.mp4"])
+    run(["ffmpeg","-y","-loglevel","error","-threads","1","-i",pool_assets[idx][1],"-vf",vf,"-frames:v",str(frames),
+         "-c:v","libx264","-crf","28","-preset","ultrafast","-pix_fmt","yuv420p",f"work/seg/shot{n:04d}.mp4"])
 pre=[n for n,(s,e,i,sc,c) in enumerate(plan) if e<=plug_s+0.01]
 post=[n for n,(s,e,i,sc,c) in enumerate(plan) if s>=plug_s+INF-0.01]
 with ThreadPoolExecutor(4) as ex: list(ex.map(render_seg,pre+post))
@@ -228,13 +228,20 @@ def concat(paths,out):
 concat([f"work/seg/shot{n:04d}.mp4" for n in pre],"work/video-pre.mp4")
 concat([f"work/seg/shot{n:04d}.mp4" for n in post],"work/video-post.mp4")
 run(["ffmpeg","-y","-loglevel","error","-i","work/infomercial.mp4","-vf","scale=1920:1080,fps=30,setsar=1",
-     "-c:v","libx264","-crf","20","-preset","veryfast","-pix_fmt","yuv420p","-an","work/video-inf.mp4"])
+     "-c:v","libx264","-crf","20","-preset","ultrafast","-pix_fmt","yuv420p","-an","work/video-inf.mp4"])
 concat(["work/video-pre.mp4","work/video-inf.mp4","work/video-post.mp4"],"work/video-full.mp4")
 # ---- audio ----
+uni=[]
+for i in range(len(paras)):
+    src="work/infomercial.mp4" if i==PLUG else para_files[i]
+    u=f"work/audio/uni{i+1:02d}.wav"
+    run(["ffmpeg","-y","-loglevel","error","-i",src,"-vn","-ar","48000","-ac","2","-c:a","pcm_s16le",u]); uni.append(u)
 lst="work/audio-concat.txt"
-open(lst,"w").write("".join(f"file '{os.path.abspath('work/infomercial.mp4' if i==PLUG else para_files[i])}'\n" for i in range(len(paras))))
-run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",lst,"-vn","-ar","48000","-ac","2","work/narration-full.wav"])
+open(lst,"w").write("".join(f"file '{os.path.abspath(u)}'\n" for u in uni))
+run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",lst,"-vn","-ar","48000","-ac","2","-c:a","pcm_s16le","work/narration-full.wav"])
 ndur=probe("work/narration-full.wav")
+print(f"audio dur {ndur:.2f} expected {final_dur:.2f}",flush=True)
+assert abs(ndur-final_dur)<3, "AUDIO DUR MISMATCH"
 run(["ffmpeg","-y","-loglevel","error","-f","lavfi","-i",f"sine=frequency=130.81:duration={ndur}",
      "-f","lavfi","-i",f"sine=frequency=196.00:duration={ndur}","-f","lavfi","-i",f"sine=frequency=261.63:duration={ndur}",
      "-filter_complex","[0][1][2]amix=inputs=3,volume=0.012,lowpass=f=600,afade=t=in:d=3,afade=t=out:st=%d:d=4[bed]"%max(0,int(ndur)-4),
@@ -246,9 +253,9 @@ meas=json.loads(r.stderr[r.stderr.rfind("{"):r.stderr.rfind("}")+1])
 ln=(f"loudnorm=I=-14:TP=-1:LRA=9:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:measured_LRA={meas['input_lra']}"
     f":measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=true,alimiter=limit=0.891")
 run(["ffmpeg","-y","-loglevel","error","-i","work/video-full.mp4","-i","work/mix.wav","-vf","subtitles=work/captions.ass",
-     "-af",ln,"-c:v","libx264","-crf","23","-preset","veryfast","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-ar","48000","-shortest","work/final-1080.mp4"])
+     "-af",ln,"-c:v","libx264","-crf","23","-preset","ultrafast","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-ar","48000","-t",str(final_dur),"work/final-1080.mp4"])
 run(["ffmpeg","-y","-loglevel","error","-i","work/final-1080.mp4","-vf","scale=3840:2160:flags=lanczos",
-     "-c:v","libx264","-crf","30","-preset","veryfast","-pix_fmt","yuv420p","-c:a","copy","out/final-ep49-4k.mp4"])
+     "-c:v","libx264","-crf","30","-preset","ultrafast","-pix_fmt","yuv420p","-c:a","copy","out/final-ep49-4k.mp4"])
 if os.path.exists("assets/ep49-thumb-v2.jpg"): shutil.copy("assets/ep49-thumb-v2.jpg","out/ep49-hornes-thumbnail-final.jpg")
 # ---- QC ----
 fdur=probe("out/final-ep49-4k.mp4")
