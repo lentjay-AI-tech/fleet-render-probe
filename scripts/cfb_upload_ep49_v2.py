@@ -11,7 +11,8 @@ srt=glob.glob(f"{WORK}/ep49-captions-with-infomercial.srt")[0]
 assert pkg["privacy"]=="private" and pkg["publishAt"]=="2026-12-28T01:00:00Z"
 assert pkg["playlist_id"]=="PLT41D7aO35xQ" and pkg["ai_disclosure"] is True and pkg["made_for_kids"] is False
 s=AuthorizedSession(Credentials.from_authorized_user_info(json.loads(os.environ["YT_TOKEN_CFB_JSON"])))
-r=s.get("https://www.googleapis.com/youtube/v3/channels",params={"part":"id,contentDetails","mine":"true"}); r.raise_for_status()
+r=s.get("https://www.googleapis.com/youtube/v3/channels",params={"part":"id,contentDetails","mine":"true"})
+print("channels",r.status_code,r.text[:400],flush=True); r.raise_for_status()
 ch=r.json()["items"][0]; assert ch["id"]==pkg["channel_id"],ch["id"]
 uploads=ch["contentDetails"]["relatedPlaylists"]["uploads"]; page=None; n=0
 while True:
