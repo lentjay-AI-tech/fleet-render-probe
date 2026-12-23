@@ -30,7 +30,8 @@ jobs:
           import json,subprocess
           t=open('meas.txt').read(); m=json.loads(t[t.rfind('{'):t.rfind('}')+1]); print(m)
           ln="volume=-1.7dB,alimiter=limit=0.65"
-          subprocess.run(["ffmpeg","-y","-loglevel","error","-i","in.mp4","-c:v","copy","-af",ln,
+          subprocess.run(["ffprobe","-v","error","-show_streams","-of","csv","in.mp4"])
+          subprocess.run(["ffmpeg","-y","-loglevel","error","-i","in.mp4","-map","0:v:0","-map","0:a:0","-c:v","copy","-af",ln,
             "-c:a","aac","-b:a","192k","-ar","48000","out/final-ep49-4k.mp4"],check=True)
           PYEOF
           rm in.mp4
