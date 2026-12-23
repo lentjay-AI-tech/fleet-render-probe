@@ -147,7 +147,7 @@ assert len(foot_files)>=4, foot_files
 # windows 8s stride, skip head/tail, dark-check sampled later per segment
 windows=[]
 for vid,path,tags,d in foot_files:
-    if vid in ('youtube-AJL2PAKPjp4',): continue
+    if vid in ('youtube-AJL2PAKPjp4','america10thepromisefulfilledandthepromisebrokenreel2','youtube-bKRloQtbV1w'): continue
     t=max(4.0,d*0.15)
     while t+8<d*0.85:
         windows.append({"kind":"foot","src":path,"vid":vid,"in":t,"tags":tags}); t+=9.0
@@ -176,6 +176,21 @@ for q,tags in QUERIES:
             if os.path.exists(dest): images.append({"kind":"img","src":dest,"tags":tags,"name":name}); n+=1
             if n>=2: break
     except Exception as e: print("commons fail",q,e,flush=True)
+for q,tags in QUERIES:
+    try:
+        r=requests.get("https://api.openverse.org/v1/images/",params={"q":q,"page_size":5,"size":"large","filter_dead":"false"},headers=hdr,timeout=30).json()
+        n=0
+        for res in r.get("results",[]):
+            url=res.get("url"); 
+            if not url or res.get("width",0)<1000: continue
+            name="ov-"+re.sub(r"[^a-z0-9]+","-",res.get("title","img").lower())[:50]
+            dest=f"pool/{name}.jpg"
+            if not os.path.exists(dest):
+                dd=requests.get(url,headers=hdr,timeout=60)
+                if dd.status_code==200 and len(dd.content)>30000: open(dest,"wb").write(dd.content)
+            if os.path.exists(dest): images.append({"kind":"img","src":dest,"tags":tags,"name":name}); n+=1
+            if n>=3: break
+    except Exception as e: print("openverse fail",q,e,flush=True)
 print("images",len(images),flush=True)
 # ---------- Walter Murch editing: cue shots <=7s, keyword fit, no cards ----------
 CH_GROUPS=[(0,0),(1,2),(3,3),(4,4),(5,5),(6,7),(8,9),(10,10),(11,12),(13,13),(14,15),(16,16),(17,17),(18,19),(20,21),(22,23),(24,26),(27,28)]
@@ -208,11 +223,11 @@ for si,(a,b,idx) in enumerate(norm_shots):
     cue=" ".join(words[j][0] for j in idx) if idx else "empty store closed subscribe next episode"
     bf=None; bf_sc=-1; bi=None; bi_sc=-1
     for wi,w in enumerate(windows):
-        if wi in used_win or src_count.get(w['vid'],0)>=25: continue
+        if wi in used_win or src_count.get(w['vid'],0)>=(8 if 'Kmart' in w['vid'] else 25): continue
         sc=score(cue,w["tags"])*3+(2 if "linens" in w["tags"] else 0)
         if sc>bf_sc: bf_sc=sc; bf=(wi,w)
     for im in images:
-        if im["name"] in recent_img[-8:]: continue
+        if im["name"] in recent_img[-20:] or recent_img.count(im["name"])>=8: continue
         sc=score(cue,im["tags"])*3
         if sc>bi_sc: bi_sc=sc; bi=im
     if si<3:
@@ -248,7 +263,7 @@ def seg(si):
         texts.append(f"drawtext=fontfile={FONT}:text='NEXT - AMES':fontsize=64:fontcolor=white:borderw=3:bordercolor=black:box=1:boxcolor=black@0.65:boxborderw=16:x=(w-text_w)/2:y=90")
     vf_extra=(","+",".join(texts)) if texts else ""
     if x["kind"]=="foot":
-        vf=f"scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,setsar=1,eq=brightness=0.02:saturation=1.08{vf_extra}"
+        vf=f"scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,setsar=1,eq=brightness=0.06:saturation=1.08{vf_extra}"
         args=["ffmpeg","-y","-loglevel","error","-threads","2","-ss",str(x["in"]),"-i",x["src"],"-t",str(d),"-vf",vf,"-an","-c:v","libx264","-crf","21","-preset","veryfast","-pix_fmt","yuv420p","-video_track_timescale","30000",out]
     else:
         frames=max(1,round(d*30)); direction=si%4
