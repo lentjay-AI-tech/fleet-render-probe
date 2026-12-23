@@ -88,6 +88,15 @@ def main():
      raw,model,slot=synth(ch['text'],voice,plain=True); open('tts-cache/tmp.pcm','wb').write(raw)
      run(['ffmpeg','-y','-v','error','-f','s16le','-ar','24000','-ac','1','-i','tts-cache/tmp.pcm',
           '-af','silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,aresample=48000',wav])
+  # per-chunk ASR guard: resynth if word-count ratio implausible (repeats/truncation)
+  for _try in range(2):
+   _aw=asr(wav,wm); _ratio=len(_aw)/max(1,len(ch['text'].split()))
+   if 0.75<=_ratio<=1.25: break
+   print(f"chunk{i} ASR ratio {_ratio:.2f} resynth {_try+1}",flush=True)
+   raw,model,slot=synth(ch['text'],voice,plain=True)
+   open('tts-cache/tmp.pcm','wb').write(raw)
+   run(['ffmpeg','-y','-v','error','-f','s16le','-ar','24000','-ac','1','-i','tts-cache/tmp.pcm',
+        '-af','silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,aresample=48000',wav])
   open(side,'w').write(want)
   wavs.append(wav)
  # join with breathing pauses: 0.45s chunk, 1.2s section
