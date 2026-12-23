@@ -167,7 +167,7 @@ for i,s in enumerate(scenes):
         draws.append(f"drawtext=fontfile={FONT}:text='{esc(text)}':fontsize={sz}:fontcolor=white:"
                      f"x=(w-text_w)/2:y=1038-text_h/2:enable='between(t\\,{a:.3f}\\,{b:.3f})'")
     cap=f"work/c{i:02d}.mp4"
-    run(["ffmpeg","-nostdin","-v","error","-y","-i",base,"-an","-vf",",".join(draws),
+    run(["ffmpeg","-nostdin","-v","error","-y","-i",base,"-an","-vf","fps=24,setpts=N/(24*TB),"+",".join(draws),
          "-frames:v",str(frames),"-c:v","libx264","-preset","veryfast","-crf","18","-r","24",
          "-video_track_timescale","24000",cap])
     seg=f"work/s{i:02d}.mp4"
@@ -179,11 +179,11 @@ run(["ffmpeg","-nostdin","-v","error","-y","-f","concat","-safe","0","-i","work/
 # freeze heads add 0.22s x51; trim video to audio total in final mux via -t
 # two-pass loudnorm -14 LUFS TP<=-1
 run(["ffmpeg","-nostdin","-v","error","-y","-i","work/audio-v5.wav","-af",
-     "acompressor=threshold=-18dB:ratio=3:attack=5:release=200:makeup=2,alimiter=limit=0.84:attack=5:release=50",
+     "acompressor=threshold=-18dB:ratio=3:attack=5:release=200:makeup=2,alimiter=limit=0.70:attack=5:release=50",
      "-c:a","pcm_s16le","work/audio-proc.wav"])
-r=run(["ffmpeg","-nostdin","-i","work/audio-proc.wav","-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"])
+r=run(["ffmpeg","-nostdin","-i","work/audio-proc.wav","-af","loudnorm=I=-14:TP=-2.0:LRA=11:print_format=json","-f","null","-"])
 meas=json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}")+1]); print("loudnorm meas",meas,flush=True)
-af=(f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:"
+af=(f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:"
     f"measured_LRA={meas['input_lra']}:measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=true,aresample=48000")
 run(["ffmpeg","-nostdin","-v","error","-y","-i","work/video.mp4","-i","work/audio-proc.wav",
      "-map","0:v","-map","1:a","-c:v","copy","-af",af,"-c:a","aac","-b:a","160k",
