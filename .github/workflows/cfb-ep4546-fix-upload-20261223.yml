@@ -46,7 +46,7 @@ jobs:
            fc.append(f"[0:v]trim=start={a}:end={b},setpts=PTS-STARTPTS[v{i}]")
            fc.append(f"[0:a]atrim=start={a}:end={b},asetpts=PTS-STARTPTS[a{i}]")
           fc.append(''.join(f"[v{i}][a{i}]" for i in range(len(seg)))+f"concat=n={len(seg)}:v=1:a=1[vc][ac]")
-          fc.append(f"[vc]delogo=x=0:y=1836:w=3840:h=324:enable='not({ins})',ass=work/fixed.ass,fade=t=out:st={dur-1}:d=1[vout]")
+          fc.append(f"[vc]delogo=x=8:y=1840:w=3824:h=312:enable='not({ins})',ass=work/fixed.ass,fade=t=out:st={dur-1}:d=1[vout]")
           fc.append(f"[ac]aresample=48000,loudnorm=I=-14:TP=-1:LRA=11,afade=t=out:st={dur-1}:d=1[aout]")
           open('work/filter.txt','w').write(';'.join(fc)); print(';'.join(fc))
           PYEOF
