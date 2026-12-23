@@ -48,7 +48,7 @@ jobs:
           mkdir -p work/packet && tar -xf work/packet.tar -C work/packet && ls work/packet
           gh release download cfb-ep49-enc-20261221 -R "${{ github.repository }}" -p "infomercial.mp4.enc" -O work/infomercial.mp4.enc
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/infomercial.mp4.enc -out work/infomercial.mp4
-          ffprobe -v error -show_entries format=duration -of csv=p=0 work/final.mp4 work/infomercial.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 work/final.mp4; ffprobe -v error -show_entries format=duration -of csv=p=0 work/infomercial.mp4
       - name: Rebuild cue-by-cue (render)
         if: inputs.mode == 'render'
         run: python3 scripts/cfb4546_rebuild/rebuild.py
