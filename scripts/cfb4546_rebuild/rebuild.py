@@ -33,12 +33,22 @@ cta_i = next(i for i,c in enumerate(cues) if "dossier closes" in c[2] or "dossie
 cta_start = cues[cta_i][0] - 0.2
 inf_cues = [(s-ins_start, e-ins_start, t) for s,e,t in cues[ins_i:res_i+1]]
 print("ins", ins_start, ins_end, "cta", cta_start, "inf cues", len(inf_cues), flush=True)
+def find_seg(needle, back=2, fwd=2):
+    i = next(i for i,c in enumerate(cues) if needle in c[2])
+    return cues[max(0,i-back)][0], cues[min(len(cues)-1,i+fwd)][1], i
+sub_a, sub_b, _ = find_seg("Wednesdays and Saturdays", back=1, fwd=1)
+buy_a, buy_b, _ = find_seg("still being set up", back=2, fwd=1)
+print("stale segs subscribe", sub_a, sub_b, "buylink", buy_a, buy_b, flush=True)
 
 # ---------- revoice (Google Gemini TTS, Algenib) ----------
 REVOICE = {
- "45": [("cut", "What it no longer was, by the early nineteen eighties, was independent in any sense that mattered. It was a collection of valuable things: stores, leases, a discount division, a famous name, waiting for a buyer to do the arithmetic."),
+ "45": [("subscribe", "Subscribe to Closed for Business. A new case file every night at eight o'clock, Eastern."),
+        ("buylink", "Every buy link is live in the description right now."),
+        ("cut", "What it no longer was, by the early nineteen eighties, was independent in any sense that mattered. It was a collection of valuable things: stores, leases, a discount division, a famous name, waiting for a buyer to do the arithmetic."),
         ("cta", "The Murphy's dossier closes Collapse Case Files, Volume Nine, twenty-nine dollars. The Boardroom Blunders checklist is nineteen, and the bundle is thirty-nine. Every buy link is live in the description right now. Next time on Closed for Business: Thrift Drug, Pittsburgh's drugstore, on every corner for sixty years, until the name itself vanished. New episodes every night at eight o'clock, Eastern. Subscribe, and I will see you at eight.")],
- "46": [("cta", "The Thrift Drug dossier opens Collapse Case Files, Volume Ten, twenty-nine dollars. The Boardroom Blunders checklist is nineteen, and the bundle is thirty-nine. Every buy link is live in the description right now. Next time on Closed for Business: Phar-Mor, the Youngstown drug giant that sold it cheaper than anyone, because the books were cooked. New episodes every night at eight o'clock, Eastern. Subscribe, and I will see you at eight.")],
+ "46": [("subscribe", "Subscribe to Closed for Business. A new case file every night at eight o'clock, Eastern."),
+        ("buylink", "Every buy link is live in the description right now."),
+        ("cta", "The Thrift Drug dossier opens Collapse Case Files, Volume Ten, twenty-nine dollars. The Boardroom Blunders checklist is nineteen, and the bundle is thirty-nine. Every buy link is live in the description right now. Next time on Closed for Business: Phar-Mor, the Youngstown drug giant that sold it cheaper than anyone, because the books were cooked. New episodes every night at eight o'clock, Eastern. Subscribe, and I will see you at eight.")],
 }
 def tts(text, out):
     keys = [os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)] + [os.environ.get("GEMINI_API_KEY","")]
@@ -73,12 +83,16 @@ for name, text in REVOICE[EP]:
 
 # ---------- narration audio assembly (Murch): correct order, no infomercial, fixed CTA ----------
 run(["ffmpeg","-y","-v","error","-i",f"{W}/final.mp4","-vn","-ac","2","-ar","48000","-c:a","pcm_s16le",f"{W}/final-audio.wav"])
-segs = []  # (kind, a, b) kind src|file
-if EP == "45":
-    segs = [("src",0,ins_start),("src",ins_end,1531.6),("file",rv["cut"],None),
-            ("src",1540.0,cta_start),("file",rv["cta"],None)]
-else:
-    segs = [("src",0,ins_start),("src",ins_end,cta_start),("file",rv["cta"],None)]
+replacements = [(sub_a, sub_b, rv["subscribe"]), (buy_a, buy_b, rv["buylink"])]
+if EP == "45": replacements.append((1531.6, 1540.0, rv["cut"]))
+replacements.sort()
+segs = []; cursor = 0.0
+events = [(ins_start, ins_end, None)] + replacements + [(cta_start, 10**9, rv["cta"])]
+for a, b, f in sorted(events):
+    if a > cursor: segs.append(("src", cursor, a))
+    if f: segs.append(("file", f, None))
+    cursor = max(cursor, b)
+print("audio segs", segs, flush=True)
 parts = []
 for i,(kind,a,b) in enumerate(segs):
     out = f"{W}/apart{i}.wav"
@@ -98,6 +112,12 @@ print("narration dur", ND, "insert_at", insert_at, flush=True)
 script = open(f"{B}/script.txt").read()
 tail_old = script[script.rfind("The Murphy's dossier"):] if EP=="45" else script[script.rfind("The Thrift Drug dossier"):]
 script_fixed = script[:len(script)-len(tail_old)] + dict(REVOICE[EP])["cta"] + "\n"
+script_fixed = re.sub(r"Subscribe to Closed for Business[^.]*Wednesdays and Saturdays[^.]*\.",
+  "Subscribe to Closed for Business. A new case file every night at eight o'clock, Eastern.", script_fixed)
+script_fixed = script_fixed.replace(
+  "The buy link for the case files is still being set up and will be in the description the moment it is live.",
+  "Every buy link is live in the description right now.")
+assert "Wednesdays and Saturdays" not in script_fixed and "still being set up" not in script_fixed
 open(f"{EV}/script-fixed.txt","w").write(script_fixed)
 
 # ---------- whisper word timings + alignment (Varda) ----------
@@ -129,7 +149,10 @@ def wer(ref, hyp):
         for j,hv in enumerate(h,1):
             cur = d[j]; d[j] = min(d[j]+1, d[j-1]+1, prev+(rv_!=hv)); prev = cur
     return d[len(h)]/max(1,len(r))
-WER = wer(script_fixed, " ".join(w["w"] for w in words))
+def wer_norm(t):
+    t = t.lower().replace("labour","labor").replace("neighbourhood","neighborhood").replace("centre","center")
+    return " ".join(w for w in norm(t) if not w.isdigit())
+WER = wer(wer_norm(script_fixed), wer_norm(" ".join(w["w"] for w in words)))
 print("words script/heard", len(sw), len(words), "WER", round(WER,4), flush=True)
 
 # sentence cues
@@ -165,15 +188,39 @@ QUERIES = {
    "lunch counter diner","department store shopping","discount store shopping","cash register retail",
    "candy store counter","small town main street","shopping mall","retail store closing",
    "christmas shopping store","steel factory workers","river town","general store interior",
-   "toy store children","clothing store shopping","grocery store 1950","empty storefront"],
+   "toy store children","clothing store shopping","grocery store 1950","empty storefront","streetcar trolley town","train station small town","christmas store window","school children street","church small town","bank main street","warehouse loading dock"],
  "46": ["drugstore pharmacy","pharmacist prescription counter","soda fountain","pittsburgh pennsylvania",
    "corner store neighborhood","department store shopping","medicine bottles pharmacy",
    "main street america 1950","shopping mall","store sign","suburban shopping center",
    "cash register retail","christmas shopping store","small town pharmacy","grocery store 1950",
-   "empty storefront","hospital pharmacy","beauty counter cosmetics","candy store counter","city street traffic 1960"],
+   "empty storefront","hospital pharmacy","beauty counter cosmetics","candy store counter","city street traffic 1960","white coat pharmacist","prescription files","store sign crew ladder","hospital medicine","neighborhood street houses","bus street corner","bank building merger","office meeting businessmen"],
 }[EP]
 STOP = set("the a an and or of to in on for with was were is are it its that this from by as at be had has have not but who they their them then than so such into over under after before when where which while about would could there here what all one two first".split())
-def keywords(s): return set(w for w in norm(s) if len(w) > 3 and w not in STOP)
+SYN = {"pharmacists":"pharmacy","pharmacist":"pharmacy","prescriptions":"prescription","stores":"store",
+"shops":"store","shopping":"store","shoppers":"store","counters":"counter","signs":"sign","streets":"street",
+"towns":"town","workers":"worker","mills":"mill","steel":"factory","prices":"price","cheap":"price",
+"discount":"price","bargain":"price","customers":"customer","families":"family","children":"child",
+"teenagers":"teenager","grandchildren":"family","neighbours":"neighborhood","neighbourhoods":"neighborhood",
+"corners":"corner","aisles":"aisle","shelves":"shelf","bottles":"bottle","pills":"medicine",
+"medicine":"pharmacy","drugstore":"pharmacy","drugstores":"pharmacy","retail":"store","merchandise":"goods",
+"windows":"window","doors":"door","closed":"closing","closing":"closed","empty":"closing","gone":"closing",
+"vanished":"closing","erased":"sign","renamed":"sign","name":"sign","names":"sign","habit":"customer",
+"trust":"customer","certainty":"customer","continuity":"customer","memory":"customer","remember":"customer",
+"decades":"years","century":"years","war":"soldiers","drafted":"soldiers","automobile":"car","cars":"car",
+"highway":"road","trolley":"streetcar","rail":"train","river":"rivers","rivers":"river","town":"street",
+"main":"street","downtown":"street","flagship":"store","empire":"store","chain":"store","division":"store",
+"leases":"building","building":"storefront","headquarters":"building","office":"building","manager":"worker",
+"managers":"worker","career":"worker","wage":"worker","job":"worker","christmas":"holiday","candy":"sweets",
+"lunch":"diner","counter":"diner","fountain":"soda","soda":"fountain","toy":"toys","toys":"toy",
+"clothing":"clothes","dress":"clothes","shoes":"clothes","grocery":"groceries","food":"groceries"}
+def keywords(s):
+    out=set()
+    for w in norm(s):
+        if len(w)>3 and w not in STOP:
+            out.add(w)
+            if w in SYN: out.add(SYN[w])
+            if w.endswith("s"): out.add(w[:-1])
+    return out
 pool = []
 os.makedirs(f"{W}/pool", exist_ok=True)
 for q in QUERIES:
@@ -186,7 +233,7 @@ for q in QUERIES:
         print("search fail", q, str(ex)[:100]); continue
     got = 0
     for d in docs:
-        if got >= 3 or len(pool) >= 56: break
+        if got >= 4 or len(pool) >= 72: break
         ident = d["identifier"]
         if any(p["id"] == ident for p in pool): continue
         try:
