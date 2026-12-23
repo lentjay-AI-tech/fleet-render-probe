@@ -43,8 +43,8 @@ assert not dupes, f"duplicate exact title: {dupes}"
 hold_end = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=12)
 body = {"snippet":{"title":pkg["title"],"description":pkg["description"],"tags":pkg["tags"],
                    "categoryId":pkg["category_id"]},
-        "status":{"privacyStatus":"private","publishAt":hold_end.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                  "selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}
+        "status":{"privacyStatus":"private",
+                  "selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}  # NO publishAt: private+12h checker hold, owner exact approval before any public/swap
 size = os.path.getsize("work/rebuilt.mp4")
 st,hd,r = api("POST","https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
               body=body, headers={"X-Upload-Content-Length":str(size),"X-Upload-Content-Type":"video/mp4"})
