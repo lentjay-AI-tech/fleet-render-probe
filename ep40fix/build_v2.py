@@ -207,7 +207,7 @@ def seg(si):
         texts.append(f"drawtext=fontfile={FONT}:text='NEXT: AMES':fontsize=64:fontcolor=white:borderw=3:bordercolor=black:box=1:boxcolor=black@0.65:boxborderw=16:x=(w-text_w)/2:y=90")
     vf_extra=(","+",".join(texts)) if texts else ""
     if x["kind"]=="foot":
-        vf=f"scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,setsar=1{eq=brightness=0.02:saturation=1.08{vf_extra}"
+        vf=f"scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,setsar=1,eq=brightness=0.02:saturation=1.08{vf_extra}"
         args=["ffmpeg","-y","-loglevel","error","-threads","2","-ss",str(x["in"]),"-i",x["src"],"-t",str(d),"-vf",vf,"-an","-c:v","libx264","-crf","21","-preset","veryfast","-pix_fmt","yuv420p","-video_track_timescale","30000",out]
     else:
         frames=max(1,round(d*30)); direction=si%4
