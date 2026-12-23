@@ -171,12 +171,7 @@ for i,s in enumerate(scenes):
          "-frames:v",str(frames),"-c:v","libx264","-preset","veryfast","-crf","18","-r","24",
          "-video_track_timescale","24000",cap])
     seg=f"work/s{i:02d}.mp4"
-    if i==0: shutil.copy(cap,seg)
-    else:
-        run(["ffmpeg","-nostdin","-v","error","-y","-i",cap,"-i",cap,"-filter_complex",
-             "[0:v]trim=end_frame=1,setpts=PTS-STARTPTS,loop=loop=5:size=1:start=0,fps=24,format=yuv420p[fr];"
-             "[fr][1:v]concat=n=2:v=1:a=0[v]","-map","[v]",
-             "-c:v","libx264","-preset","veryfast","-crf","18","-r","24","-video_track_timescale","24000",seg])
+    shutil.copy(cap,seg)  # exact-duration segments; freeze head was xfade-only, drifts sync under concat
     print("visual",i,round(dur,2),"cap_sz",sz,flush=True)
 # concat demuxer copy (xfade chain collapsed video to 6s in run 51297419579; Babylon-proven route)
 open("work/all.txt","w").write("".join(f"file '{os.path.abspath(f'work/s{i:02d}.mp4')}'\n" for i in range(len(scenes))))
