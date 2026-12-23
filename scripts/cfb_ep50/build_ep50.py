@@ -90,7 +90,7 @@ inter = sum((Counter(script_w) & Counter(heard_w)).values())
 asr_ratio = inter / max(1, len(script_w)); print("ASR ratio", round(asr_ratio,4), len(script_w), len(heard_w))
 
 # ---------- Visuals: stills cycle, slow crop-pan variants ----------
-assets = sorted([f for f in os.listdir(f"{B}/assets") if f.lower().endswith((".jpg",".png")) and f not in ("storefront.jpg","toy-department.jpg")])
+assets = sorted([f for f in os.listdir(f"{B}/assets") if f.lower().endswith((".jpg",".png")) and f not in ("storefront.jpg","toy-department.jpg","grocery-store-old.jpg","clothing-rack.jpg")])
 print("assets", assets); assert len(assets) >= 8
 SEG = 8.0; nseg = int(ND // SEG) + 1
 os.makedirs(f"{W}/segs", exist_ok=True)
@@ -121,7 +121,7 @@ for i in range(nseg):
           f"x='(in_w-1920)/2+{d}*60*sin(2*PI*t/{SEG})':y='(in_h-1080)/2+30*sin(2*PI*t/{SEG}+1)',"
           f"eq=saturation=0.92:contrast=1.04,fps=30,format=yuv420p")
     run(["ffmpeg","-y","-loop","1","-t",str(SEG),"-i",f"{B}/assets/{a}","-vf",vf,
-         "-c:v","libx264","-preset","veryfast","-crf","20","-an",out])
+         "-c:v","libx264","-preset","ultrafast","-crf","20","-an",out])
 with open(f"{W}/segs.txt","w") as f:
     for i in range(nseg): f.write(f"file 'segs/{i:04d}.mp4'\n")
 run(["ffmpeg","-y","-f","concat","-safe","0","-i",f"{W}/segs.txt","-c","copy",f"{W}/visuals.mp4"])
@@ -144,9 +144,9 @@ insert_at = para_start.get(19, ND/2); inf_dur = dur(INF) if has_inf else 0.0
 print("insert_at", insert_at, "inf_dur", inf_dur)
 if has_inf:
     run(["ffmpeg","-y","-i",INF,"-vf","scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p",
-         "-af","aresample=48000","-c:v","libx264","-preset","veryfast","-crf","20","-c:a","aac","-b:a","192k","-ar","48000",f"{W}/inf-norm.mp4"])
-    run(["ffmpeg","-y","-i",f"{W}/main.mp4","-t",str(insert_at),"-c:v","libx264","-preset","veryfast","-crf","20","-c:a","aac","-b:a","192k",f"{W}/partA.mp4"])
-    run(["ffmpeg","-y","-ss",str(insert_at),"-i",f"{W}/main.mp4","-c:v","libx264","-preset","veryfast","-crf","20","-c:a","aac","-b:a","192k",f"{W}/partB.mp4"])
+         "-af","aresample=48000","-c:v","libx264","-preset","ultrafast","-crf","20","-c:a","aac","-b:a","192k","-ar","48000",f"{W}/inf-norm.mp4"])
+    run(["ffmpeg","-y","-i",f"{W}/main.mp4","-t",str(insert_at),"-c:v","libx264","-preset","ultrafast","-crf","20","-c:a","aac","-b:a","192k",f"{W}/partA.mp4"])
+    run(["ffmpeg","-y","-ss",str(insert_at),"-i",f"{W}/main.mp4","-c:v","libx264","-preset","ultrafast","-crf","20","-c:a","aac","-b:a","192k",f"{W}/partB.mp4"])
     with open(f"{W}/splice.txt","w") as f:
         for x in ["partA.mp4","inf-norm.mp4","partB.mp4"]: f.write(f"file '{x}'\n")
     run(["ffmpeg","-y","-f","concat","-safe","0","-i",f"{W}/splice.txt","-c","copy",f"{W}/spliced.mp4"])
@@ -190,10 +190,10 @@ open(f"{OUT}/ep50-captions.srt","w").write("\n".join(srt))
 r = run(["ffmpeg","-i",f"{W}/spliced.mp4","-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"])
 m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr, re.S); meas = json.loads(m.group(0)) if m else {}
 print("loudnorm meas", meas)
-ln = (f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={meas.get('input_i','-20')}:measured_TP={meas.get('input_tp','-3')}"
-      f":measured_LRA={meas.get('input_lra','11')}:measured_thresh={meas.get('input_thresh','-30')}:offset={meas.get('target_offset','0')}:linear=false,alimiter=limit=0.84:level=false")
+ln = (f"acompressor=threshold=-18dB:ratio=4:attack=5:release=200,loudnorm=I=-14:TP=-3:LRA=11:measured_I={meas.get('input_i','-20')}:measured_TP={meas.get('input_tp','-3')}"
+      f":measured_LRA={meas.get('input_lra','11')}:measured_thresh={meas.get('input_thresh','-30')}:offset={meas.get('target_offset','0')}:linear=false,aresample=48000,alimiter=limit=0.70:level=false")
 run(["ffmpeg","-y","-i",f"{W}/spliced.mp4","-vf",f"ass={OUT}/ep50-captions.ass,scale=3840:2160:flags=lanczos",
-     "-af",ln,"-c:v","libx264","-preset","veryfast","-crf","21","-c:a","aac","-b:a","192k","-ar","48000",
+     "-af",ln,"-c:v","libx264","-preset","ultrafast","-crf","21","-c:a","aac","-b:a","192k","-ar","48000",
      "-movflags","+faststart",f"{OUT}/final-ep50-4k.mp4"])
 FD = dur(f"{OUT}/final-ep50-4k.mp4")
 r = run(["ffmpeg","-i",f"{OUT}/final-ep50-4k.mp4","-af","loudnorm=I=-14:TP=-1.5:print_format=json","-f","null","-"])
