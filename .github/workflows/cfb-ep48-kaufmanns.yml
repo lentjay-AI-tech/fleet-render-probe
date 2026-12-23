@@ -113,6 +113,8 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/a/final-ep48-4k.mp4.enc -out work/a/final-ep48-4k.mp4
           rm work/a/final-ep48-4k.mp4.enc
           sha256sum work/a/final-ep48-4k.mp4
+          python3 scripts/cfb_ep48/fix_tp.py
+          sha256sum work/a/final-ep48-4k.mp4
           python3 scripts/cfb_upload_ep.py
           python3 - <<'PY'
           import json,os
