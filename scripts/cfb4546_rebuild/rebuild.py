@@ -175,7 +175,7 @@ for c in final_cues:
     ws = c["words"]; i = 0
     while i < len(ws):
         j = i
-        while j < len(ws) and j-i < 13 and ws[j]["e"]-ws[i]["s"] < 8.5: j += 1
+        while j < len(ws) and j-i < 7 and ws[j]["e"]-ws[i]["s"] < 6.0: j += 1
         if j == i: j = i+1
         part = ws[i:j]
         split_cues.append({"text":" ".join(x["w"] for x in part),"s":part[0]["s"],"e":part[-1]["e"],"words":part})
@@ -254,6 +254,12 @@ for q in QUERIES:
         except Exception as ex:
             print("pool fail", ident, str(ex)[:100])
 print("pool size", len(pool), flush=True)
+wl_path = f"{B}/whitelist.json"
+if os.path.exists(wl_path):
+    wl = json.load(open(wl_path))
+    pool = [p for p in pool if p["id"] in wl]
+    for p in pool: p["topic"] = wl[p["id"]]
+    print("whitelist pool", len(pool), flush=True)
 assert len(pool) >= 24, "footage pool too small"
 
 BLOCK = ["bodycam","police","sweet potato","pumpkin","jackhammer","hotel","military","war combat","prison"]
@@ -262,9 +268,10 @@ for ci,c in enumerate(split_cues):
     ck = keywords(c["text"]); best = None
     for p in pool:
         if any(x in p["title"].lower() for x in BLOCK): continue
-        score = len(ck & p["kw"]) * 2 - p["uses"] * 1.5
-        if ci - p["last"] < 6: score -= 8
-        if p["uses"] >= 4: score -= 20
+        score = len(ck & p["kw"]) * 2 - p["uses"] * 2.5
+        if p.get("topic") and p["topic"] in ck: score += 3
+        if ci - p["last"] < 8: score -= 10
+        if p["uses"] >= 25: score -= 100
         if best is None or score > best[0]: best = (score, p, len(ck & p["kw"]))
     score, p, overlap = best
     p["uses"] += 1; p["last"] = ci
@@ -344,8 +351,11 @@ def add_cue(s, e, word_list):
     events.append(f"Dialogue: 0,{ats(s)},{ats(max(e,s+0.4))},Default,,0,0,0,,{kara.strip()}")
     srt_out.append((s, max(e,s+0.4), txt))
 for c in split_cues:
-    ws = [dict(w, s=shift(w["s"]), e=shift(w["e"])) for w in c["words"]]
-    add_cue(shift(c["s"]), shift(c["e"]), ws)
+    pre = [w for w in c["words"] if w["s"] < insert_at]
+    post = [w for w in c["words"] if w["s"] >= insert_at]
+    if pre: add_cue(pre[0]["s"], min(pre[-1]["e"], insert_at), [dict(w) for w in pre])
+    if post: add_cue(shift(post[0]["s"]), shift(post[-1]["e"]),
+                     [dict(w, s=shift(w["s"]), e=shift(w["e"])) for w in post])
 for s,e,t in inf_cues:
     ws = t.split(); step = (e-s)/max(1,len(ws))
     wl = [{"w":w,"s":insert_at+s+i*step,"e":insert_at+s+(i+1)*step} for i,w in enumerate(ws)]
@@ -370,7 +380,7 @@ ln = (f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={meas['input_i']}:measured_TP={
 run(["ffmpeg","-y","-v","error","-i",f"{W}/visuals.mp4","-i",f"{W}/full-audio.wav",
      "-vf",f"ass={EV}/captions.ass","-af",ln,"-c:v","libx264","-preset","veryfast","-crf","19",
      "-pix_fmt","yuv420p","-r","30","-c:a","aac","-b:a","192k","-ar","48000",
-     "-movflags","+faststart",f"{W}/rebuilt.mp4"])
+     "-t",str(dur(f"{W}/full-audio.wav")),"-movflags","+faststart",f"{W}/rebuilt.mp4"])
 FD = dur(f"{W}/rebuilt.mp4")
 sha = hashlib.sha256(open(f"{W}/rebuilt.mp4","rb").read()).hexdigest()
 open(f"{EV}/rebuilt.sha256","w").write(sha + "\n")
