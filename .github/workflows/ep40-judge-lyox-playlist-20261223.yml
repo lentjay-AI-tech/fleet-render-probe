@@ -1,0 +1,94 @@
+name: ep40-judge-lyox-playlist-20261223
+on:
+  workflow_dispatch:
+    inputs:
+      mode: {type: string, required: true}
+permissions: {contents: read, actions: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - if: inputs.mode == 'ep40'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EP40_REBUILD_KEY: ${{ secrets.EP40_REBUILD_KEY }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          gh api repos/${{ github.repository }}/actions/artifacts/17546178270/zip > art.zip
+          mkdir -p art out && unzip -o -q art.zip -d art && ls -lh art
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP40_REBUILD_KEY -in art/EP40-CORRECTED-2026-12-22.mp4.enc -out final.mp4
+          echo "feab170941c131be589facf71ac6cbb8ae11d084bbd0a5245b749172b63d2fc6  final.mp4" | sha256sum -c -
+          cp art/verify.json art/asr.json art/segment-gate.json art/upload-package.json art/thumbnail.jpg out/ 2>/dev/null || true
+          ffprobe -v error -show_format -show_streams -of json final.mp4 > out/ffprobe.json
+          ffmpeg -i final.mp4 -vn -af loudnorm=print_format=json -f null - 2> out/loudnorm.txt || true
+          grep -A12 Parsed_loudnorm out/loudnorm.txt | tail -14 > out/loudnorm.json || true
+          ffmpeg -i final.mp4 -vn -af silencedetect=noise=-45dB:d=0.5 -f null - 2> out/silence.txt || true
+          grep -c silence_start out/silence.txt > out/silence_count.txt || echo 0 > out/silence_count.txt
+          ffmpeg -i final.mp4 -vf "blackdetect=d=1:pix_th=0.10" -an -f null - 2> out/black.txt || true
+          grep black_start out/black.txt > out/black_events.txt || echo none > out/black_events.txt
+          python3 - <<'PY'
+          import json,re
+          srt=open('art/ep40-captions.srt',errors='ignore').read()
+          cues=re.findall(r'^\d+\s*$',srt,re.M)
+          text=re.sub(r'\d{2}:\d{2}:\d{2},\d+ --> .*','',srt)
+          text=re.sub(r'^\d+\s*$','',text,flags=re.M)
+          toks=re.findall(r"[A-Za-z0-9']+",text)
+          pk=json.load(open('art/upload-package.json'))
+          json.dump({'srt_cues':len(cues),'srt_tokens':len(toks),'title':pk.get('title'),'desc_first_line':(pk.get('description') or '').split('\n')[0],'tags':len(pk.get('tags') or []),'playlist_id':pk.get('playlist_id'),'chapters_in_desc':len(re.findall(r'^\d+:\d\d',pk.get('description') or '',re.M))},open('out/packaging-check.json','w'),indent=1)
+          print(open('out/packaging-check.json').read())
+          PY
+          for t in 5 20 45 90 180 300 450 600 750 900 1050 1200 1350 1500 1650 1800 1950 2100 2250 2290; do ffmpeg -v error -ss $t -i final.mp4 -frames:v 1 -vf scale=480:-1 out/f-$t.jpg; done
+          ffmpeg -v error -i out/f-%d.jpg -filter_complex tile=5x4 -frames:v 1 out/contact.jpg 2>/dev/null || python3 -c "
+          from PIL import Image; import glob
+          fs=sorted(glob.glob('out/f-*.jpg'),key=lambda x:int(x.split('-')[-1].split('.')[0]))
+          ims=[Image.open(f) for f in fs]; w,h=ims[0].size
+          sheet=Image.new('RGB',(w*5,h*4))
+          [sheet.paste(im,((i%5)*w,(i//5)*h)) for i,im in enumerate(ims)]
+          sheet.save('out/contact.jpg',quality=80)"
+          ls -lh out; cat out/loudnorm.json out/silence_count.txt out/black_events.txt
+      - if: inputs.mode == 'lyox'
+        env:
+          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_STOIC_FOCUS_JSON }}
+        run: |
+          pip install -q google-auth google-api-python-client
+          python3 - <<'PY'
+          import json,os
+          from google.oauth2.credentials import Credentials
+          from googleapiclient.discovery import build
+          yt=build('youtube','v3',credentials=Credentials.from_authorized_user_info(json.loads(os.environ['YT_TOKEN_JSON'])))
+          OLD,NEW='lyOxQ9l_laU','4noKaSN0d2E'
+          v=yt.videos().list(part='snippet,status,contentDetails',id=OLD+','+NEW).execute()
+          out={'videos':[{'id':i['id'],'title':i['snippet']['title'],'privacy':i['status']['privacyStatus'],'channel':i['snippet']['channelId'],'desc_first':i['snippet']['description'].split('\n')[0]} for i in v.get('items',[])],'playlists':[]}
+          pls=[]; tok=None
+          while True:
+              r=yt.playlists().list(part='snippet,contentDetails',mine=True,maxResults=50,pageToken=tok).execute()
+              pls+=r.get('items',[]); tok=r.get('nextPageToken')
+              if not tok: break
+          for p in pls:
+              pid=p['id']; ids=[]; tok=None
+              while True:
+                  r=yt.playlistItems().list(part='snippet',playlistId=pid,maxResults=50,pageToken=tok).execute()
+                  ids+=[i['snippet']['resourceId']['videoId'] for i in r.get('items',[])]; tok=r.get('nextPageToken')
+                  if not tok: break
+              rec={'playlist_id':pid,'title':p['snippet']['title'],'count':len(ids),'has_old':OLD in ids,'has_new':NEW in ids}
+              if OLD in ids and NEW not in ids:
+                  try:
+                      yt.playlistItems().insert(part='snippet',body={'snippet':{'playlistId':pid,'resourceId':{'kind':'youtube#video','videoId':NEW}}}).execute()
+                      rec['added_new']=True
+                  except Exception as e: rec['added_new']=f'FAIL {e}'
+              out['playlists'].append(rec)
+          print(json.dumps(out,indent=1)); json.dump(out,open('lyox-result.json','w'),indent=1)
+          PY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ep40-lyox-${{ inputs.mode }}-${{ github.run_id }}
+          path: |
+            out/
+            lyox-result.json
+          retention-days: 14
+          if-no-files-found: warn
