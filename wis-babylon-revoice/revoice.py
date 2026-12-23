@@ -116,10 +116,23 @@ for j, c in enumerate(chunks):
 if todo: tts_parallel(todo)
 from faster_whisper import WhisperModel
 model = WhisperModel("base", device="cpu", compute_type="int8")
+
+def transcribe_wav(path):
+    """Decode wav ourselves -> float32 16k mono numpy; avoids PyAV decode."""
+    import numpy as np, struct
+    w = wave.open(path, "rb"); sr = w.getframerate(); n = w.getnframes()
+    raw = w.readframes(n); w.close()
+    a = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+    if sr != 16000:
+        idx = np.linspace(0, len(a) - 1, int(len(a) * 16000 / sr))
+        a = np.interp(idx, np.arange(len(a)), a).astype(np.float32)
+    return model.transcribe(a, language="en", word_timestamps=True,
+                            vad_filter=False, beam_size=5)
+
+
 def norm0(w): return re.sub(r"[^a-z0-9']", "", w.lower())
 for j, c in enumerate(chunks):
-    segs, _ = model.transcribe(f"work/chunk{j}.wav", language="en",
-                               word_timestamps=True, vad_filter=False, beam_size=5)
+    segs, _ = transcribe_wav(f"work/chunk{j}.wav")
     aw = [{"w": w.word.strip(), "start": w.start, "end": w.end}
           for seg in segs for w in (seg.words or [])]
     sw = [w for s in c for w in s["narration"].split()]
@@ -186,8 +199,7 @@ run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0",
 print("narration", dur_of("work/narration.wav"), flush=True)
 
 # ---------- 3. ASR word timing (faster-whisper) + alignment ----------
-segs, info = model.transcribe("work/narration.wav", language="en", word_timestamps=True,
-                              vad_filter=False, beam_size=5)
+segs, info = transcribe_wav("work/narration.wav")
 asr = []
 for seg in segs:
     for w in (seg.words or []):
@@ -294,7 +306,7 @@ black = r.stderr.count("black_start")
 sha = hashlib.sha256(open(FINAL, "rb").read()).hexdigest()
 fdur = dur_of(FINAL)
 run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", FINAL, "-vn", "-ac", "1", "-ar", "16000", "work/final16k.wav"])
-segs, _ = model.transcribe("work/final16k.wav", language="en", word_timestamps=True, vad_filter=False, beam_size=5)
+segs, _ = transcribe_wav("work/final16k.wav")
 fasr = [w.word.strip() for seg in segs for w in (seg.words or [])]
 sm2 = difflib.SequenceMatcher(a=[norm(x["w"]) for x in script_words],
                               b=[norm(x) for x in fasr], autojunk=False)

@@ -21,7 +21,7 @@ jobs:
       - name: deps
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
-          pip install -q 'faster-whisper==1.1.1' 'huggingface-hub==0.26.2' 'av==12.3.0'
+          pip install -q 'faster-whisper==1.1.1' 'huggingface-hub==0.26.2'
           ffmpeg -version | head -1
       - name: download v3 final artifact (run 50993189609)
         env: {GH_TOKEN: "${{ github.token }}"}
