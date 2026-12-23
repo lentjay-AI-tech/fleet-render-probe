@@ -1,0 +1,87 @@
+{
+  "ai_disclosure": true,
+  "category_id": "27",
+  "channel_id": "UCqcJIG2GMOYmv3eYwItKdqQ",
+  "comment_text": "Collapse Case Files, Volume Nine ($29): https://buy.stripe.com/fZu14o4tD1Tq8Hkgq9bMQ0h\nBoardroom Blunders checklist ($19): https://buy.stripe.com/eVqdRa7FPeGc2iW2zjbMQ05\nVolume Nine Bundle — Case Files + Checklist ($39): https://buy.stripe.com/cNi6oI3pzcy43n03DnbMQ0i",
+  "description": "FREE first — the Collapse Scorecard is coming: join the free list for the release notice (form in draft, no instant download yet): https://jasons-newsletter-d9a419.beehiiv.com/\n\nG.C. Murphy of McKeesport, founded 1906, put a five-and-dime on every main street — around 500 stores plus the Murphy Mart discount chain. In 1985 Ames bought the whole empire and absorbed it; in 2002 Ames liquidated and Murphy's died a second time. This is the full case file on the original American variety store.\n\nCollapse Case Files, Volume Nine ($29): https://buy.stripe.com/fZu14o4tD1Tq8Hkgq9bMQ0h\nBoardroom Blunders checklist ($19): https://buy.stripe.com/eVqdRa7FPeGc2iW2zjbMQ05\nVolume Nine Bundle — Case Files + Checklist ($39): https://buy.stripe.com/cNi6oI3pzcy43n03DnbMQ0i\n\nThe book that tells this story best: The Great A&P and the Struggle for Small Business in America by Marc Levinson.\nAs an Amazon Associate I earn from qualifying purchases.\n\nNEXT EPISODE: Thrift Drug — Pittsburgh's drugstore, on every corner for sixty years, until the name itself vanished.\n\nPhoto and footage credits: Wikimedia Commons / Openverse / Internet Archive (CC BY / CC BY-SA / CC0 / public domain). Full per-asset credits in the production package.\n\nNewark AI Audits — Is AI recommending your competitors instead of you? Get found by AI search: https://justjay472026.github.io/newark-ai-audits/ — call 740-258-4752\n\nNew episodes every night at 8 o'clock (8PM ET).\nWatch the full Dead Retailers playlist: https://www.youtube.com/playlist?list=PLT41D7aO35xQ\n\nChapters:\n0:00 Cold Open\n1:56 The Founder's Trade\n3:50 McKeesport Ground\n5:35 The Founder Dies; Mack & Shaw\n7:30 Patience and People\n9:44 The Lunch Counter\n11:17 Depression Armour\n12:32 War and the Home Front\n14:18 The Golden Age\n17:09 The Format Ages\n19:47 Murphy's Mart\n23:35 Shrinking Towns; Raiders Circling\n26:14 The Ames Purchase\n28:28 The Pause and the Absorption\n29:58 The McCrory Twist; The Long Ending\n32:47 Died Twice — Aftermath and Ghosts\n36:45 Verdict and Close\n",
+  "made_for_kids": false,
+  "playlist_id": "PLT41D7aO35xQ",
+  "playlist_name": "Dead Retailers",
+  "privacy": "private",
+  "tags": [
+    "gc murphy",
+    "murphys five and dime",
+    "mckeesport pennsylvania",
+    "five and dime history",
+    "murphy mart",
+    "ames department stores",
+    "dead retailers",
+    "retail documentary",
+    "business documentary",
+    "closed for business"
+  ],
+  "title": "500 Murphy's Stores Died Twice (Ames Bought the Empire)",
+  "token_file": "token_closed-for-business.json",
+  "end_screen": {
+    "required": true,
+    "window": "final_20s",
+    "elements": [
+      {
+        "type": "playlist",
+        "playlist_id": "PLT41D7aO35xQ",
+        "playlist_name": "Dead Retailers"
+      },
+      {
+        "type": "subscribe"
+      }
+    ],
+    "status": "specified_not_applied_studio_required",
+    "hold_if_missing": true
+  },
+  "publishAt": "2026-12-25T01:00:00Z",
+  "publishAt_note": "daily 20:00 ET slot set locally 2026-12-19 queue-fix; Studio/API schedule must be matched before air",
+  "chapters": [
+    "0:00 Cold Open",
+    "1:56 The Founder's Trade",
+    "3:50 McKeesport Ground",
+    "5:35 The Founder Dies; Mack & Shaw",
+    "7:30 Patience and People",
+    "9:44 The Lunch Counter",
+    "11:17 Depression Armour",
+    "12:32 War and the Home Front",
+    "14:18 The Golden Age",
+    "17:09 The Format Ages",
+    "19:47 Murphy's Mart",
+    "23:35 Shrinking Towns; Raiders Circling",
+    "26:14 The Ames Purchase",
+    "28:28 The Pause and the Absorption",
+    "29:58 The McCrory Twist; The Long Ending",
+    "32:47 Died Twice — Aftermath and Ghosts",
+    "36:45 Verdict and Close"
+  ],
+  "video_file": "final-ep45.mp4 (GitHub packet artifact; not yet downloaded)",
+  "captions_file": "ep45-murphys/ep45-captions.srt",
+  "thumbnail_file": "queue-fix-2026-12-19/thumbs-ep44-46/ep45-murphys-thumbnail-final.jpg",
+  "burned_captions_ass": "ep45-murphys/ep45-captions-v3-size60.ass",
+  "title_previous_63c": "500 Murphy's Stores Died Twice (Ames Bought the Empire)",
+  "thumbnail_headline": [
+    "Lunch Counters",
+    "Gone Forever",
+    "(Main Street Emptied)"
+  ],
+  "thumbnail_sha256": "57a5203413c48dfbb7fafc55eddd496c8a41f0b808ce0f6dedab702ce78c90ae",
+  "thumbnail_bytes": 1253007,
+  "thumbnail_size": [
+    3840,
+    2160
+  ],
+  "metadata_fix_2026_12_19": "Aprilynne Alter seat: title/headline/description per JUDGE-EP44-46 SEND_BACK; Scorecard CTA to live Beehiiv subscribe page (Scorecard form draft - no instant-download claim, no unverified muse.ai URL); re-judge owed",
+  "title_previous": "1906 Five-and-Dime Empire Died Twice (McKeesport Lost It)",
+  "infomercial": {
+    "required": true,
+    "status": "BLOCKED_not_inserted",
+    "note": "walking transitions-fixed cut approval missing + TP -0.80 + lip-sync unverified; master QC-pass WITHOUT infomercial, DO NOT UPLOAD"
+  },
+  "paid_promotion": true,
+  "consistency_fix_2026_12_19": "Nick Nimmin: packet=ep-dir=manifests-updated title/description/thumbnail; honest Scorecard CTA (form draft, Beehiiv live, no instant download)"
+}
