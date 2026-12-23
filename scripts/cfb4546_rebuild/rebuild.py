@@ -63,7 +63,13 @@ def tts(text, out):
     raise SystemExit("TTS failed all keys")
 rv = {}
 for name, text in REVOICE[EP]:
-    rv[name] = f"{W}/rv-{name}.wav"; tts(text, rv[name])
+    rv[name] = f"{W}/rv-{name}.wav"
+    bundled = f"{B}/rv-{name}.mp3"
+    if os.path.exists(bundled):
+        run(["ffmpeg","-y","-v","error","-i",bundled,"-af","aresample=48000","-ac","2","-c:a","pcm_s16le",rv[name]])
+        print("bundled revoice", name, round(dur(rv[name]),1), flush=True)
+    else:
+        tts(text, rv[name])
 
 # ---------- narration audio assembly (Murch): correct order, no infomercial, fixed CTA ----------
 run(["ffmpeg","-y","-v","error","-i",f"{W}/final.mp4","-vn","-ac","2","-ar","48000","-c:a","pcm_s16le",f"{W}/final-audio.wav"])
