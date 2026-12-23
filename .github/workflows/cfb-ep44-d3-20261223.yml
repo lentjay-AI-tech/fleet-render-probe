@@ -74,7 +74,7 @@ jobs:
           PYEOF
           ls -la "$HOME/workspace/new-channel/shorts/ep44/"*D3*
       - name: Frames for full-watch judge
-        if: inputs.mode == 'render'
+        if: always() && inputs.mode == 'render'
         run: |
           cd "$HOME/workspace/new-channel/shorts/ep44"
           DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 ep44-short-D3-final.mp4)
