@@ -105,7 +105,7 @@ def main():
  words_total=script['words']; d=dur('narration-raw.wav'); wpm=words_total/d*60
  print(f"narration raw {d:.1f}s {wpm:.1f}wpm",flush=True)
  # pace to 150 via atempo if outside 145-155 (pitch preserved, max ±12%)
- tempo=max(0.82,min(1.12,wpm/150.0))
+ tempo=max(0.82,min(1.12,150.0/wpm))  # atempo>1 speeds up: invert (2026-12-23 fix, was wpm/150 -> 175-186wpm)
  if abs(tempo-1)>0.015:
   r=run(['ffmpeg','-y','-v','error','-i','narration-raw.wav','-af',f'atempo={tempo:.4f}','-c:a','pcm_s16le','narration.wav'])
   assert r.returncode==0,r.stderr[-300:]
@@ -123,10 +123,16 @@ def main():
  print(f"ASR words{len(aw)} ref{len(ref)} WER{wer:.3f}",flush=True)
  # align script display words to ASR times
  disp=script_text.split(); times=[None]*len(disp)
+ # ref tokens != disp words (hyphen/number splits): map token idx -> disp idx (2026-12-23 IndexError fix)
+ tok2disp=[]
+ for di,w in enumerate(disp): tok2disp += [di]*len(norm_words(w))
+ assert len(tok2disp)>=len(ref), (len(tok2disp),len(ref))
  for tag,i1,i2,j1,j2 in sm.get_opcodes():
   if tag=='equal':
    for k in range(i2-i1):
-    if j1+k<len(aw): times[i1+k]=(aw[j1+k]['start'],aw[j1+k]['end'])
+    if j1+k<len(aw) and i1+k<len(tok2disp):
+     di=tok2disp[i1+k]; s,e=aw[j1+k]['start'],aw[j1+k]['end']
+     times[di]=(s,e) if times[di] is None else (min(times[di][0],s),max(times[di][1],e))
  # interpolate missing
  last=0.0
  for i in range(len(times)):
