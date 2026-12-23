@@ -1,0 +1,33 @@
+name: cfb-ep40-judge-packet-20261223
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  packet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
+      - env:
+          GH_TOKEN: "${{ github.token }}"
+        run: |
+          gh run download 51363436345 -R "${{ github.repository }}" -n cfb-ep40-fixed-v2-51363436345 -D art
+          ls -lh art art/frames
+          cat art/verify-fixed.json
+          echo OCR; tesseract art/thumbnail-fixed.jpg stdout
+          python3 - <<'PY'
+          import json,collections
+          a=json.load(open('art/shot-assignments.json'))
+          print('shots',len(a),collections.Counter(x['kind'] for x in a))
+          print('visuals',collections.Counter(x['visual'] for x in a).most_common(15))
+          for x in a[:12]: print(round(x['start'],1),x['kind'],x['visual'],'|',x['cue'][:90])
+          pkg=json.load(open('art/upload-package-fixed.json'))
+          print('TITLE',pkg['title']); print('DESC1',pkg['description'].split(chr(10))[0]); print('DESC len',len(pkg['description'])); print(pkg['description'][-1800:])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep40-judge-frames-${{ github.run_id }}
+          retention-days: 7
+          path: |
+            art/frames/*.jpg
+            art/thumbnail-fixed.jpg
+            art/verify-fixed.json
