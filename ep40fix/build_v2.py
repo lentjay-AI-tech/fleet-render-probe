@@ -92,11 +92,7 @@ ARCH=[("youtube-ViecxaGYs84","linens liquidation sale store closing going out bu
 ("the-mall-by-killerb3756","shopping mall retail stores interior")]
 SEARCH=[("foreclosure housing crisis news","foreclosure housing crisis mortgage homes"),
 ("christmas shopping mall retail","christmas shopping holiday mall sale"),
-("department store commercial retail","department store retail shopping history"),
-("warehouse workers shelves","warehouse inventory shelves workers jobs"),
-("suburban houses neighborhood","suburban houses homes neighborhood"),
 ("bankruptcy court filing news","bankruptcy court filing debt"),
-("wall street stock market crash 2008","wall street finance market crash investors"),
 ("empty store closing retail","empty store closed retail liquidation")]
 hdr0={"User-Agent":"CFB-pipeline/1.0"}
 def archive_download(ident,tags):
@@ -179,7 +175,7 @@ for q,tags in QUERIES:
 print("images",len(images),flush=True)
 # ---------- Walter Murch editing: cue shots <=7s, keyword fit, no cards ----------
 CH_GROUPS=[(0,0),(1,2),(3,3),(4,4),(5,5),(6,7),(8,9),(10,10),(11,12),(13,13),(14,15),(16,16),(17,17),(18,19),(20,21),(22,23),(24,26),(27,28)]
-CH_TITLES=["Born From Bankruptcy","Merchant Craft and Melville","The Superstore Rescue","Going Public","Inside the Category Killer","The Rival and the Coupon War","Standing Still Is Bait","The Buyout","New Owners, New Theory","A Derivative of Housing","One Pause in the Case File","The Unwind","Chapter 11 and the Liquidation","No Time Left","The Human Arithmetic and the Afterlife","Postscript, Creditors and Verdict","End CTA and Next Time"]
+CH_TITLES=["Born From Bankruptcy","Merchant Craft and Melville","The Superstore Rescue","Going Public","Inside the Category Killer","The Rival and the Coupon War","Standing Still Is Bait","The Buyout","New Owners, New Theory","A Derivative of Housing","One Pause in the Case File","The Unwind","Chapter 11 and the Liquidation","No Time Left","The Human Arithmetic and the Afterlife","Postscript, Creditors and Verdict","End CTA and Next Time","Closed for Business"]
 # shots from lines grouped 4.5-7s
 shots=[]; cur=[]; cur_start=0.0
 for ln in lines:
@@ -252,7 +248,7 @@ def seg(si):
         frames=max(1,round(d*30)); direction=si%4
         z=f"min(1.14,1+0.14*on/{frames})" if direction%2==0 else f"max(1.0,1.14-0.14*on/{frames})"
         vf=f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1920x1080:fps=30,setsar=1,eq=saturation=1.06{vf_extra}"
-        args=["ffmpeg","-y","-loglevel","error","-threads","2","-i",x["src"],"-vf",f"scale=2560:1440:force_original_aspect_ratio=increase,crop=2560:1440,{vf}","-frames:v",str(frames),"-an","-c:v","libx264","-crf","21","-preset","veryfast","-pix_fmt","yuv420p","-video_track_timescale","30000",out]
+        args=["ffmpeg","-y","-loglevel","error","-threads","2","-i",x["src"],"-vf",f"scale=2133:1200:force_original_aspect_ratio=increase,crop=2133:1200,{vf}","-frames:v",str(frames),"-an","-c:v","libx264","-crf","21","-preset","veryfast","-pix_fmt","yuv420p","-video_track_timescale","30000",out]
     r=subprocess.run(args,capture_output=True,text=True)
     if r.returncode: return (si,r.stderr[-500:])
     return (si,None)
@@ -267,7 +263,7 @@ open("music.txt","w").write("".join(f"file '{B}/{m}'\n" for m in music*4))
 run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i","music.txt","-t",str(TOTAL),"-af","volume=0.055,afade=t=out:st="+str(TOTAL-4)+":d=4","-c:a","aac","-b:a","128k","bed.m4a"])
 run(["ffmpeg","-y","-loglevel","error","-i","track.mp4","-i","ep40-narration.mp3","-i","bed.m4a","-filter_complex",
  f"[0:v]subtitles={B}/ep40-captions-fixed.ass[vout];[1:a]aresample=48000,adelay={int(START*1000)}:all=1,apad=whole_dur={TOTAL:.3f}[narr];[2:a]aresample=48000,apad=whole_dur={TOTAL:.3f}[bed];[narr][bed]amix=inputs=2:duration=first:dropout_transition=0[aout]",
- "-map","[vout]","-map","[aout]","-c:v","libx264","-crf","23","-preset","veryfast","-maxrate","5000k","-bufsize","10000k","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-t",f"{TOTAL:.3f}","mix.mp4"])
+ "-map","[vout]","-map","[aout]","-c:v","libx264","-crf","24","-preset","superfast","-maxrate","5000k","-bufsize","10000k","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-t",f"{TOTAL:.3f}","mix.mp4"])
 def loud(p):
     r=subprocess.run(["ffmpeg","-i",p,"-af","loudnorm=I=-14:TP=-1:LRA=11:print_format=json","-f","null","-"],capture_output=True,text=True)
     return json.loads(re.search(r"\{\s*\"input_i\".*?\}",r.stderr,re.S).group(0))
@@ -307,7 +303,7 @@ print("thumb bg",bg,"bottom-left x=0",flush=True)
 pkg=json.load(open("upload-package.json"))
 title="Linens 'n Things: The Buyout That Emptied 600 Stores"
 chap=[]
-SEO=["Linens 'n Things Liquidation: 600 Stores Empty by New Year","Born From Bankruptcy: Eugene Kalkin and Clifton, New Jersey","Merchant Craft, Melville and the Superstore Rescue","Going Public: Linens 'n Things Stock and Growth","Inside the Category Killer: How the Superstore Worked","Bed Bath & Beyond Rivalry and the Coupon War","Standing Still Is Bait: Sales Stall Before the Buyout","Apollo Buyout: $1.3 Billion of Borrowed Money","New Owners, New Theory: Private Equity Takes Control","A Derivative of Housing: Debt Priced for a Boom","Collapse Watch: Free Scorecard and Case Files","The Unwind: Interest Bills and Falling Sales","Chapter 11 Bankruptcy and Liquidation in 2008","No Time Left: Final Christmas and Store Closings","17,000 Jobs: The Human Arithmetic of Liquidation","Postscript: Creditors, Verdict and What the File Proves","Next Case File: Ames Department Stores"]
+SEO=["Linens 'n Things Liquidation: 600 Stores Empty by New Year","Born From Bankruptcy: Eugene Kalkin and Clifton, New Jersey","Merchant Craft, Melville and the Superstore Rescue","Going Public: Linens 'n Things Stock and Growth","Inside the Category Killer: How the Superstore Worked","Bed Bath & Beyond Rivalry and the Coupon War","Standing Still Is Bait: Sales Stall Before the Buyout","Apollo Buyout: $1.3 Billion of Borrowed Money","New Owners, New Theory: Private Equity Takes Control","A Derivative of Housing: Debt Priced for a Boom","Collapse Watch: Free Scorecard and Case Files","The Unwind: Interest Bills and Falling Sales","Chapter 11 Bankruptcy and Liquidation in 2008","No Time Left: Final Christmas and Store Closings","17,000 Jobs: The Human Arithmetic of Liquidation","Postscript: Creditors, Verdict and What the File Proves","Next Case File: Ames Department Stores","Closed for Business: Subscribe for New Case Files"]
 for ci,(pa,pb) in enumerate(CH_GROUPS):
     t=int(para_start[pa]); chap.append(f"{t//60}:{t%60:02d} {SEO[ci]}")
 credits=", ".join(sorted(set(x["vid"] for x in assignments if x["kind"]=="foot")))
