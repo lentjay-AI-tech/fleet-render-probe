@@ -214,7 +214,13 @@ meta={'snippet':{'title':res['studio_packet']['title'][:100],'description':desc,
 size=os.path.getsize(a.final)
 r=requests.post(f'{API}/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',
   headers={**H,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'video/mp4','X-Upload-Content-Length':str(size)},
-  data=json.dumps(meta).encode(),timeout=60); r.raise_for_status(); loc=r.headers['Location']
+  data=json.dumps(meta).encode(),timeout=60)
+if r.status_code>=400:
+    print('YT_INIT_ERROR',r.status_code,r.text[:1000],flush=True)
+    meta['status'].pop('containsSyntheticMedia',None)
+    r=requests.post(f'{API}/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',headers={**H,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'video/mp4','X-Upload-Content-Length':str(size)},data=json.dumps(meta).encode(),timeout=60)
+    print('YT_INIT_RETRY_NOSYNTH',r.status_code,r.text[:500],flush=True)
+r.raise_for_status(); loc=r.headers['Location']
 sent=0; new_id=None
 with open(a.final,'rb') as f:
     while sent<size:
