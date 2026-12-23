@@ -157,7 +157,7 @@ def main():
   if disp[i].endswith(('.','!','?')): gaps.append(times[i+1][0]-times[i][1])
  gaps=[g for g in gaps if -0.2<g<3]
  med_gap=statistics.median(gaps) if gaps else 0
- if med_gap<0.35:
+ if med_gap<0.40:
   # insert breathing pauses at sentence boundaries (ASR times), shift word times
   bounds=[i for i in range(len(disp)-1) if disp[i].endswith(('.','!','?'))]
   cuts=[]; shift=0.0; new_times=list(times)
