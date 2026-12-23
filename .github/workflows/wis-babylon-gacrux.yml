@@ -84,6 +84,13 @@ jobs:
             out/STATUS-REVOICE.md
           retention-days: 30
           if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wis-babylon-gacrux-wavs
+          path: work/chunk*.wav
+          retention-days: 30
+          if-no-files-found: warn
       - name: durable release asset
         if: success()
         continue-on-error: true
