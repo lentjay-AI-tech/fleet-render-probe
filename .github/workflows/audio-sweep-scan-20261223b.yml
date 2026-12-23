@@ -1,0 +1,44 @@
+name: audio-sweep-scan-20261223b
+# Ben Burtt seat scan ONLY scheduled-first pending batch. No fix/upload/delete.
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        vid: [72v5zMDsYUo,ECk6pwKoaIs,03uR9QHTKtQ,n5bsOB7ksrc,zDFNEajAXJI,o736KwpneXc,A-nelIDhUdQ,3Xmz35Ig35U,MxfQBvIImQ4,31hB3uPsgZo,9G1Ze3XySwg,wfyhhF6alaA,DPUN3sT9dJ4,7r3UztHPSsQ,Qi4R6ihcrVM,-VX4dFIUkwQ,4knm6s5hJDo,LvAZYL3N_so,ZlJcWhMYtFs,GxOu8KlTy2g,hyf7kufy0wE,c8PsHX42zao,U7hhHYmMIfY,O7QbYbdacU8,T9Dw0HBqZ9M,sOfJ3DUb-mU,V12nLHDJlJg,voNhHz_TOj8,9YRTlyF3kjo,B2_2aCLR-8M,Yjqyqi0v3Dc,jp8Sd4Q0w-4,mKRZ3hxlmVM,v6xcYB6OGOU,ORH6UmlsCVY,ZL0yQBLuGX0,K8TLzbMle0g,XBnMCBF66vM,50_-SZP7wzE]
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q yt-dlp numpy faster-whisper
+      - name: Scan ${{ matrix.vid }}
+        env: {VID: "${{ matrix.vid }}"}
+        run: |
+          mkdir -p out subs audio
+          echo aW1wb3J0IHN1YnByb2Nlc3Msb3MsanNvbixyZSxnbG9iLHN5cwppbXBvcnQgbnVtcHkgYXMgbnAKZGVmIHJ1bihjKTogcmV0dXJuIHN1YnByb2Nlc3MucnVuKGMsY2FwdHVyZV9vdXRwdXQ9VHJ1ZSx0ZXh0PVRydWUpClRPS0VOUz1bcidyZWFkIGFsb3VkJyxyJ1xibmFycmF0b3JcYicscid2b2ljZSA/b3ZlcicscidcYnNmeFxiJyxyJ3NvdW5kIGVmZmVjdCcscidcYmItP3JvbGxcYicscidcYmN1ZVxiJyxyJ1xic2NlbmUgXGQnLHIndGh1bWJuYWlsJyxyJ1xic2NyaXB0XGInLHInXGJwcm9tcHRcYicscidzdGFnZSBkaXJlY3Rpb24nLHInZmFkZSAoaW58b3V0KScscidjdXQgdG8nLHInXGJjYXB0aW9ucz9cYicscidzdWJ0aXRsZXM/JyxyJ21hcmtkb3duJyxyJ1xiaGVhZGluZ1xiJyxyJ1xidHRzXGInLHIndGV4dC50by5zcGVlY2gnLHInZWxldmVubGFicycscidcYm5vdGVib29rbG1cYicscidcYmN0YVxiJyxyJ2NhbGwgdG8gYWN0aW9uJyxyJ2VuZCBzY3JlZW4nLHInXGJtZXRhZGF0YVxiJyxyJ3BhdXNlIGhlcmUnLHInXFttdXNpY1xdJyxyJ1xiZ29vZ2xlIGZsb3dcYicscidcYnZpc3VhbHM/XGInLHInXGJjYW1lcmFcYicscidpbnN0cnVjdGlvbnM/J10KUEFUPXJlLmNvbXBpbGUoJ3wnLmpvaW4oVE9LRU5TKSxyZS5JKQpkZWYgYW5hbHl6ZV9hdWRpbyhzcmMsdmlkKToKICAgIHI9cnVuKFsnZmZtcGVnJywnLW5vc3RkaW4nLCctaScsc3JjLCctdm4nLCctYWYnLCdlYnVyMTI4PXBlYWs9dHJ1ZScsJy1mJywnbnVsbCcsJy0nXSkKICAgIG09cmUuZmluZGFsbChyJ0k6XHMrKC0/W1xkLl0rKSBMVUZTJyxyLnN0ZGVycik7IGx1ZnM9ZmxvYXQobVstMV0pIGlmIG0gZWxzZSBOb25lCiAgICBtPXJlLmZpbmRhbGwocidQZWFrOlxzKygtP1tcZC5dKykgZEJGUycsci5zdGRlcnIpOyB0cD1mbG9hdChtWy0xXSkgaWYgbSBlbHNlIE5vbmUKICAgIHA9c3VicHJvY2Vzcy5Qb3BlbihbJ2ZmbXBlZycsJy1ub3N0ZGluJywnLXYnLCdlcnJvcicsJy1pJyxzcmMsJy12bicsJy1hYycsJzEnLCctYXInLCcxNjAwMCcsJy1mJywnczE2bGUnLCctJ10sc3Rkb3V0PXN1YnByb2Nlc3MuUElQRSkKICAgIGRhdGE9cC5zdGRvdXQucmVhZCgpOyBwLndhaXQoKQogICAgeD1ucC5mcm9tYnVmZmVyKGRhdGEsZHR5cGU9bnAuaW50MTYpLmFzdHlwZShucC5mbG9hdDMyKS8zMjc2OC4wCiAgICBkdXI9bGVuKHgpLzE2MDAwOyB3PTE2MDsgbj1sZW4oeCkvL3cKICAgIHdpbj1ucC5hYnMoeFs6bip3XS5yZXNoYXBlKG4sdykpLm1heChheGlzPTEpOyBxdWlldD13aW48MC4wMDEKICAgIGhvbGVzPVtdOyBpPTAKICAgIHdoaWxlIGk8bjoKICAgICAgICBpZiBxdWlldFtpXToKICAgICAgICAgICAgaj1pCiAgICAgICAgICAgIHdoaWxlIGo8biBhbmQgcXVpZXRbal06IGorPTEKICAgICAgICAgICAgaWYgKGotaSk+PTUwIGFuZCBpPjAgYW5kIGo8bjogaG9sZXMuYXBwZW5kKFtyb3VuZChpKjAuMDEsMikscm91bmQoaiowLjAxLDIpXSkKICAgICAgICAgICAgaT1qCiAgICAgICAgZWxzZTogaSs9MQogICAgY2xpcD1pbnQoKG5wLmFicyh4KT49MC45OTkpLnN1bSgpKQogICAgZD1ucC5hYnMobnAuZGlmZih4KSk7IGNhbmQ9bnAud2hlcmUoZD4wLjUpWzBdOyBjbGlja3M9W10KICAgIGZvciBjIGluIGNhbmQ6CiAgICAgICAgbG89bWF4KDAsYy04MDApOyBoaT1taW4obGVuKHgpLGMrODAwKQogICAgICAgIHN1cnI9bnAuY29uY2F0ZW5hdGUoW3hbbG86bWF4KGxvLGMtMSldLHhbYysyOmhpXV0pCiAgICAgICAgaWYgbGVuKHN1cnIpIGFuZCBucC5hYnMoc3VycikubWF4KCk8MC4wNTogY2xpY2tzLmFwcGVuZChyb3VuZChpbnQoYykvMTYwMDAsMikpCiAgICB3Mj04MDA7IG4yPWxlbih4KS8vdzI7IHNlZz14WzpuMip3Ml0ucmVzaGFwZShuMix3MikKICAgIHJtcz1ucC5zcXJ0KChzZWcuYXN0eXBlKG5wLmZsb2F0NjQpKioyKS5tZWFuKGF4aXM9MSkrMWUtMTIpOyBkYj0yMCpucC5sb2cxMChybXMpCiAgICBpbmJhbmQ9KGRiPj0tNTUpJihkYjw9LTMwKTsgZHJvbmU9W107IGk9MAogICAgd2hpbGUgaTxuMjoKICAgICAgICBpZiBpbmJhbmRbaV06CiAgICAgICAgICAgIGo9aQogICAgICAgICAgICB3aGlsZSBqPG4yIGFuZCBpbmJhbmRbal06IGorPTEKICAgICAgICAgICAgaWYgKGotaSk+PTE0IGFuZCBpPjAgYW5kIGo8bjIgYW5kIGRiW2ktMV0+LTMwIGFuZCBkYltqXT4tMzAgYW5kIGRiW2k6al0uc3RkKCk8MzoKICAgICAgICAgICAgICAgIGRyb25lLmFwcGVuZChbcm91bmQoaSowLjA1LDIpLHJvdW5kKGoqMC4wNSwyKV0pCiAgICAgICAgICAgIGk9agogICAgICAgIGVsc2U6IGkrPTEKICAgIHJldHVybiB7J3ZpZGVvX2lkJzp2aWQsJ2R1cmF0aW9uX3MnOnJvdW5kKGR1ciwxKSwnbHVmcyc6bHVmcywndHJ1ZV9wZWFrX2RidHAnOnRwLCdob2xlc19uJzpsZW4oaG9sZXMpLCdob2xlc19zJzpyb3VuZChzdW0oYi1hIGZvciBhLGIgaW4gaG9sZXMpLDIpLCdob2xlcyc6aG9sZXNbOjEwMF0sJ2NsaXBwZWRfc2FtcGxlcyc6Y2xpcCwnY2xpY2tzX24nOmxlbihjbGlja3MpLCdjbGlja3MnOmNsaWNrc1s6NTBdLCdkcm9uZV9nYXBzX24nOmxlbihkcm9uZSksJ2Ryb25lX2dhcHMnOmRyb25lWzo1MF19CmRlZiBzdWJzX2hpdHModmlkKToKICAgIGZpbGVzPXNvcnRlZChnbG9iLmdsb2IoZidzdWJzL3t2aWR9Ki5qc29uMycpKQogICAgZmlsZXM9W2YgZm9yIGYgaW4gZmlsZXMgaWYgJ2VuLW9yaWcnIGluIGZdIG9yIGZpbGVzWzoxXQogICAgaWYgbm90IGZpbGVzOiByZXR1cm4gTm9uZQogICAgZD1qc29uLmxvYWQob3BlbihmaWxlc1swXSkpOyBjcz1bXQogICAgZm9yIGUgaW4gZC5nZXQoJ2V2ZW50cycsW10pOgogICAgICAgIHR4dD0nJy5qb2luKHMuZ2V0KCd1dGY4JywnJykgZm9yIHMgaW4gKGUuZ2V0KCdzZWdzJykgb3IgW10pKS5yZXBsYWNlKCdcbicsJyAnKS5zdHJpcCgpCiAgICAgICAgaWYgdHh0OiBjcy5hcHBlbmQoKGUuZ2V0KCd0U3RhcnRNcycsMCkvMTAwMCx0eHQpKQogICAgaGl0cz1bXQogICAgZm9yIGksKHQsdHh0KSBpbiBlbnVtZXJhdGUoY3MpOgogICAgICAgIGlmIFBBVC5zZWFyY2godHh0KToKICAgICAgICAgICAgY3R4PScgfCAnLmpvaW4oY1sxXSBmb3IgYyBpbiBjc1ttYXgoMCxpLTEpOmkrMl0pCiAgICAgICAgICAgIGlmIG5vdCBoaXRzIG9yIGhpdHNbLTFdWydjdHgnXSE9Y3R4OiBoaXRzLmFwcGVuZCh7J3QnOnJvdW5kKHQsMSksJ2N0eCc6Y3R4WzozMDBdfSkKICAgIHRhaWw9JyB8ICcuam9pbihjWzFdIGZvciBjIGluIGNzWy0zOl0pIGlmIGNzIGVsc2UgJycKICAgIHJldHVybiB7J3NvdXJjZSc6J3lvdXR1YmVfYXV0b3N1YnMnLCdjdWVzJzpsZW4oY3MpLCdsYXN0X3QnOnJvdW5kKGNzWy0xXVswXSwxKSBpZiBjcyBlbHNlIE5vbmUsJ2hpdHNfbic6bGVuKGhpdHMpLCdoaXRzJzpoaXRzWzo0MF0sJ3RhaWwnOnRhaWxbOjQwMF19CmRlZiB3aGlzcGVyX2hpdHMoc3JjLHZpZCk6CiAgICB3YXY9Zid7dmlkfS4xNmsud2F2JwogICAgcnVuKFsnZmZtcGVnJywnLW5vc3RkaW4nLCctdicsJ2Vycm9yJywnLXknLCctaScsc3JjLCctdm4nLCctYWMnLCcxJywnLWFyJywnMTYwMDAnLHdhdl0pCiAgICBmcm9tIGZhc3Rlcl93aGlzcGVyIGltcG9ydCBXaGlzcGVyTW9kZWwKICAgIG1vZGVsPVdoaXNwZXJNb2RlbCgnYmFzZScsZGV2aWNlPSdjcHUnLGNvbXB1dGVfdHlwZT0naW50OCcpCiAgICBzZWdzLGluZm89bW9kZWwudHJhbnNjcmliZSh3YXYsbGFuZ3VhZ2U9J2VuJyx2YWRfZmlsdGVyPVRydWUpCiAgICBzZWdsaXN0PVt7J3N0YXJ0Jzpyb3VuZChzLnN0YXJ0LDEpLCdlbmQnOnJvdW5kKHMuZW5kLDEpLCd0ZXh0JzpzLnRleHQuc3RyaXAoKX0gZm9yIHMgaW4gc2Vnc10KICAgIGhpdHM9W3MgZm9yIHMgaW4gc2VnbGlzdCBpZiBQQVQuc2VhcmNoKHNbJ3RleHQnXSldCiAgICBvcy5yZW1vdmUod2F2KQogICAgcmV0dXJuIHsnc291cmNlJzonZmFzdGVyX3doaXNwZXJfYmFzZScsJ3NlZ21lbnRzJzpsZW4oc2VnbGlzdCksJ2xhc3RfZW5kJzpzZWdsaXN0Wy0xXVsnZW5kJ10gaWYgc2VnbGlzdCBlbHNlIE5vbmUsJ2hpdHNfbic6bGVuKGhpdHMpLCdoaXRzJzpoaXRzWzo0MF0sJ3RhaWwnOicgfCAnLmpvaW4oc1sndGV4dCddIGZvciBzIGluIHNlZ2xpc3RbLTM6XSlbOjQwMF0sJ2hlYWQnOicgfCAnLmpvaW4oc1sndGV4dCddIGZvciBzIGluIHNlZ2xpc3RbOjJdKVs6MzAwXX0K | base64 -d > scan_core.py
+          cat > do.py <<'PYEOF'
+          import subprocess,os,json,glob
+          from scan_core import analyze_audio,subs_hits,whisper_hits
+          vid=os.environ['VID']
+          def run(c): return subprocess.run(c,capture_output=True,text=True)
+          r=run(['yt-dlp','--no-check-certificates','--js-runtimes','node','--no-playlist','--skip-download','--write-auto-subs','--write-subs','--sub-lang','en-orig,en','--sub-format','json3','-o','subs/%(id)s.%(ext)s',f'https://www.youtube.com/watch?v={vid}'])
+          print('subs rc',r.returncode,(r.stderr or '')[-300:])
+          r=run(['yt-dlp','--no-check-certificates','--js-runtimes','node','--no-playlist','-f','140/bestaudio','-o',f'audio/{vid}.%(ext)s',f'https://www.youtube.com/watch?v={vid}'])
+          files=[f for f in glob.glob(f'audio/{vid}.*') if not f.endswith('.part')]
+          if not files:
+              json.dump({'video_id':vid,'error':'download_failed','stderr':(r.stderr or '')[-800:]},open(f'out/pending-{vid}.json','w')); raise SystemExit(0)
+          src=files[0]
+          res=analyze_audio(src,vid); res['source']='youtube_bestaudio_20261223b'
+          sh=subs_hits(vid)
+          res['asr']=sh if sh else whisper_hits(src,vid)
+          json.dump(res,open(f'out/pending-{vid}.json','w'),indent=1); print(json.dumps(res)[:2000])
+          os.remove(src)
+          PYEOF
+          python3 do.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "scan20261223b-${{ matrix.vid }}", retention-days: 14, if-no-files-found: warn, path: "out/*"}
