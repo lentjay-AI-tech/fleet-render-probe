@@ -143,8 +143,8 @@ ORD = {"first":1,"second":2,"third":3,"fourth":4,"fifth":5,"sixth":6,"seventh":7
 PROPER = {}
 for canon, variants in {
   "kaufmann": "kaufmanns kaufman kaufmans kauffman kauffmann coffman coffmans coffmann",
-  "filene": "filenes felline fellines feline felines fillene filine fellini fellinis",
-  "hecht": "hechts heckts hecks hects",
+  "filene": "fillings filenes felline fellines feline felines fillene filine fellini fellinis",
+  "hecht": "hechts heckts hecks hects hex",
   "foley": "foleys folies",
   "strouss": "strauss strous straus stross",
   "sibley": "sibleys sible sibly",
@@ -198,13 +198,27 @@ def canon(words):
                 if part.endswith(a): part = part[:-len(a)] + b
             part = PROPER.get(part, part)
             if part == "dollars": part = "dollar"
-            if part: toks.append(part)
+            if part == "junior": part = "jr"
+            if part == "senior": part = "sr"
+            if part and re.search(r"[a-z0-9]", part): toks.append(part)
             if had_dollar: toks.append("dollar")
     # join Fallingwater split
     joined, i = [], 0
     while i < len(toks):
         if toks[i:i+2] == ["falling","water"]: joined.append("fallingwater"); i += 2
         else: joined.append(toks[i]); i += 1
+    DEC = {"twenties":20,"thirties":30,"forties":40,"fifties":50,"sixties":60,
+           "seventies":70,"eighties":80,"nineties":90}
+    dec, i = [], 0
+    while i < len(joined):
+        if joined[i] in ("eighteen","nineteen","twenty") and i+1 < len(joined) and joined[i+1] in DEC:
+            dec.append(str(ONES[joined[i]]*100 + DEC[joined[i+1]]) + "s"); i += 2
+        elif joined[i] in DEC:
+            dec.append(str(DEC[joined[i]]) + "s"); i += 1
+        elif joined[i:i+2] == ["two","thousands"]:
+            dec.append("2000s"); i += 2
+        else: dec.append(joined[i]); i += 1
+    joined = dec
     merged, i = [], 0
     while i < len(joined):
         if joined[i].isdigit() and i+2 < len(joined) and joined[i+1] == "dollar" and joined[i+2] in ("thousand","million","billion"):
@@ -480,16 +494,26 @@ print(f"captions cues {len(cues)} last {cues[-1][1]:.1f} total {total:.1f}", flu
 
 from PIL import Image, ImageFilter
 vis = json.load(open(f"{B}/visuals.json"))
-def fetch(url, path):
-    req = urllib.request.Request(url, headers={"User-Agent":"CFB-ep48/1.0"})
-    open(path,"wb").write(urllib.request.urlopen(req, timeout=120).read())
+def fetch(url, path, orig=None):
+    last = None
+    for attempt, u in enumerate([url, url, orig or url, url]):
+        try:
+            req = urllib.request.Request(u.split("?")[0], headers={
+                "User-Agent":"CFB-ep48/1.0 (educational documentary; contact via github lentjay-AI-tech)"})
+            open(path,"wb").write(urllib.request.urlopen(req, timeout=120).read())
+            time.sleep(0.4); return
+        except Exception as e:
+            last = e; wait = 20 * (attempt + 1)
+            print(f"IMG retry {attempt+1} wait{wait} {type(e).__name__} {getattr(e,'code','')}", flush=True)
+            time.sleep(wait)
+    raise last
 img_path = {}
 for title, m in vis["meta"].items():
     if not m.get("url"): continue
     h = hashlib.md5(title.encode()).hexdigest()[:10]
     raw = f"work/img/{h}.raw"; outp = f"work/img/{h}.jpg"
     try:
-        fetch(m["url"], raw)
+        fetch(m["url"], raw, m.get("orig"))
         im = Image.open(raw).convert("RGBA")
     except Exception as e:
         print("IMG FAIL", title, e, flush=True); continue
