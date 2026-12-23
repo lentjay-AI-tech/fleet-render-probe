@@ -239,7 +239,7 @@ def seg(si):
         texts.append(f"drawtext=fontfile={FONT}:text='{esc(overlays[si].upper())}':fontsize=44:fontcolor=white:borderw=2:bordercolor=black:box=1:boxcolor=black@0.62:boxborderw=14:x=48:y=48")
     if si==len(norm_shots)-1:
         texts.append(f"drawtext=fontfile={FONT}:text='SUBSCRIBE - NEW CASE FILES WED + SAT 8PM ET':fontsize=52:fontcolor=white:borderw=3:bordercolor=black:box=1:boxcolor=red@0.92:boxborderw=16:x=(w-text_w)/2:y=h-220")
-        texts.append(f"drawtext=fontfile={FONT}:text='NEXT: AMES':fontsize=64:fontcolor=white:borderw=3:bordercolor=black:box=1:boxcolor=black@0.65:boxborderw=16:x=(w-text_w)/2:y=90")
+        texts.append(f"drawtext=fontfile={FONT}:text='NEXT - AMES':fontsize=64:fontcolor=white:borderw=3:bordercolor=black:box=1:boxcolor=black@0.65:boxborderw=16:x=(w-text_w)/2:y=90")
     vf_extra=(","+",".join(texts)) if texts else ""
     if x["kind"]=="foot":
         vf=f"scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,setsar=1,eq=brightness=0.02:saturation=1.08{vf_extra}"
