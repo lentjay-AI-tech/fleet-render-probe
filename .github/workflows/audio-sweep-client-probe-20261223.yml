@@ -1,0 +1,18 @@
+name: audio-sweep-client-probe-20261223
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        client: [tv, android, ios, web_safari, mweb, tv_embedded]
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -U yt-dlp
+      - run: |
+          yt-dlp --version
+          yt-dlp --no-check-certificates --js-runtimes node --no-playlist --extractor-args "youtube:player_client=${{ matrix.client }}" -f '140/bestaudio' -o 'a.%(ext)s' 'https://www.youtube.com/watch?v=-VX4dFIUkwQ' && ls -lh a.* && echo PROBE_OK_${{ matrix.client }}
