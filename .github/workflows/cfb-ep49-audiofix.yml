@@ -29,7 +29,7 @@ jobs:
           python3 - <<'PYEOF'
           import json,subprocess
           t=open('meas.txt').read(); m=json.loads(t[t.rfind('{'):t.rfind('}')+1]); print(m)
-          ln="loudnorm=I=-14:TP=-2:LRA=9:linear=false,aresample=48000,alimiter=limit=0.7"
+          ln="volume=-1.7dB,alimiter=limit=0.65"
           subprocess.run(["ffmpeg","-y","-loglevel","error","-i","in.mp4","-c:v","copy","-af",ln,
             "-c:a","aac","-b:a","192k","-ar","48000","out/final-ep49-4k.mp4"],check=True)
           PYEOF
