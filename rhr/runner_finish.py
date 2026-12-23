@@ -128,7 +128,7 @@ if _chapters and not all(ln in _desc for _,ln,_ in _chapters):
 # SEO tags: packet tags win; enrich ONLY from existing title/chapter text (multiword phrases)
 _tags=[]
 for _t in list(_packet.get('tags') or m['metadata'].get('tags') or [])+[_title,'rabbit hole radio']+[t for _,_,t in _chapters]:
-    _t=re.sub(r'\s+',' ',str(_t)).strip(' -\u2014').lower()[:60].strip()
+    _t=re.sub(r'[^a-z0-9 ]',' ',str(_t).lower()); _t=re.sub(r'\s+',' ',_t).strip()[:60].strip()
     if len(_t)>=3 and _t not in _tags: _tags.append(_t)
 while len(_tags)>30 or sum(len(t)+1 for t in _tags)>480: _tags.pop()
 _reasons=[]
