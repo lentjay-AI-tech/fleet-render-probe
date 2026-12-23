@@ -1,0 +1,53 @@
+name: cfb-ep4546-verify-20261223
+on:
+  workflow_dispatch:
+    inputs:
+      episode: {description: "45|46", required: true, type: string}
+      artifact_id: {description: "finals artifact id", required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq unzip openssl ffmpeg jq
+      - name: Download + decrypt + sha
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+          EP: "${{ inputs.episode }}"
+        run: |
+          set -euo pipefail; mkdir -p work/a ev
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/${{ inputs.artifact_id }}/zip" -o work/a.zip
+          unzip -q work/a.zip -d work/a && rm work/a.zip; ls -lh work/a/
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in "work/a/final-ep${EP}-4k.mp4.enc" -out work/final.mp4
+          rm "work/a/final-ep${EP}-4k.mp4.enc"
+          GOT=$(sha256sum work/final.mp4 | cut -d' ' -f1); WANT=$(cut -d' ' -f1 work/a/final-4k.sha256)
+          echo "sha got=$GOT want=$WANT" | tee ev/sha.txt; [ "$GOT" = "$WANT" ]
+          gh release download cfb-caption-fix-20261220 -R "${{ github.repository }}" -p "packet-ep${EP}.tar.enc" -O work/packet.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/packet.tar.enc -out work/packet.tar
+          mkdir -p work/packet && tar -xf work/packet.tar -C work/packet; ls -lh work/packet/
+          cp work/packet/*-upload-package-with-infomercial.json work/packet/*-thumbnail-final.jpg work/packet/ep${EP}-captions-FIXED2-with-infomercial.srt ev/ || true
+      - name: Probe + loudnorm + silence + black + freeze
+        run: |
+          set -x
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,channels,sample_rate -show_entries format=duration,size,bit_rate -of json work/final.mp4 > ev/probe.json; cat ev/probe.json
+          ffmpeg -nostdin -i work/final.mp4 -vn -af loudnorm=print_format=json -f null - 2> ev/loudnorm.log; tail -20 ev/loudnorm.log
+          ffmpeg -nostdin -i work/final.mp4 -vn -af silencedetect=noise=-45dB:d=1.5 -f null - 2> ev/silence.log; grep -E "silence_(start|end)" ev/silence.log | head -n 100; echo "silences>=1.5s:"; grep -c silence_start ev/silence.log || true
+          ffmpeg -nostdin -i work/final.mp4 -vf "blackdetect=d=1:pix_th=0.10,freezedetect=n=-60dB:d=3" -an -f null - 2> ev/blackfreeze.log; grep -E "black_start|freeze_start" ev/blackfreeze.log | head -n 50; echo counts; grep -c black_start ev/blackfreeze.log || true; grep -c freeze_start ev/blackfreeze.log || true
+      - name: Contact sheets + key frames + audio clips
+        env: {EP: "${{ inputs.episode }}"}
+        run: |
+          ffmpeg -nostdin -v error -i work/final.mp4 -vf "fps=1/60,scale=384:216,tile=5x5:margin=4:padding=4" -frames:v 2 ev/contact-%d.jpg
+          for t in 5 30 600 1180 1188 1220 1260 1533 1800 2100; do ffmpeg -nostdin -v error -ss $t -i work/final.mp4 -frames:v 1 -q:v 3 ev/frame-$t.jpg; done
+          ffmpeg -nostdin -v error -ss 1520 -t 35 -i work/final.mp4 -vn -c:a libmp3lame -q:a 4 ev/clip-1520.mp3
+          ffmpeg -nostdin -v error -ss 1175 -t 100 -i work/final.mp4 -vn -c:a libmp3lame -q:a 4 ev/clip-insert.mp3
+          ffmpeg -nostdin -v error -ss 0 -t 65 -i work/final.mp4 -vn -c:a libmp3lame -q:a 4 ev/clip-hook.mp3
+          ls -lh ev/
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep${{ inputs.episode }}-verify-evidence-${{ github.run_id }}
+          path: ev/
+          if-no-files-found: warn
