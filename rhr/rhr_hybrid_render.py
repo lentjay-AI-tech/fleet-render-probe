@@ -143,9 +143,9 @@ def render(m,out):
     if all(mm.values()):
         af2=(f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={mm['input_i'].group(1)}:measured_TP={mm['input_tp'].group(1)}"
              f":measured_LRA={mm['input_lra'].group(1)}:measured_thresh={mm['input_thresh'].group(1)}"
-             f":offset={mm['target_offset'].group(1)}:linear=true,alimiter=limit=0.65,aresample=48000")
+             f":offset={mm['target_offset'].group(1)}:linear=true,alimiter=limit=0.65:level=false,aresample=48000")
     else:
-        af2='loudnorm=I=-14:TP=-2.0:LRA=11,alimiter=limit=0.65,aresample=48000'
+        af2='loudnorm=I=-14:TP=-2.0:LRA=11,alimiter=limit=0.65:level=false,aresample=48000'
     r=run(['ffmpeg','-nostdin','-y','-v','error','-i',joined,'-af',af2,'-c:a','pcm_s16le',audio])
     if r.returncode: raise SystemExit('audio loudnorm failed: '+r.stderr[-400:])
     print(f'audio prebuild done {time.time()-t0:.0f}s dur={dur(audio):.0f}s, final encode start',flush=True); t0=time.time()
