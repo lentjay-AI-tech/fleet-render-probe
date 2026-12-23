@@ -1,0 +1,81 @@
+name: wis-plagues-gacrux
+on:
+  workflow_dispatch:
+permissions: {contents: write}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+      GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+      GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+      GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+      GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+      GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+      GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+      GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+      GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: wis-plagues-gacrux-20261223
+          sparse-checkout: |
+            wis-v6
+            wis-v4
+            wis-v3
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          pip install -q "faster-whisper==1.1.1" "av==12.3.0" huggingface_hub tokenizers onnxruntime ctranslate2 requests
+      - name: v4 final from artifact run 51017159185
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh run download 51017159185 --repo lentjay-AI-tech/fleet-render-probe -n wis-plagues-v4 -D v4art
+          ls -lh v4art; cp v4art/wis-plagues-final-v4.mp4 v4final.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 v4final.mp4
+      - name: revoice render v6 Gacrux
+        run: python3 wis-v6/render_v6.py
+      - name: verify
+        run: |
+          f=out/wis-plagues-final-v6.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate -show_entries format=duration,size -of default=noprint_wrappers=1 "$f"
+          ffmpeg -nostdin -i "$f" -af loudnorm=print_format=json -f null - 2>&1 | tail -14
+          echo -n "silence_gt_0.8s="; ffmpeg -nostdin -i "$f" -af silencedetect=noise=-40dB:d=0.8 -f null - 2>&1 | grep -c silence_start || true
+          echo -n "black_segments="; ffmpeg -nostdin -i "$f" -vf blackdetect=d=0.5:pix_th=0.10 -f null - 2>&1 | grep -c black_start || true
+          sha256sum "$f" | tee out/wis-plagues-final-v6.sha256
+          mkdir -p out/frames
+          ffmpeg -nostdin -v error -y -i "$f" -vf "fps=1/6,scale=480:270,tile=7x6" -frames:v 1 out/frames/wis-plagues-contact-v6.jpg
+          ffmpeg -nostdin -v error -y -i "$f" -vf "fps=1/3,scale=320:180,tile=10x8" -frames:v 1 out/frames/wis-plagues-dense-v6.jpg
+          ffmpeg -nostdin -v error -y -i "$f" -vf scale=854:480 -c:v libx264 -preset veryfast -crf 28 -c:a aac -b:a 96k out/wis-plagues-proxy-v6.mp4
+          ls -lh out/ out/frames/; cat out/wis-plagues-chapters-v6.txt
+          python3 -c "import json;d=json.load(open('out/wis-plagues-revoice-v6.json'));print('voice',d['voice'],'wer',d['full_wer'],'runtime',d['runtime_s']);print('audition',{k:{x:v[x] for x in ('model','dur_s','wpm','wer')} for k,v in d['audition'].items()})"
+      - name: commit packet frames
+        run: |
+          mkdir -p wis-v6/out-v6
+          cp out/frames/*.jpg out/wis-plagues-captions-v6.srt out/wis-plagues-chapters-v6.txt out/wis-plagues-revoice-v6.json out/wis-plagues-final-v6.sha256 wis-v6/out-v6/
+          git config user.name lentjay-AI-tech
+          git config user.email lentjay-AI-tech@users.noreply.github.com
+          git add wis-v6/out-v6
+          git commit -m "wis plagues v6 Gacrux revoice frames captions ledger" || echo nothing
+          git push origin HEAD:wis-v6-20261222
+      - name: durable release final
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release create wis-plagues-v6-revoice --repo lentjay-AI-tech/fleet-render-probe --target wis-v6-20261222 --title "WiS Plagues v6 Gacrux revoice final" --notes "Revoiced replacement for Xx7Mri26gmU. Private upload pending Studio (no WiS API token). Do not delete old." out/wis-plagues-final-v6.mp4 out/wis-plagues-proxy-v6.mp4 out/wis-plagues-captions-v6.srt out/wis-plagues-chapters-v6.txt out/wis-plagues-revoice-v6.json out/audition-Gacrux.wav || gh release upload wis-plagues-v6-revoice --repo lentjay-AI-tech/fleet-render-probe --clobber out/wis-plagues-final-v6.mp4 out/wis-plagues-proxy-v6.mp4 out/wis-plagues-captions-v6.srt out/wis-plagues-chapters-v6.txt out/wis-plagues-revoice-v6.json out/audition-Gacrux.wav
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wis-plagues-v6-gacrux
+          path: |
+            out/wis-plagues-final-v6.mp4
+            out/wis-plagues-proxy-v6.mp4
+            out/wis-plagues-captions-v6.srt
+            out/wis-plagues-chapters-v6.txt
+            out/wis-plagues-revoice-v6.json
+            out/audition-*.wav
+            out/frames/*.jpg
+          retention-days: 14
