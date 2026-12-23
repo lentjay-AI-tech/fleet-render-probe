@@ -68,6 +68,12 @@ jobs:
               r=yt.playlists().list(part='snippet,contentDetails',mine=True,maxResults=50,pageToken=tok).execute()
               pls+=r.get('items',[]); tok=r.get('nextPageToken')
               if not tok: break
+          if not pls:
+              np=yt.playlists().insert(part='snippet,status',body={'snippet':{'title':'Stoic Focus Shorts','description':'Stoic Focus: one hard Stoic lesson a day - subscribe.'},'status':{'privacyStatus':'public'}}).execute()
+              pls=[np]; out['created_playlist']=np['id']
+              # force add: treat as old-containing
+              yt.playlistItems().insert(part='snippet',body={'snippet':{'playlistId':np['id'],'resourceId':{'kind':'youtube#video','videoId':NEW}}}).execute()
+              out['added_new_to_created']=True
           for p in pls:
               pid=p['id']; ids=[]; tok=None
               while True:
