@@ -1,9 +1,11 @@
 name: cfb-ep40-upload-fixed-20261223
 on:
+  schedule:
+    - cron: '10 8 24 12 *'
   workflow_dispatch:
     inputs:
-      run_id: {required: true, type: string}
-      sha256: {required: true, type: string}
+      run_id: {required: false, type: string, default: '51408897731'}
+      sha256: {required: false, type: string, default: '5fe0cc5e0c6c9bf80fdf739fa63c02288211c77d3cb4e3d24a988a50eb58c800'}
 concurrency: {group: cfb-ep40-upload-fixed, cancel-in-progress: false}
 permissions: {contents: read, actions: read}
 jobs:
@@ -20,10 +22,10 @@ jobs:
           GH_TOKEN: "${{ github.token }}"
         run: |
           set -euo pipefail
-          gh run download "${{ inputs.run_id }}" -R "${{ github.repository }}" -n "cfb-ep40-fixed-v2-${{ inputs.run_id }}" -D art
+          gh run download "${{ inputs.run_id || '51408897731' }}" -R "${{ github.repository }}" -n "cfb-ep40-fixed-v2-${{ inputs.run_id || '51408897731' }}" -D art
           ls -lh art
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP40_REBUILD_KEY -in art/EP40-FIXED-V2.mp4.enc -out final.mp4
-          echo "${{ inputs.sha256 }}  final.mp4" | sha256sum -c -
+          echo "${{ inputs.sha256 || '5fe0cc5e0c6c9bf80fdf739fa63c02288211c77d3cb4e3d24a988a50eb58c800' }}  final.mp4" | sha256sum -c -
       - name: Upload private + packaging verify
         env:
           YT_TOKEN_CFB_JSON: "${{ secrets.CFB_YT_TOKEN_JSON }}"
