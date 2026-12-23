@@ -22,7 +22,7 @@ jobs:
         with:
           ref: wis-plagues-gacrux-20261223
           sparse-checkout: |
-            wis-v6
+            wis-v5
             wis-v4
             wis-v3
       - uses: actions/setup-python@v5
@@ -38,7 +38,7 @@ jobs:
           ls -lh v4art; cp v4art/wis-plagues-final-v4.mp4 v4final.mp4
           ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 v4final.mp4
       - name: revoice render v6 Gacrux
-        run: python3 wis-v6/render_v6.py
+        run: python3 wis-v5/render_v6.py
       - name: verify
         run: |
           f=out/wis-plagues-final-v6.mp4
@@ -55,17 +55,17 @@ jobs:
           python3 -c "import json;d=json.load(open('out/wis-plagues-revoice-v6.json'));print('voice',d['voice'],'wer',d['full_wer'],'runtime',d['runtime_s']);print('audition',{k:{x:v[x] for x in ('model','dur_s','wpm','wer')} for k,v in d['audition'].items()})"
       - name: commit packet frames
         run: |
-          mkdir -p wis-v6/out-v6
-          cp out/frames/*.jpg out/wis-plagues-captions-v6.srt out/wis-plagues-chapters-v6.txt out/wis-plagues-revoice-v6.json out/wis-plagues-final-v6.sha256 wis-v6/out-v6/
+          mkdir -p wis-v5/out-v6
+          cp out/frames/*.jpg out/wis-plagues-captions-v6.srt out/wis-plagues-chapters-v6.txt out/wis-plagues-revoice-v6.json out/wis-plagues-final-v6.sha256 wis-v5/out-v6/
           git config user.name lentjay-AI-tech
           git config user.email lentjay-AI-tech@users.noreply.github.com
-          git add wis-v6/out-v6
+          git add wis-v5/out-v6
           git commit -m "wis plagues v6 Gacrux revoice frames captions ledger" || echo nothing
-          git push origin HEAD:wis-v6-20261222
+          git push origin HEAD:wis-plagues-gacrux-20261223
       - name: durable release final
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          gh release create wis-plagues-v6-revoice --repo lentjay-AI-tech/fleet-render-probe --target wis-v6-20261222 --title "WiS Plagues v6 Gacrux revoice final" --notes "Revoiced replacement for Xx7Mri26gmU. Private upload pending Studio (no WiS API token). Do not delete old." out/wis-plagues-final-v6.mp4 out/wis-plagues-proxy-v6.mp4 out/wis-plagues-captions-v6.srt out/wis-plagues-chapters-v6.txt out/wis-plagues-revoice-v6.json out/audition-Gacrux.wav || gh release upload wis-plagues-v6-revoice --repo lentjay-AI-tech/fleet-render-probe --clobber out/wis-plagues-final-v6.mp4 out/wis-plagues-proxy-v6.mp4 out/wis-plagues-captions-v6.srt out/wis-plagues-chapters-v6.txt out/wis-plagues-revoice-v6.json out/audition-Gacrux.wav
+          gh release create wis-plagues-v6-gacrux --repo lentjay-AI-tech/fleet-render-probe --target wis-plagues-gacrux-20261223 --title "WiS Plagues v6 Gacrux revoice final" --notes "Revoiced replacement for Xx7Mri26gmU. Private upload pending Studio (no WiS API token). Do not delete old." out/wis-plagues-final-v6.mp4 out/wis-plagues-proxy-v6.mp4 out/wis-plagues-captions-v6.srt out/wis-plagues-chapters-v6.txt out/wis-plagues-revoice-v6.json out/audition-Gacrux.wav || gh release upload wis-plagues-v6-gacrux --repo lentjay-AI-tech/fleet-render-probe --clobber out/wis-plagues-final-v6.mp4 out/wis-plagues-proxy-v6.mp4 out/wis-plagues-captions-v6.srt out/wis-plagues-chapters-v6.txt out/wis-plagues-revoice-v6.json out/audition-Gacrux.wav
       - uses: actions/upload-artifact@v4
         if: always()
         with:
