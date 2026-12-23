@@ -1,5 +1,5 @@
 name: cfb-asr-ep44-46-uploaded-20261223
-on:
+"on":
   workflow_dispatch:
     inputs:
       episode: {description: "44|45|46", required: true, type: string}
@@ -32,7 +32,8 @@ jobs:
           echo "sha got=$GOT want=$WANT"; [ "$GOT" = "$WANT" ]
           ffprobe -v error -show_entries format=duration,size -of default=nw=1 work/final.mp4
       - name: ASR full-length + gaps + energy
-        env: {EP: ${{ inputs.episode }}}
+        env:
+          EP: ${{ inputs.episode }}
         run: |
           set -euo pipefail
           ffmpeg -y -loglevel error -i work/final.mp4 -vn -ac 1 -ar 16000 work/audio16k.wav
