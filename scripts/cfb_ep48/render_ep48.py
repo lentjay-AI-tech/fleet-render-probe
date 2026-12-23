@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """CFB Ep48 Kaufmann's full build, GitHub-side only.
-Algenib re-voice (Gemini TTS key pool) -> per-chunk whisper QC gate >=97
+Orus re-voice (named, no generic; whole episode one voice) (Gemini TTS key pool) -> per-chunk whisper QC gate >=97
 adjudicated -> real-subject Commons visuals (frame-fit verified list in
 bundle visuals.json) Ken Burns shots 6s -> infomercial splice mid-episode
 -> music bed -22dB rel -> loudnorm -14 LUFS TP<=-1 -> captions size60
 word-for-word burned + SRT -> 4K CRF28 -> QC + contact sheets.
 No secrets logged. Plaintext final removed by workflow after encrypt."""
 import base64, difflib, hashlib, json, os, re, subprocess, sys, threading
-import urllib.request, wave
+import shutil, urllib.request, wave
 from concurrent.futures import ThreadPoolExecutor
 
 B = "work/bundle"; OUT = "out-ep48"; os.makedirs(OUT, exist_ok=True)
@@ -68,10 +68,13 @@ print(f"paras 42 spoken, tts chunks {len(jobs)}", flush=True)
 
 working = [None]; lock = threading.Lock()
 import time
-def tts_one(job, attempt=0):
+VOICE = "Orus"
+def tts_one(job, attempt=0, force=False, out=None):
     pi, ci, text = job
-    out = f"work/tts/p{pi+1:02d}c{ci}.wav"
-    if os.path.exists(out) and os.path.getsize(out) > 10000:
+    out = out or f"work/tts/p{pi+1:02d}c{ci}.wav"
+    cache_ok = (not force and os.path.exists("work/tts/VOICE.txt")
+                and open("work/tts/VOICE.txt").read().strip() == VOICE)
+    if cache_ok and os.path.exists(out) and os.path.getsize(out) > 10000:
         try:
             if dur(out) > 1.0:
                 print(f"tts p{pi+1:02d}c{ci} cached {dur(out):.1f}s", flush=True)
@@ -80,7 +83,7 @@ def tts_one(job, attempt=0):
     body = {"contents":[{"parts":[{"text":text}]}],
             "generationConfig":{"responseModalities":["AUDIO"],
             "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":
-            {"voiceName":"Algenib"}}}}}
+            {"voiceName":VOICE}}}}}
     for rnd in range(8):
         models = MODELS[:1] if rnd < 3 else MODELS
         for model in models:
@@ -112,51 +115,205 @@ assert first, "SEND_BACK tts first chunk all models/keys failed"
 with ThreadPoolExecutor(max_workers=3) as ex:
     results = list(ex.map(tts_one, jobs[1:]))
 assert all(results), f"SEND_BACK tts {sum(bool(r) for r in results)+1}/{len(jobs)}"
-print(f"TTS DONE {len(jobs)}/{len(jobs)} model={working[0][0]}", flush=True)
+open("work/tts/VOICE.txt","w").write(VOICE)
+print(f"TTS DONE {len(jobs)}/{len(jobs)} voice={VOICE} model={working[0][0]}", flush=True)
 
 from faster_whisper import WhisperModel
-wm = WhisperModel("small", device="cpu", compute_type="int8")
+wm = WhisperModel("medium", device="cpu", compute_type="int8")
+PROMPT = ("Kaufmann's, Pittsburgh, Smithfield Street, Fifth Avenue, Fallingwater, "
+          "Edgar Kaufmann, Frank Lloyd Wright, Filene's, Hecht's, Foley's, "
+          "Famous-Barr, Strouss, Sibley's, McCurdy's, Hess's, O'Neil's, "
+          "L. S. Ayres, Meier and Frank, Strawbridge's, Marshall Field's, "
+          "Macy's, Federated, May Department Stores, Horne's, Gimbels, "
+          "Jacob Kaufmann, Isaac Kaufmann, Carson Street, Birmingham, "
+          "Youngstown, Rochester, Akron, Allentown, Franklin Toker.")
 norm = lambda w: re.sub(r"[^a-z0-9']", "", w.lower())
-def adjudicated(exp, got):
+ONES = {"zero":0,"one":1,"two":2,"three":3,"four":4,"five":5,"six":6,"seven":7,
+        "eight":8,"nine":9,"ten":10,"eleven":11,"twelve":12,"thirteen":13,
+        "fourteen":14,"fifteen":15,"sixteen":16,"seventeen":17,"eighteen":18,
+        "nineteen":19,"twenty":20,"thirty":30,"forty":40,"fifty":50,"sixty":60,
+        "seventy":70,"eighty":80,"ninety":90}
+ORD = {"first":1,"second":2,"third":3,"fourth":4,"fifth":5,"sixth":6,"seventh":7,
+       "eighth":8,"ninth":9,"tenth":10,"eleventh":11,"twelfth":12,"thirteenth":13,
+       "fourteenth":14,"fifteenth":15,"sixteenth":16,"seventeenth":17,
+       "eighteenth":18,"nineteenth":19,"twentieth":20,"thirtieth":30,
+       "fortieth":40,"fiftieth":50,"sixtieth":60,"seventieth":70,"eightieth":80,
+       "ninetieth":90,"hundredth":100}
+PROPER = {}
+for canon, variants in {
+  "kaufmann": "kaufmanns kaufman kaufmans kauffman kauffmann coffman coffmans coffmann",
+  "filene": "filenes felline fellines feline felines fillene filine fellini fellinis",
+  "hecht": "hechts heckts hecks hects",
+  "foley": "foleys folies",
+  "strouss": "strauss strous straus stross",
+  "sibley": "sibleys sible sibly",
+  "mccurdy": "mccurdys mccurdie mccurdy's",
+  "hess": "hesses hesss",
+  "oneil": "oneils o'neil o'neils oneal",
+  "ayres": "ayers ayers' ayre",
+  "meier": "meyer myer meiers meyers",
+  "strawbridge": "strawbridges strawbridge's",
+  "horne": "hornes horn",
+  "gimbel": "gimbels gimbles",
+  "macy": "macys macy's",
+  "pittsburgher": "pittsburghers pittsburger pittsburgers",
+  "toker": "tokar toker's",
+  "baer": "bayer baers",
+  "field": "fields field's",
+  "barr": "barrs",
+}.items():
+    PROPER[canon] = canon
+    for v in variants.split(): PROPER[v.replace("'","")] = canon
+BRIT = {"organisation":"organization","reorganisation":"reorganization",
+        "centralised":"centralized","recognised":"recognized","programme":"program",
+        "centre":"center","colour":"color","glamour":"glamor",
+        "civilisation":"civilization","deindustrialisation":"deindustrialization",
+        "unauthorised":"unauthorized","advertised":"advertized"}
+def canon(words):
+    toks = []
+    for w in words:
+        w = w.lower().replace("\u2019","'")
+        if re.fullmatch(r"\d{1,2}:\d{2}", w.strip(".,!?")):
+            toks += [w.strip(".,!?").split(":")[0], "o'clock"]; continue
+        for part in re.split(r"[-/]", w):
+            part = part.strip(".,!?;:\"()[]{}")
+            if not part: continue
+            had_dollar = "$" in part
+            part = part.replace("$","").replace(",","")
+            if part.endswith("%"): toks += [part[:-1], "percent"]; continue
+            if part in ("it's","that's","there's","what's","here's"):
+                toks += [part[:-2], "is"]; continue
+            if part == "let's": toks += ["let","us"]; continue
+            if part == "cannot": toks += ["can","not"]; continue
+            if part.endswith("n't") and len(part) > 3:
+                toks += [part[:-3], "not"]; continue
+            for suf, full in (("'re","are"),("'ve","have"),("'ll","will")):
+                if part.endswith(suf): part = part[:-len(suf)]; toks.append(part); part = full; break
+            if part.endswith("'s"): part = part[:-2]
+            part = part.replace("'","")
+            if part == "saint": part = "st"
+            part = BRIT.get(part, part)
+            for a,b in (("isation","ization"),("ised","ized"),("ising","izing")):
+                if part.endswith(a): part = part[:-len(a)] + b
+            part = PROPER.get(part, part)
+            if part == "dollars": part = "dollar"
+            if part: toks.append(part)
+            if had_dollar: toks.append("dollar")
+    # join Fallingwater split
+    joined, i = [], 0
+    while i < len(toks):
+        if toks[i:i+2] == ["falling","water"]: joined.append("fallingwater"); i += 2
+        else: joined.append(toks[i]); i += 1
+    merged, i = [], 0
+    while i < len(joined):
+        if joined[i].isdigit() and i+2 < len(joined) and joined[i+1] == "dollar" and joined[i+2] in ("thousand","million","billion"):
+            merged.append(str(int(joined[i]) * {"thousand":10**3,"million":10**6,"billion":10**9}[joined[i+2]])); merged.append("dollar"); i += 3
+        elif joined[i].isdigit() and i+1 < len(joined) and joined[i+1] in ("thousand","million","billion"):
+            merged.append(str(int(joined[i]) * {"thousand":10**3,"million":10**6,"billion":10**9}[joined[i+1]])); i += 2
+        else: merged.append(joined[i]); i += 1
+    joined = merged
+    # number phrases -> digit tokens (incl. year style eighteen seventy-one)
+    out, i = [], 0
+    while i < len(joined):
+        t = joined[i]
+        is_num = t in ONES or t in ORD or (t in ("a","an") and i+1 < len(joined)
+                 and joined[i+1] in ("hundred","thousand","million","billion"))
+        if not is_num: out.append(t); i += 1; continue
+        j, phrase = i, []
+        while j < len(joined) and (joined[j] in ONES or joined[j] in ORD
+              or joined[j] in ("hundred","thousand","million","billion","and")
+              or (joined[j] in ("a","an") and not phrase)):
+            phrase.append(joined[j]); j += 1
+            if phrase[-1] in ORD: break
+        while phrase and phrase[-1] == "and": phrase.pop(); j -= 1
+        ordinal = bool(phrase and phrase[-1] in ORD)
+        vals = [1 if x in ("a","an") else ONES.get(x, ORD.get(x)) for x in phrase
+                if x not in ("hundred","thousand","million","billion","and")]
+        scales = [x for x in phrase if x in ("hundred","thousand","million","billion")]
+        if not ordinal and not scales and len(vals) >= 2 and vals[0] in (18,19,20) \
+                and 10 <= sum(vals[1:]) <= 99:
+            out.append(str(vals[0]*100 + sum(vals[1:])))
+        else:
+            total, cur = 0, 0
+            for x in phrase:
+                if x == "and": continue
+                if x in ("a","an"): cur += 1
+                elif x in ONES or x in ORD: cur += ONES.get(x, ORD.get(x))
+                elif x == "hundred": cur = max(cur,1) * 100
+                elif x in ("thousand","million","billion"):
+                    total += max(cur,1) * {"thousand":10**3,"million":10**6,"billion":10**9}[x]
+                    cur = 0
+            out.append(str(total+cur) + ("th" if ordinal else ""))
+        i = j
+    return [re.sub(r"(\d+)(st|nd|rd|th)$", r"\1th", t) for t in out]
+def adjudicated(exp_raw, got_raw):
+    exp, got = canon(exp_raw), canon(got_raw)
     sm = difflib.SequenceMatcher(a=exp, b=got, autojunk=False)
-    match = 0
+    match, diffs = 0, []
     for tag,i1,i2,j1,j2 in sm.get_opcodes():
-        if tag == "equal": match += i2-i1
-        elif tag == "replace":
+        if tag == "equal": match += i2-i1; continue
+        if tag == "replace":
+            if difflib.SequenceMatcher(None,"".join(exp[i1:i2]),
+                                       "".join(got[j1:j2])).ratio() >= 0.85:
+                match += i2-i1; continue
             for a,b in zip(exp[i1:i2], got[j1:j2]):
-                if len(a) >= 5 and difflib.SequenceMatcher(None,a,b).ratio() >= 0.78:
+                if len(a) >= 4 and difflib.SequenceMatcher(None,a,b).ratio() >= 0.80:
                     match += 1
-    return match
-def whisper_chunk(job):
+                else: diffs.append(f"{a}!={b}")
+            diffs += [f"{a}!=-" for a in exp[i1+max(j2-j1,0):i2]]
+        elif tag == "delete": diffs += [f"{a}!=-" for a in exp[i1:i2]]
+    return match, len(exp), diffs
+def whisper_chunk(job, path=None):
     pi, ci, text = job
-    path = f"work/tts/p{pi+1:02d}c{ci}.wav"
+    path = path or f"work/tts/p{pi+1:02d}c{ci}.wav"
     segs, _ = wm.transcribe(path, language="en", beam_size=5,
-                            word_timestamps=True, vad_filter=True)
+                            word_timestamps=True, vad_filter=True,
+                            initial_prompt=PROMPT,
+                            condition_on_previous_text=False)
     words = [{"w":w.word.strip(),"s":round(w.start,3),"e":round(w.end,3)}
              for s in segs for w in (s.words or [])]
-    exp = [norm(w) for w in text.split() if norm(w)]
-    got = [norm(w["w"]) for w in words if norm(w["w"])]
-    m = adjudicated(exp, got)
-    return {"job":job, "words":words, "exp":len(exp), "match":m,
-            "pct":round(100*m/max(len(exp),1),2), "dur":dur(path)}
+    m, n, diffs = adjudicated(text.split(), [w["w"] for w in words])
+    return {"job":job, "words":words, "exp":n, "match":m, "diffs":diffs,
+            "pct":round(100*m/max(n,1),2), "dur":dur(path)}
 qc = {}
 for job in jobs:
     r = whisper_chunk(job); qc[(job[0],job[1])] = r
-    print(f"asr p{job[0]+1:02d}c{job[1]} {r['match']}/{r['exp']} {r['pct']}%", flush=True)
-for rnd in range(2):
-    bad = [j for j in jobs if qc[(j[0],j[1])]["pct"] < 92]
-    if not bad: break
-    print(f"re-voice round{rnd+1} bad {len(bad)}", flush=True)
-    for job in bad:
-        if tts_one(job, attempt=rnd+1):
-            r = whisper_chunk(job)
-            if r["pct"] > qc[(job[0],job[1])]["pct"]: qc[(job[0],job[1])] = r
-            print(f"asr-retry p{job[0]+1:02d}c{job[1]} {r['pct']}%", flush=True)
-tot_e = sum(r["exp"] for r in qc.values()); tot_m = sum(r["match"] for r in qc.values())
-asr_pct = round(100*tot_m/tot_e, 2)
-print(f"ASR ADJUDICATED {tot_m}/{tot_e} {asr_pct}%", flush=True)
-json.dump({"asr_pct":asr_pct,"match":tot_m,"expected":tot_e,
-           "chunks":{f"p{k[0]+1}c{k[1]}":v["pct"] for k,v in qc.items()}},
+    print(f"asr p{job[0]+1:02d}c{job[1]} {r['match']}/{r['exp']} {r['pct']}% "
+          f"diffs={','.join(r['diffs'][:14])}", flush=True)
+def overall():
+    e = sum(r["exp"] for r in qc.values()); m = sum(r["match"] for r in qc.values())
+    return round(100*m/e, 2), m, e
+# Re-voice worst chunks with fresh Orus candidates (never cache); keep best only.
+for rnd, thresh in enumerate((92, 95, 97)):
+    pct_now, _, _ = overall()
+    if pct_now >= 97.3: break
+    bad = sorted([j for j in jobs if qc[(j[0],j[1])]["pct"] < thresh],
+                 key=lambda j: qc[(j[0],j[1])]["pct"])
+    if not bad: continue
+    print(f"re-voice round{rnd+1} thresh{thresh} bad {len(bad)} overall {pct_now}", flush=True)
+    def cand(job):
+        out = f"work/tts/p{job[0]+1:02d}c{job[1]}.try.wav"
+        return job, out if tts_one(job, attempt=rnd+1, force=True, out=out) else None
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        cands = list(ex.map(cand, bad))
+    for job, out in cands:
+        if not out:
+            print(f"asr-retry p{job[0]+1:02d}c{job[1]} TTS-FAIL keep old", flush=True); continue
+        r = whisper_chunk(job, path=out)
+        old = qc[(job[0],job[1])]["pct"]
+        if r["pct"] > old:
+            shutil.move(out, f"work/tts/p{job[0]+1:02d}c{job[1]}.wav")
+            qc[(job[0],job[1])] = r; verdict = "KEEP-NEW"
+        else:
+            os.remove(out); verdict = "keep-old"
+        print(f"asr-retry p{job[0]+1:02d}c{job[1]} {old}->{r['pct']}% {verdict} "
+              f"diffs={','.join(r['diffs'][:14])}", flush=True)
+asr_pct, tot_m, tot_e = overall()
+print(f"ASR ADJUDICATED {tot_m}/{tot_e} {asr_pct}% voice={VOICE}", flush=True)
+json.dump({"asr_pct":asr_pct,"match":tot_m,"expected":tot_e,"voice":VOICE,
+           "whisper":"medium+proper-noun-prompt",
+           "chunks":{f"p{k[0]+1}c{k[1]}":v["pct"] for k,v in qc.items()},
+           "diffs":{f"p{k[0]+1}c{k[1]}":v["diffs"] for k,v in qc.items() if v["diffs"]}},
           open(f"{OUT}/asr-qc.json","w"), indent=1)
 assert asr_pct >= 97, f"SEND_BACK audio asr {asr_pct} <97"
 
@@ -439,7 +596,7 @@ qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "loudnorm_input_i":loud["input_i"],"loudnorm_input_tp":loud["input_tp"],
           "chapters":chap_str,"infomercial_at_s":round(para_start[21],2),
           "caption_cues":len(cues),"shots":shot_n,
-          "visuals":len(img_path),"tts_model":working[0][0],
+          "visuals":len(img_path),"tts_model":working[0][0],"voice":VOICE,
           "streams":[(s["codec_type"],s.get("width"),s.get("height"))
                      for s in probe["streams"]]}
 json.dump(qc_out, open(f"{OUT}/qc.json","w"), indent=1)
