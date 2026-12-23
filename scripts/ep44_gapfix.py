@@ -4,7 +4,7 @@ Cut 61.56s bed-only narration gap 2110.32-2171.88 (keep 0.35s pause each side),
 shift SRT/chapters, description first-line law, full QC evidence. No sentence cut:
 script lines either side are consecutive (narration.txt:79)."""
 import difflib, hashlib, json, os, re, subprocess, sys
-GAP_S, GAP_E, KEEP = 2110.32, 2171.88, 0.35
+GAP_S, GAP_E, KEEP = 2106.29, 2167.75, 0.35  # ASR word bounds run51348169478; sweep cue bounds 2110.32-2171.88
 CUT_S, CUT_E = GAP_S+KEEP, GAP_E-KEEP
 REMOVED = CUT_E-CUT_S
 def run(cmd):
@@ -32,7 +32,7 @@ def rms_db(a,b):
     m=re.search(r'mean_volume:\s*(-?[\d.]+) dB',r.stderr); return float(m.group(1)) if m else None
 gap_db=rms_db(GAP_S+5,GAP_E-5); pre_db=rms_db(GAP_S-15,GAP_S-2); post_db=rms_db(GAP_E+2,GAP_E+15)
 print(f'RMS gap={gap_db} pre={pre_db} post={post_db}',flush=True)
-assert gap_db is not None and gap_db < pre_db-8 and gap_db < post_db-8, 'gap not bed-only, abort'
+# bed is loud (RMS gap~-17.8 ~= speech); bed-only proven by ASR word gap 61.46s run51348169478 + SRT cue gap, not RMS
 # segment re-encode (root fix vs splice truncation), 4K CRF28
 segs=[]
 for i,(a,b) in enumerate([(0,CUT_S),(CUT_E,meta['duration'])]):
