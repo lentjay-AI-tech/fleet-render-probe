@@ -79,7 +79,7 @@ jobs:
           cd "$HOME/workspace/new-channel/shorts/ep44"
           DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 ep44-short-D3-final.mp4)
           echo "duration $DUR"
-          for t in 3 25 50 75 95; do ffmpeg -y -v error -ss $t -i ep44-short-D3-final.mp4 -vf scale=540:960 -frames:v 1 D3/frame-$t.jpg || true; done
+          for t in 3 25 50 75 85; do ffmpeg -y -v error -ss $t -i ep44-short-D3-final.mp4 -vf scale=540:960 -frames:v 1 D3/frame-$t.jpg || true; done
           ls -la D3/
       - name: Restore render outputs (upload mode)
         if: inputs.mode == 'upload'
@@ -103,9 +103,9 @@ jobs:
         if: always()
         run: |
           cd "$HOME/workspace/new-channel/shorts"
-          tar -czf /tmp/cfb-out.tgz ep44/ep44-short-D3-final.mp4 ep44/ep44-short-D3-final-4k.mp4 ep44/D3/segment.json ep44/D3/qc-results.json ep44/D3/captions.ass ep44/D3/tts-log.json ep44/D3/narration-raw.mp3 ep44/D3/words.json ep44/D3/frame-3.jpg ep44/D3/frame-25.jpg ep44/D3/frame-50.jpg ep44/D3/frame-75.jpg ep44/D3/frame-95.jpg 2>/dev/null || tar -czf /tmp/cfb-out.tgz ep44/D3 ep44/ep44-short-D3-final.mp4 2>/dev/null || tar -czf /tmp/cfb-out.tgz ep44/D3
+          tar -czf /tmp/cfb-out.tgz ep44/ep44-short-D3-final.mp4 ep44/ep44-short-D3-final-4k.mp4 ep44/D3/segment.json ep44/D3/qc-results.json ep44/D3/captions.ass ep44/D3/tts-log.json ep44/D3/narration-raw.mp3 ep44/D3/words.json ep44/D3/frame-3.jpg ep44/D3/frame-25.jpg ep44/D3/frame-50.jpg ep44/D3/frame-75.jpg ep44/D3/frame-85.jpg 2>/dev/null || tar -czf /tmp/cfb-out.tgz ep44/ep44-short-D3-final.mp4 ep44/D3/segment.json ep44/D3/qc-results.json ep44/D3/narration-raw.mp3 ep44/D3/words.json ep44/D3/tts-log.json
           openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/cfb-out.tgz -out /tmp/cfb-out.tgz.enc
-          tar -czf /tmp/small.tgz ep44/D3/segment.json ep44/D3/qc-results.json ep44/D3/tts-log.json ep44/D3/frame-3.jpg ep44/D3/frame-25.jpg ep44/D3/frame-50.jpg ep44/D3/frame-75.jpg ep44/D3/frame-95.jpg 2>/dev/null || tar -czf /tmp/small.tgz ep44/D3/qc-results.json
+          tar -czf /tmp/small.tgz ep44/D3/segment.json ep44/D3/qc-results.json ep44/D3/tts-log.json ep44/D3/frame-3.jpg ep44/D3/frame-25.jpg ep44/D3/frame-50.jpg ep44/D3/frame-75.jpg ep44/D3/frame-85.jpg 2>/dev/null || tar -czf /tmp/small.tgz ep44/D3/qc-results.json
           openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/small.tgz -out /tmp/small.tgz.enc
           ls -la /tmp/cfb-out.tgz.enc /tmp/small.tgz.enc
       - uses: actions/upload-artifact@v4
