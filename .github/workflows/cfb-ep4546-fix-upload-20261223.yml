@@ -58,8 +58,8 @@ jobs:
           ffmpeg -nostdin -i work/fixed.mp4 -vn -af loudnorm=print_format=json -f null - 2> ev/loudnorm.log; grep -E 'input_i|input_tp' ev/loudnorm.log
           ffmpeg -nostdin -i work/fixed.mp4 -vn -af silencedetect=noise=-45dB:d=1.5 -f null - 2> ev/silence.log; echo silences=$(grep -c silence_start ev/silence.log || true)
           ffmpeg -nostdin -i work/fixed.mp4 -vf "blackdetect=d=1:pix_th=0.10" -an -f null - 2> ev/black.log; echo blacks=$(grep -c black_start ev/black.log || true)
-          for t in 5 1188 1220 1533 2100; do ffmpeg -nostdin -v error -ss $t -i work/fixed.mp4 -frames:v 1 -q:v 3 ev/frame-$t.jpg; done
-          ffmpeg -nostdin -v error -i work/fixed.mp4 -vf "fps=1/120,scale=384:216,tile=5x5:margin=4:padding=4" -frames:v 1 ev/contact.jpg
+          for t in 5 1188 1220 1533 2100; do ffmpeg -nostdin -v error -ss $t -i work/fixed.mp4 -vf scale=1280:720 -frames:v 1 -q:v 3 ev/frame-$t.jpg || true; done
+          ffmpeg -nostdin -v error -i work/fixed.mp4 -vf "fps=1/120,scale=384:216,tile=5x5:margin=4:padding=4" -frames:v 1 ev/contact.jpg || true
           python3 - << 'PYEOF'
           import re
           txt=open('ev/loudnorm.log').read(); i=float(re.search(r'"input_i" : "([-\d.]+)"',txt).group(1)); tp=float(re.search(r'"input_tp" : "([-\d.]+)"',txt).group(1))
