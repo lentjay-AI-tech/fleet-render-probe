@@ -1,0 +1,38 @@
+name: cfb-ep44-gapfix-captions-retry-20261223
+"on": {workflow_dispatch: {}}
+permissions: {contents: read, actions: read}
+jobs:
+  captions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q google-auth requests
+      - name: Fetch SRT from evidence artifact, insert captions on corrected private
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"
+        run: |
+          set -euo pipefail
+          mkdir -p work && gh api "repos/${{ github.repository }}/actions/artifacts/17676879216/zip" > work/e.zip
+          unzip -q work/e.zip -d work && ls work
+          python3 - <<'PY'
+          import json,os
+          from google.oauth2.credentials import Credentials
+          from google.auth.transport.requests import AuthorizedSession
+          vid='shwd8n_SzeU'
+          tok=json.loads(os.environ['YT_TOKEN_CFB_JSON'])
+          s=AuthorizedSession(Credentials.from_authorized_user_info(tok))
+          caps=s.get('https://www.googleapis.com/youtube/v3/captions',params={'part':'snippet','videoId':vid}).json()
+          print('existing tracks',len(caps.get('items',[])))
+          assert len(caps.get('items',[]))==0,'captions already present, no duplicate'
+          cap_srt=open('work/ep44-captions-gapfix.srt','rb').read(); b='----cfbboundary'
+          cap=json.dumps({'snippet':{'videoId':vid,'language':'en','name':'','isDraft':False}})
+          body=(f'--{b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{cap}\r\n--{b}\r\nContent-Type: application/octet-stream\r\n\r\n').encode()+cap_srt+f'\r\n--{b}--'.encode()
+          r=s.post('https://www.googleapis.com/upload/youtube/v3/captions',params={'uploadType':'multipart','part':'snippet'},headers={'Content-Type':f'multipart/related; boundary={b}'},data=body)
+          print('captions insert',r.status_code,r.text[:300])
+          assert r.status_code<300
+          caps=s.get('https://www.googleapis.com/youtube/v3/captions',params={'part':'snippet','videoId':vid}).json()
+          print('tracks after',len(caps.get('items',[])))
+          PY
