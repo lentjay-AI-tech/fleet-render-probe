@@ -146,12 +146,35 @@ def main():
   if disp[i].endswith(('.','!','?')): gaps.append(times[i+1][0]-times[i][1])
  gaps=[g for g in gaps if -0.2<g<3]
  med_gap=statistics.median(gaps) if gaps else 0
- # 2026-12-23: ASR word times contiguous (median 0.0 artifact) -> measure true pauses
- _sr=run(['ffmpeg','-i','narration.wav','-af','silencedetect=noise=-45dB:d=0.15','-f','null','-'])
- _sd=[float(x) for x in re.findall(r'silence_duration: ([0-9.]+)',_sr.stderr)]
- _sd=[x for x in _sd if 0.15<=x<=2.0]
- print(f"sentence gap ASRmedian{med_gap:.3f} silenceMedian{statistics.median(_sd) if _sd else 0:.3f} n{len(_sd)}",flush=True)
- if _sd: med_gap=statistics.median(_sd)
+ if med_gap<0.35:
+  # insert breathing pauses at sentence boundaries (ASR times), shift word times
+  bounds=[i for i in range(len(disp)-1) if disp[i].endswith(('.','!','?'))]
+  cuts=[]; shift=0.0; new_times=list(times)
+  for bi in bounds:
+   gap=times[bi+1][0]-times[bi][1]; add=max(0.0,0.45-gap)
+   if add>0.02: cuts.append((times[bi][1]+gap/2,add))
+  if cuts:
+   parts=[]; prev=0.0
+   for ci,(ct,add) in enumerate(cuts):
+    seg=f'tts-cache/seg{ci:04d}.wav'
+    run(['ffmpeg','-y','-v','error','-i','narration.wav','-ss',str(prev),'-to',str(ct),'-c:a','pcm_s16le',seg])
+    gp=f'tts-cache/gap{add:.2f}.wav'
+    if not os.path.exists(gp): run(['ffmpeg','-y','-v','error','-f','lavfi','-i','anullsrc=r=48000:cl=mono','-t',str(add),gp])
+    parts += [seg,gp]; prev=ct
+   seg='tts-cache/seg-last.wav'
+   run(['ffmpeg','-y','-v','error','-i','narration.wav','-ss',str(prev),'-c:a','pcm_s16le',seg]); parts.append(seg)
+   open('tts-cache/gapconcat.txt','w').write(''.join(f"file '{os.path.abspath(x)}'\n" for x in parts))
+   r=run(['ffmpeg','-y','-v','error','-f','concat','-safe','0','-i','tts-cache/gapconcat.txt','-c:a','pcm_s16le','narration-gapped.wav'])
+   assert r.returncode==0,r.stderr[-300:]
+   os.replace('narration-gapped.wav','narration.wav')
+   # shift times by cumulative inserted before each word
+   for i in range(len(times)):
+    sh=sum(add for ct,add in cuts if ct<=times[i][0])
+    new_times[i]=(times[i][0]+sh,times[i][1]+sh)
+   times=new_times; d=dur('narration.wav'); wpm=words_total/d*60
+   gaps=[times[i+1][0]-times[i][1] for i in bounds]; gaps=[g for g in gaps if -0.2<g<3]
+   med_gap=statistics.median(gaps) if gaps else 0
+   print(f'sentence gaps inserted {len(cuts)} median {med_gap:.2f} dur {d:.1f} wpm {wpm:.1f}',flush=True)
  bursts=[]
  for t0 in range(0,int(d)-30,15):
   n=sum(1 for s,e in times if t0<=s<t0+30); bursts.append(n*2)
