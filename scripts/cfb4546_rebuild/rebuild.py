@@ -273,6 +273,7 @@ for ci,c in enumerate(split_cues):
     ck = keywords(c["text"]); best = None
     for p in pool:
         if any(x in p["title"].lower() for x in BLOCK): continue
+        if ci < 4 and p.get("topic") not in ("store","pharmacy","street","counter"): continue
         score = len(ck & p["kw"]) * 2 - p["uses"] * 2.5
         if p.get("topic") and p["topic"] in ck: score += 3
         if ci - p["last"] < 8: score -= 10
@@ -282,7 +283,7 @@ for ci,c in enumerate(split_cues):
     p["uses"] += 1; p["last"] = ci
     assign.append({"cue":ci,"s":round(c["s"],2),"e":round(c["e"],2),"text":c["text"][:140],
                    "asset":p["id"],"title":p["title"],"query":p["query"],"overlap":overlap,
-                   "fit": overlap >= 1})
+                   "fit": overlap >= 1 or (p.get("topic") and p["topic"] in ck)})
 fit_n = sum(1 for x in assign if x["fit"])
 json.dump(assign, open(f"{EV}/cue-assignments.json","w"), indent=1)
 print(f"FIT {fit_n}/{len(assign)}", flush=True)
@@ -324,7 +325,7 @@ for i,(s,e,ci) in enumerate(tl):
     else:
         p = next(x for x in pool if x["id"] == assign[ci]["asset"])
         use_count[p["id"]] = use_count.get(p["id"],0) + 1
-        off = (use_count[p["id"]] * 41) % max(1.0, p["dur"] - (e-s) - 1)
+        lo = p["dur"]*0.12; hi = max(lo+1, p["dur"]*0.82 - (e-s)); off = lo + (use_count[p["id"]] * 41) % max(1.0, hi-lo)
         run(["ffmpeg","-y","-v","error","-ss",str(off),"-t",str(e-s),"-i",p["path"],
              "-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p",
              "-an","-c:v","libx264","-preset","veryfast","-crf","19",out])
@@ -362,9 +363,7 @@ for c in split_cues:
     if post: add_cue(shift(post[0]["s"]), shift(post[-1]["e"]),
                      [dict(w, s=shift(w["s"]), e=shift(w["e"])) for w in post])
 for s,e,t in inf_cues:
-    ws = t.split(); step = (e-s)/max(1,len(ws))
-    wl = [{"w":w,"s":insert_at+s+i*step,"e":insert_at+s+(i+1)*step} for i,w in enumerate(ws)]
-    add_cue(insert_at+s, insert_at+e, wl)
+    srt_out.append((insert_at+s, insert_at+e, t))
 srt_out.sort()
 header = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\nWrapStyle: 2\n\n"
  "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
