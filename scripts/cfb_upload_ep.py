@@ -18,6 +18,7 @@ print('title:', pkg['title'], '| publishAt:', pkg['publishAt'], '| playlist:', p
 tok = json.loads(os.environ['YT_TOKEN_CFB_JSON'])
 s = AuthorizedSession(Credentials.from_authorized_user_info(tok))
 r = s.get('https://www.googleapis.com/youtube/v3/channels', params={'part': 'id,contentDetails', 'mine': 'true'})
+print('channels status', r.status_code, r.text[:400] if r.status_code>=300 else '', flush=True)
 r.raise_for_status(); ch = r.json()['items'][0]
 assert ch['id'] == pkg['channel_id'], f"channel mismatch {ch['id']}"
 uploads = ch['contentDetails']['relatedPlaylists']['uploads']; page = None
