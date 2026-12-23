@@ -36,12 +36,12 @@ print(f'RMS gap={gap_db} pre={pre_db} post={post_db}',flush=True)
 # segment re-encode (root fix vs splice truncation), 4K CRF28
 segs=[]
 for i,(a,b) in enumerate([(0,CUT_S),(CUT_E,meta['duration'])]):
-    o=f'out/seg{i}.mp4'
+    o=f'out/seg{i}.ts'
     run(['ffmpeg','-y','-loglevel','error','-ss',str(a),'-to',str(b),'-i',src,
-         '-vf','setpts=PTS-STARTPTS','-af','asetpts=PTS-STARTPTS','-c:v','libx264','-preset','ultrafast','-crf','26','-pix_fmt','yuv420p','-r','30','-video_track_timescale','30000',
-         '-c:a','aac','-b:a','192k','-ar','48000',o]); segs.append(o)
+         '-vf','setpts=PTS-STARTPTS','-af','asetpts=PTS-STARTPTS','-c:v','libx264','-preset','ultrafast','-crf','30','-pix_fmt','yuv420p','-r','30','-video_track_timescale','30000',
+         '-c:a','aac','-b:a','192k','-ar','48000','-f','mpegts',o]); segs.append(o)
 open('out/concat.txt','w').write(''.join(f"file '{os.path.abspath(s)}'\n" for s in segs))
-run(['ffmpeg','-y','-loglevel','error','-f','concat','-safe','0','-i','out/concat.txt','-c','copy','out/cut.mp4'])
+run(['ffmpeg','-y','-loglevel','error','-f','concat','-safe','0','-i','out/concat.txt','-c','copy','-bsf:a','aac_adtstoasc','out/cut.mp4'])
 for s in segs: os.remove(s)
 m=loud('out/cut.mp4'); print('LOUD cut',m,flush=True)
 final='out/final-ep44-gapfix-4k.mp4'
