@@ -1,0 +1,56 @@
+name: cfb-ep44-gapfix-20261223
+# Ep44 corrected rebuild: cut 61.56s bed-only gap, QC evidence, encrypted final.
+# Scheduled original HPIbA9Th_aQ untouched. Upload is a separate gated workflow.
+"on": {workflow_dispatch: {}}
+permissions: {contents: read, actions: read}
+concurrency: {group: cfb-ep44-gapfix, cancel-in-progress: false}
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip openssl
+          pip install -q "faster-whisper==1.0.3" "av==12.3.0" numpy
+      - name: Fetch captionfix final + packet, decrypt, sha-verify
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+        run: |
+          set -euo pipefail
+          mkdir -p work/a work/packet
+          gh api "repos/${{ github.repository }}/actions/artifacts/17399468200/zip" > work/a.zip
+          unzip -q work/a.zip -d work/a && rm work/a.zip && ls -lh work/a
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/a/final-ep44-4k.mp4.enc -out work/final.mp4
+          GOT=$(sha256sum work/final.mp4 | cut -d' ' -f1); WANT=$(cut -d' ' -f1 work/a/final-4k.sha256)
+          echo "sha got=$GOT want=$WANT"; [ "$GOT" = "$WANT" ]
+          gh release download cfb-caption-fix-20261220 -R "${{ github.repository }}" -p "packet-ep44.tar.enc" -O work/packet.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/packet.tar.enc -out work/packet.tar
+          tar -xf work/packet.tar -C work/packet && rm work/packet.tar work/packet.tar.enc
+          ls -lh work work/packet; df -h . | tail -1
+      - name: Gap cut + captions shift + QC (Burtt/Varda)
+        run: python3 scripts/ep44_gapfix.py
+      - name: Encrypt final, stage evidence
+        if: always()
+        env: {CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"}
+        run: |
+          mkdir -p finals evidence
+          if [ -f out/final-ep44-gapfix-4k.mp4 ]; then
+            sha256sum out/final-ep44-gapfix-4k.mp4 > finals/final-gapfix.sha256
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in out/final-ep44-gapfix-4k.mp4 -out finals/final-ep44-gapfix-4k.mp4.enc
+            rm out/final-ep44-gapfix-4k.mp4
+          fi
+          cp out/qc-gapfix.json out/ep44-captions-gapfix.srt out/ep44-upload-package-gapfix.json out/contact-sheet.jpg out/frame-*.jpg evidence/ 2>/dev/null || true
+          cp out/ep44-captions-gapfix.srt out/ep44-upload-package-gapfix.json finals/ 2>/dev/null || true
+          cp work/packet/*-thumbnail-final.jpg finals/ evidence/ 2>/dev/null || true
+          rm -rf work out/audio16k.wav
+          ls -lh finals evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "cfb-ep44-gapfix-evidence-${{ github.run_id }}", path: evidence/, retention-days: 14, if-no-files-found: warn}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "cfb-ep44-gapfix-finals-${{ github.run_id }}", path: finals/, retention-days: 14, if-no-files-found: warn}
