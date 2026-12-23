@@ -34,7 +34,7 @@ jobs:
           from google.auth.transport.requests import AuthorizedSession
           open('token.json','w').write(os.environ['YT_TOKEN_CFB_JSON'])
           s=AuthorizedSession(Credentials.from_authorized_user_file('token.json'))
-          ch=s.get('https://www.googleapis.com/youtube/v3/channels',params={'part':'id,snippet,contentDetails','mine':'true'}).json()['items'][0]
+          rr=s.get('https://www.googleapis.com/youtube/v3/channels',params={'part':'id,snippet,contentDetails','mine':'true'}); print('channels',rr.status_code,rr.text[:500]); ch=rr.json()['items'][0]
           print('channel',ch['id'],ch['snippet']['title']); assert ch['id']=='UCqcJIG2GMOYmv3eYwItKdqQ'
           pkg=json.load(open('art/upload-package-fixed.json')); title=pkg['title']
           up=ch['contentDetails']['relatedPlaylists']['uploads']; found=[]; page=None
