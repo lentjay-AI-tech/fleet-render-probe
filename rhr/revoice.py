@@ -114,7 +114,9 @@ def main():
  words_total=script['words']; d=dur('narration-raw.wav'); wpm=words_total/d*60
  print(f"narration raw {d:.1f}s {wpm:.1f}wpm",flush=True)
  # pace to 150 via atempo if outside 145-155 (pitch preserved, max ±12%)
- tempo=max(0.82,min(1.12,150.0/wpm))  # atempo>1 speeds up: invert (2026-12-23 fix, was wpm/150 -> 175-186wpm)
+ _nsent=sum(1 for c in script['chunks'] for w in c['text'].split() if w.endswith(('.','!','?')))
+ _target=words_total/150.0*60; _pre=max(60.0,_target-0.28*_nsent)
+ tempo=max(0.82,min(1.12,d/_pre))  # atempo>1 speeds; pre-compensate gap insertion (2026-12-23)
  if abs(tempo-1)>0.015:
   r=run(['ffmpeg','-y','-v','error','-i','narration-raw.wav','-af',f'atempo={tempo:.4f}','-c:a','pcm_s16le','narration.wav'])
   assert r.returncode==0,r.stderr[-300:]
@@ -163,18 +165,14 @@ def main():
    gap=times[bi+1][0]-times[bi][1]; add=max(0.0,0.45-gap)
    if add>0.02: cuts.append((times[bi][1]+gap/2,add))
   if cuts:
-   parts=[]; prev=0.0
-   for ci,(ct,add) in enumerate(cuts):
-    seg=f'tts-cache/seg{ci:04d}.wav'
-    run(['ffmpeg','-y','-v','error','-i','narration.wav','-ss',str(prev),'-to',str(ct),'-c:a','pcm_s16le',seg])
-    gp=f'tts-cache/gap{add:.2f}.wav'
-    if not os.path.exists(gp): run(['ffmpeg','-y','-v','error','-f','lavfi','-i','anullsrc=r=48000:cl=mono','-t',str(add),gp])
-    parts += [seg,gp]; prev=ct
-   seg='tts-cache/seg-last.wav'
-   run(['ffmpeg','-y','-v','error','-i','narration.wav','-ss',str(prev),'-c:a','pcm_s16le',seg]); parts.append(seg)
-   open('tts-cache/gapconcat.txt','w').write(''.join(f"file '{os.path.abspath(x)}'\n" for x in parts))
-   r=run(['ffmpeg','-y','-v','error','-f','concat','-safe','0','-i','tts-cache/gapconcat.txt','-c:a','pcm_s16le','narration-gapped.wav'])
-   assert r.returncode==0,r.stderr[-300:]
+   import wave as _wave
+   _wi=_wave.open('narration.wav','rb'); _par=_wi.getparams(); _fr=_wi.readframes(_wi.getnframes()); _wi.close()
+   _bps=_par.sampwidth*_par.nchannels; _sr=_par.framerate
+   _out=bytearray(); _prev=0
+   for ct,add in cuts:
+    _pos=min(len(_fr)//_bps,int(ct*_sr)); _out+=_fr[_prev*_bps:_pos*_bps]; _out+=b'\x00'*int(add*_sr)*_bps; _prev=_pos
+   _out+=_fr[_prev*_bps:]
+   _wo=_wave.open('narration-gapped.wav','wb'); _wo.setparams(_par); _wo.writeframes(bytes(_out)); _wo.close()
    os.replace('narration-gapped.wav','narration.wav')
    # shift times by cumulative inserted before each word
    for i in range(len(times)):
