@@ -408,11 +408,11 @@ run(["ffmpeg","-y","-loglevel","error","-i","work/narr-full.wav","-i","work/bed.
      "-filter_complex",f"[1:a]{bed_f}[bed];[0:a][bed]amix=inputs=2:duration=first:normalize=0[mix]",
      "-map","[mix]","-c:a","pcm_s16le","work/mix.wav"])
 r = run(["ffmpeg","-i","work/mix.wav","-af",
-         "loudnorm=I=-14:TP=-1.0:LRA=11:print_format=json","-f","null","-"])
+         "loudnorm=I=-14:TP=-1.6:LRA=11:print_format=json","-f","null","-"])
 meas = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}")+1])
 print("loudnorm meas", meas, flush=True)
 run(["ffmpeg","-y","-loglevel","error","-i","work/mix.wav","-af",
-     f"loudnorm=I=-14:TP=-1.0:LRA=11:measured_I={meas['input_i']}:"
+     f"loudnorm=I=-14:TP=-1.6:LRA=11:measured_I={meas['input_i']}:"
      f"measured_TP={meas['input_tp']}:measured_LRA={meas['input_lra']}:"
      f"measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=true",
      "-ar","48000","-c:a","pcm_s16le","work/final-audio.wav"])
