@@ -37,7 +37,7 @@ for s, e, t in cues:
     if re.search(r"\b(19|20)\d0s (twenties|thirties|forties|fifties|sixties|seventies|eighties|nineties)\b", t):
         fails.append(f"decade duplicate @{s:.0f}: {t[:60]}")
 # frame checks at gate times: not black, not repeated hash
-times = [2.0, insert_at-5, insert_at+5, insert_at+inf_dur-5, insert_at+inf_dur+5] + [t+2 for t in chapters]
+times = sorted(set([2.0, insert_at-5, insert_at+5, insert_at+inf_dur-5, insert_at+inf_dur+5] + [t+2 for t in chapters]))
 hashes = {}
 for t in times:
     fp = f"/tmp/gate-{int(t)}.jpg"

@@ -269,7 +269,7 @@ print("pool size", len(pool), flush=True)
 assert len(pool) >= 18, "footage pool too small"
 
 BLOCK = ["bodycam","police","sweet potato","pumpkin","jackhammer","hotel","military","war combat","prison","drug addiction","narcotics","overdose"]
-CHAPTER_TOPICS = [(0,"closing"),(87,"customer"),(120,"pharmacy"),(247,"street"),(300,"counter"),(451,"street"),(552,"store"),(680,"counter"),(793,"office"),(901,"store"),(1051,"office"),(1191,"store"),(1413,"office"),(1703,"store"),(1913,"closing"),(2158,"closing"),(2209,"closing")]
+CHAPTER_TOPICS = [(0,"store"),(87,"customer"),(120,"pharmacy"),(247,"street"),(300,"counter"),(451,"street"),(552,"store"),(680,"counter"),(793,"office"),(901,"store"),(1051,"office"),(1191,"store"),(1413,"office"),(1703,"store"),(1913,"closing"),(2158,"customer"),(2209,"store")]
 def chapter_topic(t):
     cur="store"
     for ct,topic in CHAPTER_TOPICS:
@@ -283,7 +283,7 @@ for ci,c in enumerate(split_cues):
     ck = keywords(c["text"]); ct = chapter_topic(c["s"]); best = None
     for p in pool:
         if any(x in p["title"].lower() for x in BLOCK): continue
-        if p["uses"] >= cap: continue
+        if p["uses"] >= cap and p.get("topic")!=ct: continue
         overlap = len(ck & p["kw"])
         topic_hit = bool(p.get("topic") and (p["topic"] in ck or TOPIC_KW.get(p["topic"],set()) & ck))
         score = overlap*3 + (4 if topic_hit else 0) + (3 if p.get("topic")==ct else 0) - p["uses"]*0.9
@@ -378,7 +378,7 @@ for c in split_cues:
 for s,e,t in inf_cues:
     srt_out.append((insert_at+s, insert_at+e, t))
 srt_out.sort()
-srt_out=[(s0, (srt_out[i+1][0] if i+1<len(srt_out) and 0<srt_out[i+1][0]-e0<2.5 else e0), t0) for i,(s0,e0,t0) in enumerate(srt_out)]
+srt_out=[(s0, (srt_out[i+1][0] if i+1<len(srt_out) and 0<srt_out[i+1][0]-e0<6.5 else e0), t0) for i,(s0,e0,t0) in enumerate(srt_out)]
 header = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\nWrapStyle: 2\n\n"
  "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
  "Style: Default,DejaVu Sans,60,&H00FFFFFF,&H0000FFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,40,40,36,1\n\n"
