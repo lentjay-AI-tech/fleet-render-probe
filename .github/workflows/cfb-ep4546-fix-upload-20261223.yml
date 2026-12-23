@@ -1,0 +1,81 @@
+name: cfb-ep4546-fix-upload-20261223
+on:
+  workflow_dispatch:
+    inputs:
+      episode: {description: "45|46", required: true, type: string}
+      artifact_id: {description: "finals artifact id", required: true, type: string}
+      allow_ids: {description: "comma exact-title allow ids", required: true, type: string}
+permissions: {contents: read, actions: read}
+concurrency: {group: cfb-ep4546-fix-${{ inputs.episode }}, cancel-in-progress: false}
+jobs:
+  fixupload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq unzip openssl ffmpeg fonts-dejavu-core
+          pip install -q google-auth requests
+      - name: Download decrypt sha packet
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+          EP: "${{ inputs.episode }}"
+        run: |
+          set -euo pipefail; mkdir -p work/a ev
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/${{ inputs.artifact_id }}/zip" -o work/a.zip
+          unzip -q work/a.zip -d work/a && rm work/a.zip
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in "work/a/final-ep${EP}-4k.mp4.enc" -out work/final.mp4
+          GOT=$(sha256sum work/final.mp4 | cut -d' ' -f1); WANT=$(cut -d' ' -f1 work/a/final-4k.sha256); echo "sha $GOT $WANT"; [ "$GOT" = "$WANT" ]
+          gh release download cfb-caption-fix-20261220 -R "${{ github.repository }}" -p "packet-ep${EP}.tar.enc" -O work/packet.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/packet.tar.enc -out work/packet.tar
+          mkdir -p work/packet && tar -xf work/packet.tar -C work/packet; ls work/packet
+          python3 scripts/cfb4546_fix.py "$EP"; cp work/fixed.srt work/package-fixed.json ev/
+      - name: Fix encode cuts captions delogo loudnorm
+        env: {EP: "${{ inputs.episode }}"}
+        run: |
+          set -euo pipefail
+          if [ "$EP" = 45 ]; then KEEP="0 1527 1535.7 2397.53 2403.03 2412.81"; INS="between(t,1183,1265)"; DUR=2398.61; else KEEP="0 2471.85 2477.97 2486.75"; INS="between(t,1192,1274)"; DUR=2480.63; fi
+          python3 - "$KEEP" "$INS" "$DUR" << 'PYEOF'
+          import sys
+          k=[float(x) for x in sys.argv[1].split()]; ins=sys.argv[2]; dur=float(sys.argv[3]); seg=[(k[i],k[i+1]) for i in range(0,len(k),2)]
+          fc=[]
+          for i,(a,b) in enumerate(seg):
+           fc.append(f"[0:v]trim=start={a}:end={b},setpts=PTS-STARTPTS[v{i}]")
+           fc.append(f"[0:a]atrim=start={a}:end={b},asetpts=PTS-STARTPTS[a{i}]")
+          fc.append(''.join(f"[v{i}][a{i}]" for i in range(len(seg)))+f"concat=n={len(seg)}:v=1:a=1[vc][ac]")
+          fc.append(f"[vc]delogo=x=0:y=1836:w=3840:h=324:enable='not({ins})',ass=work/fixed.ass,fade=t=out:st={dur-1}:d=1[vout]")
+          fc.append(f"[ac]aresample=48000,loudnorm=I=-14:TP=-1:LRA=11,afade=t=out:st={dur-1}:d=1[aout]")
+          open('work/filter.txt','w').write(';'.join(fc)); print(';'.join(fc))
+          PYEOF
+          ffmpeg -nostdin -i work/final.mp4 -filter_complex_script work/filter.txt -map "[vout]" -map "[aout]" -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p -r 30 -c:a aac -b:a 192k -movflags +faststart work/fixed.mp4
+          sha256sum work/fixed.mp4 | tee ev/fixed.sha256; ls -lh work/fixed.mp4
+      - name: Verify fixed
+        run: |
+          ffprobe -v error -show_entries stream=codec_name,width,height -show_entries format=duration,size -of json work/fixed.mp4 > ev/probe.json; cat ev/probe.json
+          ffmpeg -nostdin -i work/fixed.mp4 -vn -af loudnorm=print_format=json -f null - 2> ev/loudnorm.log; grep -E 'input_i|input_tp' ev/loudnorm.log
+          ffmpeg -nostdin -i work/fixed.mp4 -vn -af silencedetect=noise=-45dB:d=1.5 -f null - 2> ev/silence.log; echo silences=$(grep -c silence_start ev/silence.log || true)
+          ffmpeg -nostdin -i work/fixed.mp4 -vf "blackdetect=d=1:pix_th=0.10" -an -f null - 2> ev/black.log; echo blacks=$(grep -c black_start ev/black.log || true)
+          for t in 5 1188 1220 1533 2100; do ffmpeg -nostdin -v error -ss $t -i work/fixed.mp4 -frames:v 1 -q:v 3 ev/frame-$t.jpg; done
+          ffmpeg -nostdin -v error -i work/fixed.mp4 -vf "fps=1/120,scale=384:216,tile=5x5:margin=4:padding=4" -frames:v 1 ev/contact.jpg
+          python3 - << 'PYEOF'
+          import re
+          txt=open('ev/loudnorm.log').read(); i=float(re.search(r'"input_i" : "([-\d.]+)"',txt).group(1)); tp=float(re.search(r'"input_tp" : "([-\d.]+)"',txt).group(1))
+          print('LUFS',i,'TP',tp); assert -15<=i<=-13 and tp<=-0.9
+          PYEOF
+      - name: Upload private hold
+        env:
+          EP: "${{ inputs.episode }}"
+          ALLOW_IDS: "${{ inputs.allow_ids }}"
+          YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"
+        run: python3 scripts/cfb4546_upload.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep${{ inputs.episode }}-fixupload-evidence-${{ github.run_id }}
+          path: |
+            ev/
+            result-ep${{ inputs.episode }}.json
+          if-no-files-found: warn
