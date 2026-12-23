@@ -1,0 +1,48 @@
+name: cfb-upload-ep49-v2
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id: {description: "cfb-ep49-v2-final artifact id", required: true, type: string}
+permissions: {contents: read, actions: read}
+concurrency: {group: cfb-upload-ep49-v2, cancel-in-progress: false}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq unzip openssl
+          pip install -q google-auth requests
+      - name: Download final artifact + decrypt + verify
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+        run: |
+          set -euo pipefail
+          mkdir -p work/a
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/${{ inputs.artifact_id }}/zip" -o work/a.zip
+          unzip -q work/a.zip -d work/a && rm work/a.zip
+          ls -lh work/a/; cat work/a/qc.json
+          python3 -c "import json; q=json.load(open('work/a/qc.json')); assert q['qc_pass'] and q['voice']=='Orus', 'QC HOLD'"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/a/final-ep49-4k.mp4.enc -out work/a/final-ep49-4k.mp4
+          rm work/a/final-ep49-4k.mp4.enc
+          GOT=$(sha256sum work/a/final-ep49-4k.mp4 | cut -d' ' -f1)
+          WANT=$(cut -d' ' -f1 work/a/final-4k.sha256)
+          echo "sha got=$GOT want=$WANT"; [ "$GOT" = "$WANT" ]
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 work/a/final-ep49-4k.mp4
+      - name: Upload YouTube dedupe-guarded
+        env:
+          WORK: "work/a"
+          YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"
+        run: python3 scripts/cfb_upload_ep49_v2.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: cfb-upload-result-ep49-v2-${{ github.run_id }}
+          path: result-ep49.json
+          if-no-files-found: warn
