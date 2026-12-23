@@ -1,0 +1,36 @@
+name: cfb-ep44-gapfix-upload-20261223
+"on":
+  workflow_dispatch:
+    inputs:
+      artifact_id: {description: "gapfix finals artifact id", required: true, type: string}
+permissions: {contents: read, actions: read}
+concurrency: {group: cfb-ep44-gapfix-upload, cancel-in-progress: false}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq unzip openssl
+          pip install -q google-auth requests
+      - name: Download finals, decrypt, sha-verify
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+        run: |
+          set -euo pipefail
+          mkdir -p work/a
+          gh api "repos/${{ github.repository }}/actions/artifacts/${{ inputs.artifact_id }}/zip" > work/a.zip
+          unzip -q work/a.zip -d work/a && rm work/a.zip && ls -lh work/a
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/a/final-ep44-gapfix-4k.mp4.enc -out work/a/final-ep44-gapfix-4k.mp4
+          rm work/a/final-ep44-gapfix-4k.mp4.enc
+          cd work/a && sha256sum -c final-gapfix.sha256
+      - name: Upload corrected PRIVATE (12h hold, no publishAt)
+        env: {YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"}
+        run: python3 scripts/ep44_gapfix_upload.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "cfb-ep44-gapfix-upload-result-${{ github.run_id }}", path: result-ep44-gapfix.json, retention-days: 14, if-no-files-found: warn}
