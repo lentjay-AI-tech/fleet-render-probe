@@ -27,7 +27,7 @@ jobs:
           unzip -q work/a.zip -d work/a && rm work/a.zip && ls -lh work/a
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/a/final-ep44-gapfix-4k.mp4.enc -out work/a/final-ep44-gapfix-4k.mp4
           rm work/a/final-ep44-gapfix-4k.mp4.enc
-          cd work/a && sha256sum -c final-gapfix.sha256
+          GOT=$(sha256sum work/a/final-ep44-gapfix-4k.mp4 | cut -d' ' -f1); WANT=$(cut -d' ' -f1 work/a/final-gapfix.sha256); echo "sha got=$GOT want=$WANT"; [ "$GOT" = "$WANT" ]
       - name: Upload corrected PRIVATE (12h hold, no publishAt)
         env: {YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"}
         run: python3 scripts/ep44_gapfix_upload.py
