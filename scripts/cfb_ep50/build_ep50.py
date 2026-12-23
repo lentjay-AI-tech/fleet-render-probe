@@ -45,7 +45,7 @@ for ci, (pi, text) in enumerate(chunks):
             "generationConfig": {"responseModalities": ["AUDIO"],
               "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": VOICE}}}}}
     ok = False
-    for attempt in range(60):
+    for attempt in range(30):
         k = keys[ki % len(keys)]; ki += 1
         try:
             r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
