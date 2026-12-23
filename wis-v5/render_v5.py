@@ -178,20 +178,19 @@ for i,s in enumerate(scenes):
              "[fr][1:v]concat=n=2:v=1:a=0[v]","-map","[v]",
              "-c:v","libx264","-preset","veryfast","-crf","18","-r","24","-video_track_timescale","24000",seg])
     print("visual",i,round(dur,2),"cap_sz",sz,flush=True)
-inputs=[]
-for i in range(len(scenes)): inputs+=["-i",f"work/s{i:02d}.mp4"]
-fc=""; prev="[0:v]"
-for i in range(1,len(scenes)):
-    out=f"[x{i}]" if i<len(scenes)-1 else "[vout]"
-    fc+=f"{prev}[{i}:v]xfade=transition=fade:duration=0.22:offset={new_starts[i]-0.22:.3f}{out};"; prev=out
-run(["ffmpeg","-nostdin","-v","error","-y",*inputs,"-filter_complex",fc.rstrip(";"),"-map","[vout]",
-     "-c:v","libx264","-preset","medium","-crf","18","-r","24","work/video.mp4"])
+# concat demuxer copy (xfade chain collapsed video to 6s in run 51297419579; Babylon-proven route)
+open("work/all.txt","w").write("".join(f"file '{os.path.abspath(f'work/s{i:02d}.mp4')}'\n" for i in range(len(scenes))))
+run(["ffmpeg","-nostdin","-v","error","-y","-f","concat","-safe","0","-i","work/all.txt","-c","copy","work/video.mp4"])
+# freeze heads add 0.22s x51; trim video to audio total in final mux via -t
 # two-pass loudnorm -14 LUFS TP<=-1
-r=run(["ffmpeg","-nostdin","-i","work/audio-v5.wav","-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"])
+run(["ffmpeg","-nostdin","-v","error","-y","-i","work/audio-v5.wav","-af",
+     "acompressor=threshold=-18dB:ratio=3:attack=5:release=200:makeup=2,alimiter=limit=0.84:attack=5:release=50",
+     "-c:a","pcm_s16le","work/audio-proc.wav"])
+r=run(["ffmpeg","-nostdin","-i","work/audio-proc.wav","-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"])
 meas=json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}")+1]); print("loudnorm meas",meas,flush=True)
 af=(f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:"
     f"measured_LRA={meas['input_lra']}:measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=true,aresample=48000")
-run(["ffmpeg","-nostdin","-v","error","-y","-i","work/video.mp4","-i","work/audio-v5.wav",
+run(["ffmpeg","-nostdin","-v","error","-y","-i","work/video.mp4","-i","work/audio-proc.wav",
      "-map","0:v","-map","1:a","-c:v","copy","-af",af,"-c:a","aac","-b:a","160k",
      "-t",f"{total:.3f}","-movflags","+faststart","out/wis-plagues-final-v5.mp4"])
 anchors=[(0,"The Nile Turned to Blood"),(3,"Israel Under Slavery"),(9,"Plagues 1-3: Blood, Frogs, Gnats"),
@@ -205,3 +204,18 @@ json.dump({"voice":voice,"audition":aud,"scores":{v:round(score(v),3) for v in V
            "scenes":scene_log,"new_starts":new_starts,"new_durs":new_durs,
            "asr_words":asr,"scene_words":scene_words},open("out/wis-plagues-revoice-v5.json","w"),indent=1)
 print("DONE v5 voice",voice,"runtime",round(total,2),"wer",round(full_wer,4),flush=True)
+
+# --- verify gate: fail loud, never ship broken ---
+import hashlib
+def probe(f):
+    r=run(["ffprobe","-v","error","-show_entries","stream=codec_type,duration,nb_frames","-show_entries","format=duration,size","-of","json",f])
+    return json.loads(r.stdout)
+p=probe("out/wis-plagues-final-v5.mp4")
+vd=[s for s in p["streams"] if s["codec_type"]=="video"][0]
+r=run(["ffmpeg","-nostdin","-i","out/wis-plagues-final-v5.mp4","-af","loudnorm=print_format=json","-f","null","-"])
+fin=json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}")+1])
+print("VERIFY video_dur",vd["duration"],"frames",vd["nb_frames"],"LUFS",fin["input_i"],"TP",fin["input_tp"],flush=True)
+assert abs(float(vd["duration"])-total)<1.0, "video duration mismatch"
+assert int(vd["nb_frames"])>total*20, "video frame count collapsed"
+assert -15.0<=float(fin["input_i"])<=-13.0 and float(fin["input_tp"])<=-1.0, "loudness out of spec"
+print("VERIFY PASS sha256",hashlib.sha256(open("out/wis-plagues-final-v5.mp4","rb").read()).hexdigest(),flush=True)
