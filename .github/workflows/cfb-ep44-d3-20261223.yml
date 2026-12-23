@@ -1,0 +1,109 @@
+name: cfb-ep44-d3-20261223
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_tag: {description: "Release tag holding encrypted bundle", required: true, type: string}
+      mode: {description: "render or upload", required: true, type: string, default: "render"}
+      render_run_id: {description: "Render run id (upload mode)", required: false, type: string, default: ""}
+      judge_pass: {description: "Post-render judge14 >90 every part (upload mode)", required: false, type: string, default: "false"}
+concurrency: {group: cfb-ep44-d3-20261223, cancel-in-progress: false}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PACKET_PASS: ${{ secrets.CFB_EP44_D3_PASS }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q faster-whisper pillow numpy google-auth requests
+      - name: Fetch + decrypt bundle
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download "${{ inputs.bundle_tag }}" --repo "$GITHUB_REPOSITORY" --pattern 'cfb-packet.tgz.enc' --dir /tmp
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/cfb-packet.tgz.enc -out /tmp/cfb-packet.tgz
+          tar -xzf /tmp/cfb-packet.tgz -C "$HOME"
+          ls "$HOME/workspace/new-channel/shorts/ep44/D3"
+      - name: TTS Algenib banked pool
+        if: inputs.mode == 'render'
+        env:
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+        run: python3 "$HOME/workspace/new-channel/shorts/ep44/tts_d3.py"
+      - name: Build Ep44 D3
+        if: inputs.mode == 'render'
+        run: python3 "$HOME/workspace/new-channel/shorts/ep44/build_d3.py" ep44 D3
+      - name: QC Ep44 D3
+        if: inputs.mode == 'render'
+        run: python3 "$HOME/workspace/new-channel/shorts/ep44/qc_d3.py" ep44 D3
+      - name: Shrink + 4K
+        if: inputs.mode == 'render'
+        run: |
+          cd "$HOME/workspace"
+          python3 - <<'PYEOF'
+          import sys, os
+          sys.path.insert(0, os.path.expanduser('~/workspace/pipeline-core'))
+          import shrink_gate, resolution_4k_gate as r4k
+          p=os.path.expanduser('~/workspace/new-channel/shorts/ep44/ep44-short-D3-final.mp4')
+          ev=shrink_gate.shrink_master(p); print(ev)
+          print(r4k.ensure_4k(ev['master'], dest=p.replace('-final.mp4','-final-4k.mp4'), short=True))
+          PYEOF
+          ls -la "$HOME/workspace/new-channel/shorts/ep44/"*D3*
+      - name: Frames for full-watch judge
+        if: inputs.mode == 'render'
+        run: |
+          cd "$HOME/workspace/new-channel/shorts/ep44"
+          DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 ep44-short-D3-final.mp4)
+          echo "duration $DUR"
+          for t in 3 25 50 75 95; do ffmpeg -y -v error -ss $t -i ep44-short-D3-final.mp4 -vf scale=540:960 -frames:v 1 D3/frame-$t.jpg || true; done
+          ls -la D3/
+      - name: Restore render outputs (upload mode)
+        if: inputs.mode == 'upload'
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          test "${{ inputs.judge_pass }}" = "true" || { echo "JUDGE GATE: judge_pass != true, refusing upload"; exit 1; }
+          mkdir -p /tmp/reuse
+          gh run download "${{ inputs.render_run_id }}" --repo "$GITHUB_REPOSITORY" -n cfb-ep44-d3-out -D /tmp/reuse
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/reuse/cfb-out.tgz.enc -out /tmp/reuse/cfb-out.tgz
+          tar -xzf /tmp/reuse/cfb-out.tgz -C "$HOME/workspace/new-channel/shorts"
+          ls -la "$HOME/workspace/new-channel/shorts/ep44/"*D3* "$HOME/workspace/new-channel/shorts/ep44/D3/"
+          cat "$HOME/workspace/new-channel/shorts/ep44/D3/qc-results.json"
+      - name: Inject judge likeness
+        if: inputs.mode == 'upload'
+        run: python3 "$HOME/workspace/new-channel/shorts/ep44/inject_d3.py"
+      - name: Upload PUBLIC + thumb + playlist
+        if: inputs.mode == 'upload'
+        env: {YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"}
+        run: python3 "$HOME/workspace/new-channel/shorts/ep44/upload_d3.py" ep44 D3
+      - name: Encrypt outputs
+        if: always()
+        run: |
+          cd "$HOME/workspace/new-channel/shorts"
+          tar -czf /tmp/cfb-out.tgz ep44/ep44-short-D3-final.mp4 ep44/ep44-short-D3-final-4k.mp4 ep44/D3/segment.json ep44/D3/qc-results.json ep44/D3/captions.ass ep44/D3/tts-log.json ep44/D3/frame-3.jpg ep44/D3/frame-25.jpg ep44/D3/frame-50.jpg ep44/D3/frame-75.jpg ep44/D3/frame-95.jpg 2>/dev/null || tar -czf /tmp/cfb-out.tgz ep44/D3
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/cfb-out.tgz -out /tmp/cfb-out.tgz.enc
+          tar -czf /tmp/small.tgz ep44/D3/segment.json ep44/D3/qc-results.json ep44/D3/tts-log.json ep44/D3/frame-3.jpg ep44/D3/frame-25.jpg ep44/D3/frame-50.jpg ep44/D3/frame-75.jpg ep44/D3/frame-95.jpg 2>/dev/null || tar -czf /tmp/small.tgz ep44/D3/qc-results.json
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/small.tgz -out /tmp/small.tgz.enc
+          ls -la /tmp/cfb-out.tgz.enc /tmp/small.tgz.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cfb-ep44-d3-small
+          path: /tmp/small.tgz.enc
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cfb-ep44-d3-out
+          path: /tmp/cfb-out.tgz.enc
+          retention-days: 3
