@@ -40,7 +40,20 @@ jobs:
         run: |
           curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/rhr_hybrid_render.py -o bundle/rhr_hybrid_render.py
           curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/runner_finish.py -o bundle/runner_finish.py
-          if [ "${{ inputs.mode }}" = "upload-final" ]; then curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/packets/${{ inputs.video_id }}.json -o bundle/studio-packet.json || true; fi
+          curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/voice_gate.py -o bundle/voice_gate.py
+          curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/revoice.py -o bundle/revoice.py
+          curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/make_script.py -o bundle/make_script.py
+          curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/packets/${{ inputs.video_id }}.json -o bundle/studio-packet.json || true
+          ls -l bundle/voice_gate.py bundle/revoice.py bundle/make_script.py
+      - name: revoice (humanizer script + named Google voice + bound evidence)
+        if: startsWith(inputs.mode, 'revoice')
+        env: {GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}", GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}", GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}", GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}", GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}", GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}", GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}", GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}", GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}", GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"}
+        run: |
+          pip install -q faster-whisper
+          cd bundle
+          python3 make_script.py
+          python3 revoice.py
+          cat voice-evidence.json
       - name: validate + render
         if: inputs.mode != 'upload-final'
         run: |
@@ -52,13 +65,13 @@ jobs:
         env: {YT_TOKEN_RHR_JSON: "${{ secrets.YT_TOKEN_RHR_JSON }}"}
         run: |
           cd bundle
-          if [ "${{ inputs.mode }}" = "upload" ]; then python3 runner_finish.py --manifest manifest.json --final final.mp4; elif [ "${{ inputs.mode }}" = "upload-final" ]; then python3 runner_finish.py --manifest manifest.json --final final.mp4 --skip-qc; else python3 runner_finish.py --manifest manifest.json --final final.mp4 --render-only; fi
+          if [ "${{ inputs.mode }}" = "upload" ] || [ "${{ inputs.mode }}" = "revoice-upload" ]; then python3 runner_finish.py --manifest manifest.json --final final.mp4; elif [ "${{ inputs.mode }}" = "upload-final" ]; then python3 runner_finish.py --manifest manifest.json --final final.mp4 --skip-qc; else python3 runner_finish.py --manifest manifest.json --final final.mp4 --render-only; fi
       - name: store final.mp4 encrypted release asset (downloadable)
         if: success() && inputs.mode != 'upload-final'
         env: {BUNDLE_PAT: "${{ secrets.BUNDLE_PAT }}", RHR_BUNDLE_PASS: "${{ secrets.RHR_BUNDLE_PASS }}", GH_TOKEN: "${{ secrets.BUNDLE_PAT }}"}
         run: |
           cd bundle
-          tar -cf /tmp/final.tar final.mp4 captions.srt studio-packet.json result.json sheet.jpg manifest.json $(python3 -c "import json;print(json.load(open('manifest.json'))['thumbnail']['file'])") 2>/dev/null || tar -cf /tmp/final.tar final.mp4 captions.srt studio-packet.json result.json sheet.jpg manifest.json
+          FILES="final.mp4 captions.srt studio-packet.json result.json sheet.jpg manifest.json voice-evidence.json script.json captions-word.ass $(python3 -c "import json;print(json.load(open('manifest.json'))['thumbnail']['file'])")"; tar -cf /tmp/final.tar $(for f in $FILES; do [ -e "$f" ] && echo "$f"; done)
           openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:RHR_BUNDLE_PASS -in /tmp/final.tar -out /tmp/final.tar.enc
           TAG="rhr-final-${{ inputs.video_id }}"
           gh release delete "$TAG" -R "$GITHUB_REPOSITORY" -y --cleanup-tag || true
@@ -67,4 +80,4 @@ jobs:
           ls -lh /tmp/final.tar.enc*
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: "rhr-result-${{ inputs.video_id }}", path: "bundle/result.json\nbundle/sheet.jpg\nbundle/captions.srt\nbundle/studio-packet.json", retention-days: 90, if-no-files-found: ignore}
+        with: {name: "rhr-result-${{ inputs.video_id }}", path: "bundle/result.json\nbundle/sheet.jpg\nbundle/captions.srt\nbundle/studio-packet.json\nbundle/voice-evidence.json\nbundle/script.json", retention-days: 90, if-no-files-found: ignore}
