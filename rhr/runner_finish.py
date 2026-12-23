@@ -130,7 +130,7 @@ _tags=[]
 for _t in list(_packet.get('tags') or m['metadata'].get('tags') or [])+[_title,'rabbit hole radio']+[t for _,_,t in _chapters]:
     _t=re.sub(r'[^a-z0-9 ]',' ',str(_t).lower()); _t=re.sub(r'\s+',' ',_t).strip()[:60].strip()
     if len(_t)>=3 and _t not in _tags: _tags.append(_t)
-while len(_tags)>30 or sum(len(t)+1 for t in _tags)>480: _tags.pop()
+while len(_tags)>30 or sum(len(t)+3 for t in _tags)>480: _tags.pop()
 _reasons=[]
 if _packet.get('_packet_parse_error'): _reasons.append('packet: studio-packet.json unparseable SEND_BACK')
 if not str(_title).strip(): _reasons.append('packet: title missing SEND_BACK')
