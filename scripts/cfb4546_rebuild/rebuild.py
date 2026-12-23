@@ -1,0 +1,387 @@
+#!/usr/bin/env python3
+"""CFB Ep45/46 cue-by-cue rebuild. Seats: Ken Burns footage, Walter Murch editing,
+Agnes Varda captions, Ben Burtt audio. Judge (Thelma Schoonmaker) external.
+Correct segment order by construction: sentence cues in script order, real
+archive footage assigned per cue, owner infomercial mid-episode, captions
+populate-as-spoken from whisper word timings, -14 LUFS."""
+import os, re, json, sys, subprocess, difflib, hashlib, math, urllib.request, urllib.parse
+EP = os.environ["EP"]; B = f"scripts/cfb4546_rebuild/bundle{EP}"; W = "work"; EV = "ev"
+os.makedirs(W, exist_ok=True); os.makedirs(EV, exist_ok=True)
+def run(cmd, **kw):
+    print("+", " ".join(map(str, cmd))[:220], flush=True)
+    return subprocess.run(cmd, check=True, **kw)
+def dur(p):
+    return float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",p]))
+def norm(s): return re.sub(r"[^a-z0-9 ]","",s.lower()).split()
+
+# ---------- parse packet srt: infomercial window + CTA start ----------
+srt = open(f"{W}/packet/ep{EP}-captions-FIXED2-with-infomercial.srt").read()
+cues = []
+for blk in srt.strip().split("\n\n"):
+    l = blk.splitlines()
+    if len(l) < 3: continue
+    m = re.match(r"(\d+):(\d+):([\d,]+) --> (\d+):(\d+):([\d,]+)", l[1])
+    if not m: continue
+    s = int(m[1])*3600+int(m[2])*60+float(m[3].replace(",","."))
+    e = int(m[4])*3600+int(m[5])*60+float(m[6].replace(",","."))
+    cues.append((s, e, " ".join(l[2:])))
+ins_i = next(i for i,c in enumerate(cues) if "Every CLOSED sign" in c[2])
+ins_start = cues[ins_i][0] - 0.3
+res_i = next(i for i in range(ins_i, len(cues)) if "thinking of buying" in cues[i][2])
+ins_end = cues[res_i+1][0] - 0.3
+cta_i = next(i for i,c in enumerate(cues) if "dossier closes" in c[2] or "dossier opens" in c[2])
+cta_start = cues[cta_i][0] - 0.2
+inf_cues = [(s-ins_start, e-ins_start, t) for s,e,t in cues[ins_i:res_i+1]]
+print("ins", ins_start, ins_end, "cta", cta_start, "inf cues", len(inf_cues), flush=True)
+
+# ---------- revoice (Google Gemini TTS, Algenib) ----------
+REVOICE = {
+ "45": [("cut", "What it no longer was, by the early nineteen eighties, was independent in any sense that mattered. It was a collection of valuable things: stores, leases, a discount division, a famous name, waiting for a buyer to do the arithmetic."),
+        ("cta", "The Murphy's dossier closes Collapse Case Files, Volume Nine, twenty-nine dollars. The Boardroom Blunders checklist is nineteen, and the bundle is thirty-nine. Every buy link is live in the description right now. Next time on Closed for Business: Thrift Drug, Pittsburgh's drugstore, on every corner for sixty years, until the name itself vanished. New episodes every night at eight o'clock, Eastern. Subscribe, and I will see you at eight.")],
+ "46": [("cta", "The Thrift Drug dossier opens Collapse Case Files, Volume Ten, twenty-nine dollars. The Boardroom Blunders checklist is nineteen, and the bundle is thirty-nine. Every buy link is live in the description right now. Next time on Closed for Business: Phar-Mor, the Youngstown drug giant that sold it cheaper than anyone, because the books were cooked. New episodes every night at eight o'clock, Eastern. Subscribe, and I will see you at eight.")],
+}
+def tts(text, out):
+    keys = [os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)] + [os.environ.get("GEMINI_API_KEY","")]
+    keys = [k for k in keys if k]
+    body = json.dumps({"contents":[{"parts":[{"text": text}]}],
+        "generationConfig":{"responseModalities":["AUDIO"],
+        "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Algenib"}}}}}).encode()
+    import base64
+    for k in keys:
+        try:
+            req = urllib.request.Request(
+              "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key="+k,
+              data=body, headers={"Content-Type":"application/json"})
+            r = json.load(urllib.request.urlopen(req, timeout=120))
+            pcm = base64.b64decode(r["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
+            open(out+".pcm","wb").write(pcm)
+            run(["ffmpeg","-y","-v","error","-f","s16le","-ar","24000","-ac","1","-i",out+".pcm",
+                 "-af","aresample=48000,atempo=0.97","-c:a","pcm_s16le",out])
+            print("tts ok", out, round(dur(out),1), flush=True); return
+        except Exception as ex:
+            print("tts key fail", str(ex)[:160], flush=True)
+    raise SystemExit("TTS failed all keys")
+rv = {}
+for name, text in REVOICE[EP]:
+    rv[name] = f"{W}/rv-{name}.wav"; tts(text, rv[name])
+
+# ---------- narration audio assembly (Murch): correct order, no infomercial, fixed CTA ----------
+run(["ffmpeg","-y","-v","error","-i",f"{W}/final.mp4","-vn","-ac","2","-ar","48000","-c:a","pcm_s16le",f"{W}/final-audio.wav"])
+segs = []  # (kind, a, b) kind src|file
+if EP == "45":
+    segs = [("src",0,ins_start),("src",ins_end,1531.6),("file",rv["cut"],None),
+            ("src",1540.0,cta_start),("file",rv["cta"],None)]
+else:
+    segs = [("src",0,ins_start),("src",ins_end,cta_start),("file",rv["cta"],None)]
+parts = []
+for i,(kind,a,b) in enumerate(segs):
+    out = f"{W}/apart{i}.wav"
+    if kind == "src":
+        run(["ffmpeg","-y","-v","error","-ss",str(a),"-to",str(b),"-i",f"{W}/final-audio.wav",
+             "-af","aresample=48000","-ac","2","-c:a","pcm_s16le",out])
+    else:
+        run(["ffmpeg","-y","-v","error","-i",a,"-af","aresample=48000,apad=pad_dur=0.35","-ac","2","-c:a","pcm_s16le",out])
+    parts.append(out)
+with open(f"{W}/aparts.txt","w") as f:
+    for p in parts: f.write(f"file '{os.path.abspath(p)}'\n")
+run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i",f"{W}/aparts.txt","-c:a","pcm_s16le",f"{W}/narration.wav"])
+ND = dur(f"{W}/narration.wav"); insert_at = ins_start
+print("narration dur", ND, "insert_at", insert_at, flush=True)
+
+# ---------- fixed script text ----------
+script = open(f"{B}/script.txt").read()
+tail_old = script[script.rfind("The Murphy's dossier"):] if EP=="45" else script[script.rfind("The Thrift Drug dossier"):]
+script_fixed = script[:len(script)-len(tail_old)] + dict(REVOICE[EP])["cta"] + "\n"
+open(f"{EV}/script-fixed.txt","w").write(script_fixed)
+
+# ---------- whisper word timings + alignment (Varda) ----------
+from faster_whisper import WhisperModel
+model = WhisperModel("base", device="cpu", compute_type="int8")
+wsegs, _ = model.transcribe(f"{W}/narration.wav", word_timestamps=True, language="en")
+words = [{"w":w.word.strip(),"s":round(w.start,2),"e":round(w.end,2)} for s in wsegs for w in (s.words or [])]
+json.dump(words, open(f"{EV}/whisper-words.json","w"))
+sw = []  # script words with char offsets
+for m in re.finditer(r"\S+", script_fixed): sw.append({"w":m.group(),"s":None,"e":None,"pos":m.start()})
+a = [norm(x["w"])[0] if norm(x["w"]) else "" for x in sw]
+b = [norm(x["w"])[0] if norm(x["w"]) else "" for x in words]
+sm = difflib.SequenceMatcher(a=a, b=b, autojunk=False)
+for tag,i1,i2,j1,j2 in sm.get_opcodes():
+    if tag == "equal":
+        for k in range(i2-i1):
+            sw[i1+k]["s"] = words[j1+k]["s"]; sw[i1+k]["e"] = words[j1+k]["e"]
+# interpolate missing
+last = 0.0
+for i,x in enumerate(sw):
+    if x["s"] is None:
+        nxt = next((y["s"] for y in sw[i:] if y["s"] is not None), ND)
+        x["s"] = last; x["e"] = max(last+0.05, nxt)
+    last = x["e"]
+def wer(ref, hyp):
+    r, h = norm(ref), norm(hyp); d = list(range(len(h)+1))
+    for i,rv_ in enumerate(r,1):
+        prev, d[0] = d[0], i
+        for j,hv in enumerate(h,1):
+            cur = d[j]; d[j] = min(d[j]+1, d[j-1]+1, prev+(rv_!=hv)); prev = cur
+    return d[len(h)]/max(1,len(r))
+WER = wer(script_fixed, " ".join(w["w"] for w in words))
+print("words script/heard", len(sw), len(words), "WER", round(WER,4), flush=True)
+
+# sentence cues
+sentences = re.split(r"(?<=[.!?])\s+", script_fixed.replace("\n"," "))
+cues_out = []; wi = 0
+for sent in sentences:
+    n = len(sent.split())
+    if n == 0: continue
+    chunk = sw[wi:wi+n]; wi += n
+    if not chunk: continue
+    cues_out.append({"text":sent.strip(),"s":chunk[0]["s"],"e":chunk[-1]["e"],"words":chunk})
+# merge short, split long by words (<=9s, <=14 words for 1-line captions)
+final_cues = []
+for c in cues_out:
+    if final_cues and c["e"]-c["s"] < 1.6 and final_cues[-1]["e"]-final_cues[-1]["s"] < 7:
+        p = final_cues[-1]; p["text"] += " " + c["text"]; p["e"] = c["e"]; p["words"] += c["words"]
+    else: final_cues.append(c)
+split_cues = []
+for c in final_cues:
+    ws = c["words"]; i = 0
+    while i < len(ws):
+        j = i
+        while j < len(ws) and j-i < 13 and ws[j]["e"]-ws[i]["s"] < 8.5: j += 1
+        if j == i: j = i+1
+        part = ws[i:j]
+        split_cues.append({"text":" ".join(x["w"] for x in part),"s":part[0]["s"],"e":part[-1]["e"],"words":part})
+        i = j
+print("cues", len(split_cues), flush=True)
+
+# ---------- footage pool: real archive footage (Burns) ----------
+QUERIES = {
+ "45": ["five and dime store","variety store","main street america 1950","steel mill pennsylvania",
+   "lunch counter diner","department store shopping","discount store shopping","cash register retail",
+   "candy store counter","small town main street","shopping mall","retail store closing",
+   "christmas shopping store","steel factory workers","river town","general store interior",
+   "toy store children","clothing store shopping","grocery store 1950","empty storefront"],
+ "46": ["drugstore pharmacy","pharmacist prescription counter","soda fountain","pittsburgh pennsylvania",
+   "corner store neighborhood","department store shopping","medicine bottles pharmacy",
+   "main street america 1950","shopping mall","store sign","suburban shopping center",
+   "cash register retail","christmas shopping store","small town pharmacy","grocery store 1950",
+   "empty storefront","hospital pharmacy","beauty counter cosmetics","candy store counter","city street traffic 1960"],
+}[EP]
+STOP = set("the a an and or of to in on for with was were is are it its that this from by as at be had has have not but who they their them then than so such into over under after before when where which while about would could there here what all one two first".split())
+def keywords(s): return set(w for w in norm(s) if len(w) > 3 and w not in STOP)
+pool = []
+os.makedirs(f"{W}/pool", exist_ok=True)
+for q in QUERIES:
+    try:
+        url = "https://archive.org/advancedsearch.php?" + urllib.parse.urlencode(
+          {"q":f'({q}) AND mediatype:movies',"fl[]":"identifier,title,description,subject",
+           "rows":"10","output":"json"})
+        docs = json.load(urllib.request.urlopen(url, timeout=30))["response"]["docs"]
+    except Exception as ex:
+        print("search fail", q, str(ex)[:100]); continue
+    got = 0
+    for d in docs:
+        if got >= 3 or len(pool) >= 56: break
+        ident = d["identifier"]
+        if any(p["id"] == ident for p in pool): continue
+        try:
+            meta = json.load(urllib.request.urlopen(f"https://archive.org/metadata/{ident}", timeout=30))
+            files = [f for f in meta.get("files",[]) if f["name"].lower().endswith(".mp4")
+                     and 3_000_000 < int(f.get("size",0)) < 90_000_000]
+            if not files: continue
+            f0 = min(files, key=lambda f: int(f["size"]))
+            out = f"{W}/pool/{ident}.mp4"
+            if not os.path.exists(out):
+                urllib.request.urlretrieve(f"https://archive.org/download/{ident}/{urllib.parse.quote(f0['name'])}", out)
+            dd = dur(out)
+            if dd < 15: os.remove(out); continue
+            text = f"{d.get('title','')} {d.get('description','')} {d.get('subject','')} {q}"
+            pool.append({"id":ident,"path":out,"dur":dd,"kw":keywords(text),"query":q,
+                         "title":str(d.get("title",""))[:120],"uses":0,"last":-99})
+            got += 1; print("pool", ident, round(dd), q, flush=True)
+        except Exception as ex:
+            print("pool fail", ident, str(ex)[:100])
+print("pool size", len(pool), flush=True)
+assert len(pool) >= 24, "footage pool too small"
+
+BLOCK = ["bodycam","police","sweet potato","pumpkin","jackhammer","hotel","military","war combat","prison"]
+assign = []
+for ci,c in enumerate(split_cues):
+    ck = keywords(c["text"]); best = None
+    for p in pool:
+        if any(x in p["title"].lower() for x in BLOCK): continue
+        score = len(ck & p["kw"]) * 2 - p["uses"] * 1.5
+        if ci - p["last"] < 6: score -= 8
+        if p["uses"] >= 4: score -= 20
+        if best is None or score > best[0]: best = (score, p, len(ck & p["kw"]))
+    score, p, overlap = best
+    p["uses"] += 1; p["last"] = ci
+    assign.append({"cue":ci,"s":round(c["s"],2),"e":round(c["e"],2),"text":c["text"][:140],
+                   "asset":p["id"],"title":p["title"],"query":p["query"],"overlap":overlap,
+                   "fit": overlap >= 1})
+fit_n = sum(1 for x in assign if x["fit"])
+json.dump(assign, open(f"{EV}/cue-assignments.json","w"), indent=1)
+print(f"FIT {fit_n}/{len(assign)}", flush=True)
+
+# ---------- render visual segments in cue order + infomercial mid-episode ----------
+run(["ffmpeg","-y","-v","error","-i",f"{W}/infomercial.mp4","-vf",
+     "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p",
+     "-af","aresample=48000","-c:v","libx264","-preset","veryfast","-crf","19",
+     "-c:a","aac","-b:a","192k","-ar","48000",f"{W}/inf-norm.mp4"])
+INF_DUR = dur(f"{W}/inf-norm.mp4")
+os.makedirs(f"{W}/segs", exist_ok=True)
+seg_files = []; use_count = {}
+# timeline pieces: cues split at insert_at
+pieces = []
+for ci,c in enumerate(split_cues):
+    s, e = c["s"], max(c["e"], c["s"]+0.8)
+    if s < insert_at < e:
+        pieces.append((s, insert_at, ci)); pieces.append(("INF", None, None)); pieces.append((insert_at, e, ci))
+    else:
+        if pieces and s >= insert_at and not any(p[0]=="INF" for p in pieces):
+            pieces.append(("INF", None, None))
+        pieces.append((s, e, ci))
+if not any(p[0]=="INF" for p in pieces): pieces.append(("INF",None,None))
+# fill gaps: extend each piece to next piece start (narration timeline)
+tl = []
+for i,p in enumerate(pieces):
+    if p[0] == "INF": tl.append(p); continue
+    s, e, ci = p
+    nxt = None
+    for q in pieces[i+1:]:
+        if q[0] != "INF": nxt = q[0]; break
+    if nxt is not None and nxt > e: e = nxt
+    if i == 0: s = 0.0
+    tl.append((s, e, ci))
+for i,(s,e,ci) in enumerate(tl):
+    out = f"{W}/segs/{i:04d}.mp4"
+    if s == "INF":
+        run(["ffmpeg","-y","-v","error","-i",f"{W}/inf-norm.mp4","-an","-c:v","copy",out])
+    else:
+        p = next(x for x in pool if x["id"] == assign[ci]["asset"])
+        use_count[p["id"]] = use_count.get(p["id"],0) + 1
+        off = (use_count[p["id"]] * 41) % max(1.0, p["dur"] - (e-s) - 1)
+        run(["ffmpeg","-y","-v","error","-ss",str(off),"-t",str(e-s),"-i",p["path"],
+             "-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p",
+             "-an","-c:v","libx264","-preset","veryfast","-crf","19",out])
+    seg_files.append(out)
+    if i % 50 == 0: print("seg", i, "/", len(tl), flush=True)
+with open(f"{W}/segs.txt","w") as f:
+    for p in seg_files: f.write(f"file '{os.path.abspath(p)}'\n")
+run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i",f"{W}/segs.txt","-c:v","copy",f"{W}/visuals.mp4"])
+# audio: narration with infomercial audio inserted at insert_at
+run(["ffmpeg","-y","-v","error","-t",str(insert_at),"-i",f"{W}/narration.wav","-c:a","pcm_s16le",f"{W}/audA.wav"])
+run(["ffmpeg","-y","-v","error","-ss",str(insert_at),"-i",f"{W}/narration.wav","-c:a","pcm_s16le",f"{W}/audB.wav"])
+run(["ffmpeg","-y","-v","error","-i",f"{W}/inf-norm.mp4","-vn","-ac","2","-ar","48000","-c:a","pcm_s16le",f"{W}/audINF.wav"])
+with open(f"{W}/aud.txt","w") as f:
+    for p in ["audA.wav","audINF.wav","audB.wav"]: f.write(f"file '{os.path.abspath(W+'/'+p)}'\n")
+run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i",f"{W}/aud.txt","-c:a","pcm_s16le",f"{W}/full-audio.wav"])
+
+# ---------- captions ASS populate-as-spoken FS60 + SRT ----------
+def shift(t): return t + INF_DUR if t >= insert_at else t
+def ats(t): return f"{int(t//3600)}:{int(t%3600//60):02d}:{t%60:05.2f}"
+def sts(t): return f"{int(t//3600):02d}:{int(t%3600//60):02d}:{t%60:06.3f}".replace(".",",")
+events = []; srt_out = []
+def add_cue(s, e, word_list):
+    txt = " ".join(w["w"] for w in word_list)
+    kara = ""
+    for i,w in enumerate(word_list):
+        nxt = word_list[i+1]["s"] if i+1 < len(word_list) else e
+        k = max(1, int(round((nxt - w["s"]) * 100)))
+        kara += f"{{\\k{k}}}{w['w']} "
+    events.append(f"Dialogue: 0,{ats(s)},{ats(max(e,s+0.4))},Default,,0,0,0,,{kara.strip()}")
+    srt_out.append((s, max(e,s+0.4), txt))
+for c in split_cues:
+    ws = [dict(w, s=shift(w["s"]), e=shift(w["e"])) for w in c["words"]]
+    add_cue(shift(c["s"]), shift(c["e"]), ws)
+for s,e,t in inf_cues:
+    ws = t.split(); step = (e-s)/max(1,len(ws))
+    wl = [{"w":w,"s":insert_at+s+i*step,"e":insert_at+s+(i+1)*step} for i,w in enumerate(ws)]
+    add_cue(insert_at+s, insert_at+e, wl)
+srt_out.sort()
+header = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\nWrapStyle: 2\n\n"
+ "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
+ "Style: Default,DejaVu Sans,60,&H00FFFFFF,&H0000FFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,40,40,36,1\n\n"
+ "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+open(f"{EV}/captions.ass","w").write(header + "\n".join(events) + "\n")
+with open(f"{EV}/captions.srt","w") as f:
+    for i,(s,e,t) in enumerate(srt_out,1): f.write(f"{i}\n{sts(s)} --> {sts(e)}\n{t}\n\n")
+print("caption events", len(events), flush=True)
+
+# ---------- final mux: burn captions, loudnorm -14 (Burtt) ----------
+r = subprocess.run(["ffmpeg","-i",f"{W}/full-audio.wav","-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"],
+                   capture_output=True, text=True)
+meas = json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr, re.S).group())
+print("loudnorm meas", meas, flush=True)
+ln = (f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}"
+      f":measured_LRA={meas['input_lra']}:measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=true")
+run(["ffmpeg","-y","-v","error","-i",f"{W}/visuals.mp4","-i",f"{W}/full-audio.wav",
+     "-vf",f"ass={EV}/captions.ass","-af",ln,"-c:v","libx264","-preset","veryfast","-crf","19",
+     "-pix_fmt","yuv420p","-r","30","-c:a","aac","-b:a","192k","-ar","48000",
+     "-movflags","+faststart",f"{W}/rebuilt.mp4"])
+FD = dur(f"{W}/rebuilt.mp4")
+sha = hashlib.sha256(open(f"{W}/rebuilt.mp4","rb").read()).hexdigest()
+open(f"{EV}/rebuilt.sha256","w").write(sha + "\n")
+
+# ---------- package fix: first line sell+subscribe, affiliate, chapters ----------
+pkg = json.load(open(f"{B}/package.json")); desc = pkg["description"]
+first = "Closed for Business tells the true story of the companies America lost, one case file at a time. Subscribe for a new episode every night at 8 PM ET."
+lines = [l for l in desc.splitlines() if not l.startswith("FREE first")]
+desc = "\n".join(lines).strip()
+aff = ("Listen free with an Audible trial: https://www.amazon.com/hz/audible/arya/mlp?tag=sovereignco05-20\n"
+       "As an Amazon Associate I earn from qualifying purchases.\n")
+if "audible" not in desc.lower(): desc = desc.replace("\nChapters:", f"\n{aff}\nChapters:")
+# recompute chapters: package chapters are pre-rebuild final times; shift post-insert by delta, add paid promotion
+delta = INF_DUR - (ins_end - ins_start)
+def ch_time(s):
+    m = re.match(r"(\d+):(\d+)", s); return int(m[1])*60+int(m[2])
+chs = []
+for c in pkg["chapters"]:
+    t = ch_time(c); title = c.split(" ",1)[1]
+    if t > ins_start: t = int(t + delta)
+    chs.append((t, title))
+chs.append((int(insert_at), "Paid Promotion: Collapse Scorecard"))
+chs = sorted(set(chs))
+ch_lines = [f"{t//60}:{t%60:02d} {title}" for t,title in chs]
+desc = re.sub(r"Chapters:\n(?:.*\n?)*$", "Chapters:\n" + "\n".join(ch_lines) + "\n", desc)
+pkg["description"] = first + "\n\n" + desc
+pkg["chapters"] = ch_lines
+pkg["comment_text"] = pkg.get("comment_text","") + "\nAudible free trial: https://www.amazon.com/hz/audible/arya/mlp?tag=sovereignco05-20\nAs an Amazon Associate I earn from qualifying purchases."
+json.dump(pkg, open(f"{EV}/package-fixed.json","w"), indent=1)
+# link check
+link_status = {}
+for u in sorted(set(re.findall(r"https?://\S+", pkg["description"]))):
+    try:
+        req = urllib.request.Request(u, method="HEAD", headers={"User-Agent":"Mozilla/5.0"})
+        link_status[u] = urllib.request.urlopen(req, timeout=20).status
+    except Exception as ex:
+        link_status[u] = str(getattr(ex,"code",ex))[:60]
+print("links", link_status, flush=True)
+
+# ---------- prevention gate: frame/caption/audio alignment ----------
+gate_times = [2.0, insert_at-5, insert_at+5, insert_at+INF_DUR/2, insert_at+INF_DUR+5] + [t+2 for t,_ in chs]
+frames = []
+for t in gate_times:
+    fp = f"{EV}/frame-{int(t)}.jpg"
+    subprocess.run(["ffmpeg","-y","-v","error","-ss",str(t),"-i",f"{W}/rebuilt.mp4",
+                    "-vf","scale=640:360","-frames:v","1","-q:v","4",fp], check=False)
+    cap = next((x[2] for x in srt_out if x[0] <= t <= x[1]), "")
+    h = hashlib.md5(open(fp,"rb").read()).hexdigest()[:10] if os.path.exists(fp) else "missing"
+    frames.append({"t":round(t,1),"caption":cap[:120],"frame_md5":h})
+subprocess.run(["ffmpeg","-y","-v","error","-i",f"{W}/rebuilt.mp4","-vf",
+                "fps=1/120,scale=384:216,tile=5x5:margin=4:padding=4","-frames:v","1",f"{EV}/contact.jpg"], check=False)
+r = subprocess.run(["ffmpeg","-i",f"{W}/rebuilt.mp4","-vn","-af","loudnorm=print_format=json","-f","null","-"],
+                   capture_output=True, text=True)
+lm = json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr, re.S).group())
+r2 = subprocess.run(["ffmpeg","-i",f"{W}/rebuilt.mp4","-vf","blackdetect=d=1:pix_th=0.10","-an","-f","null","-"],
+                    capture_output=True, text=True)
+blacks = r2.stderr.count("black_start")
+qc = {"ep":EP,"sha256":sha,"duration":round(FD,1),"narration_dur":round(ND,1),
+      "insert_at":round(insert_at,1),"inf_dur":round(INF_DUR,1),
+      "wer":round(WER,4),"cues":len(split_cues),"fit":f"{fit_n}/{len(assign)}",
+      "pool":len(pool),"max_asset_uses":max(p["uses"] for p in pool),
+      "lufs":float(lm["input_i"]),"tp":float(lm["input_tp"]),"black_segments":blacks,
+      "caption_events":len(events),"links":link_status,"gate_frames":frames,
+      "desc_first_line":pkg["description"].splitlines()[0]}
+json.dump(qc, open(f"{EV}/qc.json","w"), indent=1)
+print(json.dumps({k:v for k,v in qc.items() if k not in ("gate_frames","links")}, indent=1), flush=True)
+print("REBUILD_DONE", EP, sha, flush=True)
