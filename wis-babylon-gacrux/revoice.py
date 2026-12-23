@@ -79,7 +79,12 @@ with ThreadPoolExecutor(max_workers=min(9, len(KEYS))) as ex:
     list(ex.map(lambda a: tts(*a), tasks))
 
 from faster_whisper import WhisperModel
-_asr = WhisperModel("base", device="cpu", compute_type="int8")
+for _try in range(6):
+    try:
+        _asr = WhisperModel("base", device="cpu", compute_type="int8"); break
+    except Exception as e:
+        print("whisper load retry", _try, type(e).__name__, flush=True); time.sleep(20)
+else: raise SystemExit(3)
 def transcribe(path):
     import numpy as np
     w = wave.open(path,"rb"); sr = w.getframerate(); n = w.getnframes()
