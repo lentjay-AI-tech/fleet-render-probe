@@ -125,9 +125,11 @@ if any(len(v)>1 for v in _by_t.values()):
         _v=sorted(_by_t[_t],key=lambda c:len(c[2].split()),reverse=True); _keep.append(_v[0])
         for _drop in _v[1:]: _desc='\n'.join(l for l in _desc.splitlines() if l.strip()!=_drop[1])
     _chapters=_keep
-# chapters present in packet but missing from description: inject verbatim after first line
+# chapters present in packet but missing from description: inject verbatim after first line.
+# Strip stale chapter-like lines first (pre-revoice timings): keeping both sets
+# duplicated chapters and pushed q7 description to 5225>5000 SEND_BACK (2026-12-24).
 if _chapters and not all(ln in _desc for _,ln,_ in _chapters):
-    _lines=_desc.splitlines() or ['']
+    _lines=[l for l in _desc.splitlines() if not re.match(r'\s*\d+:\d{2}(:\d{2})?\s+\S',l)] or ['']
     _desc='\n'.join([_lines[0],'','Chapters:']+[ln for _,ln,_ in _chapters]+['']+_lines[1:])
 # Newark append deferred until AFTER link gate: Newark alone never satisfies affiliate/product link law
 # SEO tags: packet tags win; enrich ONLY from existing title/chapter text (multiword phrases)
