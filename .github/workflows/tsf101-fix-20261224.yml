@@ -41,12 +41,16 @@ jobs:
           qc=json.load(open("qc.json"))
           results={}
           meas=loud("narration.wav"); print("narration meas",meas,flush=True)
-          AF="volume=2.47dB"
+          run(["ffmpeg","-y","-v","error","-i","narration.wav","-af","volume=2.47dB,aresample=48000","-c:a","pcm_s16le","narr_fixed.wav"])
+          print("narr_fixed wav loud",loud("narr_fixed.wav"),flush=True)
+          run(["ffmpeg","-y","-v","error","-i","narr_fixed.wav","-c:a","aac","-b:a","192k","narr_fixed.m4a"])
+          print("narr_fixed aac loud",loud("narr_fixed.m4a"),flush=True)
+          AF="anull"
           for key in ("master","shrunk","out4k"):
               src=os.path.basename(qc[key]["path"])
               dst="final/"+os.path.basename(src)
               # dynamic loudnorm, TP ceiling -1.5, then alimiter safety
-              run(["ffmpeg","-y","-v","error","-i",src,"-i","narration.wav","-map","0:v","-map","1:a","-c:v","copy",
+              run(["ffmpeg","-y","-v","error","-i",src,"-i","narr_fixed.wav","-map","0:v","-map","1:a","-c:v","copy",
                    "-af",AF,
                    "-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart",dst])
               lm=loud(dst)
