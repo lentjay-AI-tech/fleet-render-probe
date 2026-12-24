@@ -26,5 +26,14 @@
  ],
  "claim_tested_labelled": true,
  "affiliate_disclosed": false,
- "stripe_live_before_publish": false
+ "stripe_live_before_publish": false,
+ "footage_credits": [
+  "Footage: Intelligence/DesignArena PIN demo via aiacumen (claim, labelled)",
+  "Footage: The Verge pen-motion test (YouTube Short)",
+  "Footage: Thijs Simonian (YouTube)",
+  "Footage: Thijs Simonian, 'I Reconstructed Shredded Documents with AI' (YouTube)",
+  "Footage: neoxum privacy screen protector demo (YouTube)",
+  "Source: OpenAI GPT-6.3 Astra launch table via Papers With Code",
+  "Source: Robert Hart, The Verge, Dec 17 2026"
+ ]
 }
