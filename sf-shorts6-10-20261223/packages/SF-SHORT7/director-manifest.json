@@ -18,7 +18,8 @@
   "voice": "Algenib",
   "captions": "FS110 middle-top word-for-word",
   "transition": "hard cut, >=350ms silence gap, NO SFX",
-  "status": "planned_2026-12-23"
+  "status": "planned_2026-12-23",
+  "alt_query": "phone table night"
  },
  {
   "pipeline": "stoic-focus",
