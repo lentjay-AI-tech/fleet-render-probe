@@ -1,25 +1,47 @@
-CUE: Flow cast scene, cabin night, Caleb at vintage radio, Mara Elias Jonah Ruth Silas Noa present.
-CALEB: Listen. Just listen to this. Fifty four million people watched it read shredded paper. Shredded. And it put the page back together.
-NOA: Fifty four million watched a clip, Caleb. That is not the same sentence.
-CALEB: It guessed a PIN. It read lips. It named the die under the bowl.
-ELIAS: Then we will do what we always do. We will test it before we fear it. Nobody in this room calls a viral clip prophecy. Not tonight. Not ever.
-CUE: Noa with notebook, claim versus tested two columns.
-NOA: Claim one, the shred. Tested, it needed ninety minutes of arranging and scanning both sides first. And CNN tested it December twenty third. It failed. It invented a Social Security number, one two three, four five, six seven eight nine, and got a dog photo wrong.
-JONAH: So the machine guessed, and guessed wrong, and fifty million people called it magic.
-NOA: Claim two, the PIN. Four of five in the top ten, method unpublished, audio in the room. The Verge tried again. About random. Confidence five percent or less.
-RUTH: And the lips?
-NOA: One word in three. The die, busted. A guess with good lighting.
-SILAS: Then why does my chest feel tight? Why did I check the locks twice?
-MARA: Because fear travels faster than testing, Silas. That is the whole design. A clip that says it knows your secrets gets shared before breakfast. The correction arrives after supper, if it arrives at all.
-CUE: Radio static, group around table, lantern light.
-CALEB: But some of it works. I heard the car fault one. Five out of six, just from the sound. Handwriting from a pen moving in the air. A crumpled page, unfolded. A five dollar watch, named.
-ELIAS: Then it is a tool. Tools get used with care and verified with patience. Oracles get obeyed. We do not obey tools.
-NOA: That is the line. Use it for the receipt, the sound, the photo. Never for the PIN. Never for anything private. The fake number it invented is the warning label.
-JONAH: And if the next clip is worse? If the next one really does know something?
-ELIAS: Then we test that one too. Claim, or tested. Who edited it. Who profits if we panic. What was left on the floor. Those questions do not expire.
-RUTH: So we share the correction, not the fear.
-MARA: We share the correction first. That is how this house works now.
-CUE: Caleb turns radio down, group calm, notebook closed.
-CALEB: It listened. It guessed. And we almost called the guess knowledge.
-NOA: Almost. That word is doing a lot of work tonight.
-ELIAS: Let it. Almost is where discernment lives. Verify everything. Share nothing private. Sleep in peace.
+Caleb: The radio caught it again, just after supper. A voice through the static, excited, saying a machine read shredded paper. Fifty four million people watched it. Fifty four million. I turned the dial down, but the number stayed in the room with us, the way numbers do when nobody knows what to do with them.
+
+Noa: Then we do what we always do. We write the claim on one side of the page, and what was tested on the other. Claim first, Caleb. Say it plain, without the excitement. The excitement is not evidence. It never has been, not on the radio, not anywhere.
+
+Caleb: Plain, then. The machine is called GPT-6.3 Astra. It came out December eleventh. It hears and sees directly, not just transcripts, not just still pictures. That part everybody agrees on. The clips say it read shredded documents, guessed a PIN, read lips, knew a die hidden under a bowl. Nine clips, more than seventy five million views between them.
+
+Ruth: Seventy five million people cannot all be wrong. That is what the voice on the radio said, more or less. And I felt it, I will be honest. If that many people watched it happen, surely it happened. Surely we are the ones behind, sitting here with a lantern and a radio, doubting what the whole world already saw.
+
+Elias: A crowd has gathered for many things, Ruth. Some true, some staged, some simply loud. The size of a crowd tells you the size of the crowd. It does not tell you the size of the truth. We will test the claims one at a time, the way we test water and weather and strangers at the gate. Slowly, and out loud, so nobody has to be afraid in private.
+
+Noa: The shred first. Tested side. It holds up, with a caveat. Ninety minutes of arranging the strips and scanning both sides came before the machine read anything. Human hands, human patience, an hour and a half of it. Then, on December twenty third, CNN tested the same rebuild and it failed. It invented a Social Security number, one two three, four five, six seven eight nine, and it got a dog photo wrong.
+
+Jonah: It invented a number. That is the part I cannot put down. When it could not read, it did not say so. It filled the blank with the most familiar fake number there is, smooth as you like. A tool that does that with a document will do it with anything. A name. A date. A warning. How would we ever know which parts it read and which parts it made up to sound finished?
+
+Mara: We would know the way we know with people, Jonah. By checking against what we already hold. Ground truth, Noa calls it. The document whose contents we know before the machine speaks. CNN had that, and that is how the invention was caught. Without it, the fake number would have traveled as fact, and some poor soul might have believed their papers were read when they were only imitated.
+
+Silas: The PIN next, because that is the one that kept me awake. If it can guess the number that guards a man's money, then nothing locked is locked. Say the tested side, Noa, and do not soften it for my sake.
+
+Noa: I will not soften it, Silas. The claim was four of the top ten guesses containing the right PIN, method never published, and audio present in the clip, which means sound itself could have carried the secret. The Verge replicated it. About random. Confidence five percent or less. And when the machine refused, rewording the question got around the refusal. That is the whole of it. The mind reading collapsed, and the guardrail moved when pushed.
+
+Silas: Random. Then my money is guarded by the same lock as yesterday, and my fear was sold to me by a caption. I do not know whether to be relieved or angry. Both, I suppose. Relieved at the lock. Angry at how quickly I believed the voice on the radio over my own habit of checking.
+
+Caleb: The lips and the die are quicker. Lip reading got about one word in three. Two in three wrong. The die under the bowl was busted. It guessed. Six sides, sometimes a guess lands, and the landing is what gets shared. Nobody broadcasts the misses. The radio certainly did not.
+
+Ruth: And the city, and the song, and the car prices? The voice made those sound like wonders too. A whole city you could drive through, made by a machine. A song from a single beep. Are those lies as well? I need to know what is left standing, or I will not trust my own eyes by morning.
+
+Noa: Not lies, Ruth. Catches. The city, the song, the car prices, the claim about one hundred forty four years. Each had something real at the center and a catch in the caption. Hours of work. Other tools in the chain. Estimates wearing the clothes of measurements. A catch does not make a thing worthless. It makes it priced. Hours are a price. Tools are a price. An estimate is a risk. The caption hid the price, that is all, and hiding the price is how a tool becomes a wonder.
+
+Elias: Now hear me on the thing nobody has said yet, because someone in every village is saying it tonight. This machine is not a prophecy fulfilled. A product released on December eleventh is not a sign written for us, and I will not have this house reading Scripture as a caption for a company's launch. We have been given a plainer instruction, and it is enough. Test every claim. Hold fast to what is good. The rest, we let go, however loudly the radio insists.
+
+Mara: Then let us also record what held up, Elias, because fear is not the only error. Contempt is an error too. Noa, the other page.
+
+Noa: Handwriting, recovered word for word from the motion of a pen, short sentences, high effort, checked by more than one tester. A car fault known from its sound, five out of six. Typing on an empty table. A printed house key that fits. A crumpled page read. A home tour understood. A five dollar watch named from a picture. Robot arms on a prepared bench. Those are real. A machine that hears and sees directly notices what a transcript throws away. That is a tool worth respecting, at its actual size.
+
+Jonah: Five out of six. One word in three. Four forty a task against forty nine ninety eight, if I heard the numbers right. I like the fractions, Noa. The fractions sound like a person telling the truth. It is the adjectives I have learned to distrust. Magic. Instant. Mind reading. Whenever the radio reaches for an adjective, I now reach for a pencil.
+
+Caleb: The numbers, since Jonah raised them. Intelligence score sixty four point zero, against sixty four point eight for the rival. Close, not a coronation. The benchmark task, sixty seven point three percent at four dollars forty, against sixty five point eight at forty nine ninety eight. Cheaper by about ten times, slightly better score. And the maker's own card rates its cyber capability Critical, with voice policy compliance at seventy nine point two percent. About four times in five, the voice stayed inside its rules.
+
+Ruth: Four in five. So one time in five, it does not. And people will talk to it the way they talk in their own kitchen, because a voice feels like company. That is the danger I can actually picture. Not the die. Not the PIN. A lonely person, telling a machine things, believing its confidence, while it fills blanks the way it filled that number.
+
+Elias: Then our decision writes itself, and we will say it together so it holds. We may use the tool, on things we can check. A receipt we totaled. A sound we already know. A page we wrote. We share nothing private with it. No numbers, no documents, no voices of the children. We spread no claim we have not tested, and we label the rest as claim, never as fact. And we do not fear it, because fear is just belief that has not been tested yet.
+
+Mara: And when the radio brings the next wonder, Caleb, because it will, you will bring it to this table before you bring it to your heart. Claim on one side. Tested on the other. Out of how many. Prepared how. Checked by whom. That is the whole of our defense, and it has the advantage of being true in every season.
+
+Silas: I will sleep tonight, then. Not because the machine is nothing. Because we know its size now. It hears well and guesses boldly, and those are different gifts, and only one of them deserves trust. Who do you trust, the caption asked. I trust the test. I trust this table. And I trust a blank left blank over a number invented to sound finished.
+
+Noa: Ledger closed, then. Shred, prepared, then failed under test. City, song, prices, century, catch. PIN, random. Lips, one in three. Die, guessed. Handwriting, sound, key, watch, tour, real and bounded. Viral is not proven. Proven is the only thing worth paying for, sharing, or losing sleep over. Caleb, turn the radio back up. If there is weather coming, I would rather hear about the weather.
