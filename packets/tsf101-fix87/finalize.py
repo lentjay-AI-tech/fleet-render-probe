@@ -35,10 +35,10 @@ def compact(c):
  return f"{c['cue']+1} {title}·{artist}·{c['license']}" if artist else f"{c['cue']+1} {title}·{c['license']}"
 credit_lines=[compact(c) for c in credits]
 desc=("Seneca ended the midnight replay with 3 questions, and Marcus Aurelius shrank every insult by zooming out. Subscribe to The Stoic Frame for daily Stoic discipline that holds under real pressure.\n\n"
-"Day 101. 3 drills in 1 session:\n1. The View from Above (Meditations 7.48, Discourses 1.14): zoom out until the problem is its true size.\n2. The Evening Audit (Seneca, On Anger 3.36; Enchiridion 16): close the day in 3 honest lines.\n3. Standards Without Scorekeeping (Cicero, De Finibus 3.22; Meditations 8.32): aim fully, release the wind.\n\n"
+"Day 101: View from Above (Meditations 7.48) · Evening Audit (Seneca, On Anger 3.36) · Standards Without Scorekeeping (Cicero, De Finibus 3.22).\n\n"
 "Get The Inner Citadel, the 90-Day Stoic Action Workbook:\nStarter ($4.99): https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R\nPro ($14.99): https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S\nVIP ($39.99): https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T\n\n"
-"Recommended Stoic editions (Amazon Associates, tag=sovereignco05-20):\nhttps://www.amazon.com/s?k=Marcus+Aurelius+Meditations+Hays&tag=sovereignco05-20\n\nChapters:\n"+"\n".join(chapters)+
-"\n\nVisual credits (Wikimedia Commons, 88 stills; full titles in pinned credits):\n"+"\n".join(credit_lines)+"\n\n#Stoicism #MarcusAurelius #Seneca #MensMentalHealth")
+"Meditations (Amazon Associates): https://www.amazon.com/s?k=Marcus+Aurelius+Meditations+Hays&tag=sovereignco05-20\n\nChapters:\n"+"\n".join(chapters)+
+"\n\nVisual credits (Wikimedia Commons, 88 stills):\n"+"\n".join(credit_lines)+"\n\n#Stoicism #MarcusAurelius #Seneca #MensMentalHealth")
 open("final/description.txt","w").write(desc)
 print("desc chars",len(desc),"credits",len(credit_lines),flush=True)
 assert len(desc)<=5000 and len(credit_lines)==88
