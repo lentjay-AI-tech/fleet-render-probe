@@ -1,0 +1,109 @@
+{
+ "intent_id": "astra-six-20261224-teccore-ads",
+ "slug": "teccore-ads",
+ "cues": [
+  {
+   "para": 1,
+   "line_opening": "Seventy five million people just watched an AI rebuild shredded paper and supposedly read a PIN off a phone. Most of the",
+   "visual_exact": "shredded pieces laid flat, rebuilt pages (claim, labelled)",
+   "source": "https://www.youtube.com/watch?v=jwnXNwg9_oU",
+   "credit_on_screen": "Footage: Thijs Simonian, 'I Reconstructed Shredded Documents with AI' (YouTube)",
+   "rights": "fair-use news/commentary, muted, clipped to cue, credit on-screen, no watermark crop",
+   "fit_subject_score": 96,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 2,
+   "line_opening": "First, the honest ground, because products built on hype die fast. The PIN claim did not repeat. The Verge got basically",
+   "visual_exact": "Verge replication: PIN random / lip-read fail / refusal reworded",
+   "source": "https://www.theverge.com/ai-artificial-intelligence/1058449/openai-gpt-astra-surveillance-machine",
+   "credit_on_screen": "Source: Robert Hart, The Verge, Dec 17 2026",
+   "rights": "fair-use news still/clip, credited on-screen",
+   "fit_subject_score": 94,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 3,
+   "line_opening": "That gap, between scared and actually protected, is exactly where a digital product lives. Not a course with forty video",
+   "visual_exact": "one-page privacy checklist, checkboxes ticked",
+   "source": "stock-pull:Pexels/Pixabay query='checklist checkboxes pen paper'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 4,
+   "line_opening": "Here is how you build it without lying to anybody. Label claim versus tested, right in the product. The PIN thing, claim",
+   "visual_exact": "Astra privacy explainer: PIN/shred/handwriting tested summary",
+   "source": "https://www.techjuice.pk/gpt-6-3-astra-privacy-shredded-documents-pin/",
+   "credit_on_screen": "Source: TechJuice, Dec 2026",
+   "rights": "fair-use data card, credited",
+   "fit_subject_score": 92,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 5,
+   "line_opening": "Price it like a tool, not a dream. A checklist that saves a family from one identity theft mess is worth real money, but",
+   "visual_exact": "digital checklist product on phone, instant download",
+   "source": "stock-pull:Pexels/Pixabay query='digital product checklist smartphone download'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 6,
+   "line_opening": "And the mechanics matter as much as the idea. The product page, the payment link, and the download have to be live and t",
+   "visual_exact": "product page + Stripe checkout + download delivery test (our screen capture)",
+   "source": "stock-pull:Pexels/Pixabay query='OWN-CAPTURE product page checkout download'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "OWN_ASSET",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 7,
+   "line_opening": "That is the whole play. Take a real risk, strip the hype off it, turn the fix into a checklist a tired person can finish",
+   "visual_exact": "finished checklist held up, calm owner desk",
+   "source": "stock-pull:Pexels/Pixabay query='checklist desk laptop'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 8,
+   "line_opening": "Now, how do you sell a checklist without sounding like every other guru? Show your work. Post the claim versus tested br",
+   "visual_exact": "hands arranging shred pieces flat + scanning both sides (90-min prep catch)",
+   "source": "https://www.youtube.com/watch?v=jwnXNwg9_oU",
+   "credit_on_screen": "Footage: Thijs Simonian (YouTube)",
+   "rights": "fair-use, muted, clipped to cue, credit on-screen",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 9,
+   "line_opening": "And keep the promise small and true. Not, become invisible. Not, beat the AI. Just, here are the twelve things to do thi",
+   "visual_exact": "twelve-item weekend checklist ticked off",
+   "source": "stock-pull:Pexels/Pixabay query='checklist twelve items ticking pen'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  }
+ ],
+ "cues_total": 9,
+ "primary_credited": 4,
+ "stock_or_own_pull_owed": 5,
+ "law": "real footage FIT>90 per cue, credited, muted fair-use their video only + our audio/script, no watermark crop, no generic/AI, frame-FIT verified at render fail-closed"
+}
