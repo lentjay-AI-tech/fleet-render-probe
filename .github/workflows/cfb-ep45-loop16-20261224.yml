@@ -56,7 +56,7 @@ jobs:
           GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
           GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
           GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
-        run: python3 -u packet/build_loop16.py 2>&1 | tee render.log; ls -lh out
+        run: set -o pipefail; python3 -u packet/build_loop16.py 2>&1 | tee render.log; ls -lh out
       - name: QC frames + loudness + holes
         run: |
           set -x
