@@ -26,5 +26,12 @@
  ],
  "claim_tested_labelled": true,
  "affiliate_disclosed": true,
- "stripe_live_before_publish": false
+ "stripe_live_before_publish": false,
+ "footage_credits": [
+  "Credit: contributor named at pull, on-screen + description",
+  "Footage: QUIETLEMON OL18 cross-cut shredder demo (YouTube)",
+  "Footage: eTour BL-600 USB microphone demo (YouTube)",
+  "Footage: neoxum privacy screen protector demo (YouTube)",
+  "Source: Robert Hart, The Verge, Dec 17 2026"
+ ]
 }
