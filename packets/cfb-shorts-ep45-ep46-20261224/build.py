@@ -149,9 +149,9 @@ for ep in ['ep45','ep46']:
         sz=430
         while sz>120:
             f=font(sz)
-            if d.textlength(text,font=f,stroke_width=14)<=maxw: break
+            if d.textlength(text,font=f)+28<=maxw: break
             sz-=15
-        x = x0+70 if side=='left' else x1-70-d.textlength(text,font=f,stroke_width=14)
+        x = x0+70 if side=='left' else x1-70-d.textlength(text,font=f)+28
         d.text((x,y),text,font=f,fill=color,stroke_width=14,stroke_fill=(0,0,0))
         return sz
     draw_fit(m['hook_top'],60,(255,255,255),x1-x0-140)
