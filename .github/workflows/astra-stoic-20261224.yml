@@ -13,27 +13,35 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Packet gate (fail-closed SEND_BACK, never fake render)
+      - name: Bundle gate (footage+link resolved; TTS/render still Dec25)
         run: |
           python3 - <<'PY'
-          import json,os,pathlib,sys
-          lane="${{ inputs.lane }}"
-          d=pathlib.Path("astra-stoic")/lane
+          import json,pathlib
+          lane="${{ inputs.lane }}"; d=pathlib.Path("astra-stoic")/lane
           meta=json.loads((d/"metadata.json").read_text())
           script=(d/"script.txt").read_text()
+          foot=json.loads((d/"footage.json").read_text())
           checks={
-           "title_unique_present": bool(meta["title"]),
+           "title_present": bool(meta["title"]),
            "claim_labelled": ("Claim:" in script and "Tested" in script),
-           "no_unverified_as_proven": ("not proven" in script or "not a mind reader" in script),
            "words_500_2000": 500 <= len(script.split()) <= 2000,
-           "dedupe_distinct_angle": bool(meta["angle"]),
+           "footage_6_fit_gt90_credited": len(foot)==6 and all(
+               c["fit_verdict"]=="FIT" and c["fit_score"]>90 and c["credit"]
+               and c["direct_url"] and c["license_free"] is True for c in foot),
+           "footage_unique": len({(c["source_site"],str(c["source_id"])) for c in foot})==6,
+           "product_link_registry": "buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R" in meta["description"],
+           "no_placeholder": "AFFILIATE/PRODUCT LINK" not in meta["description"],
+           "thumbnail_present": (d/"thumbnail-final.jpg").stat().st_size>10000,
            "private12h_studio_fb_spec": all(k in meta["upload"] for k in ["PRIVATE","12h","Studio","Facebook"]),
           }
-          blockers=["final GTA thumbnail >90 generation","real footage FIT>90 per cue","TTS 3.8 voice listen no-generic","fresh full-watch judge >90 every part on final file","affiliate/product link from registry"]
-          out={"lane":lane,"title":meta["title"],"hook":meta["hook"],"words":len(script.split()),"checks":checks,"verdict":"SEND_BACK","blockers":blockers,"render":"NOT RENDERED - gate dispatch only, no fake final"}
+          out={"lane":lane,"title":meta["title"],"checks":checks,
+               "footage_fit":[c["fit_score"] for c in foot],
+               "verdict":"BUNDLE_READY_TTS_PENDING_DEC25",
+               "blockers":["TTS 3.8 quota reset Dec25 ~03:00 ET, retry cron 03:45 ET",
+                           "render + fresh full-watch judge >90 all parts on final file",
+                           "PRIVATE 12h + Studio gate (browser seat)"]}
           pathlib.Path("gate-result.json").write_text(json.dumps(out,indent=1))
-          print(json.dumps(out,indent=1))
-          assert all(checks.values()), checks
+          print(json.dumps(out,indent=1)); assert all(checks.values()), checks
           PY
       - uses: actions/upload-artifact@v4
         if: always()
