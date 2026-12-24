@@ -28,5 +28,14 @@
  ],
  "claim_tested_labelled": true,
  "affiliate_disclosed": false,
- "stripe_live_before_publish": true
+ "stripe_live_before_publish": true,
+ "footage_credits": [
+  "Credit: contributor named at pull, on-screen + description",
+  "Footage: CNN, Dec 23 2026 Astra test; reel DhTYd44zYde",
+  "Footage: House of Imela closed-store vlog (YouTube)",
+  "Footage: QUIETLEMON OL18 cross-cut shredder demo (YouTube)",
+  "Footage: Thijs Simonian (YouTube)",
+  "Source: BeingGuru summary of Astra system card, Dec 2026",
+  "Source: TechJuice, Dec 2026"
+ ]
 }
