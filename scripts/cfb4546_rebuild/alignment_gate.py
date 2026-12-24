@@ -20,11 +20,13 @@ if any(a.get("vision") for a in assign):
     vchecked = sum(1 for a in assign if a.get("vision") in ("fit","mismatch","bad"))
     if vchecked < len(assign): fails.append(f"vision incomplete {vchecked}/{len(assign)}")
     if vfit <= 0.90 * len(assign): fails.append(f"VISION FIT {vfit}/{len(assign)} not >90%")
+    fit_n = sum(1 for a in assign if a.get("fit"))
+    if fit_n != vfit: fails.append(f"fit bookkeeping {fit_n} != vision fit {vfit} (metadata_fit is separate)")
 else:
     nofit = [a for a in assign if not a["fit"]]
     if len(nofit) > 0.10 * len(assign):
         fails.append(f"FIT {len(assign)-len(nofit)}/{len(assign)} below 90%")
-cap = max(12, int(len(assign) / max(1,len(uses)) * 1.6))
+cap = 25  # loop18 fixed per-ASSET cap (loop17 formula gave cap25, max52; never relax)
 for asset, n in uses.items():
     if n > cap: fails.append(f"repeated asset {asset} x{n} cap{cap}")
 for i in range(len(assign)-1):
@@ -40,6 +42,11 @@ for blk in open(srt_f).read().strip().split("\n\n"):
     cues.append((s, e, " ".join(l[2:])))
 for s, e, t in cues:
     if e - s > 10: fails.append(f"stray long cue {s:.0f}s {e-s:.0f}s: {t[:60]}")
+    if e - s < 0.35: fails.append(f"caption flash {s:.2f}s {e-s:.2f}s: {t[:60]}")
+    if len(t) > 60: fails.append(f"caption line {len(t)} chars >60 @{s:.0f}s: {t[:60]}")
+for i in range(len(cues)-1):
+    gap = cues[i+1][0] - cues[i][1]
+    if gap > 2.0: fails.append(f"caption dead gap {gap:.2f}s after cue{i} @{cues[i][1]:.1f}s")
     if re.search(r"\b(19|20)\d0s (twenties|thirties|forties|fifties|sixties|seventies|eighties|nineties)\b", t):
         fails.append(f"decade duplicate @{s:.0f}: {t[:60]}")
 # frame checks at gate times: not black, not repeated hash
