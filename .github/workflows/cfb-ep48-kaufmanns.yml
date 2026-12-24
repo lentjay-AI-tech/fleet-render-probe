@@ -115,6 +115,19 @@ jobs:
           sha256sum work/a/final-ep48-4k.mp4
           python3 scripts/cfb_ep48/fix_tp.py
           sha256sum work/a/final-ep48-4k.mp4
+          cp scripts/cfb_ep48/ep48-kaufmanns-thumbnail-final.jpg work/a/ep48-kaufmanns-thumbnail-final.jpg
+          python3 - <<'PYEOF'
+          import glob,json
+          p=glob.glob('work/a/*-upload-package-with-infomercial.json')[0]
+          pkg=json.load(open(p))
+          first="Closed for Business — the case files of America's vanished stores. Subscribe for a new case file every night at 8 o'clock ET."
+          if not pkg['description'].startswith(first):
+              pkg['description']=first+"\n"+pkg['description']
+          assert 'Collapse Scorecard' in pkg['description'].splitlines()[1]
+          pkg['publishAt']='2026-12-27T01:00:00Z'
+          json.dump(pkg,open(p,'w'),indent=1)
+          print('DESC_PATCHED',pkg['description'].splitlines()[0][:60],'|',pkg['description'].splitlines()[1][:60])
+          PYEOF
           python3 scripts/cfb_upload_ep.py
           python3 - <<'PY'
           import json,os
