@@ -1,0 +1,16 @@
+CUE: Sadie kitchen table, empty wallet and phone, receipts spread out.
+Fifty four million people watched an AI read shredded paper this week. And my first thought was not, wow, the future is here. My first thought was, okay, what does it cost, and is anybody about to charge me for a magic trick?
+CUE: Phone screen, viral clip muted, claim versus tested label.
+Here is the claim. GPT-6.3 Astra, released December eleventh, can hear and see directly. Not just transcripts. Not just still pictures. Real audio and real video. That part is real, and it matters. But a real release and a viral clip are two different things, and today we are doing the math before anybody pays for hype.
+CUE: Shredded strips on table, timer graphic ninety minutes.
+The shredded paper clip. Fifty to fifty four million views. It holds up, but with a catch nobody puts in the caption. There was about ninety minutes of arranging and scanning both sides first. Ninety minutes of prep is not twenty minutes of magic. If you paid somebody by the hour to set that up, the trick just got expensive.
+CUE: News style card, CNN December twenty third, failed test.
+Then CNN tested it on December twenty third, and the shred rebuild failed. It defaulted to a fake Social Security number, one two three, four five, six seven eight nine, and got a dog photo wrong. That is not a small miss. That is the exact moment a budget person should slow down. If a tool invents an ID number, you do not hand it your real one.
+CUE: Calculator, eight dollars, forty dollars, four forty versus forty nine ninety eight.
+Now the money. The API price is eight dollars per million input tokens, forty cents cached, and forty dollars per million output tokens. On Terminal Bench it scored sixty seven point three percent at four dollars forty a task, against sixty five point eight percent at forty nine ninety eight. That is a real cost advantage for builders. But you are not a benchmark. You are a person with a grocery list. A cheap task you never needed is still money gone.
+CUE: Receipts, car dashboard, five dollar watch.
+What actually works, and could save you money? Handwriting from pen motion, verbatim on short sentences, though it took high effort. A car fault diagnosed from sound, five out of six. Typing on an empty table. A three D printed house key. A crumpled page unfolded. A home tour understood. A five dollar watch identified. Those are useful. Receipts, sounds, pictures, questions. Free tier territory.
+CUE: PIN pad blurred, lips close up, die under bowl.
+And the scams to dodge. The PIN claim, four out of five guesses in the top ten, method unpublished, audio present in the clip. The Verge replicated it at about random, confidence five percent or less. Lip reading got about one word in three. The die under the bowl was busted, a guess dressed as mind reading. If a clip makes you feel watched, check who profits from that feeling before you share it or pay for it.
+CUE: Sadie verdict, wallet closed, phone face down.
+My verdict is simple. Do not pay yet. Use the free tier. Test it on your receipts, your car noise, your own photos, nothing private, nothing you cannot afford to have guessed wrong. Wait for the price to settle and the claims to survive other people's tests. That is the budget rule. Viral is not proven, and proven is the only thing worth paying for.
