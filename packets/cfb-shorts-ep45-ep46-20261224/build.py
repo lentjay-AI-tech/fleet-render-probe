@@ -59,7 +59,12 @@ for ep in ['ep45','ep46']:
     vd = dur(wav); print(ep,'voice dur',vd,'words',len(words))
     assert 60 <= vd <= 180, f'duration out of 1-3min: {vd}'
     # whisper word timings
-    segs,_ = whisper.transcribe(wav, word_timestamps=True, language='en')
+    wav16=os.path.join(OUT,ep+'-voice16.wav')
+    run(['ffmpeg','-y','-v','error','-i',wav,'-ar','16000','-ac','1',wav16])
+    import numpy as np
+    with wave.open(wav16) as wf: raw=wf.readframes(wf.getnframes())
+    audio=np.frombuffer(raw,dtype=np.int16).astype(np.float32)/32768.0
+    segs,_ = whisper.transcribe(audio, word_timestamps=True, language='en')
     wt=[]
     for s in segs:
         for w in (s.words or []): wt.append((w.word.strip(), w.start, w.end))
