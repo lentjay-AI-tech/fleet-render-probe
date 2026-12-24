@@ -25,11 +25,11 @@ jobs:
       - name: Loudnorm audio only, video copy
         run: |
           set -euo pipefail
-          ffmpeg -i in.mp4 -af loudnorm=I=-14.5:TP=-2:LRA=9:print_format=json -f null - 2>meas.txt || true
+          ffmpeg -i in.mp4 -af loudnorm=I=-14:TP=-1.5:LRA=9:print_format=json -f null - 2>meas.txt || true
           python3 - <<'PYEOF'
           import json,subprocess
           t=open('meas.txt').read(); m=json.loads(t[t.rfind('{'):t.rfind('}')+1]); print(m)
-          ln=(f"loudnorm=I=-15.2:TP=-1.2:LRA=9:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}"
+          ln=(f"loudnorm=I=-14:TP=-1.5:LRA=9:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}"
               f":measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true,aresample=48000")
           subprocess.run(["ffprobe","-v","error","-show_streams","-of","csv","in.mp4"])
           subprocess.run(["ffmpeg","-y","-loglevel","error","-i","in.mp4","-map","0:v:0","-map","0:a:0","-c:v","copy","-af",ln,
@@ -50,7 +50,7 @@ jobs:
           q['duration_s']=round(float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0","out/final-ep49-4k.mp4"])),2)
           q['sha256']=hashlib.sha256(open('out/final-ep49-4k.mp4','rb').read()).hexdigest()
           q['bytes']=os.path.getsize('out/final-ep49-4k.mp4')
-          q['qc_pass']=bool(abs(q['duration_s']-q['expected_s'])<3 and -15.5<=q['lufs']<=-13 and q['true_peak']<=-1.0 and q['whisper_match']>=0.97 and not q['black_segments'])
+          q['qc_pass']=bool(abs(q['duration_s']-q['expected_s'])<3 and -14.6<=q['lufs']<=-13.4 and q['true_peak']<=-1.0 and q['whisper_match']>=0.97 and not q['black_segments'])
           json.dump(q,open('out/qc.json','w'),indent=1)
           open('out/final-4k.sha256','w').write(q['sha256']+"  final-ep49-4k.mp4\n")
           print(json.dumps(q,indent=1))

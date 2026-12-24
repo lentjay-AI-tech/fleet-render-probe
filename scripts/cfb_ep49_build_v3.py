@@ -121,10 +121,12 @@ print(f"MATCH {match:.4f} faults={faults} plug={plug_s:.1f} dur={final_dur:.1f}"
 if match<0.97: print("SEND_BACK whisper <0.97"); raise SystemExit(2)
 # ---- captions ----
 def group(toks):
+    # PREVENTION GATE 2026-12-24: 551/1021 cues overlapped, 684 >38 chars (2-line wrap).
     lines=[]; cur=[]
     for t in toks:
+        if cur and len(" ".join([x["w"] for x in cur]+[t["w"]]))>34: lines.append(cur); cur=[]
         cur.append(t)
-        if len(" ".join(x["w"] for x in cur))>=38 or t["w"].endswith((".","?","!")): lines.append(cur); cur=[]
+        if t["w"].endswith((".","?","!")): lines.append(cur); cur=[]
     if cur: lines.append(cur)
     return lines
 cues=[]
@@ -134,6 +136,9 @@ for blk in re.split(r"\n\n+",open("bundle/infomercial-captions.srt").read().stri
     cues.append((plug_s+g[0]*3600+g[1]*60+g[2]+g[3]/1000,plug_s+g[4]*3600+g[5]*60+g[6]+g[7]/1000," ".join(ls[2:]),None))
 for ln in group([t for t in tokens if t["para"]>PLUG]): cues.append((ln[0]["s"],ln[-1]["e"]," ".join(x["w"] for x in ln),ln))
 cues.sort(key=lambda c:c[0])
+cues=[(s,min(e,cues[i+1][0]-0.02) if i+1<len(cues) else e,txt,toks) for i,(s,e,txt,toks) in enumerate(cues)]
+assert all(cues[i+1][0]>=cues[i][1] for i in range(len(cues)-1)), "CAPTION OVERLAP GATE"
+assert all(len(c[2])<=52 for c in cues)
 def srt_t(t): ms=int(round(t*1000)); return f"{ms//3600000:02d}:{ms//60000%60:02d}:{ms//1000%60:02d},{ms%1000:03d}"
 def ass_t(t): cs=int(round(t*100)); return f"{cs//360000}:{cs//6000%60:02d}:{cs//100%60:02d}.{cs%100:02d}"
 with open("out/ep49-captions-with-infomercial.srt","w") as f:
@@ -143,7 +148,7 @@ with open("work/captions.ass","w") as f:
     for s,e,txt,toks in cues:
         if toks:
             for k in range(len(toks)):
-                en=toks[k+1]["s"] if k+1<len(toks) else e
+                en=min(toks[k+1]["s"],e) if k+1<len(toks) else e
                 f.write(f"Dialogue: 0,{ass_t(toks[k]['s'])},{ass_t(max(en,toks[k]['s']+0.04))},Default,,0,0,0,,{' '.join(x['w'] for x in toks[:k+1])}\n")
 # ---- package ----
 CH=[("Cold Open",1),("The Clerk Who Bought a Store",4),("A City Indoors",6),("Horne's Against Kaufmann's",9),
@@ -187,11 +192,11 @@ for i,p in enumerate(paras):
     cur=[]
     for t in [t for t in tokens if t["para"]==i]:
         cur.append(t)
-        if t["w"].endswith((".","?","!")) and cur[-1]["e"]-cur[0]["s"]>=2.6: sentences.append(cur); cur=[]
+        if t["w"].endswith((".","?","!")) and cur[-1]["e"]-cur[0]["s"]>=3.4: sentences.append(cur); cur=[]
     if cur: sentences.append(cur)
 shots=[]
 for cur in sentences:
-    while cur and cur[-1]["e"]-cur[0]["s"]>5.5:
+    while cur and cur[-1]["e"]-cur[0]["s"]>7.0:
         k=max(3,int(len(cur)*5.0/(cur[-1]["e"]-cur[0]["s"]))); shots.append(cur[:k]); cur=cur[k:]
     if cur: shots.append(cur)
 plan=[]; recent=[]
@@ -199,7 +204,9 @@ def pick(text):
     words=set(re.findall(r"[a-z']+",text.lower())); best=None; bs=-1
     for idx,(a,p) in enumerate(pool_assets):
         sc=len(words & set(a["tags"].split()))*3+len(words & set(re.findall(r"[a-z']+",a["title"].lower())))
-        if idx in recent[-6:]: sc-=4
+        if idx in recent[-25:]: sc-=15
+        if idx in recent[-8:]: sc-=25
+        if re.search(r"fallingwater|ahn |medical|hospital",a["title"].lower()): sc-=100
         if sc>bs: bs=sc; best=idx
     recent.append(best); return best,bs
 cursor=0.0
@@ -272,7 +279,7 @@ qc={"duration_s":round(fdur,2),"expected_s":round(final_dur,2),"lufs":float(fm["
  "shots":len(plan),"assets_ok":len(pool_assets),"plug_at_s":round(plug_s,2),"chapters":ch_str,
  "caption_cues":len(cues),"sha256":sha,"bytes":os.path.getsize("out/final-ep49-4k.mp4"),"voice":VOICE,
  "publishAt":pkg["publishAt"],"title":pkg["title"]}
-qc["qc_pass"]=bool(abs(fdur-final_dur)<3 and -15<=qc["lufs"]<=-13 and qc["true_peak"]<=-1.0 and match>=0.97 and not blacks)
+qc["qc_pass"]=bool(abs(fdur-final_dur)<3 and -14.6<=qc["lufs"]<=-13.4 and qc["true_peak"]<=-1.0 and match>=0.97 and not blacks)
 json.dump(qc,open("out/qc.json","w"),indent=1); print(json.dumps(qc,indent=1),flush=True)
 open("out/final-4k.sha256","w").write(sha+"  final-ep49-4k.mp4\n")
 print("BUILD DONE",qc["qc_pass"],flush=True)
