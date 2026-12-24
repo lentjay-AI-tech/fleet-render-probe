@@ -401,7 +401,7 @@ if os.environ.get("VISION_CHECK") == "1":
             v = {"fits":"fit","fitting":"fit","ok":"fit","good":"fit","mismatched":"mismatch","badfit":"bad"}.get(v,v)
             if v not in ("fit","mismatch","bad","unchecked"): v="unchecked"
             verdicts[ci]["v"]=v; assign[ci]["vision"] = v; assign[ci]["vision_seen"] = verdicts[ci].get("seen","")
-            if v in ("mismatch","bad"): bad.append(ci)
+            if v in ("mismatch","bad","unchecked"): bad.append(ci)
         print(f"vision round {rnd+1}: checked {len(pending)} bad {len(bad)}", flush=True)
         if not bad or rnd == 5: break
         # reassign bad cues: next-best metadata fit, not banned, not adjacent-equal, cap-aware
