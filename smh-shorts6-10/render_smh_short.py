@@ -76,16 +76,19 @@ def coverr_api(query, used, must=None):
                 if w==a: return b
             return w
         qt={stem(w) for w in re.findall(r"[a-z]+",query.lower())}-{"man","woman","couple"}
-        cands=[]
+        cands=[]; dbg=[]
         for h in data.get("hits",[]):
             slug=h.get("base_filename") or ""
             if not slug or f"coverr-{slug}" in used or "premium" in slug or "-ai-" in slug or "temp-" in slug or "watermark" in slug: continue
             blob=(h.get("title","")+" "+" ".join(h.get("tags") or [])).lower()
             if re.search(r"\b(woman|girl|female|baby|child|shirtless|topless|shirt off|takes his shirt|mom|mother|daughter|cat|dog|hammock|snow|snowy|coat|camera|glasses|pouring|pours|buffalo|rooftop|panda|costume|pride|rainbow|kite|girlfriend|skateboard|skateboarder|airport|hourglass|delivery rider|goat|goats|pigeon|pigeons|painter|paint|hosepipe|watering|shrubs|bird|birds|animal|putting on a shirt|cow|cows|cattle|horse|sheep|pig|pigs|toilet|surfboard|surfboards|surfer|surfers|laundry|vinyl|euro|couple|loving|exercise bike|canoe|turkey|gnocchi|pasta|thanksgiving|street food|beach|bucket list)\b",(h.get("title","")+" "+" ".join(h.get("tags") or [])).lower()): continue
             if must and not any(__import__("re").search(r"\b"+__import__("re").escape(m)+r"\b",h.get("title","").lower()) for m in must): continue  # must_title gate word-boundary
-            score=len(qt & {stem(w) for w in re.findall(r"[a-z]+",blob)})
-            if score>=2: cands.append((score,bool(h.get("is_vertical")),h.get("max_height") or 0,h))
-        print("coverr_api",variant,"cands",len(cands),flush=True)
+            btoks={stem(w) for w in re.findall(r"[a-z]+",blob)}
+            score=len(qt & btoks)
+            ctx=bool(btoks & {"gym","weight","dumbbell","kettlebell","barbell","man","men","muscle","strength","training","workout","exercise","kitchen","plate","meal","food","protein","egg","chicken","steak","pan","cook"})
+            dbg.append((score,h.get("title")))
+            if score>=2 or (score>=1 and ctx): cands.append((score+(1 if ctx else 0),bool(h.get("is_vertical")),h.get("max_height") or 0,h))
+        print("coverr_api",variant,"cands",len(cands),"top",sorted(dbg,reverse=True)[:3],flush=True)
         if not cands: continue
         cands.sort(key=lambda x:(x[0],x[1],x[2]),reverse=True)
         if best is None or cands[0][0]>best[0]: best=cands[0]
