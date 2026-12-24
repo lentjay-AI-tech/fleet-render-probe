@@ -1,0 +1,91 @@
+name: cfb-ep45-loop16-20261224
+on: {workflow_dispatch: {}}
+permissions: {contents: read, actions: read}
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core && pip install -q faster-whisper numpy
+      - name: Fetch packet + master promo + pool
+        env:
+          PASS: "${{ secrets.CFB_EP45_LOOP16_PASS }}"
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+          GH_TOKEN: "${{ github.token }}"
+        run: |
+          set -euo pipefail
+          mkdir -p work pool out
+          gh release download cfb-ep45-loop16-20261224 -R "${{ github.repository }}" -p "packet-loop16.tar.enc" -O work/packet.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PASS -in work/packet.tar.enc -out work/packet.tar
+          tar -xf work/packet.tar && rm work/packet.tar work/packet.tar.enc
+          gh run download 50683510033 -R "${{ github.repository }}" -p "*captionfix-finals-*" -D work/prev
+          ENC=$(find work/prev -name "final-ep45-captionfix.mp4.enc" | head -1)
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in "$ENC" -out work/master.mp4
+          rm -rf work/prev
+          for id in Shopping1957 american_fashion_dept_1 Consumer1960_2 Pharmaci1946 American1962_2 Wordtoth1955 VisittoS1963 IntheSub1957 birth_of_a_city making_ends_meet; do
+            curl -sL --retry 3 -o "pool/${id}_512kb.mp4" "https://archive.org/download/${id}/${id}_512kb.mp4" &
+          done; wait; ls -lh pool work/master.mp4 packet
+      - name: Fetch stills (real entity anchors, real Ames dept store)
+        run: |
+          mkdir -p stills
+          curl -sL --retry 3 -o stills/murphy993.jpg "https://archive.org/download/img993/img993.jpg" &
+          curl -sL --retry 3 -o stills/murphy990.jpg "https://archive.org/download/img990/img990.jpg" &
+          curl -sL --retry 3 -o stills/murphy991.jpg "https://archive.org/download/img991/img991.jpg" &
+          curl -sL --retry 3 -o stills/murphy1003.jpg "https://archive.org/download/img1003/img1003.jpg" &
+          curl -sL --retry 3 -o stills/mccrory1937.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/McCrory%27s_5-10-25_Cent_Store%2C_1937._%288758720591%29.jpg?width=1600" &
+          curl -sL --retry 3 -o stills/mccrory-keywest.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/McCrorys_Store_Key_West_Florida_1953.jpg?width=1600" &
+          curl -sL --retry 3 -o stills/murphy-logo.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Murphy%27s_Discount_Store_Logo.png?width=1200" &
+          curl -sL --retry 3 -o stills/ames-seabrook.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Ames-seabrook-05.jpg?width=1600" &
+          curl -sL --retry 3 -o stills/ames-lowville.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Ames-lowville-ny.jpg?width=1600" &
+          curl -sL --retry 3 -o stills/ames-baltimore.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/AmesDepartmentStore.jpg?width=1600" &
+          curl -sL --retry 3 -o stills/gcmurphy-richmond.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Gcmurphy.jpg?width=1600" &
+          curl -sL --retry 3 -o stills/dollar-tree.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Dollar_Tree_store_in_Orlando%2C_Florida.jpg?width=1600" &
+          curl -sL --retry 3 -o stills/murphy-pittsburgh.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/G._C._Murphy_buildings%2C_Pittsburgh%2C_2023-02-20.jpg?width=1600" &
+          curl -sL --retry 3 -o stills/mckeesport.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Broadway_at_US_30%2C_East_McKeesport.jpg?width=1600" &
+          wait
+          for f in stills/*.jpg; do ffprobe -v error -show_entries stream=width,height -of csv=p=0 "$f" || echo "BAD $f"; done
+          for f in stills/*.jpg; do timeout 90 ffmpeg -v error -y -loop 1 -framerate 30 -i "$f" -t 8 -an -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p" -c:v libx264 -preset ultrafast -crf 21 "${f%.jpg}.mp4" && echo "PREENC $f ok" || echo "PREENC_FAIL $f"; done
+          ls -lh stills
+      - name: Build loop16 (re-script + re-voice + render)
+        env:
+          GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+          GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+          GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
+          GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
+          GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
+        run: python3 -u packet/build_loop16.py 2>&1 | tee render.log; ls -lh out
+      - name: QC frames + loudness + holes
+        run: |
+          set -x
+          F=out/final-ep45-loop16.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 $F > out/qc.txt
+          ffmpeg -i $F -af loudnorm=print_format=json -f null - 2>&1 | tail -15 >> out/qc.txt
+          echo -n "silence_holes_ge2s=" >> out/qc.txt
+          ffmpeg -i $F -af silencedetect=noise=-50dB:d=2 -f null - 2>&1 | grep -c silence_start >> out/qc.txt || true
+          ffmpeg -v error -y -i $F -vf "fps=1/15,scale=320:180,tile=10x10:margin=4:padding=4" -frames:v 1 out/frames-15s.jpg
+          ffmpeg -v error -y -t 30 -i $F -vf "fps=1/3,scale=426:240,tile=5x2:margin=4:padding=4" -frames:v 1 out/frames-hook.jpg
+          D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 $F)
+          ffmpeg -v error -y -ss $(python3 -c "print(float('$D')-20)") -i $F -vf "fps=1/2,scale=426:240,tile=5x2:margin=4:padding=4" -frames:v 1 out/frames-outro.jpg
+          sha256sum $F | tee out/final.sha256
+          cat out/qc.txt; cat out/asr.txt
+      - name: Encrypt final (loop16 pass)
+        if: always()
+        env: {PASS: "${{ secrets.CFB_EP45_LOOP16_PASS }}"}
+        run: |
+          mkdir -p finals evidence
+          if [ -f out/final-ep45-loop16.mp4 ]; then
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PASS -in out/final-ep45-loop16.mp4 -out finals/final-ep45-loop16.mp4.enc
+            rm out/final-ep45-loop16.mp4
+          fi
+          cp render.log evidence/ 2>/dev/null || true
+          cp out/qc.txt out/final.sha256 out/frames-*.jpg out/asr.txt out/build.json out/shotplan-loop16.json evidence/ 2>/dev/null || true
+          cp packet/thumbnail.jpg out/ep45-captions-loop16.srt out/upload-package-loop16.json out/final.sha256 finals/ 2>/dev/null || true
+          ls -lh finals evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "cfb-ep45-loop16-evidence-${{ github.run_id }}", path: evidence/, retention-days: 14}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "cfb-ep45-loop16-finals-${{ github.run_id }}", path: finals/, retention-days: 14}
