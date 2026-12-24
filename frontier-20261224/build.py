@@ -251,24 +251,14 @@ class TTSClient:
         self.failed = set()
 
     def _advance(self):
+        # No separate probe call (burns quota, proven run 51545489357):
+        # the clip itself is the 1 probe per key+model.
         self.current = None
         while self.idx + 1 < len(self.candidates):
             self.idx += 1
             model, key = self.candidates[self.idx]
-            pair = (key["slot"], model)
-            if pair in self.failed:
+            if (key["slot"], model) in self.failed:
                 continue
-            try:
-                tts_request(key, model, "Hi.", self.keys)
-            except TTSFailure as e:
-                self.failed.add(pair)
-                RESULT["tts_probes"].append(
-                    {"slot": key["slot"], "model": model, "status": e.status})
-                log(f"TTS probe slot={key['slot']} model={model} status={e.status} -> rotate")
-                continue
-            RESULT["tts_probes"].append(
-                {"slot": key["slot"], "model": model, "status": "ok"})
-            log(f"TTS probe slot={key['slot']} model={model} status=ok")
             self.current = (model, key)
             return True
         return False
@@ -787,7 +777,16 @@ def main():
             for ci, clip in enumerate(seg["clips"]):
                 if ci > 0:
                     seg_pcm += silence_pcm(seg.get("internal_gap_ms", PHRASE_GAP_MS))
-                seg_pcm += client.generate(clip, f"cue{seg['cue']}.clip{ci + 1}")
+                label = f"cue{seg['cue']}.clip{ci + 1}"
+                cache = BASE / "clips" / f"{label}.pcm"
+                cache.parent.mkdir(exist_ok=True)
+                if cache.is_file() and cache.stat().st_size > 1000:
+                    log(f"TTS clip {label} cache resume {cache.stat().st_size}B")
+                    seg_pcm += cache.read_bytes()
+                else:
+                    pcm = client.generate(clip, label)
+                    cache.write_bytes(pcm)
+                    seg_pcm += pcm
             speech_dur = len(seg_pcm) / (2 * SAMPLE_RATE)
             seg_dur = speech_dur + seg["gap_after_ms"] / 1000.0
             seg_durations.append(seg_dur)
