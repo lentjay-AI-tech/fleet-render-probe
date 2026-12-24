@@ -123,7 +123,7 @@ assert all(results), f"SEND_BACK tts {sum(bool(r) for r in results)+1}/{len(jobs
 print(f"TTS DONE {len(jobs)}/{len(jobs)} model={(working[0][0] if working[0] else 'cached-algenib')}", flush=True)
 
 from faster_whisper import WhisperModel
-wm = WhisperModel("small", device="cpu", compute_type="int8")
+wm = WhisperModel("medium", device="cpu", compute_type="int8")
 norm = lambda w: re.sub(r"[^a-z0-9']", "", w.lower())
 def adjudicated(exp, got):
     sm = difflib.SequenceMatcher(a=exp, b=got, autojunk=False)
@@ -139,7 +139,8 @@ def whisper_chunk(job):
     pi, ci, text = job
     path = f"work/tts/p{pi+1:02d}c{ci}.wav"
     segs, _ = wm.transcribe(path, language="en", beam_size=5,
-                            word_timestamps=True, vad_filter=True)
+                            word_timestamps=True, vad_filter=True,
+                            initial_prompt="Kaufmann's Pittsburgh Fallingwater Edgar Horne's Gimbels Macy's Federated Strouss Sibley's Filene's Smithfield Carson Street")
     words = [{"w":w.word.strip(),"s":round(w.start,3),"e":round(w.end,3)}
              for s in segs for w in (s.words or [])]
     exp = [norm(w) for w in text.split() if norm(w)]
@@ -156,6 +157,8 @@ for rnd in range(2):
     if not bad: break
     print(f"re-voice round{rnd+1} bad {len(bad)}", flush=True)
     for job in bad:
+        _f=f"work/tts/p{job[0]+1:02d}c{job[1]}.wav"
+        if os.path.exists(_f): os.rename(_f,_f+".bak")
         if tts_one(job, attempt=rnd+1):
             r = whisper_chunk(job)
             if r["pct"] > qc[(job[0],job[1])]["pct"]: qc[(job[0],job[1])] = r
