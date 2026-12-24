@@ -149,10 +149,10 @@ open(f"{OUT}/captions.ass","w").write("\n".join(ass))
 
 # ---------- curated exact-FIT pools ----------
 UA = {"User-Agent":"TSF-Day101-fix87/1.0 (educational video; contact via github)"}
-GLOBAL_REJECT = re.compile(r"camera|cityhall|city hall|castle|judith|holofernes|presentation in the temple|markeaton|hunt \(|grumman|milestone|world map|satellite|landsat|diagram|chart|logo|icon|stamp|coin|medal|poster|book cover|plaque|museum label|barcode|packaging|product|pda|staples|appointment|construction log|security|surveillance|tablet|smartphone|foot|feet|torso|fragment|sign\b", re.I)
+GLOBAL_REJECT = re.compile(r"jerusalem|temple mount|rome, n|rome, georgia|obama|alexander i|fruit platter|archaeologist|barricade|juist|skiathos|seria|muir|lighthouse|dog walk|hunting area|misty|laptop|airplane window|airport|dublin|petersdom|6214039253|camera|cityhall|city hall|castle|judith|holofernes|presentation in the temple|markeaton|hunt \(|grumman|milestone|world map|satellite|landsat|diagram|chart|logo|icon|stamp|coin|medal|poster|book cover|plaque|museum label|barcode|packaging|product|pda|staples|appointment|construction log|security|surveillance|tablet|smartphone|foot|feet|torso|fragment|sign\b", re.I)
 # pool: (queries, title must-match, min YAVG)
 POOLS = {
- "marcus": (["Category:Marcus Aurelius"], r"marcus|aurelius", 52),
+ "marcus": (["Category:Marcus Aurelius","Marcus Aurelius statue Rome","Marcus Aurelius bust"], r"marcus|aurelius", 52),
  "colosseum": (["Category:Colosseum"], r"colosseum|colosseo", 58),
  "forum": (["Category:Roman Forum"], r"forum|foro|basilica|arch of|curia|temple of (saturn|castor|antoninus|divus|vesta)", 58),
  "pantheon": (["Category:Pantheon (Rome)"], r"pantheon", 55),
@@ -185,6 +185,7 @@ CUE_POOL = [
  "journal","colosseum","journal","rome_sunrise","forum","archery","colosseum","forum",               #72-79
  "rome_aerial","colosseum","rome_aerial","forum","aerial_town","journal","rome_aerial","rome_sunrise"]#80-87
 assert len(CUE_POOL) == 88
+for _i,_p in {51:"archery",52:"journal",53:"journal",54:"journal",55:"journal",56:"journal",57:"archery",70:"journal",71:"journal",72:"rome_sunrise",74:"journal",84:"rome_aerial",85:"colosseum",87:"colosseum",6:"aerial_town",7:"colosseum",9:"aerial_farm",24:"rome_aerial",26:"rome_aerial",30:"night_house",32:"candle_desk",49:"journal"}.items(): CUE_POOL[_i]=_p
 # flagged cues must not reuse defect pools/titles (asserted again on credits)
 FLAGGED = {9:"camera",17:"milestone",26:"map",41:"judith",44:"temple",46:"hunt",53:"grumman",61:"cityhall",62:"castle",71:"castle"}
 
@@ -217,7 +218,7 @@ def commons(q, limit=200):
         title = page.get("title","")
         if ii.get("width",0) < 1280 or not ii.get("thumburl"): continue
         if not re.search(r"\.(jpg|jpeg)$", title, re.I): continue
-        if ii.get("height",0) and ii["width"]/max(1,ii["height"]) < 0.95: continue
+        if ii.get("height",0) and ii["width"]/max(1,ii["height"]) < 0.62: continue
         if GLOBAL_REJECT.search(title): continue
         if not re.search(r"CC|Public domain|PD", lic, re.I): continue
         artist = re.sub(r"<[^>]+>","",(meta.get("Artist") or {}).get("value","")).strip()[:120]
@@ -303,10 +304,14 @@ cue_start_frame = 0
 for i in range(N):
     fr = frames_per[i]; sd = fr / fps
     zoom = "min(zoom+0.0006,1.10)" if i % 2 == 0 else "max(1.10-0.0006*on,1.0)"
-    vf = (f"scale=2133:1200:force_original_aspect_ratio=increase,crop=2133:1200,"
-          f"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={fr}:s=1920x1080:fps={fps},"
+    pan = "(iw/zoom/2)+(on/fr-0.5)*60" if i % 3 == 0 else "(iw/zoom/2)-(on/fr-0.5)*60" if i % 3 == 1 else "(iw/zoom/2)"
+    vf = (f"split[a][b];[a]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,"
+          f"gblur=sigma=26,eq=brightness=-0.10:saturation=0.85[bg];"
+          f"[b]scale=1920:1080:force_original_aspect_ratio=decrease[fg];"
+          f"[bg][fg]overlay=(W-w)/2:(H-h)/2,scale=2133:1200,"
+          f"zoompan=z='{zoom}':x='iw/2-{pan}':y='ih/2-(ih/zoom/2)':d={fr}:s=1920x1080:fps={fps},"
           f"eq=contrast=1.05:saturation=1.08:brightness=0.02,"
-          f"fade=t=in:st=0:d=0.30,fade=t=out:st={sd-0.30:.2f}:d=0.30,format=yuv420p")
+          f"fade=t=in:st=0:d=0.25,fade=t=out:st={sd-0.25:.2f}:d=0.25,format=yuv420p")
     run(["ffmpeg","-y","-v","error","-i",f"assets/{i:03d}.jpg","-vf",vf,
          "-frames:v",str(fr),"-c:v","libx264","-preset","ultrafast","-crf","21",f"segs/{i:03d}.mp4"])
     credits[i]["t_start"] = round(cue_start_frame/fps,2); cue_start_frame += fr
@@ -316,7 +321,7 @@ with open("vconcat.txt","w") as f:
 run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i","vconcat.txt","-c","copy","video_only.mp4"])
 master = f"{OUT}/TSF_Day101_3DarkRules_1080p.mp4"
 run(["ffmpeg","-y","-v","error","-i","video_only.mp4","-i",f"{OUT}/narration.wav",
-     "-vf",f"ass={OUT}/captions.ass","-map","0:v","-map","1:a",
+     "-vf",f"ass={OUT}/captions.ass,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Subscribe - workbook link in description':fontsize=44:fontcolor=white:borderw=3:bordercolor=black:x=(w-text_w)/2:y=h-190:enable='gte(t,496)'","-map","0:v","-map","1:a",
      "-c:v","libx264","-preset","veryfast","-crf","20","-c:a","aac","-b:a","192k",
      "-movflags","+faststart",master])
 # loudness trim loop on master (video copy)
@@ -395,9 +400,9 @@ credit_lines = []
 for c in credits:
     title = re.sub(r"^File:","",c["title"]); title = re.sub(r"\.(jpg|jpeg|png)$","",title,flags=re.I)
     title = re.sub(r"\s+"," ",title).strip()
-    if len(title) > 34: title = title[:34].rstrip() + "…"
+    if len(title) > 18: title = title[:18].rstrip()
     artist = re.sub(r"\s+"," ",c["artist"]).strip()
-    if len(artist) > 22: artist = artist[:22].rstrip() + "…"
+    if len(artist) > 11: artist = artist[:11].rstrip()
     credit_lines.append(f"{c['cue']+1}. {title} — {artist}, {c['license']}" if artist
                         else f"{c['cue']+1}. {title} — {c['license']}")
 desc = ("Seneca ended the midnight replay with 3 questions, and Marcus Aurelius shrank every insult "
