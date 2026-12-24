@@ -1,0 +1,73 @@
+name: astra-shorts-sean-justjaylent21-20261224
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url: {required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core
+          pip install -q "faster-whisper==1.1.1" "av==13.1.0" pillow numpy yt-dlp
+      - name: fetch encrypted bundle (fail-closed)
+        env:
+          BUNDLE_URL: ${{ inputs.bundle_url }}
+          ASTRA_SHORTS_PASS: ${{ secrets.ASTRA_SHORTS_PASS }}
+        run: |
+          mkdir -p packet-workspace
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:ASTRA_SHORTS_PASS -in /tmp/bundle.enc -out /tmp/bundle.zip
+          unzip -q -o /tmp/bundle.zip -d packet-workspace
+          test -f packet-workspace/aiauto4/build.py || { echo "SEND_BACK bundle missing"; exit 3; }
+      - name: key-lock patch JUSTJAYLENT21 only
+        run: |
+          cat > /tmp/patch.py <<'PYEOF'
+          import pathlib,re
+          p=pathlib.Path("packet-workspace/aiauto4/build.py"); s=p.read_text()
+          new_keys='''KEYS=[]
+          _want=os.environ.get("TTS_KEY_NAME","JUSTJAYLENT21")
+          for _ln in os.environ.get("GEMINI_KEYS_ENV","").splitlines():
+           if "=" in _ln and not _ln.strip().startswith("#"):
+            _n,_v=_ln.split("=",1)
+            if _n.strip()==_want: KEYS.append(_v.strip().strip('"').strip("'").split()[0].split("#")[0])
+          if len(KEYS)!=1: raise RuntimeError(f"key-lock fail: {_want} found {len(KEYS)}")
+          print("TTS_KEY_NAME",_want,"keys",len(KEYS),flush=True)
+          '''
+          s2=re.sub(r"KEYS=\[\].*?(?=def tts_chunk)",new_keys,s,flags=re.S); assert s2!=s and "GEMINI_KEY_8" not in s2; s=s2
+          s=s.replace("for a in range(max(6,len(KEYS)*2)):","for a in range(4):")
+          old="""  L.append(f"Dialogue: 0,{ass_time(ch[0]['start'])},{ass_time(max(ch[-1]['end'],ch[0]['start']+0.4))},Cap,,0,0,0,,{' '.join(x['word'] for x in ch)}")"""
+          new="""  for wi,w in enumerate(ch):
+             _end=ch[wi+1]['start'] if wi+1<len(ch) else max(w['end'],w['start']+0.4)
+             L.append(f"Dialogue: 0,{ass_time(w['start'])},{ass_time(_end)},Cap,,0,0,0,,{' '.join(x['word'] for x in ch[:wi+1])}")"""
+          assert old in s; s=s.replace(old,new)
+          s=s.replace('kind="code" if si%3==1 else "clip"','kind="clip"')
+          s=s.replace('"voice":"Algenib","duration_s"','"voice":"Algenib","tts_key_name":os.environ.get("TTS_KEY_NAME",""),"duration_s"')
+          p.write_text(s)
+          d=pathlib.Path("packet-workspace/aiauto4/data.py"); t=d.read_text(); t=t.replace('(1140,"2 BAGS"','(45923,"2 BAGS"'); d.write_text(t)
+          print("patched ok")
+          PYEOF
+          python3 /tmp/patch.py
+          ! grep -Eq "GEMINI_KEY_[0-9]|CFB_SHORTS" packet-workspace/aiauto4/build.py
+      - name: render short (1 job, fresh key only)
+        env:
+          TTS_KEY_NAME: JUSTJAYLENT21
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+        run: python3 packet-workspace/aiauto4/build.py short
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: astra-shorts-sean-justjaylent21-${{ github.run_id }}
+          path: |
+            packet-workspace/**/final*.mp4
+            packet-workspace/**/contact*.jpg
+            packet-workspace/**/aiauto-qc.json
+            packet-workspace/**/sourced-manifest.json
+            packet-workspace/**/thumbnail*.jpg
+          if-no-files-found: warn
