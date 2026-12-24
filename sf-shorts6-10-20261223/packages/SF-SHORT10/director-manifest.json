@@ -25,7 +25,7 @@
   "episode": "SF-SHORT10",
   "cue": 2,
   "line": "Perfectionism is procrastination wearing a clean shirt. It delays everything.",
-  "query": "man thinking desk perfectionism",
+  "query": "man writing notebook desk",
   "start_sec": 4.35,
   "end_sec": 8.35,
   "placement_source": "proportional@2.5wps + >=350ms inserted gap (final timing from whisper word alignment at render)",
@@ -40,7 +40,7 @@
   "captions": "FS110 middle-top word-for-word",
   "transition": "hard cut, >=350ms silence gap, NO SFX",
   "status": "planned_2026-12-23",
-  "alt_query": "man thinking desk"
+  "alt_query": "hand writing paper pen"
  },
  {
   "pipeline": "stoic-focus",
