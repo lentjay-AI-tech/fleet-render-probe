@@ -10,7 +10,7 @@ def loud(p):
  return json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}",r.stderr,re.S).group(0))
 def probe(p): return json.loads(run(["ffprobe","-v","quiet","-print_format","json","-show_format","-show_streams",p]).stdout)
 os.makedirs("final",exist_ok=True)
-files={"master":"out/TSF_Day101_3DarkRules_1080p.mp4","shrunk":"out/TSF_Day101_3DarkRules_1080p-shrunk.mp4","out4k":"out/TSF_Day101_3DarkRules_4K.mp4"}
+files={"master":"TSF_Day101_3DarkRules_1080p.mp4","shrunk":"TSF_Day101_3DarkRules_1080p-shrunk.mp4","out4k":"TSF_Day101_3DarkRules_4K.mp4"}
 results={}
 for k,src in files.items():
  dst="final/"+os.path.basename(src)
@@ -26,7 +26,7 @@ for k,src in files.items():
  results[k]={"path":dst,"sha256":sha(dst),"bytes":os.path.getsize(dst),"duration_s":float(pr["format"]["duration"]),"loudnorm":lm,
   "streams":[{x:s.get(x) for x in ("codec_type","codec_name","width","height")} for s in pr["streams"]]}
  print(k,results[k]["sha256"],results[k]["bytes"],results[k]["duration_s"],lm["input_i"],lm["input_tp"],flush=True)
-credits=json.load(open("out/credits.json"))
+credits=json.load(open("credits.json"))
 chapters=['0:00 The Email That Steals Your Day','0:25 3 Drills, 1 Question','0:48 Drill 1: Look Down From Above','2:38 A Man Can Lose The Night',"3:01 Seneca's Evening Audit",'3:44 Drill 2: Write 3 Lines','4:56 Drill 3: Standards Without Scorekeeping',"5:39 Cicero's Archer",'6:44 The 2 Columns','7:42 See It At Its True Size']
 def compact(c):
  title=re.sub(r"\.(jpg|jpeg|png)$","",re.sub(r"^File:","",c["title"]),flags=re.I)
@@ -44,13 +44,13 @@ print("desc chars",len(desc),"credits",len(credit_lines),flush=True)
 assert len(desc)<=5000 and len(credit_lines)==88
 # caption overlap proof from ass
 ev=[]
-for ln in open("out/captions.ass"):
+for ln in open("captions.ass"):
  m=re.match(r"Dialogue: 0,(\d+):(\d+):([\d.]+),(\d+):(\d+):([\d.]+),Cap,,0,0,0,,(.*)",ln)
  if m:
   s=int(m.group(1))*3600+int(m.group(2))*60+float(m.group(3)); e=int(m.group(4))*3600+int(m.group(5))*60+float(m.group(6))
   ev.append((s,e,m.group(7)))
 overlaps=sum(1 for i in range(len(ev)-1) if ev[i][1]>ev[i+1][0]+0.011)
-words=json.load(open("out/words.json")); gaps=[words[i+1]["s"]-words[i]["e"] for i in range(len(words)-1)]
+words=json.load(open("words.json")); gaps=[words[i+1]["s"]-words[i]["e"] for i in range(len(words)-1)]
 r=subprocess.run(["ffmpeg","-i",results["master"]["path"],"-af","silencedetect=noise=-45dB:d=0.8","-f","null","-"],capture_output=True,text=True)
 sils=re.findall(r"silence_duration: ([\d.]+)",r.stderr)
 qc={"fix":"SEND_BACK87-finalize","source_run":51587802121,"chapters":chapters,"description_chars":len(desc),"credit_lines":len(credit_lines),
@@ -61,6 +61,6 @@ qc={"fix":"SEND_BACK87-finalize","source_run":51587802121,"chapters":chapters,"d
  "flagged":{str(i):credits[i]["title"] for i in (9,17,26,41,44,46,53,61,62,71)},**results}
 json.dump(qc,open("final/qc.json","w"),indent=1)
 for f in ("credits.json","captions.ass","words.json","asr.json","contact36.jpg","contact88.jpg","frame_5.jpg","frame_60.jpg","frame_180.jpg","frame_300.jpg","frame_420.jpg","frame_490.jpg","frame_caption.jpg","frame_last.jpg"):
- if os.path.exists("out/"+f): subprocess.run(["cp","out/"+f,"final/"+f])
+ if os.path.exists(f): subprocess.run(["cp",f,"final/"+f])
 print(json.dumps({k:qc[k] for k in ("description_chars","caption_overlaps","max_word_gap","silences_over_0_8s_at_-45dB","distinct_assets")},indent=1))
 print("DONE_FINALIZE")
