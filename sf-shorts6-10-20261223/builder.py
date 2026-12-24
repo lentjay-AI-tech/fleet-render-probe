@@ -165,22 +165,43 @@ for c in man:
         json.dump(man,open(os.path.join(D,"director-manifest.render.json"),"w"),indent=1)
         raise SystemExit(f"SEND_BACK NO_FIT_CLIP cue{c['cue']} query={c['query']}")
 json.dump(man,open(os.path.join(D,"director-manifest.render.json"),"w"),indent=1)
-# ---------- TTS ----------
+# ---------- TTS + ASR gate (auto-fix 2026-12-24) ----------
+# Root cause run 51542741987: SF-SHORT7/9/10 TTS_OK then ASR ratio ~0.000
+# hard-failed with no retry on another key; positional zip ratio also
+# collapses on any word insert/split. Fix: alignment ratio (difflib),
+# whisper-head diagnostic, and on ASR fail regenerate on the NEXT key
+# (failed-audio key excluded; 402/403 benched; 429 max 1 probe/key/pass).
+import difflib
 os.makedirs(os.path.join(D,"audio"),exist_ok=True)
 wav=os.path.join(D,"audio",f"{SID}-01.wav")
-if not (os.path.exists(wav) and os.path.getsize(wav)>5000):
-    keys=[]
-    for ln in os.environ.get("GEMINI_KEYS_ENV","").splitlines():
-        if "=" in ln and not ln.strip().startswith("#"):
-            keys.append(ln.split("=",1)[1].strip().strip('"').strip("'"))
-    keys += [os.environ[k] for k in sorted(os.environ) if (k.startswith("GEMINI_API_KEY") or k.startswith("GEMINI_KEY_")) and os.environ[k]]
-    keys=[k for k in dict.fromkeys(keys) if k]
-    print(f"TTS keys available: {len(keys)} models=gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts voice=Algenib",flush=True)
-    models=("gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts")
-    benched=set(); quota=0; done=False
+spoken=meta["script"].split()
+def norm(w): return re.sub(r"[^a-z0-9]","",w.lower())
+keys=[]
+for ln in os.environ.get("GEMINI_KEYS_ENV","").splitlines():
+    if "=" in ln and not ln.strip().startswith("#"):
+        keys.append(ln.split("=",1)[1].strip().strip('"').strip("'"))
+keys += [os.environ[k] for k in sorted(os.environ) if (k.startswith("GEMINI_API_KEY") or k.startswith("GEMINI_KEY_")) and os.environ[k]]
+keys=[k for k in dict.fromkeys(keys) if k]
+print(f"TTS keys available: {len(keys)} models=gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts voice=Algenib",flush=True)
+models=("gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts")
+from faster_whisper import WhisperModel
+import numpy as np
+_wmodel=WhisperModel("base",device="cpu",compute_type="int8")
+def transcribe(p):
+    with wave.open(p) as w:
+        pcm=np.frombuffer(w.readframes(w.getnframes()),dtype=np.int16).astype(np.float32)/32768.0; sr=w.getframerate()
+    if sr!=16000:
+        pcm=np.interp(np.linspace(0,len(pcm),int(len(pcm)*16000/sr)),np.arange(len(pcm)),pcm).astype(np.float32)
+    segments,_=_wmodel.transcribe(pcm,word_timestamps=True,language="en")
+    return [{"w":w.word.strip(),"s":round(w.start,3),"e":round(w.end,3)} for seg in segments for w in (seg.words or [])]
+benched=set(); probed=set(); quota=0; ratio=0.0; wwords=[]; ndur=0.0; asr_ok=False; any_tts=False
+for attempt in range(6):
+    if os.path.exists(wav): os.remove(wav)
+    done=False
     for ki,key in enumerate(keys):
-        if ki in benched: continue
+        if ki in benched or ki in probed: continue
         for model in models:
+            probed.add(ki)
             body={"contents":[{"parts":[{"text":meta["script"]}]}],
                   "generationConfig":{"responseModalities":["AUDIO"],
                   "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Algenib"}}}}}
@@ -194,34 +215,27 @@ if not (os.path.exists(wav) and os.path.getsize(wav)>5000):
                 if not parts: raise ValueError("no audio part")
                 with wave.open(wav,"wb") as w:
                     w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(b"".join(parts))
-                print(f"TTS_OK key#{ki} {model} bytes={os.path.getsize(wav)}",flush=True); done=True; break
+                print(f"TTS_OK attempt={attempt} key#{ki} {model} bytes={os.path.getsize(wav)}",flush=True); done=True; any_tts=True; break
             except urllib.error.HTTPError as e:
                 print(f"TTS key#{ki} {model} HTTP {e.code}",flush=True)
-                if e.code in (402,403): benched.add(ki); break
-                if e.code==429: quota+=1; break  # max 1 probe/key/pass
+                if e.code in (402,403): benched.add(ki)
+                if e.code==429: quota+=1
+                break  # max 1 probe/key/pass
             except Exception as e:
                 print(f"TTS key#{ki} {model} ERR {str(e)[:120]}",flush=True); break
         if done: break
-    if not done:
-        print(f"TTS_QUOTA_OR_BENCH quota429={quota} benched402_403={len(benched)} keys={len(keys)} retry_cron=2026-12-24T03:05ET",flush=True)
+    if not done: break
+    ndur=dur(wav); print(f"NARRATION {ndur:.2f}s words={meta['word_count']}",flush=True)
+    wwords=transcribe(wav)
+    ratio=difflib.SequenceMatcher(None,[norm(a) for a in spoken],[norm(b["w"]) for b in wwords]).ratio()
+    print(f"WHISPER attempt={attempt} words={len(wwords)} spoken={len(spoken)} ratio={ratio:.3f} head={' '.join(b['w'] for b in wwords[:25])}",flush=True)
+    if ratio>=0.85: asr_ok=True; break
+    print(f"ASR_FAIL attempt={attempt} ratio={ratio:.3f} regenerating on next key",flush=True)
+if not asr_ok:
+    if not any_tts:
+        print(f"TTS_QUOTA_OR_BENCH quota429={quota} benched402_403={len(benched)} keys={len(keys)}",flush=True)
         sys.exit(3)
-ndur=dur(wav); print(f"NARRATION {ndur:.2f}s words={meta['word_count']}",flush=True)
-# ---------- whisper ----------
-from faster_whisper import WhisperModel
-import numpy as np
-model=WhisperModel("base",device="cpu",compute_type="int8")
-with wave.open(wav) as w:
-    pcm=np.frombuffer(w.readframes(w.getnframes()),dtype=np.int16).astype(np.float32)/32768.0; sr=w.getframerate()
-if sr!=16000:
-    pcm=np.interp(np.linspace(0,len(pcm),int(len(pcm)*16000/sr)),np.arange(len(pcm)),pcm).astype(np.float32)
-segments,_=model.transcribe(pcm,word_timestamps=True,language="en")
-wwords=[{"w":w.word.strip(),"s":round(w.start,3),"e":round(w.end,3)} for seg in segments for w in (seg.words or [])]
-spoken=meta["script"].split()
-def norm(w): return re.sub(r"[^a-z0-9]","",w.lower())
-matched=sum(1 for a,b in zip(spoken,wwords) if norm(a)==norm(b["w"]))
-ratio=matched/max(len(spoken),1)
-print(f"WHISPER words={len(wwords)} spoken={len(spoken)} ratio={ratio:.3f}",flush=True)
-if ratio<0.85: raise SystemExit(f"SEND_BACK ASR ratio {ratio:.3f} <0.85")
+    raise SystemExit(f"SEND_BACK ASR ratio {ratio:.3f} <0.85 after retries")
 timings=[]
 for i,tok in enumerate(spoken):
     s,e=(wwords[i]["s"],wwords[i]["e"]) if i<len(wwords) else (ndur*i/len(spoken),ndur*(i+1)/len(spoken))
