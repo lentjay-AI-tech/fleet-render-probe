@@ -1,0 +1,38 @@
+name: frontier-main-20261224
+on: {workflow_dispatch: {}}
+concurrency: {group: frontier-main-20261224, cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+      GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+      GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+      GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+      GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+      GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+      GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+      GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q faster-whisper pillow numpy
+      - name: build
+        run: cd frontier-20261224 && python3 build.py
+      - name: upload final
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontier-main-20261224-final
+          path: |
+            frontier-20261224/outputs/
+            frontier-20261224/result.json
+          if-no-files-found: ignore
