@@ -149,7 +149,7 @@ open(f"{OUT}/captions.ass","w").write("\n".join(ass))
 
 # ---------- curated exact-FIT pools ----------
 UA = {"User-Agent":"TSF-Day101-fix87/1.0 (educational video; contact via github)"}
-GLOBAL_REJECT = re.compile(r"eastmont|cape town|olympic stadium|sattahip|baghdad|louisiana|mantis|piazza navona|wroclaw|spiekeroog|cartouche|nature journal|perno|equestrian|horse|mbarara|kabale|george town|corfu|brussels|anne frank|jerusalem|temple mount|rome, n|rome, georgia|obama|alexander i|fruit platter|archaeologist|barricade|juist|skiathos|seria|muir|lighthouse|dog walk|hunting area|misty|laptop|airplane window|airport|dublin|petersdom|6214039253|camera|cityhall|city hall|castle|judith|holofernes|presentation in the temple|markeaton|hunt \(|grumman|milestone|world map|satellite|landsat|diagram|chart|logo|icon|stamp|coin|medal|poster|book cover|plaque|museum label|barcode|packaging|product|pda|staples|appointment|construction log|security|surveillance|tablet|smartphone|foot|feet|torso|fragment|sign\b", re.I)
+GLOBAL_REJECT = re.compile(r"world trade center|vizianagaram|monteregie|valabu|dpla|diary of|edward bates|schneiderhahn|probstfield|duniway|zhang diary|fersen|morning landscape|three lamps|brastad|brofjorden|dz6|eastmont|cape town|olympic stadium|sattahip|baghdad|louisiana|mantis|piazza navona|wroclaw|spiekeroog|cartouche|nature journal|perno|equestrian|horse|mbarara|kabale|george town|corfu|brussels|anne frank|jerusalem|temple mount|rome, n|rome, georgia|obama|alexander i|fruit platter|archaeologist|barricade|juist|skiathos|seria|muir|lighthouse|dog walk|hunting area|misty|laptop|airplane window|airport|dublin|petersdom|6214039253|camera|cityhall|city hall|castle|judith|holofernes|presentation in the temple|markeaton|hunt \(|grumman|milestone|world map|satellite|landsat|diagram|chart|logo|icon|stamp|coin|medal|poster|book cover|plaque|museum label|barcode|packaging|product|pda|staples|appointment|construction log|security|surveillance|tablet|smartphone|foot|feet|torso|fragment|sign\b", re.I)
 # pool: (queries, title must-match, min YAVG)
 POOLS = {
  "marcus": (["Category:Marcus Aurelius","Marcus Aurelius statue Rome","Marcus Aurelius bust"], r"marcus|aurelius", 52),
@@ -164,7 +164,7 @@ POOLS = {
  "rome_sunrise": (["Rome skyline sunrise","Rome sunrise"], r"rome|roma|vatican|st\.? peter", 52),
  "aerial_town": (["aerial view town streets","aerial view city streets"], r"aerial", 58),
  "aerial_farm": (["aerial view farmland fields","aerial farmland"], r"aerial|farm|field", 58),
- "journal": (["writing journal notebook","journal notebook writing","writing diary notebook","hand writing notebook desk","person writing journal","open notebook writing pen","writing notes notebook table"], r"journal|notebook|diary|writing", 55),
+ "journal": (["writing journal notebook","journal notebook writing","writing diary notebook","hand writing notebook desk","person writing journal","open notebook writing pen","writing notes notebook table","fountain pen writing paper","handwriting letter pen","writing letter wooden desk","pen writing paper closeup","writing journal morning"], r"journal|notebook|diary|writing|handwriting|letter", 55),
  "candle_desk": (["candle writing desk","writing desk candlelight","old book candlelight study"], r"candle|writing|desk|study|book", 42),
  "manuscript": (["Meditations Marcus Aurelius manuscript","ancient latin manuscript book"], r"meditations|manuscript|marcus|latin", 48),
  "night_house": (["house window night light","quiet street night lamps"], r"night|window|house|street|lamp", 40),
@@ -185,7 +185,7 @@ CUE_POOL = [
  "journal","colosseum","journal","rome_sunrise","forum","archery","colosseum","forum",               #72-79
  "rome_aerial","colosseum","rome_aerial","forum","aerial_town","journal","rome_aerial","rome_sunrise"]#80-87
 assert len(CUE_POOL) == 88
-for _i,_p in {51:"archery",52:"journal",53:"journal",54:"journal",55:"journal",56:"journal",57:"archery",70:"journal",71:"journal",72:"rome_sunrise",74:"journal",84:"rome_aerial",85:"colosseum",87:"colosseum",6:"aerial_town",7:"colosseum",9:"aerial_farm",24:"rome_aerial",26:"rome_aerial",30:"night_house",32:"candle_desk",49:"journal"}.items(): CUE_POOL[_i]=_p
+for _i,_p in {51:"archery",52:"journal",53:"journal",54:"journal",55:"journal",56:"journal",57:"archery",70:"journal",71:"journal",72:"rome_sunrise",74:"journal",84:"rome_aerial",85:"colosseum",87:"colosseum",6:"rome_aerial",13:"rome_aerial",14:"rome_aerial",9:"rome_aerial",10:"rome_aerial",43:"journal",7:"colosseum",24:"rome_aerial",26:"rome_aerial",30:"night_house",32:"candle_desk",49:"journal"}.items(): CUE_POOL[_i]=_p
 # flagged cues must not reuse defect pools/titles (asserted again on credits)
 FLAGGED = {9:"camera",17:"milestone",26:"map",41:"judith",44:"temple",46:"hunt",53:"grumman",61:"cityhall",62:"castle",71:"castle"}
 
