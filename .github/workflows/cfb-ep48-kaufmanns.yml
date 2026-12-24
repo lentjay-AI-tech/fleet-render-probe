@@ -121,10 +121,10 @@ jobs:
           p=glob.glob('work/a/*-upload-package-with-infomercial.json')[0]
           pkg=json.load(open(p))
           first="Closed for Business — the case files of America's vanished stores. Subscribe for a new case file every night at 8 o'clock ET."
-          if not pkg['description'].startswith(first):
+          if not pkg['description'].startswith('Closed for Business'):
               pkg['description']=first+"\n"+pkg['description']
-          assert 'Collapse Scorecard' in pkg['description'].splitlines()[1]
-          pkg['publishAt']='2026-12-27T01:00:00Z'
+          assert 'Collapse Scorecard' in pkg['description'].splitlines()[1], pkg['description'].splitlines()[:3]
+          pkg['publishAt']=None  # PRIVATE 12h hold, unscheduled; owner exact go to schedule/swap/public
           json.dump(pkg,open(p,'w'),indent=1)
           print('DESC_PATCHED',pkg['description'].splitlines()[0][:60],'|',pkg['description'].splitlines()[1][:60])
           PYEOF
