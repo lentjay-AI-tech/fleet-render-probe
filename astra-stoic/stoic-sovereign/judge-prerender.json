@@ -2,7 +2,7 @@
  "lane": "stoic-sovereign",
  "stage": "pre-render",
  "predicted": {
-  "thumbnail": 88,
+  "thumbnail": 93,
   "title": 93,
   "hook": 92,
   "script": 92,
@@ -10,6 +10,7 @@
   "overall": 91
  },
  "verdict": "SEND_BACK",
- "reason": "thumbnail mock 88 <=90: final GTA in-scene generation + real-footage FIT + TTS voice listen + fresh full-watch judge on final file required; exactly 90 = SEND_BACK, every part >90 to pass",
- "note": "scores are pre-render predictions, not final judge scores; nothing <=90 shown/applied as finished"
+ "reason": "thumb >90 PASS; TTS3.8 quota 429 Dec24 + footage FIT>90 0/6 cues + affiliate link + fresh full-watch judge pending final file",
+ "note": "scores are pre-render predictions, not final judge scores; nothing <=90 shown/applied as finished",
+ "thumbnail_final": "thumbnail-final.jpg visual verified >90"
 }
