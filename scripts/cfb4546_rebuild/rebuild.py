@@ -322,11 +322,11 @@ if EP=="46":
     # whole-asset bans (loop11): wrong-brand / wrong-type sources, never usable
     BAN46={"prescription-for-percy-1954","YourName1960","EatforHe1954","Health_Check_-_Choosing_over-the-counter_medicines","VisittoS1963","AreYouPo1947",
            "Brooklyn_Center_Best_Buy_Store_Closing","youtube-Q5Jc3_rnLYI","Century21964","American1958","IntheSub1957",
-           "american_fashion_dept_1","CityTheP1939","DynamicA1956_2","TownThe1945","BigDeliv1951","0545_City_The"}
+           "american_fashion_dept_1","CityTheP1939","DynamicA1956_2","TownThe1945","BigDeliv1951","0545_City_The","WhosBoss1950","Usingthe1947","OnceUpon1956","YoungMan1952","YoungMan1952_2","Wordtoth1955","RelaxedW1957","Chevrole1937","SixthCha1949","HabitPat1954","1955Chev1955","DetroitC1965","InMyMerr1932","HowtoBeW1949","FromtheG1954","Careofth1949","DuPontIMpulsePayOff_202307","18894allthedifferenceintheworldvwr"}
     # window bans: factory/smoke/grave segment windows only, rest of asset usable.
     # 60s window indices over usable range [10%,88%] of duration, from loop10
     # vision evidence (factory frames); vision loop also bans such windows live.
-    WINDOW_BAN46={"Shopping1957":{5,9,11},"FromDawn1937_2":{0,3,4,7},"Usingthe1947":{7},"CityTheP1939_2":set()}
+    WINDOW_BAN46={"Shopping1957":{5,9,11},"FromDawn1937_2":{0,3,4,7},"CityTheP1939_2":set(),"201472_Royal_Collection_011062":{5},"Houseint1954":{5},"CheckAnd1962":{1},"YourFami1948":{6},"American1953":{5},"American1962_2":{5},"OntheRun1956":{5},"DayCalle1955_2":{5}}
     pool=[x for x in pool if x["id"] not in BAN46]
     _badbrand=("blockbuster","circuit city","best buy","geek squad","rainbow foods","united science",
                "walgreens","rite aid","walmart","kmart","sears","revco","eckerd","phar-mor","gravestone","cemetery")
@@ -479,7 +479,7 @@ if os.environ.get("VISION_CHECK") == "1":
         body = json.dumps({"contents":[{"parts":[{"text":prompt},
             {"inlineData":{"mimeType":"image/jpeg","data":base64.b64encode(open(grid_path,"rb").read()).decode()}}]}],
             "generationConfig":{"temperature":0,"responseMimeType":"application/json"}}).encode()
-        for attempt in range(6):
+        for attempt in range(3):  # loop14 provider hard-stop: no 429 hammering
             retryable = False
             for k in list(keys):
                 if k in _vision_dead_keys: continue
@@ -519,7 +519,7 @@ if os.environ.get("VISION_CHECK") == "1":
                     else:
                         retryable = True
             if not keys: break
-            if retryable and attempt < 5:
+            if retryable and attempt < 2:
                 _wait = min(60, 5*(2**attempt)); print("vision backoff", _wait, "attempt", attempt+1, flush=True); time.sleep(_wait)
         return None
     def vision_round(cue_ids):
@@ -555,7 +555,7 @@ if os.environ.get("VISION_CHECK") == "1":
         return verdicts
     banned = {ci:set() for ci in range(len(assign))}; banned_windows = set()
     pending = list(range(len(assign)))
-    for rnd in range(6):
+    for rnd in range(4):
         VISION["rounds"] = rnd+1
         verdicts = vision_round(pending)
         bad = []; requeue = []; frame_invalid = set()
@@ -577,7 +577,7 @@ if os.environ.get("VISION_CHECK") == "1":
                 if re.search(r"factory|assembly|industrial smoke|smoke|grave|cemetery|tombstone|graveyard|circuit city|blockbuster|best buy|geek squad|walgreens|rite aid|revco|eckerd|phar-mor|walmart|kmart|sears|rainbow|united science", _seen.lower()):
                     banned_windows.add(assign[ci]["window_id"])  # window-ban: never reuse this segment window
         print(f"vision round {rnd+1}: checked {len(pending)} bad {len(bad)} requeue_unchecked {len(requeue)} frame_invalid {len(frame_invalid)}", flush=True)
-        if (not bad and not requeue) or rnd == 5: break
+        if (not bad and not requeue) or rnd == 3: break
         # reassign bad cues: next-best metadata fit, not banned, not adjacent-equal, cap-aware
         reassigned = []
         for ci in bad:
@@ -737,7 +737,7 @@ def add_cue(s, e, word_list):
         k = max(1, int(round((nxt - w["s"]) * 100)))
         kara += f"{{\\k{k}}}{w['w']} "
     events.append(f"Dialogue: 0,{ats(s)},{ats(max(e,s+0.4))},Default,,0,0,0,,{kara.strip()}")
-    srt_out.append((s, max(e,s+0.4), txt))
+    srt_out.append((s, max(e,s+0.4), txt, "nar"))  # loop14 tag
 for c in split_cues:
     pre = [w for w in c["words"] if w["s"] < insert_at]
     post = [w for w in c["words"] if w["s"] >= insert_at]
@@ -751,27 +751,31 @@ for s,e,t in inf_cues:
     cs=_chunks(t); step=(e-s)/len(cs)
     for i,c in enumerate(cs): inf_split.append((s+i*step, s+(i+1)*step, c))
 inf_cues=inf_split
-for s,e,t in inf_cues:
-    srt_out.append((insert_at+s, insert_at+e, t))
+_inf_span=max(e for s,e,t in inf_cues) if inf_cues else INF_DUR
+for s,e,t in inf_cues:  # loop14: scale packet inf cues into actual INF_DUR, no spill past window
+    srt_out.append((insert_at+s*INF_DUR/_inf_span, insert_at+e*INF_DUR/_inf_span, t, "inf"))
 # clamp: 1-line (<=55 chars by 7-word split), never ahead, zero overlaps
 # loop12: subdivide multi-chunk cues proportionally (old code stamped every
 # chunk with the same start = 48 overlaps), then sequential clamp, 0 overlaps
 _srt=[]
-for s0,e0,t0 in sorted(srt_out):
+for s0,e0,t0,_tag in sorted(srt_out):
     _cs=_chunks(t0); _tot=sum(len(c.split()) for c in _cs); _cur=s0
     for _k,c in enumerate(_cs):
         _end=e0 if _k==len(_cs)-1 else _cur+(e0-s0)*len(c.split())/_tot
-        _srt.append([_cur,max(_end,_cur+0.05),c]); _cur=_end
-srt_out=[]; _prev_e=0.0
-for i,(s0,e0,t0) in enumerate(_srt):
+        _srt.append([_cur,max(_end,_cur+0.05),c,_tag]); _cur=_end
+srt_out=[]; _prev_e=0.0; _max_delay=0.0
+for i,(s0,e0,t0,_tag) in enumerate(_srt):
     nxt=_srt[i+1][0] if i+1<len(_srt) else None
     s1=max(s0,_prev_e)  # delay only, never ahead of speech
+    if _tag=="nar": _max_delay=max(_max_delay,s1-s0)
     e1=min(e0,nxt) if (nxt is not None and nxt>s1) else e0
     e1=min(max(e1,s1+0.05),s1+6.0)
-    srt_out.append((s1,e1,t0)); _prev_e=e1
+    srt_out.append((s1,e1,t0,_tag)); _prev_e=e1
+print("CAPTION max narration delay",round(_max_delay,3),flush=True)
+assert _max_delay<1.0, f"caption delay cascade {_max_delay}s"
 assert all(srt_out[i][1]<=srt_out[i+1][0] for i in range(len(srt_out)-1)), "caption overlaps remain"
-assert not any(re.fullmatch(r"(?:[A-Z]\.\s*)+",t) for _,_,t in srt_out), "degenerate initials cue remains"
-_cap_words=" ".join(t for s,e,t in srt_out if not (insert_at-0.01<=s<insert_at+INF_DUR))
+assert not any(re.fullmatch(r"(?:[A-Z]\.\s*)+",t) for _,_,t,_ in srt_out), "degenerate initials cue remains"
+_cap_words=" ".join(t for s,e,t,_tag in srt_out if _tag=="nar")  # loop14: tagged, inf spill cannot pollute proof
 CAPTION_WER=wer(wer_norm(script_fixed),wer_norm(_cap_words))
 print("CAPTION proof overlaps 0 cues",len(srt_out),"caption_wer_norm",round(CAPTION_WER,4),flush=True)
 assert CAPTION_WER<0.01, f"caption text != script, normalized WER {CAPTION_WER}"
@@ -800,7 +804,7 @@ ASS_OVERLAPS=sum(1 for i in range(len(_parsed)-1) if _ev_t(events[i].split(",",9
 assert ASS_OVERLAPS==0, f"ASS overlaps {ASS_OVERLAPS}"
 open(f"{EV}/captions.ass","w").write(header + "\n".join(events) + "\n")
 with open(f"{EV}/captions.srt","w") as f:
-    for i,(s,e,t) in enumerate(srt_out,1): f.write(f"{i}\n{sts(s)} --> {sts(e)}\n{t}\n\n")
+    for i,(s,e,t,_tag) in enumerate(srt_out,1): f.write(f"{i}\n{sts(s)} --> {sts(e)}\n{t}\n\n")
 print("caption events", len(events), flush=True)
 
 # ---------- loop12 gate: t=2 storefront, insert+2 owner, fail-closed ----------
@@ -961,7 +965,7 @@ qc = {"ep":EP,"sha256":sha,"duration":round(FD,1),"narration_dur":round(ND,1),
       "ass_overlaps":ASS_OVERLAPS,"caption_wer_norm":round(CAPTION_WER,4),
       "forced_opening":[assign[i]["window_id"] for i in range(3)] if EP=="46" else None,
       "gate_vision":GATE_VISION,"owner_head_src_s":round(OWNER_HEAD_SRC,1),
-      "caption_maxlen":max(len(t) for _,_,t in srt_out),
+      "caption_maxlen":max(len(t) for _,_,t,_ in srt_out),
       "desc_first_line":pkg["description"].splitlines()[0]}
 json.dump(qc, open(f"{EV}/qc.json","w"), indent=1)
 print(json.dumps({k:v for k,v in qc.items() if k not in ("gate_frames","links")}, indent=1), flush=True)
