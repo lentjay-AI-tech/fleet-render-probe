@@ -1,0 +1,19 @@
+name: cfb-shorts-ep45-ep46-20261224
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: packets/cfb-shorts-ep45-ep46-20261224
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core && pip install -q faster-whisper pillow
+      - name: build
+        env:
+          GEMINI_KEYS: ${{ secrets.CFB_SHORTS4546_GEMINI }}
+        run: python3 packets/cfb-shorts-ep45-ep46-20261224/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cfb-shorts-ep45-ep46
+          path: packets/cfb-shorts-ep45-ep46-20261224/out/
