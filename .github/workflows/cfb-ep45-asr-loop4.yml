@@ -1,0 +1,54 @@
+name: cfb-ep45-asr-loop4
+on: {workflow_dispatch: {}}
+permissions: {contents: read, actions: read}
+jobs:
+  asr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q faster-whisper numpy
+      - name: Fetch final + packet
+        env:
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+          CFB_EP45_LOOP2_KEY: "${{ secrets.CFB_EP45_LOOP2_KEY }}"
+          GH_TOKEN: "${{ github.token }}"
+        run: |
+          set -euo pipefail; mkdir -p out
+          gh run download 51497326682 -R "${{ github.repository }}" -n cfb-ep45-loop4-finals-51497326682 -D finals
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in finals/final-ep45-rebuild.mp4.enc -out out/final-ep45-rebuild.mp4
+          echo "1d9edf0ccc3a33962d64b43a07b641bc153100e06bc92d1a332be10ef695ff18  out/final-ep45-rebuild.mp4" | sha256sum -c -
+          gh release download cfb-ep45-loop4-20261223 -R "${{ github.repository }}" -p packet-ep45-loop4.tar.enc -O packet.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_EP45_LOOP2_KEY -in packet.tar.enc -out packet.tar
+          mkdir -p packet && tar -xf packet.tar -C packet
+      - name: ASR (fixed asr_qc inline)
+        run: |
+          python3 - <<'PY'
+          import re, subprocess, wave, difflib
+          import numpy as np
+          from faster_whisper import WhisperModel
+          subprocess.run(["ffmpeg","-v","error","-y","-i","out/final-ep45-rebuild.mp4","-vn","-ac","1","-ar","16000","out/asr.wav"],check=True)
+          def norm(t):
+              t=t.lower().replace("-"," "); t=re.sub(r"[^a-z0-9' ]"," ",t)
+              return [w.strip("'") for w in t.split() if w.strip("'")]
+          srt=open("packet/ep45-captions.srt").read()
+          ref=norm(" ".join(l for l in srt.splitlines() if l and not l[0].isdigit() and "-->" not in l))
+          w=wave.open("out/asr.wav"); audio=np.frombuffer(w.readframes(w.getnframes()),dtype=np.int16).astype(np.float32)/32768.0
+          model=WhisperModel("small",device="cpu",compute_type="int8")
+          segs,_=model.transcribe(audio,language="en",beam_size=1,vad_filter=False)
+          hyp=norm(" ".join(s.text for s in segs))
+          open("out/asr-transcript.txt","w").write(" ".join(hyp))
+          sm=difflib.SequenceMatcher(a=ref,b=hyp,autojunk=False)
+          deletions=subs=ins=maxrun=0
+          for tag,i1,i2,j1,j2 in sm.get_opcodes():
+              if tag=="delete": deletions+=i2-i1; maxrun=max(maxrun,i2-i1)
+              elif tag=="replace": subs+=max(i2-i1,j2-j1); deletions+=max(0,(i2-i1)-(j2-j1))
+              elif tag=="insert": ins+=j2-j1
+          rate=deletions/max(1,len(ref)); gate="PASS" if rate<=0.01 and maxrun<4 else "FAIL"
+          msg=(f"ASR ref={len(ref)} hyp={len(hyp)} deletions={deletions} del_rate={rate:.4f} max_del_run={maxrun} subs~{subs} ins={ins} gate={gate}\n"
+               f"wednesday_in_hyp={'wednesday' in ' '.join(hyp)} every_night_count={' '.join(hyp).count('every night')}\n")
+          open("out/asr.txt","w").write(msg); print(msg)
+          PY
+          cat out/asr.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "cfb-ep45-asr-loop4-${{ github.run_id }}", path: "out/asr*.txt", retention-days: 14}
