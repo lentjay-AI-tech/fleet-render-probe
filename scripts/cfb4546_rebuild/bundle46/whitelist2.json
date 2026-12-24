@@ -5,7 +5,6 @@
  "prescription-for-percy-1954": "pharmacy",
  "lfpaz-Historic_Litchfield_Drug_Store": "pharmacy",
  "Health_Check_-_Choosing_over-the-counter_medicines": "medicine",
- "Tobacco-Free_Pharmacies_in_San_Mateo_County_California": "shelf",
  "0587_Vista_Stock_Shots_Supermarkets_Drug_Stores_and_Discount_Houses_12_22_38_00": "store",
  "Shopping1957": "store",
  "Troubles1925": "store",
@@ -16,10 +15,7 @@
  "203656_Candyland_America": "store",
  "0904_Sorting_Checking_and_Packing_Grocery_Orders_in_Self-Serve_Store_01_34_15_17": "store",
  "Usingthe1947": "office",
- "ItsEvery1954": "office",
- "OfficeEt1950": "office",
  "FromDawn1937_2": "office",
- "4050_What_Makes_Us_Tick_02_01_18_19": "office",
  "YourName1960": "sign",
  "IntheSub1957": "suburbs",
  "CityTheP1939": "street",
@@ -29,7 +25,6 @@
  "DetroitC1965": "street",
  "ValleyTo1940": "street",
  "OnceUpon1956": "suburbs",
- "Houseint1954": "suburbs",
  "BigDeliv1951": "store",
  "American1958": "store",
  "91594-the-story-of-a-main-street-merchant-vwr": "store",
@@ -42,5 +37,10 @@
  "AnotherCupOf": "counter",
  "Troubles1925_2": "store",
  "American1962_2": "store",
- "SixthCha1949": "office"
+ "SixthCha1949": "office",
+ "Century21964": "store",
+ "DateWith1950": "customer",
+ "EatforHe1954": "store",
+ "AreYouPo1947": "customer",
+ "VisittoS1963": "store"
 }

@@ -151,13 +151,15 @@ def wer(ref, hyp):
     return d[len(h)]/max(1,len(r))
 def wer_norm(t):
     t = t.lower()
-    for a,b in [("labour","labor"),("neighbourhood","neighborhood"),("neighbour","neighbor"),("centre","center"),
-      ("modernised","modernized"),("organised","organized"),("recognised","recognized"),("memorialise","memorialize"),
-      ("there's","there is"),("it's","it is"),("that's","that is"),("didn't","did not"),("doesn't","does not"),
-      ("wasn't","was not"),("weren't","were not"),("isn't","is not"),("can't","cannot"),("won't","will not"),
-      ("o'clock","oclock"),("j. c.","jc"),("j.c.","jc")]:
+    for a,b in [("neighbourhoods","neighborhood"),("neighbourhood","neighborhood"),("neighbours","neighbor"),
+      ("drug stores","drugstore"),("drug store","drugstore"),("penny","penney"),("right aid","rite aid"),
+      ("care drug","kerr drug"),("catalogue","catalog"),("industrialised","industrialized"),
+      ("modernised","modernized"),("organised","organized"),("recognised","recognized"),
+      ("labour","labor"),("centre","center"),("there's","there is"),("it's","it is"),("that's","that is"),
+      ("didn't","did not"),("doesn't","does not"),("wasn't","was not"),("isn't","is not"),("o'clock","oclock")]:
         t=t.replace(a,b)
-    return " ".join(w for w in norm(t) if not w.isdigit())
+    NUM=set("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion first second third fourth fifth sixth seventh eighth ninth tenth twenties thirties forties fifties sixties seventies eighties nineties".split())
+    return " ".join(w for w in norm(t) if not w.isdigit() and w not in NUM)
 WER = wer(wer_norm(script_fixed), wer_norm(" ".join(w["w"] for w in words)))
 print("words script/heard", len(sw), len(words), "WER", round(WER,4), flush=True)
 
@@ -283,13 +285,14 @@ def chapter_topic(t):
     return cur
 TOPIC_KW={"pharmacy":{"pharmacy","prescription","medicine","drugstore","bottle","counter"},"medicine":{"medicine","pharmacy","bottle"},"shelf":{"shelf","store","goods","aisle"},"store":{"store","shopping","customer","sign","price","goods"},"counter":{"counter","diner","soda","fountain","customer"},"street":{"street","town","neighborhood","corner","car","suburbs"},"suburbs":{"suburbs","street","neighborhood","car","family"},"office":{"office","building","worker","bank","sign"},"boardroom":{"office","building","worker"},"sign":{"sign","name","store","closing"},"customer":{"customer","family","store","counter"},"closing":{"closing","sign","empty","store","name"}}
 assign = []
-cap = max(14, int(len(split_cues)/max(1,len(pool))*1.35)+1)
+cap = max(16, int(len(split_cues)/max(1,len(pool))*1.05)+1)
 print("use cap",cap,flush=True)
 for ci,c in enumerate(split_cues):
     ck = keywords(c["text"]); ct = chapter_topic(c["s"]); best = None
     for p in pool:
         if any(x in p["title"].lower() for x in BLOCK): continue
         if p["uses"] >= cap: continue
+        if assign and p["id"] == assign[-1]["asset"]: continue
         overlap = len(ck & p["kw"])
         topic_hit = bool(p.get("topic") and (p["topic"] in ck or TOPIC_KW.get(p["topic"],set()) & ck))
         is_fit = overlap >= 1 or topic_hit or p.get("topic")==ct
@@ -348,7 +351,7 @@ for i,(s,e,ci) in enumerate(tl):
         use_count[p["id"]] = use_count.get(p["id"],0) + 1
         lo = p["dur"]*0.18; hi = max(lo+1, p["dur"]*0.78 - (e-s)); off = lo + (use_count[p["id"]] * 41) % max(1.0, hi-lo)
         run(["ffmpeg","-y","-v","error","-ss",str(off),"-t",str(e-s),"-i",p["path"],
-             "-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p",
+             "-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,eq=brightness=0.07:contrast=0.96,format=yuv420p",
              "-an","-c:v","libx264","-preset","veryfast","-crf","19",out])
     seg_files.append(out)
     if i % 50 == 0: print("seg", i, "/", len(tl), flush=True)
@@ -386,7 +389,7 @@ for c in split_cues:
 for s,e,t in inf_cues:
     srt_out.append((insert_at+s, insert_at+e, t))
 srt_out.sort()
-srt_out=[(s0, (srt_out[i+1][0] if i+1<len(srt_out) and 0<srt_out[i+1][0]-e0<6.5 else e0), t0) for i,(s0,e0,t0) in enumerate(srt_out)]
+srt_out=[(s0, min(s0+9.0, (srt_out[i+1][0] if i+1<len(srt_out) and 0<srt_out[i+1][0]-e0<6.5 else e0)), t0) for i,(s0,e0,t0) in enumerate(srt_out)]
 header = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\nWrapStyle: 2\n\n"
  "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
  "Style: Default,DejaVu Sans,60,&H00FFFFFF,&H0000FFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,40,40,36,1\n\n"
