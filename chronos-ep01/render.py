@@ -47,13 +47,16 @@ def hook_score(text):
 
 
 def key_pool():
-    # Least-used first: refreshed 2026-12-24 slots lead, then pool env, rest.
-    ks = [os.environ.get(n, "") for n in
-          ("GEMINI_KEY_1", "GEMINI_KEY_5", "GEMINI_API_KEY")]
-    ks += [ln.split("=", 1)[1].strip().strip('"').strip("'")
+    # Fresh named keys first (GEMINI_KEYS_ENV = registry fresh-200 only,
+    # sync_gemini_keys gate): 2026-12-24 lentjason45+justjaylent21 alive
+    # while KEY_1/KEY_5 slots are daily-429. Stale slots last, deduped.
+    ks = [ln.split("=", 1)[1].strip().strip('"').strip("'")
            for ln in os.environ.get("GEMINI_KEYS_ENV", "").splitlines()
            if "=" in ln and not ln.strip().startswith("#")]
-    ks += [os.environ.get(f"GEMINI_KEY_{i}", "") for i in (2, 3, 4, 6, 7, 8)]
+    ks += [os.environ.get(n, "") for n in
+           ("GEMINI_API_KEY", "GEMINI_KEY_2", "GEMINI_KEY_6",
+            "GEMINI_KEY_1", "GEMINI_KEY_5", "GEMINI_KEY_3",
+            "GEMINI_KEY_4", "GEMINI_KEY_7", "GEMINI_KEY_8")]
     seen, out = set(), []
     for k in ks:
         if k and k not in seen: seen.add(k); out.append(k)
@@ -74,6 +77,7 @@ def tts(text, out_wav):
     cycle = 0
     while True:
      cycle += 1
+     daily_429 = set()
      for model in MODELS:
          for attempt in range(len(KEYS)):  # 1 pass/slot/model/cycle: no hammering quota (was 2x)
              s = (slot[0] + attempt) % len(KEYS)
@@ -113,8 +117,13 @@ def tts(text, out_wav):
                          q = re.search(r'"quotaId":\s*"([^"]+)"', body)
                          if m:
                              _retry_hint[0] = max(300, min(900, int(float(m.group(1))) + 5))
-                             if float(m.group(1)) > max(0, DEADLINE - time.time()):
-                                 raise SystemExit(f"TTS daily quota exhausted, retryDelay {m.group(1)}s exceeds job window; cache preserved, redispatch after reset (3.8 only, Algenib)")
+                             # Never fail-fast on ONE slot: a daily-429 stale
+                             # slot must not kill the job before fresh keys
+                             # later in the pool are tried (2026-12-24).
+                             daily_429.add(s)
+                             if (float(m.group(1)) > max(0, DEADLINE - time.time())
+                                     and len(daily_429) >= len(KEYS) - len(dead)):
+                                 raise SystemExit(f"TTS daily quota exhausted all slots, retryDelay {m.group(1)}s exceeds job window; cache preserved, redispatch after reset (3.8 only, Algenib)")
                          hint = f" retryDelay={m.group(1) if m else '?'}s quota={q.group(1) if q else '?'}"
                      except Exception:
                          pass
