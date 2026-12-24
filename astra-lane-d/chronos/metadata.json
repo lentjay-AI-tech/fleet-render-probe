@@ -1,0 +1,15 @@
+{
+ "lane": "chronos",
+ "intent_id": "astra-d-chronos-20261224",
+ "title": "54 Million People Watched an AI Read Shredded Paper. Then CNN Tested It.",
+ "hook": "CLAIM vs TESTED",
+ "thumb_concept_prescore": 93,
+ "thumb_note": "concept pre-score only; final lane JPG rebuild + re-score >90 owed before render",
+ "upload": "PRIVATE first +12h checker, Studio gate JPG<2MB playlist own chapters tags AI YES end screen auto-chapters OFF, Facebook promo only after public",
+ "blockers": [
+  "final owner-in-scene thumbnail rebuild >90",
+  "7800-8400 word script + Algenib TTS",
+  "credited viral-clip FIT>90 per cue",
+  "fresh full-watch judge >90 every part on final file"
+ ]
+}
