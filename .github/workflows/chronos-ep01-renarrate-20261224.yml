@@ -1,0 +1,75 @@
+name: chronos-ep01-renarrate-20261224
+# Chronos Ep01 hook84: full Algenib gemini-3.8 re-narration, master visuals
+# retimed per block, captions word-for-word, -14 LUFS, judge >90 every part
+# (exactly 90 = SEND_BACK, no upload). Corrected copy PRIVATE 12h only.
+# Live R0vwheHll_s + FrO94ibVdLY dedupe; NO swap/delete/public.
+on:
+  workflow_dispatch:
+    inputs:
+      upload_private: {required: false, type: string, default: '1'}
+concurrency: {group: "chronos-ep01-renarrate", cancel-in-progress: false}
+permissions: {contents: write}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: chronos-ep01-20261224
+          sparse-checkout: chronos-ep01
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          pip install -q "faster-whisper==1.1.1" "av==12.3.0" huggingface_hub tokenizers onnxruntime ctranslate2 requests google-auth
+      - uses: actions/cache/restore@v4
+        with:
+          path: chronos-ep01/work/tts
+          key: chronos-ep01-tts-${{ hashFiles('chronos-ep01/narration.txt', 'chronos-ep01/blocks.json', 'chronos-ep01/cuts.json') }}
+          restore-keys: chronos-ep01-tts-
+      - name: render (Algenib 3.8 TTS + retime + captions + loudnorm + judge + private upload)
+        env:
+          GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
+          GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
+          GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+          GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
+          GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+          GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
+          GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
+          GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
+          GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
+          GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
+          YT_TOKEN_CHRONOS_JSON: "${{ secrets.YT_TOKEN_CHRONOS_JSON }}"
+          UPLOAD_PRIVATE: "${{ inputs.upload_private }}"
+        run: python3 chronos-ep01/render.py
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: chronos-ep01/work/tts
+          key: chronos-ep01-tts-${{ hashFiles('chronos-ep01/narration.txt', 'chronos-ep01/blocks.json', 'chronos-ep01/cuts.json') }}-${{ github.run_id }}
+      - name: store final encrypted release asset
+        if: always() && hashFiles('chronos-ep01/out/chronos-ep01-hook84-corrected.mp4') != ''
+        env: {PACKET_PASS: "${{ secrets.CHRONOS_EP01_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          cd chronos-ep01/out
+          tar -cf /tmp/final.tar chronos-ep01-hook84-corrected.mp4 captions.srt result.json contact.jpg dense.jpg proxy.mp4
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/final.tar -out /tmp/final.tar.enc
+          split -b 900M /tmp/final.tar.enc /tmp/final.tar.enc.part-
+          TAG="chronos-ep01-hook84-final-20261224"
+          gh release delete "$TAG" -R "$GITHUB_REPOSITORY" -y --cleanup-tag || true
+          gh release create "$TAG" /tmp/final.tar.enc.part-* -R "$GITHUB_REPOSITORY" -t "Chronos Ep01 hook84 corrected final (encrypted)" -n "Algenib 3.8 re-narration final+captions+result; private12h only, NO swap/delete of R0vwheHll_s/FrO94ibVdLY without owner exact approval"
+          cat result.json | head -c 3000
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chronos-ep01-hook84-result
+          path: |
+            chronos-ep01/out/result.json
+            chronos-ep01/out/captions.srt
+            chronos-ep01/out/contact.jpg
+            chronos-ep01/out/dense.jpg
+            chronos-ep01/out/proxy.mp4
+          retention-days: 90
+          if-no-files-found: ignore
