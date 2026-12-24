@@ -122,7 +122,7 @@ open(f"{EV}/script-fixed.txt","w").write(script_fixed)
 
 # ---------- whisper word timings + alignment (Varda) ----------
 from faster_whisper import WhisperModel
-model = WhisperModel("small", device="cpu", compute_type="int8")
+model = WhisperModel("medium", device="cpu", compute_type="int8")
 wsegs, _ = model.transcribe(f"{W}/narration.wav", word_timestamps=True, language="en")
 words = [{"w":w.word.strip(),"s":round(w.start,2),"e":round(w.end,2)} for s in wsegs for w in (s.words or [])]
 json.dump(words, open(f"{EV}/whisper-words.json","w"))
@@ -160,8 +160,16 @@ def wer_norm(t):
         t=t.replace(a,b)
     NUM=set("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion first second third fourth fifth sixth seventh eighth ninth tenth twenties thirties forties fifties sixties seventies eighties nineties".split())
     return " ".join(w for w in norm(t) if not w.isdigit() and w not in NUM)
-WER = wer(wer_norm(script_fixed), wer_norm(" ".join(w["w"] for w in words)))
-print("words script/heard", len(sw), len(words), "WER", round(WER,4), flush=True)
+_ref = wer_norm(script_fixed).split(); _hyp = wer_norm(" ".join(w["w"] for w in words)).split()
+WER = wer(" ".join(_ref), " ".join(_hyp))
+_sm = difflib.SequenceMatcher(a=_ref, b=_hyp, autojunk=False)
+DELETIONS = sum(i2-i1 for tag,i1,i2,j1,j2 in _sm.get_opcodes() if tag in ("delete","replace"))
+DEL_RATE = DELETIONS/max(1,len(_ref))
+print("words script/heard", len(sw), len(words), "WER", round(WER,4),
+      "deletions", DELETIONS, "/", len(_ref), round(DEL_RATE,4), flush=True)
+json.dump({"wer":round(WER,4),"deletions":DELETIONS,"ref_words":len(_ref),
+           "deletion_rate":round(DEL_RATE,4),"model":"whisper-medium"},
+          open(f"{EV}/asr.json","w"), indent=1)
 
 # sentence cues
 sentences = re.split(r"(?<=[.!?])\s+", script_fixed.replace("\n"," "))
@@ -231,7 +239,7 @@ def keywords(s):
     return out
 pool = []
 os.makedirs(f"{W}/pool", exist_ok=True)
-wl_path = f"{B}/whitelist2.json" if os.path.exists(f"{B}/whitelist2.json") else f"{B}/whitelist.json"
+wl_path = next((f"{B}/{n}" for n in ("whitelist3.json","whitelist2.json","whitelist.json") if os.path.exists(f"{B}/{n}")), f"{B}/whitelist.json")
 wl = json.load(open(wl_path)) if os.path.exists(wl_path) else None
 def fetch_clip(ident, query, title=""):
     try:
@@ -274,10 +282,13 @@ else:
             c = fetch_clip(d["identifier"], q, str(d.get("title","")))
             if c: pool.append(c); got += 1
 if EP=="46":
-    BAN46={"prescription-for-percy-1954","YourName1960","EatforHe1954","Health_Check_-_Choosing_over-the-counter_medicines","VisittoS1963","AreYouPo1947","DateWith1950"}
+    BAN46={"prescription-for-percy-1954","YourName1960","EatforHe1954","Health_Check_-_Choosing_over-the-counter_medicines","VisittoS1963","AreYouPo1947",
+           "youtube-Q5Jc3_rnLYI","Brooklyn_Center_Best_Buy_Store_Closing","Century21964","CityTheP1939","CityTheP1939_2","0545_City_The"}
     pool=[x for x in pool if x["id"] not in BAN46]
+    _badbrand=("blockbuster","circuit city","best buy","rainbow foods","united science","gravestone","cemetery")
+    pool=[x for x in pool if not any(b in x["title"].lower() for b in _badbrand)]
 print("pool size", len(pool), flush=True)
-assert len(pool) >= 18, "footage pool too small"
+assert len(pool) >= (72 if EP=="46" else 18), f"footage pool too small {len(pool)}"
 
 BLOCK = ["bodycam","police","sweet potato","pumpkin","jackhammer","hotel","military","war combat","prison","drug addiction","narcotics","overdose"]
 CHAPTER_TOPICS = [(0,"store"),(87,"customer"),(120,"pharmacy"),(247,"street"),(300,"counter"),(451,"street"),(552,"store"),(680,"counter"),(793,"office"),(901,"store"),(1051,"office"),(1191,"store"),(1413,"office"),(1703,"store"),(1913,"closing"),(2158,"customer"),(2209,"store")]
@@ -288,12 +299,13 @@ def chapter_topic(t):
     return cur
 TOPIC_KW={"pharmacy":{"pharmacy","prescription","medicine","drugstore","bottle","counter"},"medicine":{"medicine","pharmacy","bottle"},"shelf":{"shelf","store","goods","aisle"},"store":{"store","shopping","customer","sign","price","goods"},"counter":{"counter","diner","soda","fountain","customer"},"street":{"street","town","neighborhood","corner","car","suburbs"},"suburbs":{"suburbs","street","neighborhood","car","family"},"office":{"office","building","worker","bank","sign"},"boardroom":{"office","building","worker"},"sign":{"sign","name","store","closing"},"customer":{"customer","family","store","counter"},"closing":{"closing","sign","empty","store","name"}}
 assign = []
-cap = max(16, int(len(split_cues)/max(1,len(pool))*1.05)+1)
+cap = 15 if EP=="46" else max(16, int(len(split_cues)/max(1,len(pool))*1.05)+1)
 print("use cap",cap,flush=True)
 for ci,c in enumerate(split_cues):
     ck = keywords(c["text"]); ct = chapter_topic(c["s"]); best = None
     for p in pool:
         if any(x in p["title"].lower() for x in BLOCK): continue
+        if EP=="46" and ci < 15 and p.get("topic") not in ("pharmacy","store","closing","shelf"): continue
         if p["uses"] >= cap: continue
         if assign and p["id"] == assign[-1]["asset"]: continue
         overlap = len(ck & p["kw"])
@@ -303,7 +315,8 @@ for ci,c in enumerate(split_cues):
         if not is_fit: score -= 60
         if ci - p["last"] < 14: score -= 18
         if best is None or score > best[0]: best = (score, p, overlap, topic_hit)
-    if best is None:  # cap exhausted: least-used
+    if best is None:
+        assert EP!="46", f"cap15 exhausted at cue {ci} pool {len(pool)}"
         p = min(pool, key=lambda x:x["uses"]); best=(0,p,len(ck&p["kw"]),False)
     score, p, overlap, topic_hit = best
     p["uses"] += 1; p["last"] = ci
@@ -316,9 +329,9 @@ json.dump(assign, open(f"{EV}/cue-assignments.json","w"), indent=1)
 print(f"FIT {fit_n}/{len(assign)}", flush=True)
 
 
-def seg_offset(asset_id, ci, pdur, seg_len):
-    lo = pdur*0.18; hi = max(lo+1, pdur*0.78 - seg_len)
-    h = int(hashlib.md5(f"{asset_id}:{ci}".encode()).hexdigest()[:8],16)
+def seg_offset(asset_id, ci, pdur, seg_len, win=0):
+    lo = pdur*0.12; hi = max(lo+1, pdur*0.85 - seg_len)
+    h = int(hashlib.md5(f"{asset_id}:{ci}:{win}".encode()).hexdigest()[:8],16)
     return lo + (h % 10000)/10000.0 * max(0.0, hi-lo)
 # ---------- vision frame-check per cue (Burns footage seat, Ep46 loop6) ----------
 # Sample the actual frame that will render for each cue, grid 5x5, Gemini vision
@@ -331,7 +344,7 @@ if os.environ.get("VISION_CHECK") == "1":
     def pool_by_id(aid): return next(x for x in pool if x["id"]==aid)
     def cue_frame(ci):
         a = assign[ci]; p = pool_by_id(a["asset"]); seg = max(0.8, a["e"]-a["s"])
-        off = seg_offset(p["id"], ci, p["dur"], seg) + seg/2
+        off = seg_offset(p["id"], ci, p["dur"], seg, a.get("win",0)) + seg/2
         fp = f"{W}/vframes/{ci:04d}.jpg"; os.makedirs(f"{W}/vframes", exist_ok=True)
         subprocess.run(["ffmpeg","-y","-v","error","-ss",str(off),"-i",p["path"],
                         "-vf","scale=384:216","-frames:v","1","-q:v","5",fp], check=False)
@@ -346,8 +359,11 @@ if os.environ.get("VISION_CHECK") == "1":
           "For each numbered cell, compare the frame to its narration cue below. "
           "verdict 'bad' if the frame is a cartoon/animation, a talking-head interview, blank/black, a title card, "
           "or an unrelated closeup (coffee cup, person sick in bed, unrelated product/food/animal) unless the cue is about that. "
-          "verdict 'mismatch' if the real scene shown does not plausibly illustrate the cue subject or its chapter setting "
-          "(pharmacy/drugstore/store/street/office/sign/closing/customer). Generic era retail/street/pharmacy B-roll that matches the chapter setting is 'fit'. "
+          "verdict 'mismatch' if the scene does not clearly show the cue subject or its exact chapter setting "
+          "(pharmacy counter/prescription, drugstore/store interior or storefront, soda/candy counter, Pittsburgh-era street, office/boardroom, sign/closing storefront, customers). "
+          "STRICT: 'bad' for any visible wrong-brand signage (Blockbuster, Circuit City, Best Buy, Rainbow, United Science), gravestone/cemetery, smoke/skyline filler, "
+          "house-only or lawn-only shots for store/pharmacy cues, kitchen/bedroom/domestic interiors unless cue is about home/family, playground, classroom, factory machinery, "
+          "kitchen appliances, or a lone object closeup unrelated to the cue. Era B-roll is 'fit' ONLY when subject/setting above is unmistakable in frame. When unsure, 'mismatch'. "
           "Return ONLY a JSON array: [{\"i\":number,\"v\":\"fit|mismatch|bad\",\"seen\":\"3-6 words\"}] for every cell.\n" + listing)
         body = json.dumps({"contents":[{"parts":[{"text":prompt},
             {"inlineData":{"mimeType":"image/jpeg","data":base64.b64encode(open(grid_path,"rb").read()).decode()}}]}],
@@ -392,7 +408,7 @@ if os.environ.get("VISION_CHECK") == "1":
         return verdicts
     banned = {ci:set() for ci in range(len(assign))}
     pending = list(range(len(assign)))
-    for rnd in range(6):
+    for rnd in range(10):
         VISION["rounds"] = rnd+1
         verdicts = vision_round(pending)
         bad = []
@@ -403,9 +419,12 @@ if os.environ.get("VISION_CHECK") == "1":
             verdicts[ci]["v"]=v; assign[ci]["vision"] = v; assign[ci]["vision_seen"] = verdicts[ci].get("seen","")
             if v in ("mismatch","bad","unchecked"): bad.append(ci)
         print(f"vision round {rnd+1}: checked {len(pending)} bad {len(bad)}", flush=True)
-        if not bad or rnd == 5: break
+        if not bad or rnd == 9: break
         # reassign bad cues: next-best metadata fit, not banned, not adjacent-equal, cap-aware
         for ci in bad:
+            if rnd < 2:  # segment-window deepen: same asset, new window
+                assign[ci]["win"] = assign[ci].get("win",0) + 1
+                continue
             banned[ci].add(assign[ci]["asset"])
             pool_by_id(assign[ci]["asset"])["uses"] -= 1
             ck = keywords(assign[ci]["text"]); ct = assign[ci]["chapter_topic"]; best=None
@@ -413,7 +432,8 @@ if os.environ.get("VISION_CHECK") == "1":
                 if p["id"] in banned[ci]: continue
                 if ci>0 and assign[ci-1]["asset"]==p["id"]: continue
                 if ci+1<len(assign) and assign[ci+1]["asset"]==p["id"]: continue
-                if p["uses"] >= cap+6: continue
+                if p["uses"] >= cap: continue
+                if EP=="46" and ci < 15 and p.get("topic") not in ("pharmacy","store","closing","shelf"): continue
                 overlap = len(ck & p["kw"])
                 topic_hit = bool(p.get("topic") and (p["topic"] in ck or TOPIC_KW.get(p["topic"],set()) & ck))
                 score = overlap*5 + (25 if topic_hit else 0) + (35 if p.get("topic")==ct else 0) - p["uses"]*2.2
@@ -433,16 +453,20 @@ if os.environ.get("VISION_CHECK") == "1":
     print(f"VISION FIT {VISION['fit']}/{len(assign)} checked {VISION['checked']} incomplete {VISION['incomplete']}", flush=True)
 
 # ---------- render visual segments in cue order + infomercial mid-episode ----------
-run(["ffmpeg","-y","-v","error","-i",f"{W}/infomercial.mp4","-vf",
-     "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p",
-     "-af","aresample=48000","-c:v","libx264","-preset","veryfast","-crf","19",
+_inf_dur0 = dur(f"{W}/infomercial.mp4"); _own = min(38.0, max(10.0,_inf_dur0-20))
+run(["ffmpeg","-y","-v","error","-i",f"{W}/infomercial.mp4","-filter_complex",
+     f"[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p,split=2[main][own];"
+     f"[own]trim=start={_own}:end={_own+15},setpts=PTS-STARTPTS,crop=1920:886:0:0,scale=1920:1080[head];"
+     f"[main]trim=start=15,setpts=PTS-STARTPTS[tail];[head][tail]concat=n=2:v=1:a=0[v]",
+     "-map","[v]","-map","0:a","-af","aresample=48000","-c:v","libx264","-preset","veryfast","-crf","19",
      "-c:a","aac","-b:a","192k","-ar","48000",f"{W}/inf-norm.mp4"])
+print("infomercial owner-first head from", _own, "dur", _inf_dur0, flush=True)
 INF_DUR = dur(f"{W}/inf-norm.mp4")
 os.makedirs(f"{W}/segs", exist_ok=True)
 seg_files = []; use_count = {}
-def seg_offset(asset_id, ci, pdur, seg_len):
-    lo = pdur*0.18; hi = max(lo+1, pdur*0.78 - seg_len)
-    h = int(hashlib.md5(f"{asset_id}:{ci}".encode()).hexdigest()[:8],16)
+def seg_offset(asset_id, ci, pdur, seg_len, win=0):
+    lo = pdur*0.12; hi = max(lo+1, pdur*0.85 - seg_len)
+    h = int(hashlib.md5(f"{asset_id}:{ci}:{win}".encode()).hexdigest()[:8],16)
     return lo + (h % 10000)/10000.0 * max(0.0, hi-lo)
 # timeline pieces: cues split at insert_at
 pieces = []
@@ -473,7 +497,7 @@ for i,(s,e,ci) in enumerate(tl):
     else:
         p = next(x for x in pool if x["id"] == assign[ci]["asset"])
         use_count[p["id"]] = use_count.get(p["id"],0) + 1
-        off = seg_offset(p["id"], ci, p["dur"], e-s)
+        off = seg_offset(p["id"], ci, p["dur"], e-s, assign[ci].get("win",0))
         run(["ffmpeg","-y","-v","error","-ss",str(off),"-t",str(e-s),"-i",p["path"],
              "-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,eq=brightness=0.07:contrast=0.96,format=yuv420p",
              "-an","-c:v","libx264","-preset","veryfast","-crf","19",out])
@@ -510,18 +534,46 @@ for c in split_cues:
     if pre: add_cue(pre[0]["s"], min(pre[-1]["e"], insert_at), [dict(w) for w in pre])
     if post: add_cue(shift(post[0]["s"]), shift(post[-1]["e"]),
                      [dict(w, s=shift(w["s"]), e=shift(w["e"])) for w in post])
+def _chunks(t, n=7):
+    w=t.split(); return [" ".join(w[i:i+n]) for i in range(0,len(w),n)] or [t]
+inf_split=[]
+for s,e,t in inf_cues:
+    cs=_chunks(t); step=(e-s)/len(cs)
+    for i,c in enumerate(cs): inf_split.append((s+i*step, s+(i+1)*step, c))
+inf_cues=inf_split
 for s,e,t in inf_cues:
     srt_out.append((insert_at+s, insert_at+e, t))
-srt_out.sort()
-srt_out=[(s0, min(s0+9.0, (srt_out[i+1][0] if i+1<len(srt_out) and 0<srt_out[i+1][0]-e0<6.5 else e0)), t0) for i,(s0,e0,t0) in enumerate(srt_out)]
+# clamp: 1-line (<=55 chars by 7-word split), never ahead, zero overlaps
+_srt=[]
+for s0,e0,t0 in sorted(srt_out):
+    for c in _chunks(t0):
+        _srt.append([s0,e0,c])
+srt_out=[]
+for i,(s0,e0,t0) in enumerate(_srt):
+    nxt=_srt[i+1][0] if i+1<len(_srt) else e0
+    e1=min(e0, s0+6.0, nxt) if nxt>s0 else s0+0.4
+    if e1<=s0: e1=s0+0.4
+    srt_out.append((s0,e1,t0))
 header = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\nWrapStyle: 2\n\n"
  "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
- "Style: Default,DejaVu Sans,60,&H00FFFFFF,&H0000FFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,40,40,36,1\n\n"
+ "Style: Default,DejaVu Sans,60,&H00FFFFFF,&H0000FFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,40,40,36,1\n"
+ "Style: Inf,DejaVu Sans,60,&H00FFFFFF,&H0000FFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,40,40,120,1\n\n"
  "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
 # burn infomercial captions too (Varda: no caption holes mid-episode)
 for s0,e0,t0 in inf_cues:
-    events.append(f"Dialogue: 0,{ats(insert_at+s0)},{ats(insert_at+max(e0,s0+0.4))},Default,,0,0,0,,{t0}")
-events.sort(key=lambda x: x.split(",")[1])
+    events.append(f"Dialogue: 0,{ats(insert_at+s0)},{ats(insert_at+max(e0,s0+0.4))},Inf,,0,0,0,,{t0}")
+def _ev_t(x):
+    h,m,sec=x.split(":"); return int(h)*3600+int(m)*60+float(sec)
+_parsed=[]
+for ev in events:
+    f=ev.split(",",9); _parsed.append([_ev_t(f[1]),_ev_t(f[2]),f])
+_parsed.sort(key=lambda x:x[0])
+events=[]
+for i,(s0,e0,f) in enumerate(_parsed):
+    nxt=_parsed[i+1][0] if i+1<len(_parsed) else e0
+    e1=min(e0,nxt) if nxt>s0 else s0+0.4
+    if e1<=s0+0.05: continue
+    f[1]=ats(s0); f[2]=ats(e1); events.append(",".join(f))
 open(f"{EV}/captions.ass","w").write(header + "\n".join(events) + "\n")
 with open(f"{EV}/captions.srt","w") as f:
     for i,(s,e,t) in enumerate(srt_out,1): f.write(f"{i}\n{sts(s)} --> {sts(e)}\n{t}\n\n")
@@ -575,6 +627,25 @@ desc = re.sub(r"Chapters:\n(?:.*\n?)*$", "Chapters:\n" + "\n".join(ch_lines) + "
 pkg["description"] = first + "\n\n" + desc
 pkg["chapters"] = ch_lines
 pkg["comment_text"] = pkg.get("comment_text","") + "\nAudible free trial: https://www.amazon.com/hz/audible/arya/mlp?tag=sovereignco05-20\nAs an Amazon Associate I earn from qualifying purchases."
+if EP=="46":
+    pkg["thumbnail_sha256"]="df49fd1d7d56e6fd8004043060d78275dfafc918f1ef04b337da81a780f34753"
+    pkg["thumbnail_file"]="scripts/cfb4546_rebuild/bundle46/thumb.jpg (bottom text LEFT)"
+    pkg["thumbnail_bytes"]=1354434; pkg["thumbnail_size"]=[3840,2160]
+    pkg["video_file"]="rebuilt.mp4 (loop11, hash in qc.json)"; pkg["captions_file"]="ev/captions.srt"
+    pkg["burned_captions_ass"]="ev/captions.ass (1-line bottom60, clamp zero-overlap)"
+    pkg["publishAt"]=None; pkg["publishAt_note"]="PRIVATE 12h checker hold only; no publishAt, no swap/delete/unlist/public without owner exact go"
+    pkg["infomercial"]={"required":True,"status":"inserted_owner_in_scene","insert_at_s":round(insert_at,1),
+      "note":"owner walking in-scene from first infomercial frame (head replaced with owner segment); paid promotion chapter in description"}
+    pkg["tags"]=["thrift drug","thrift drug pittsburgh","eckerd","jc penney drugstores","drugstore history",
+      "pittsburgh history","dead retailers","retail documentary","business documentary","closed for business",
+      "rite aid history","pharmacy history","pennsylvania history","retail collapse","soda fountain","corner drugstore"]
+    pkg["end_screen"]={"required":True,"window":"final_20s","elements":[
+      {"type":"playlist","playlist_id":"PLT41D7aO35xQ","playlist_name":"Dead Retailers"},{"type":"subscribe"}],
+      "status":"specified_studio_owed_at_publish","hold_if_missing":True}
+    pkg["monetization"]={"paid_promotion":True,"ai_disclosure":True,"scorecard_first":True,
+      "affiliate_disclosure":"As an Amazon Associate I earn from qualifying purchases.",
+      "products":["Collapse Case Files Volume Ten $29","Boardroom Blunders checklist $19","Bundle $39"]}
+    for _stale in ("title_previous","metadata_fix_2026_12_19","consistency_fix_2026_12_19"): pkg.pop(_stale,None)
 json.dump(pkg, open(f"{EV}/package-fixed.json","w"), indent=1)
 # link check
 link_status = {}
@@ -621,6 +692,9 @@ qc = {"ep":EP,"sha256":sha,"duration":round(FD,1),"narration_dur":round(ND,1),
       "vision_fit":f"{VISION['fit']}/{len(assign)}" if VISION["checked"] else None,
       "vision_checked":VISION["checked"],"vision_incomplete":VISION["incomplete"],
       "adjacent_repeats":sum(1 for i in range(len(assign)-1) if assign[i]["asset"]==assign[i+1]["asset"]),
+      "deletions":DELETIONS,"deletion_rate":round(DEL_RATE,4),"asr_model":"whisper-medium","use_cap":cap,
+      "caption_overlaps":sum(1 for i in range(len(srt_out)-1) if srt_out[i][1]>srt_out[i+1][0]),
+      "caption_maxlen":max(len(t) for _,_,t in srt_out),
       "desc_first_line":pkg["description"].splitlines()[0]}
 json.dump(qc, open(f"{EV}/qc.json","w"), indent=1)
 print(json.dumps({k:v for k,v in qc.items() if k not in ("gate_frames","links")}, indent=1), flush=True)
