@@ -1,0 +1,69 @@
+{
+ "lane": "stoic-woman",
+ "channel": "Stoic Relationships For Women",
+ "title": "6 Things a Stoic Woman Never Explains to Anyone",
+ "hook": "(SHE SAYS NOTHING)",
+ "angle": "dignity, boundaries, not over-explaining; journal/pen privacy",
+ "thumbnail_spec": {
+  "template": "Stoic GTA owner in-scene (Woman=Stoic Woman only, no owner)",
+  "person": "Stoic Woman only, NO owner, elegant woman closing journal, facing in",
+  "text": "HER JOURNAL IS HERS (SHE SAYS NOTHING)",
+  "rules": "red parenthesized hook, nothing over face/head/body, title not repeated, JPG <2MB, shrink writing never move person",
+  "mock": "thumbnail-mock.jpg (layout proof only; final GTA generation pending >90 gate)"
+ },
+ "script_words": 550,
+ "est_minutes": 4.2,
+ "description_first_line": "Subscribe for daily Stoic discipline \u2014 dignity, boundaries, not over-explaining; journal/pen privacy.",
+ "description": "Subscribe for daily Stoic discipline \u2014 dignity, boundaries, not over-explaining; journal/pen privacy.\n\nClaim vs tested: GPT-6.3 Astra viral clips checked against the 2026-12-24 verified brief. Unverified claims are labeled, never presented as proven.\n\nChapters:\n00:00 The hook\n01:00 Claim vs tested\n04:00 The Stoic practice\n06:30 The rule to keep\n\n[AFFILIATE/PRODUCT LINK: insert from registry before publish \u2014 gate, do not publish without it]",
+ "tags": [
+  "stoic woman",
+  "boundaries",
+  "privacy",
+  "journaling",
+  "gpt-6.3 astra",
+  "feminine discipline",
+  "self respect"
+ ],
+ "chapters": [
+  "00:00 The hook",
+  "01:00 Claim vs tested",
+  "04:00 The Stoic practice",
+  "06:30 The rule to keep"
+ ],
+ "cues": [
+  {
+   "n": 1,
+   "visual": "woman closing journal by window",
+   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+  },
+  {
+   "n": 2,
+   "visual": "pen resting on closed notebook",
+   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+  },
+  {
+   "n": 3,
+   "visual": "woman walking alone, calm street",
+   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+  },
+  {
+   "n": 4,
+   "visual": "tea steam, phone off",
+   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+  },
+  {
+   "n": 5,
+   "visual": "woman tying hair, morning light",
+   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+  },
+  {
+   "n": 6,
+   "visual": "closed journal on bedside table",
+   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+  }
+ ],
+ "audio": "TTS 3.8 Algenib-class narrator, no generic voice, $0 rotation, gaps 350/700ms, no SFX between phrases, -14 LUFS, TP<=-1",
+ "captions": "1 line bottom 60, word-for-word, populate as spoken never ahead; Shorts standalone middle-top 110 if lane format",
+ "upload": "PRIVATE first, 12h checker, Studio gate (thumb/playlist/chapters/tags/AI disclosure YES/end screen/auto-chapters OFF), then public, then 1 Facebook promo per Page deduped by video ID+Page",
+ "dedupe": "distinct angle/copy/title/script per channel; collaborator 1-copy only; never re-upload duplicate across Stoic channels"
+}
