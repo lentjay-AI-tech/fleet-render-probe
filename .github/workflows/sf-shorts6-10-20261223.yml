@@ -1,6 +1,11 @@
 name: sf-shorts6-10-20261223
 on:
   workflow_dispatch:
+    inputs:
+      force_sid:
+        description: "SID to re-render despite release dedupe (SEND_BACK rework)"
+        required: false
+        default: ""
   schedule:
     # retry after quota reset 2026-12-24 03:00 ET -> 03:05 ET = 08:05 UTC
     - cron: '5 8 24 12 *'
@@ -26,7 +31,9 @@ jobs:
           if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%F)" != "2026-12-24" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"; echo "scheduled guard: not 2026-12-24, skipping"; exit 0
           fi
-          if gh release view sf-shorts6-10-outputs-20261223 --json assets --jq '.assets[].name' 2>/dev/null | grep -qx "${{ matrix.sid }}-outputs.zip"; then
+          if [ "${{ inputs.force_sid }}" = "${{ matrix.sid }}" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"; echo "force re-render ${{ matrix.sid }} (SEND_BACK rework)"
+          elif gh release view sf-shorts6-10-outputs-20261223 --json assets --jq '.assets[].name' 2>/dev/null | grep -qx "${{ matrix.sid }}-outputs.zip"; then
             echo "skip=true" >> "$GITHUB_OUTPUT"; echo "dedupe: ${{ matrix.sid }} outputs already in release, skipping"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
