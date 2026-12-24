@@ -1,0 +1,131 @@
+{
+ "intent_id": "astra-six-20261224-under-10-minute-money",
+ "slug": "under-10-minute-money",
+ "cues": [
+  {
+   "para": 1,
+   "line_opening": "Eleven times cheaper. That is the headline going around about Astra, and headlines like that are how people waste money.",
+   "visual_exact": "benchmark/pricing table: Terminal-Bench 67.3% $4.40 vs 65.8% $49.98, API $8/$0.40/$40, AA 64.0/64.8",
+   "source": "https://paperswithcode.co/pdf/136485",
+   "credit_on_screen": "Source: OpenAI GPT-6.3 Astra launch table via Papers With Code",
+   "rights": "fair-use data card, credited, our graphics over",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 2,
+   "line_opening": "Here is the tested number. On Terminal Bench, a real task benchmark, Astra scored sixty seven point three percent, at fo",
+   "visual_exact": "benchmark/pricing table: Terminal-Bench 67.3% $4.40 vs 65.8% $49.98, API $8/$0.40/$40, AA 64.0/64.8",
+   "source": "https://paperswithcode.co/pdf/136485",
+   "credit_on_screen": "Source: OpenAI GPT-6.3 Astra launch table via Papers With Code",
+   "rights": "fair-use data card, credited, our graphics over",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 3,
+   "line_opening": "But here is the catch, and there is always a catch. One benchmark is not your business. Terminal Bench is coding style t",
+   "visual_exact": "coding tasks run + cost-per-task comparison on screen",
+   "source": "https://www.youtube.com/watch?v=DXXgLMGboq8",
+   "credit_on_screen": "Footage: Tokenwright coding-model cost test (YouTube)",
+   "rights": "fair-use, muted, clipped, credit on-screen",
+   "fit_subject_score": 93,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 4,
+   "line_opening": "Now the API prices, plain. Eight dollars per million input tokens. Forty cents per million cached. Forty dollars per mil",
+   "visual_exact": "benchmark/pricing table: Terminal-Bench 67.3% $4.40 vs 65.8% $49.98, API $8/$0.40/$40, AA 64.0/64.8",
+   "source": "https://paperswithcode.co/pdf/136485",
+   "credit_on_screen": "Source: OpenAI GPT-6.3 Astra launch table via Papers With Code",
+   "rights": "fair-use data card, credited, our graphics over",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 5,
+   "line_opening": "Let me give you a real example. Say you run a small operation and an agent does a thousand tasks a month. At four forty ",
+   "visual_exact": "small-business owner calculator + invoices, monthly task costs",
+   "source": "stock-pull:Pexels/Pixabay query='calculator invoices small business desk'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 6,
+   "line_opening": "But, and I mean this, test your own tasks first. Take twenty real jobs from your actual week. Run them both ways. Count ",
+   "visual_exact": "coding tasks run + cost-per-task comparison on screen",
+   "source": "https://www.youtube.com/watch?v=DXXgLMGboq8",
+   "credit_on_screen": "Footage: Tokenwright coding-model cost test (YouTube)",
+   "rights": "fair-use, muted, clipped, credit on-screen",
+   "fit_subject_score": 93,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 7,
+   "line_opening": "Also watch the viral stuff with your wallet closed. The shredded document video, fifty million views, held up only with ",
+   "visual_exact": "shredded pieces laid flat, rebuilt pages (claim, labelled)",
+   "source": "https://www.youtube.com/watch?v=jwnXNwg9_oU",
+   "credit_on_screen": "Footage: Thijs Simonian, 'I Reconstructed Shredded Documents with AI' (YouTube)",
+   "rights": "fair-use news/commentary, muted, clipped to cue, credit on-screen, no watermark crop",
+   "fit_subject_score": 96,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 8,
+   "line_opening": "So here is the move. If you pay for AI by the task, reprice your stack this week. Keep the expensive model where it clea",
+   "visual_exact": "repricing AI stack: laptop pricing page + calculator",
+   "source": "stock-pull:Pexels/Pixabay query='laptop pricing calculator desk'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 9,
+   "line_opening": "Here is the other money angle people miss. Cheap tasks change what is worth automating at all. At fifty dollars a task, ",
+   "visual_exact": "small routine jobs automated: email/document tasks on laptop",
+   "source": "stock-pull:Pexels/Pixabay query='laptop email documents automation'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 10,
+   "line_opening": "But watch the output price, because that is the meter that runs. Forty dollars per million output tokens means long answ",
+   "visual_exact": "benchmark/pricing table: Terminal-Bench 67.3% $4.40 vs 65.8% $49.98, API $8/$0.40/$40, AA 64.0/64.8",
+   "source": "https://paperswithcode.co/pdf/136485",
+   "credit_on_screen": "Source: OpenAI GPT-6.3 Astra launch table via Papers With Code",
+   "rights": "fair-use data card, credited, our graphics over",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 11,
+   "line_opening": "And now, as always, Reginald has the last word. Reginald: Check the math before you check out, darling. Eleven times che",
+   "visual_exact": "Reginald pig CTA END (our character asset, lip-sync word-for-word)",
+   "source": "stock-pull:Pexels/Pixabay query='OWN-ASSET Reginald pig top hat monocle cane'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "OWN_ASSET",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  }
+ ],
+ "cues_total": 11,
+ "primary_credited": 7,
+ "stock_or_own_pull_owed": 4,
+ "law": "real footage FIT>90 per cue, credited, muted fair-use their video only + our audio/script, no watermark crop, no generic/AI, frame-FIT verified at render fail-closed"
+}
