@@ -592,8 +592,8 @@ def write_captions(timed, ass_path, srt_path):
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, "
         "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, "
         "BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
-        "Style: Default,DejaVu Sans,60,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,"
-        "-1,0,0,0,100,100,0,0,1,3,1,2,60,60,110,1\n\n"
+        "Style: Default,DejaVu Sans,60,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,"
+        "-1,0,0,0,100,100,0,0,3,3,1,2,60,60,48,1\n\n"
         "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, "
         "Effect, Text\n")
     events = []
@@ -657,8 +657,8 @@ def render_video(mapping, seg_durations, narration_wav, ass_path, final_path):
         vf = ("[0:v]split=2[bg][fg];"
               "[bg]scale=1920:1080:force_original_aspect_ratio=increase,"
               "crop=1920:1080,gblur=sigma=40,eq=brightness=-0.15[bg2];"
-              "[fg]scale=1920:1080:force_original_aspect_ratio=decrease[fg2];"
-              "[bg2][fg2]overlay=(W-w)/2:(H-h)/2,scale=2560:1440,"
+              "[fg]scale=1728:972:force_original_aspect_ratio=decrease[fg2];"
+              "[bg2][fg2]overlay=(W-w)/2:(H-h)/2+54,scale=2560:1440,"
               f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
               f":d=1:s=1920x1080:fps={FPS},format=yuv420p"
               + (f",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
