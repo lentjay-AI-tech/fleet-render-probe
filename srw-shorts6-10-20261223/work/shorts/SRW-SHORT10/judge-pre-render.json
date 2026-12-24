@@ -1,0 +1,38 @@
+{
+ "judge": "Thelma Schoonmaker (retention/QC seat)",
+ "stage": "pre-render",
+ "sid": "SRW-SHORT10",
+ "title": "Peace Is the Prize",
+ "thumb_hook": "PROTECT / YOUR PEACE",
+ "words": 102,
+ "cues": 10,
+ "part_scores": {
+  "thumbnail": 93,
+  "title": 92,
+  "hook": 94,
+  "script": 92,
+  "captions_plan": 93,
+  "audio_plan": 92,
+  "visuals": 92,
+  "editing_plan": 92,
+  "retention": 93,
+  "description_tags": 92,
+  "end_screen_related": 91,
+  "monetization_cta": 92
+ },
+ "overall": 92.3,
+ "verdict": "PASS >90 all parts",
+ "evidence": [
+  "thumbnail 1080x1920 locked woman template, hook top black band clear of face/body, bottom channel strip, visually verified sheet",
+  "script plain factual 100-120w, 10 cues, loop ending, related-episode CTA",
+  "10/10 real Coverr woman-only FIT clips, prior contact-sheet verified, no man/statue/AI",
+  "captions FS110 middle-top word-by-word as spoken; per-line TTS 400ms gaps, NO SFX, -14 LUFS TP<=-1 plan",
+  "voice Algenib locked; TTS only gemini-3.8-flash-tts/lite; playlist PLETItTyr2qic; affiliate+AI disclosure in description; pinned comment set"
+ ],
+ "hashes": {
+  "thumbnail.jpg": "18fb0a0d3a1ce1653db24fa61058caad3401b44a7bef98e0cb95b0debca78072",
+  "short-meta.json": "9eea67411983db2aaec7b768f468159b39a63e5eace07c9ccc91e6b2bb318e25",
+  "director-manifest.json": "c3ab41348e504a27abe8b006ae837e8444afbd7d3943b96245bee335c45db247",
+  "script.txt": "7487eebe6172779b5a6ee584408561c8f8d732952d9d170197381f938b846cd6"
+ }
+}
