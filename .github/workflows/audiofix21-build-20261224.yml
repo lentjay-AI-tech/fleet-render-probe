@@ -1,0 +1,63 @@
+name: audiofix21-build-20261224
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: pip install -q google-api-python-client google-auth
+      - env:
+          T1: "${{ secrets.YT_TOKEN_JSON }}"
+          T2: "${{ secrets.YT_TOKEN_AIAUTO_JSON }}"
+          T3: "${{ secrets.YT_TOKEN_MONEY_JSON }}"
+          T4: "${{ secrets.YT_TOKEN_U10MT_JSON }}"
+          T5: "${{ secrets.YT_TOKEN_STOIC_FOCUS_JSON }}"
+          T6: "${{ secrets.YT_TOKEN_RHR_JSON }}"
+        run: |
+          python3 - <<'PY'
+          import os,json
+          from google.oauth2.credentials import Credentials
+          from googleapiclient.discovery import build
+          for i,n in enumerate(["YT_TOKEN_JSON","YT_TOKEN_AIAUTO_JSON","YT_TOKEN_MONEY_JSON","YT_TOKEN_U10MT_JSON","YT_TOKEN_STOIC_FOCUS_JSON","YT_TOKEN_RHR_JSON"],1):
+              raw=os.environ.get(f"T{i}","")
+              if not raw: print(n,"EMPTY"); continue
+              try:
+                  t=json.loads(raw)
+                  c=Credentials(token=t.get("token"),refresh_token=t["refresh_token"],token_uri=t["token_uri"],client_id=t["client_id"],client_secret=t["client_secret"],scopes=t.get("scopes"))
+                  r=build("youtube","v3",credentials=c).channels().list(part="snippet",mine=True).execute()
+                  for ch in r.get("items",[]): print(n,"CHANNEL",ch["id"],ch["snippet"]["title"])
+                  if not r.get("items"): print(n,"NO_CHANNEL")
+              except Exception as e: print(n,"ERR",type(e).__name__,str(e)[:160])
+          PY
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        vid: ["v6xcYB6OGOU","Yjqyqi0v3Dc","O7QbYbdacU8","hyf7kufy0wE","ZlJcWhMYtFs","-VX4dFIUkwQ","Qi4R6ihcrVM","K8TLzbMle0g","ZL0yQBLuGX0","mKRZ3hxlmVM","9YRTlyF3kjo","V12nLHDJlJg","T9Dw0HBqZ9M","U7hhHYmMIfY","GxOu8KlTy2g","LvAZYL3N_so","4knm6s5hJDo","bhbR3GMaG88","Wwb9zj0PbQo","ZRUPeAnSGpQ","K-FxNr2Jac8"]
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: audiofix21}
+      - run: |
+          pip install -q yt-dlp
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core >/dev/null
+          ffmpeg -version | head -1
+      - name: build ${{ matrix.vid }}
+        working-directory: audiofix21
+        run: python3 build_one.py "${{ matrix.vid }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audiofix21-${{ matrix.vid }}
+          path: |
+            audiofix21/out/*-evidence.json
+            audiofix21/out/*-packaging.json
+            audiofix21/out/*-frames.jpg
+            audiofix21/out/*-thumb-live.jpg
+            audiofix21/out/*-transcript.txt
+            audiofix21/out/*-final.mp4
+          retention-days: 14
+          if-no-files-found: warn
