@@ -1,0 +1,109 @@
+{
+ "intent_id": "astra-six-20261224-under-10-minute-truths",
+ "slug": "under-10-minute-truths",
+ "cues": [
+  {
+   "para": 1,
+   "line_opening": "Seventy five million views. Nine clips. An AI reading a PIN off a phone, rebuilding shredded paper, lip reading a silent",
+   "visual_exact": "shredded pieces laid flat, rebuilt pages (claim, labelled)",
+   "source": "https://www.youtube.com/watch?v=jwnXNwg9_oU",
+   "credit_on_screen": "Footage: Thijs Simonian, 'I Reconstructed Shredded Documents with AI' (YouTube)",
+   "rights": "fair-use news/commentary, muted, clipped to cue, credit on-screen, no watermark crop",
+   "fit_subject_score": 96,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 2,
+   "line_opening": "Claim one, the PIN. The viral claim says Astra put the right PIN in its top ten guesses, four times out of five. Sounds ",
+   "visual_exact": "thumb tapping hidden phone PIN keypad, claim clip",
+   "source": "https://aiacumen.org/blog/can-gpt-6-3-astra-guess-your-pin",
+   "credit_on_screen": "Footage: Intelligence/DesignArena PIN demo via aiacumen (claim, labelled)",
+   "rights": "fair-use, muted, clipped to cue, credit on-screen",
+   "fit_subject_score": 94,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 3,
+   "line_opening": "Claim two, the shredded documents. Fifty plus million views. This one partly held up. With about ninety minutes of a per",
+   "visual_exact": "hands arranging shred pieces flat + scanning both sides (90-min prep catch)",
+   "source": "https://www.youtube.com/watch?v=jwnXNwg9_oU",
+   "credit_on_screen": "Footage: Thijs Simonian (YouTube)",
+   "rights": "fair-use, muted, clipped to cue, credit on-screen",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 4,
+   "line_opening": "Claim three, lip reading. Six hundred seventeen thousand views. Tested result, about one word in three. That is not read",
+   "visual_exact": "Verge replication: PIN random / lip-read fail / refusal reworded",
+   "source": "https://www.theverge.com/ai-artificial-intelligence/1058449/openai-gpt-astra-surveillance-machine",
+   "credit_on_screen": "Source: Robert Hart, The Verge, Dec 17 2026",
+   "rights": "fair-use news still/clip, credited on-screen",
+   "fit_subject_score": 94,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 5,
+   "line_opening": "That is the pattern, and once you see it you cannot unsee it. Where the task is pattern matching on raw sound or raw vid",
+   "visual_exact": "pen moving, notebook out of frame, sentence read verbatim",
+   "source": "https://www.youtube-nocookie.com/embed/c6GfG-yyPfU?rel=0&playsinline=1",
+   "credit_on_screen": "Footage: The Verge pen-motion test (YouTube Short)",
+   "rights": "fair-use, muted, clipped to cue, credit on-screen",
+   "fit_subject_score": 96,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 6,
+   "line_opening": "The numbers back that up. Intelligence score, sixty four point zero, basically tied with Claude Fable at sixty four poin",
+   "visual_exact": "benchmark/pricing table: Terminal-Bench 67.3% $4.40 vs 65.8% $49.98, API $8/$0.40/$40, AA 64.0/64.8",
+   "source": "https://paperswithcode.co/pdf/136485",
+   "credit_on_screen": "Source: OpenAI GPT-6.3 Astra launch table via Papers With Code",
+   "rights": "fair-use data card, credited, our graphics over",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 7,
+   "line_opening": "So what do you do with this? Label everything. Claim, or tested. When a clip scares you, ask who repeated it, and what h",
+   "visual_exact": "phone screen blacking out at side angle, privacy film",
+   "source": "https://www.youtube.com/embed/BzdZSI-yAuY?feature=oembed",
+   "credit_on_screen": "Footage: neoxum privacy screen protector demo (YouTube)",
+   "rights": "fair-use product demo, muted, clipped, credit on-screen",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 8,
+   "line_opening": "Ask yourself why the fake version always travels farther. Fear is simple. A PIN read through a thumb fits in one sentenc",
+   "visual_exact": "thumb tapping hidden phone PIN keypad, claim clip",
+   "source": "https://aiacumen.org/blog/can-gpt-6-3-astra-guess-your-pin",
+   "credit_on_screen": "Footage: Intelligence/DesignArena PIN demo via aiacumen (claim, labelled)",
+   "rights": "fair-use, muted, clipped to cue, credit on-screen",
+   "fit_subject_score": 94,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 9,
+   "line_opening": "And give credit where it is due. The testers who repeated these claims did the unglamorous work. Arranging shreds for ni",
+   "visual_exact": "hands arranging shred pieces flat + scanning both sides (90-min prep catch)",
+   "source": "https://www.youtube.com/watch?v=jwnXNwg9_oU",
+   "credit_on_screen": "Footage: Thijs Simonian (YouTube)",
+   "rights": "fair-use, muted, clipped to cue, credit on-screen",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  }
+ ],
+ "cues_total": 9,
+ "primary_credited": 9,
+ "stock_or_own_pull_owed": 0,
+ "law": "real footage FIT>90 per cue, credited, muted fair-use their video only + our audio/script, no watermark crop, no generic/AI, frame-FIT verified at render fail-closed"
+}
