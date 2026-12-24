@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
     inputs:
       artifact_id: {description: "final artifact id", required: true, type: string}
+      target_lufs: {description: "integrated loudness target", required: false, default: "-14.0", type: string}
+concurrency: {group: cfb-ep49-audiofix, cancel-in-progress: false}
 permissions: {contents: read, actions: read}
 jobs:
   fix:
@@ -13,8 +15,8 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip openssl
       - name: Download + decrypt final
         env:
-          GH_TOKEN: "${{ github.token }}"
-          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+          GH_TOKEN: ${{ github.token }}
+          CFB_SPLICE_KEY: ${{ secrets.CFB_SPLICE_KEY }}
         run: |
           set -euo pipefail
           mkdir -p out
@@ -22,18 +24,51 @@ jobs:
           unzip -q a.zip -d out && rm a.zip && ls -lh out/
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in out/final-ep49-4k.mp4.enc -out in.mp4
           rm out/final-ep49-4k.mp4.enc
-      - name: Loudnorm audio only, video copy
+      - name: Loudnorm audio only, closed-loop target offset, video copy
+        env:
+          TARGET_LUFS: ${{ inputs.target_lufs }}
         run: |
           set -euo pipefail
           ffmpeg -i in.mp4 -af loudnorm=I=-14:TP=-1.5:LRA=9:print_format=json -f null - 2>meas.txt || true
           python3 - <<'PYEOF'
-          import json,subprocess
-          t=open('meas.txt').read(); m=json.loads(t[t.rfind('{'):t.rfind('}')+1]); print(m)
-          ln=(f"loudnorm=I=-14:TP=-2:LRA=9:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}"
-              f":measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=false,alimiter=limit=0.794:attack=5:release=50:level=false,aresample=48000")
-          subprocess.run(["ffprobe","-v","error","-show_streams","-of","csv","in.mp4"])
-          subprocess.run(["ffmpeg","-y","-loglevel","error","-i","in.mp4","-map","0:v:0","-map","0:a:0","-c:v","copy","-af",ln,
-            "-c:a","aac","-b:a","192k","-ar","48000","out/final-ep49-4k.mp4"],check=True)
+          import json, os, subprocess
+          target = float(os.environ.get("TARGET_LUFS") or -14.0)
+          def measure(path):
+              subprocess.run(["ffmpeg","-i",path,"-af","loudnorm=I=-14:TP=-1:LRA=9:print_format=json","-f","null","-"],
+                             stderr=open("meas_out.txt","w"))
+              t = open("meas_out.txt").read()
+              return json.loads(t[t.rfind("{"):t.rfind("}")+1])
+          t = open("meas.txt").read(); m = json.loads(t[t.rfind("{"):t.rfind("}")+1]); print("input", m)
+          # Root fix: dynamic loudnorm (linear=false) + alimiter undershot the -14 target
+          # by 0.63 LU on v4 run 51654481615 (-14.63, TP -1.42). Seed that measured offset,
+          # then close the loop on the actual rendered output so the result lands
+          # target +/-0.3 regardless of the chain's bias. Gain sits BEFORE the limiter,
+          # so true peak stays capped while integrated loudness moves by the offset.
+          gain_db = 0.63
+          limit = 0.794  # -2.0 dBFS ceiling, pre-AAC headroom for TP <= -1.0 gate
+          final = None
+          for attempt in range(1, 5):
+              ln = (f"loudnorm=I={target}:TP=-2:LRA=9:measured_I={m['input_i']}:measured_TP={m['input_tp']}"
+                    f":measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}"
+                    f":offset={m['target_offset']}:linear=false"
+                    f",volume={gain_db:.3f}dB,alimiter=limit={limit:.4f}:attack=5:release=50:level=false,aresample=48000")
+              subprocess.run(["ffmpeg","-y","-loglevel","error","-i","in.mp4","-map","0:v:0","-map","0:a:0",
+                              "-c:v","copy","-af",ln,"-c:a","aac","-b:a","192k","-ar","48000",
+                              "out/final-ep49-4k.mp4"], check=True)
+              out_m = measure("out/final-ep49-4k.mp4")
+              lufs, tp = float(out_m["input_i"]), float(out_m["input_tp"])
+              err = target - lufs
+              print(f"attempt={attempt} gain_db={gain_db:.3f} limit={limit:.4f} lufs={lufs} tp={tp} err={err:.3f}")
+              final = (lufs, tp, err)
+              if abs(err) <= 0.15 and tp <= -1.0:
+                  break
+              if tp > -1.0:
+                  # Lower the ceiling enough to clear the TP gate, then re-apply loudness error.
+                  limit *= 10 ** ((-1.2 - tp) / 20.0)
+              gain_db += max(-2.0, min(2.0, err))
+          lufs, tp, err = final
+          assert abs(err) <= 0.3, f"LOUDNESS STILL OFF TARGET: {lufs} vs {target} +/-0.3"
+          assert tp <= -1.0, f"TRUE PEAK STILL OVER: {tp}"
           PYEOF
           rm in.mp4
           ffprobe -v error -show_entries format=duration -of csv=p=0 out/final-ep49-4k.mp4
@@ -43,23 +78,25 @@ jobs:
           set -euo pipefail
           ffmpeg -i out/final-ep49-4k.mp4 -af loudnorm=I=-14:TP=-1:LRA=9:print_format=json -f null - 2>meas2.txt || true
           python3 - <<'PYEOF'
-          import json,hashlib,os,subprocess
-          t=open('meas2.txt').read(); m=json.loads(t[t.rfind('{'):t.rfind('}')+1])
-          q=json.load(open('out/qc.json'))
-          q['lufs']=float(m['input_i']); q['true_peak']=float(m['input_tp'])
-          q['duration_s']=round(float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0","out/final-ep49-4k.mp4"])),2)
-          q['sha256']=hashlib.sha256(open('out/final-ep49-4k.mp4','rb').read()).hexdigest()
-          q['bytes']=os.path.getsize('out/final-ep49-4k.mp4')
-          q['qc_pass']=bool(abs(q['duration_s']-q['expected_s'])<3 and -14.6<=q['lufs']<=-13.4 and q['true_peak']<=-1.0 and q['whisper_match']>=0.97 and not q['black_segments'])
-          json.dump(q,open('out/qc.json','w'),indent=1)
-          open('out/final-4k.sha256','w').write(q['sha256']+"  final-ep49-4k.mp4\n")
-          print(json.dumps(q,indent=1))
+          import json, hashlib, os, subprocess
+          t = open('meas2.txt').read(); m = json.loads(t[t.rfind('{'):t.rfind('}')+1])
+          q = json.load(open('out/qc.json'))
+          q['lufs'] = float(m['input_i']); q['true_peak'] = float(m['input_tp'])
+          q['duration_s'] = round(float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0","out/final-ep49-4k.mp4"])), 2)
+          q['sha256'] = hashlib.sha256(open('out/final-ep49-4k.mp4','rb').read()).hexdigest()
+          q['bytes'] = os.path.getsize('out/final-ep49-4k.mp4')
+          q['qc_pass'] = bool(abs(q['duration_s']-q['expected_s']) < 3 and -14.3 <= q['lufs'] <= -13.7
+                              and q['true_peak'] <= -1.0 and q.get('whisper_match', 0) >= 0.97
+                              and not q.get('black_segments'))
+          json.dump(q, open('out/qc.json','w'), indent=1)
+          open('out/final-4k.sha256','w').write(q['sha256'] + "  final-ep49-4k.mp4\n")
+          print(json.dumps(q, indent=1))
           assert q['qc_pass'], 'QC STILL FAIL'
           PYEOF
           openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in out/final-ep49-4k.mp4 -out out/final-ep49-4k.mp4.enc
           rm out/final-ep49-4k.mp4 && ls -lh out/
       - uses: actions/upload-artifact@v4
         with:
-          name: cfb-ep49-v3-final-fixed-${{ github.run_id }}
+          name: cfb-ep49-v4-final-fixed-${{ github.run_id }}
           retention-days: 7
           path: out/
