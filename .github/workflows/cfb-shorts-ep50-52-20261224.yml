@@ -1,0 +1,43 @@
+name: cfb-shorts-ep50-52-20261224
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_tag: {description: "Release tag holding encrypted bundle", required: true, type: string}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PACKET_PASS: ${{ secrets.CFB_S505152_PASS }}
+      GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+      GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+      GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+      GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+      GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q faster-whisper pillow
+      - name: Fetch + decrypt bundle
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download "${{ inputs.bundle_tag }}" --repo "$GITHUB_REPOSITORY" --pattern 'cfb-packet.tgz.enc' --dir /tmp
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/cfb-packet.tgz.enc -out /tmp/packet.tgz
+          mkdir -p "$HOME/work" && tar -xzf /tmp/packet.tgz -C "$HOME"
+          ls "$HOME/work"
+      - name: Build 3 Shorts
+        run: python3 "$HOME/build.py"
+      - name: Encrypt outputs
+        if: always()
+        run: |
+          tar -czf /tmp/out.tgz -C "$HOME" out
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/out.tgz -out /tmp/out.tgz.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cfb-shorts-ep50-52-20261224-out
+          path: /tmp/out.tgz.enc
+          retention-days: 3
