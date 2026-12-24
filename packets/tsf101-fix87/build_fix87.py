@@ -215,9 +215,9 @@ def commons(q, limit=200):
         meta = ii.get("extmetadata") or {}
         lic = (meta.get("LicenseShortName") or {}).get("value","")
         title = page.get("title","")
-        if ii.get("width",0) < 1500 or not ii.get("thumburl"): continue
+        if ii.get("width",0) < 1280 or not ii.get("thumburl"): continue
         if not re.search(r"\.(jpg|jpeg)$", title, re.I): continue
-        if ii.get("height",0) and ii["width"]/max(1,ii["height"]) < 1.15: continue
+        if ii.get("height",0) and ii["width"]/max(1,ii["height"]) < 0.95: continue
         if GLOBAL_REJECT.search(title): continue
         if not re.search(r"CC|Public domain|PD", lic, re.I): continue
         artist = re.sub(r"<[^>]+>","",(meta.get("Artist") or {}).get("value","")).strip()[:120]
@@ -232,8 +232,9 @@ for name,(queries,must,miny) in POOLS.items():
         for round_ in range(3):
             try: got = commons(q)
             except Exception as e: print("pool fail",name,q,e,flush=True); got=[]
+            raw_n = len(got)
             got = [c for c in got if re.search(must, c["title"], re.I)]
-            if got: break
+            if got or raw_n: break
             time.sleep(20)
         for c in got:
             if c["title"] not in seen: seen.add(c["title"]); cands.append(c)
@@ -249,7 +250,11 @@ used_titles, seen_sha, credits = set(), set(), []
 seg_dur = edit_dur / N
 for i in range(N):
     name = CUE_POOL[i]; _,_,miny = POOLS[name]
-    FALLBACK = {"cicero":["archery","forum"],"seneca":["candle_desk","journal"],
+    FALLBACK = {"marcus":["colosseum","pantheon","forum"],"forum":["colosseum","pantheon","rome_aerial"],
+      "colosseum":["forum","pantheon"],"pantheon":["forum","colosseum"],
+      "archery":["journal","forum"],"rome_aerial":["aerial_town","colosseum"],
+      "rome_sunrise":["rome_aerial","colosseum"],"aerial_town":["rome_aerial","aerial_farm"],
+      "candle_desk":["journal","night_house"],"cicero":["archery","forum"],"seneca":["candle_desk","journal"],
       "epictetus":["manuscript","journal"],"journal":["candle_desk","manuscript","walking"],
       "manuscript":["journal","forum"],"stars":["night_house","rome_sunrise"],
       "night_house":["candle_desk","stars"],"walking":["journal","aerial_town"],
