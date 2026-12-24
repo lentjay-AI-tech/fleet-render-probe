@@ -400,7 +400,7 @@ if EP == "46":
                 for _k, _i in enumerate(_idx[_b:_b+64]):
                     pool[_i]["clip"] = round(float(_g[_k] - _bd[_k]), 4)
         _scored = [p for p in pool if "clip" in p]
-        _keep = [p for p in pool if p.get("clip", 0) > -0.02]
+        _keep = [p for p in pool if p.get("clip", 0) > -0.06]  # loop18 pool depth
         print(f"CLIP scored {len(_scored)}/{len(pool)} keep {len(_keep)}", flush=True)
         if len(_keep) >= 120: pool = _keep
         json.dump({p["window_id"]: p.get("clip") for p in pool}, open(f"{EV}/clip-scores.json","w"))
@@ -451,7 +451,9 @@ if EP=="46":
     for ci,aid in enumerate(["201472_Royal_Collection_011062","ToMarket1942","201472_Royal_Collection_011062"]):
         _cand=[x for x in pool if x["id"]==aid and x["uses"]<15]
         assert _cand, f"forced opening asset missing/capped {aid} cue {ci}"
-        _new=min(_cand,key=lambda x:x["uses"])
+        _used_open={assign[i]["window_id"] for i in range(ci)}
+        _cand2=[x for x in _cand if x["window_id"] not in _used_open] or _cand
+        _new=max(_cand2,key=lambda x:(x.get("clip",0),-x["uses"]))  # loop18 CLIP-best storefront window, distinct
         _old=next(x for x in pool if x["window_id"]==assign[ci]["window_id"])
         if _old is not _new:
             _old["uses"]-=1; asset_uses[_old["id"]]=asset_uses.get(_old["id"],1)-1
