@@ -1,0 +1,109 @@
+{
+ "intent_id": "astra-six-20261224-affiliate-shorts",
+ "slug": "affiliate-shorts",
+ "cues": [
+  {
+   "para": 1,
+   "line_opening": "Astra just changed what a few boring tools are worth. Three of them are now worth buying. Two of them are a waste of you",
+   "visual_exact": "P-4 cross-cut shredder demo shredding stack, confetti bin",
+   "source": "https://www.youtube.com/watch?v=KQRbMDO5AXo",
+   "credit_on_screen": "Footage: QUIETLEMON OL18 cross-cut shredder demo (YouTube)",
+   "rights": "fair-use product demo, muted, clipped, credit on-screen",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 2,
+   "line_opening": "Buy number one, a real cross cut shredder. Not strip cut, cross cut. Here is why. The shredded document rebuild held up ",
+   "visual_exact": "P-4 cross-cut shredder demo shredding stack, confetti bin",
+   "source": "https://www.youtube.com/watch?v=KQRbMDO5AXo",
+   "credit_on_screen": "Footage: QUIETLEMON OL18 cross-cut shredder demo (YouTube)",
+   "rights": "fair-use product demo, muted, clipped, credit on-screen",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 3,
+   "line_opening": "Buy number two, a privacy screen for your phone. The PIN reading claim, four out of five in the top guesses, did not rep",
+   "visual_exact": "phone screen blacking out at side angle, privacy film",
+   "source": "https://www.youtube.com/embed/BzdZSI-yAuY?feature=oembed",
+   "credit_on_screen": "Footage: neoxum privacy screen protector demo (YouTube)",
+   "rights": "fair-use product demo, muted, clipped, credit on-screen",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 4,
+   "line_opening": "Buy number three, a decent microphone. This one surprises people. Astra takes in raw audio directly, no transcript, and ",
+   "visual_exact": "USB desktop microphone on stand, recording setup close-up",
+   "source": "https://www.youtube.com/watch?v=XOn5Wdalg04",
+   "credit_on_screen": "Footage: eTour BL-600 USB microphone demo (YouTube)",
+   "rights": "fair-use product demo, muted, clipped, credit on-screen",
+   "fit_subject_score": 94,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 5,
+   "line_opening": "Now the skips. Skip number one, any app that promises to make you invisible to AI cameras and lip readers. Lip reading t",
+   "visual_exact": "Verge replication: PIN random / lip-read fail / refusal reworded",
+   "source": "https://www.theverge.com/ai-artificial-intelligence/1058449/openai-gpt-astra-surveillance-machine",
+   "credit_on_screen": "Source: Robert Hart, The Verge, Dec 17 2026",
+   "rights": "fair-use news still/clip, credited on-screen",
+   "fit_subject_score": 94,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 6,
+   "line_opening": "And one free thing that beats everything on this list. Habits. Cover your screen in public. Do not say account numbers o",
+   "visual_exact": "covering phone screen in public + mixing shreds with junk mail",
+   "source": "stock-pull:Pexels/Pixabay query='person covering phone screen public'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 7,
+   "line_opening": "That is the list. Cross cut shredder, privacy screen, decent mic. Skip the invisibility apps and the household subscript",
+   "visual_exact": "P-4 cross-cut shredder demo shredding stack, confetti bin",
+   "source": "https://www.youtube.com/watch?v=KQRbMDO5AXo",
+   "credit_on_screen": "Footage: QUIETLEMON OL18 cross-cut shredder demo (YouTube)",
+   "rights": "fair-use product demo, muted, clipped, credit on-screen",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 8,
+   "line_opening": "A quick word on buying any of this. Do not buy the most expensive version of a boring tool. A mid priced cross cut shred",
+   "visual_exact": "P-4 cross-cut shredder demo shredding stack, confetti bin",
+   "source": "https://www.youtube.com/watch?v=KQRbMDO5AXo",
+   "credit_on_screen": "Footage: QUIETLEMON OL18 cross-cut shredder demo (YouTube)",
+   "rights": "fair-use product demo, muted, clipped, credit on-screen",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 9,
+   "line_opening": "And if money is tight, start free. Mix your shreds with junk mail starting today. Turn your screen brightness down and a",
+   "visual_exact": "mixing shreds with junk mail, dimming phone brightness in public",
+   "source": "stock-pull:Pexels/Pixabay query='shredded paper junk mail phone brightness'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  }
+ ],
+ "cues_total": 9,
+ "primary_credited": 7,
+ "stock_or_own_pull_owed": 2,
+ "law": "real footage FIT>90 per cue, credited, muted fair-use their video only + our audio/script, no watermark crop, no generic/AI, frame-FIT verified at render fail-closed"
+}
