@@ -71,7 +71,11 @@ def coverr_api(query, used, must=None):
             except Exception as e:
                 print("coverr_api retry",variant,e,flush=True); _t.sleep(3)
         if not data: continue
-        qt=set(re.findall(r"[a-z]+",query.lower()))-{"man","woman","couple"}
+        def stem(w):
+            for a,b in [("carrying","carry"),("carries","carry"),("gripping","grip"),("hanging","hang"),("lifting","lift"),("rowing","row"),("eating","eat"),("cooking","cook"),("weights","weight"),("dumbbells","dumbbell"),("hands","hand"),("eggs","egg")]:
+                if w==a: return b
+            return w
+        qt={stem(w) for w in re.findall(r"[a-z]+",query.lower())}-{"man","woman","couple"}
         cands=[]
         for h in data.get("hits",[]):
             slug=h.get("base_filename") or ""
@@ -79,7 +83,7 @@ def coverr_api(query, used, must=None):
             blob=(h.get("title","")+" "+" ".join(h.get("tags") or [])).lower()
             if re.search(r"\b(woman|girl|female|baby|child|shirtless|topless|shirt off|takes his shirt|mom|mother|daughter|cat|dog|hammock|snow|snowy|coat|camera|glasses|pouring|pours|buffalo|rooftop|panda|costume|pride|rainbow|kite|girlfriend|skateboard|skateboarder|airport|hourglass|delivery rider|goat|goats|pigeon|pigeons|painter|paint|hosepipe|watering|shrubs|bird|birds|animal|putting on a shirt|cow|cows|cattle|horse|sheep|pig|pigs|toilet|surfboard|surfboards|surfer|surfers|laundry|vinyl|euro|couple|loving|exercise bike|canoe|turkey|gnocchi|pasta|thanksgiving|street food|beach|bucket list)\b",(h.get("title","")+" "+" ".join(h.get("tags") or [])).lower()): continue
             if must and not any(__import__("re").search(r"\b"+__import__("re").escape(m)+r"\b",h.get("title","").lower()) for m in must): continue  # must_title gate word-boundary
-            score=len(qt & set(re.findall(r"[a-z]+",blob)))
+            score=len(qt & {stem(w) for w in re.findall(r"[a-z]+",blob)})
             if score>=2: cands.append((score,bool(h.get("is_vertical")),h.get("max_height") or 0,h))
         print("coverr_api",variant,"cands",len(cands),flush=True)
         if not cands: continue
