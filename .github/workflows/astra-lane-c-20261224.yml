@@ -4,15 +4,21 @@ on:
     inputs:
       lane: {required: true, type: string}
       bundle_url: {required: true, type: string}
+      mode: {required: false, default: "gate", type: string}
 concurrency: {group: "astra-lane-c-${{ inputs.lane }}", cancel-in-progress: false}
 permissions: {contents: read, actions: read}
 jobs:
   gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
+      - name: deps
+        if: inputs.mode == 'render'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core
+          pip install -q "faster-whisper==1.1.1" "av==13.1.0" pillow yt-dlp
       - name: fetch encrypted bundle (fail-closed)
         env: {BUNDLE_URL: "${{ inputs.bundle_url }}", ASTRA_LANEC_PACKET_PASS: "${{ secrets.ASTRA_LANEC_PACKET_PASS }}"}
         run: |
@@ -20,9 +26,25 @@ jobs:
           curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.enc
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:ASTRA_LANEC_PACKET_PASS -in /tmp/bundle.enc -out /tmp/bundle.zip
           unzip -q -o /tmp/bundle.zip -d packet-workspace
-          test -f "packet-workspace/lane-c/${{ inputs.lane }}/build.py" || { echo "SEND_BACK bundle missing build.py"; exit 3; }
       - name: packet gate (never fake render)
+        if: inputs.mode != 'render'
         run: python3 "packet-workspace/lane-c/${{ inputs.lane }}/build.py" "${{ inputs.lane }}"
+      - name: render (footage FIT fail-closed, TTS probe fail-fast)
+        if: inputs.mode == 'render'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+        run: python3 "packet-workspace/lane-c/${{ inputs.lane }}/render.py"
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: "astra-lane-c-${{ inputs.lane }}-gate", path: gate-result.json, if-no-files-found: warn}
+        with:
+          name: "astra-lane-c-${{ inputs.lane }}-${{ inputs.mode }}-${{ github.run_id }}"
+          retention-days: 7
+          path: |
+            gate-result.json
+            packet-workspace/**/qc.json
+            packet-workspace/**/sourced-manifest.json
+            packet-workspace/**/contact.jpg
+            packet-workspace/**/final.mp4
+            packet-workspace/**/thumbnail.jpg
+          if-no-files-found: warn
