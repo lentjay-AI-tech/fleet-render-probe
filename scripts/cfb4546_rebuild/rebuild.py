@@ -312,6 +312,114 @@ fit_n = sum(1 for x in assign if x["fit"])
 json.dump(assign, open(f"{EV}/cue-assignments.json","w"), indent=1)
 print(f"FIT {fit_n}/{len(assign)}", flush=True)
 
+
+# ---------- vision frame-check per cue (Burns footage seat, Ep46 loop6) ----------
+# Sample the actual frame that will render for each cue, grid 5x5, Gemini vision
+# verdict vs narration text. Reject/reassign mismatches + bad types (cartoon,
+# talking-head interview, unrelated closeup, blank). Honest FIT = vision fit.
+VISION = {"checked":0,"fit":0,"rounds":0,"mismatches":[],"incomplete":False}
+if os.environ.get("VISION_CHECK") == "1":
+    import base64, time
+    from concurrent.futures import ThreadPoolExecutor
+    def pool_by_id(aid): return next(x for x in pool if x["id"]==aid)
+    def cue_frame(ci):
+        a = assign[ci]; p = pool_by_id(a["asset"]); seg = max(0.8, a["e"]-a["s"])
+        off = seg_offset(p["id"], ci, p["dur"], seg) + seg/2
+        fp = f"{W}/vframes/{ci:04d}.jpg"; os.makedirs(f"{W}/vframes", exist_ok=True)
+        subprocess.run(["ffmpeg","-y","-v","error","-ss",str(off),"-i",p["path"],
+                        "-vf","scale=384:216","-frames:v","1","-q:v","5",fp], check=False)
+        return fp if os.path.exists(fp) else None
+    def gemini_grid(grid_path, items):
+        keys = [os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)] + [os.environ.get("GEMINI_API_KEY","")]
+        keys = [k for k in keys if k]
+        listing = "\n".join(f"{n}. cue {ci}: \"{assign[ci]['text']}\" (chapter topic: {assign[ci]['chapter_topic']})"
+                            for n,ci in enumerate(items))
+        prompt = ("You are a strict footage QC judge for a documentary about a Pittsburgh drugstore chain. "
+          "The image is a 5x5 grid, cells numbered 0-24 left-to-right, top-to-bottom, each cell labeled with its number. "
+          "For each numbered cell, compare the frame to its narration cue below. "
+          "verdict 'bad' if the frame is a cartoon/animation, a talking-head interview, blank/black, a title card, "
+          "or an unrelated closeup (coffee cup, person sick in bed, unrelated product/food/animal) unless the cue is about that. "
+          "verdict 'mismatch' if the real scene shown does not plausibly illustrate the cue subject or its chapter setting "
+          "(pharmacy/drugstore/store/street/office/sign/closing/customer). Generic era retail/street/pharmacy B-roll that matches the chapter setting is 'fit'. "
+          "Return ONLY a JSON array: [{\"i\":number,\"v\":\"fit|mismatch|bad\",\"seen\":\"3-6 words\"}] for every cell.\n" + listing)
+        body = json.dumps({"contents":[{"parts":[{"text":prompt},
+            {"inlineData":{"mimeType":"image/jpeg","data":base64.b64encode(open(grid_path,"rb").read()).decode()}}]}],
+            "generationConfig":{"temperature":0,"responseMimeType":"application/json"}}).encode()
+        for attempt in range(3):
+            for k in keys:
+                try:
+                    req = urllib.request.Request(
+                      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="+k,
+                      data=body, headers={"Content-Type":"application/json"})
+                    r = json.load(urllib.request.urlopen(req, timeout=180))
+                    txt = r["candidates"][0]["content"]["parts"][0]["text"]
+                    return {int(x["i"]): x for x in json.loads(txt)}
+                except Exception as ex:
+                    print("vision key fail", str(ex)[:120], flush=True); time.sleep(2)
+            time.sleep(10*(attempt+1))
+        return None
+    def vision_round(cue_ids):
+        from PIL import Image, ImageDraw
+        with ThreadPoolExecutor(max_workers=8) as ex: list(ex.map(cue_frame, cue_ids))
+        verdicts = {}
+        for g in range(0, len(cue_ids), 25):
+            items = cue_ids[g:g+25]
+            grid = Image.new("RGB",(1920,1080),(0,0,0)); dr = ImageDraw.Draw(grid)
+            for n,ci in enumerate(items):
+                fp = f"{W}/vframes/{ci:04d}.jpg"
+                if os.path.exists(fp):
+                    grid.paste(Image.open(fp).resize((384,216)), ((n%5)*384,(n//5)*216))
+                dr.rectangle([(n%5)*384,(n//5)*216,(n%5)*384+44,(n//5)*216+26], fill=(255,0,0))
+                dr.text(((n%5)*384+6,(n//5)*216+6), str(n), fill=(255,255,255))
+            gp = f"{EV}/vision-grid-{g//25:03d}.jpg"; grid.save(gp, quality=82)
+            res = gemini_grid(gp, items)
+            if res is None:
+                VISION["incomplete"] = True
+                for ci in items: verdicts[ci] = {"v":"unchecked","seen":"api fail"}
+                continue
+            for n,ci in enumerate(items):
+                verdicts[ci] = res.get(n, {"v":"unchecked","seen":"missing"})
+            print("vision grid", g//25, "fit", sum(1 for ci in items if verdicts[ci]["v"]=="fit"), "/", len(items), flush=True)
+        return verdicts
+    banned = {ci:set() for ci in range(len(assign))}
+    pending = list(range(len(assign)))
+    for rnd in range(4):
+        VISION["rounds"] = rnd+1
+        verdicts = vision_round(pending)
+        bad = []
+        for ci in pending:
+            v = verdicts[ci]["v"]; assign[ci]["vision"] = v; assign[ci]["vision_seen"] = verdicts[ci].get("seen","")
+            if v in ("mismatch","bad"): bad.append(ci)
+        print(f"vision round {rnd+1}: checked {len(pending)} bad {len(bad)}", flush=True)
+        if not bad or rnd == 3: break
+        # reassign bad cues: next-best metadata fit, not banned, not adjacent-equal, cap-aware
+        for ci in bad:
+            banned[ci].add(assign[ci]["asset"])
+            pool_by_id(assign[ci]["asset"])["uses"] -= 1
+            ck = keywords(assign[ci]["text"]); ct = assign[ci]["chapter_topic"]; best=None
+            for p in pool:
+                if p["id"] in banned[ci]: continue
+                if ci>0 and assign[ci-1]["asset"]==p["id"]: continue
+                if ci+1<len(assign) and assign[ci+1]["asset"]==p["id"]: continue
+                if p["uses"] >= cap+6: continue
+                overlap = len(ck & p["kw"])
+                topic_hit = bool(p.get("topic") and (p["topic"] in ck or TOPIC_KW.get(p["topic"],set()) & ck))
+                score = overlap*5 + (25 if topic_hit else 0) + (35 if p.get("topic")==ct else 0) - p["uses"]*2.2
+                if best is None or score>best[0]: best=(score,p,overlap,topic_hit)
+            if best:
+                _,p,overlap,topic_hit = best; p["uses"]+=1
+                assign[ci].update({"asset":p["id"],"title":p["title"],"query":p["query"],"overlap":overlap,
+                                   "asset_topic":p.get("topic"),"fit":overlap>=1 or topic_hit or p.get("topic")==ct})
+        pending = bad
+    VISION["checked"] = sum(1 for a in assign if a.get("vision") in ("fit","mismatch","bad"))
+    VISION["fit"] = sum(1 for a in assign if a.get("vision")=="fit")
+    VISION["mismatches"] = [{"cue":a["cue"],"t":a["s"],"text":a["text"][:80],"asset":a["asset"],
+                             "v":a.get("vision"),"seen":a.get("vision_seen","")}
+                            for a in assign if a.get("vision") in ("mismatch","bad")][:80]
+    json.dump(VISION, open(f"{EV}/vision-check.json","w"), indent=1)
+    json.dump(assign, open(f"{EV}/cue-assignments.json","w"), indent=1)
+    print(f"VISION FIT {VISION['fit']}/{len(assign)} checked {VISION['checked']} incomplete {VISION['incomplete']}", flush=True)
+
 # ---------- render visual segments in cue order + infomercial mid-episode ----------
 run(["ffmpeg","-y","-v","error","-i",f"{W}/infomercial.mp4","-vf",
      "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p",
@@ -320,6 +428,10 @@ run(["ffmpeg","-y","-v","error","-i",f"{W}/infomercial.mp4","-vf",
 INF_DUR = dur(f"{W}/inf-norm.mp4")
 os.makedirs(f"{W}/segs", exist_ok=True)
 seg_files = []; use_count = {}
+def seg_offset(asset_id, ci, pdur, seg_len):
+    lo = pdur*0.18; hi = max(lo+1, pdur*0.78 - seg_len)
+    h = int(hashlib.md5(f"{asset_id}:{ci}".encode()).hexdigest()[:8],16)
+    return lo + (h % 10000)/10000.0 * max(0.0, hi-lo)
 # timeline pieces: cues split at insert_at
 pieces = []
 for ci,c in enumerate(split_cues):
@@ -349,7 +461,7 @@ for i,(s,e,ci) in enumerate(tl):
     else:
         p = next(x for x in pool if x["id"] == assign[ci]["asset"])
         use_count[p["id"]] = use_count.get(p["id"],0) + 1
-        lo = p["dur"]*0.18; hi = max(lo+1, p["dur"]*0.78 - (e-s)); off = lo + (use_count[p["id"]] * 41) % max(1.0, hi-lo)
+        off = seg_offset(p["id"], ci, p["dur"], e-s)
         run(["ffmpeg","-y","-v","error","-ss",str(off),"-t",str(e-s),"-i",p["path"],
              "-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,eq=brightness=0.07:contrast=0.96,format=yuv420p",
              "-an","-c:v","libx264","-preset","veryfast","-crf","19",out])
@@ -459,7 +571,15 @@ for u in sorted(set(re.findall(r"https?://\S+", pkg["description"]))):
         req = urllib.request.Request(u, method="HEAD", headers={"User-Agent":"Mozilla/5.0"})
         link_status[u] = urllib.request.urlopen(req, timeout=20).status
     except Exception as ex:
-        link_status[u] = str(getattr(ex,"code",ex))[:60]
+        code = getattr(ex,"code",None)
+        if code in (405,403):
+            try:
+                req = urllib.request.Request(u, headers={"User-Agent":"Mozilla/5.0","Range":"bytes=0-1023"})
+                link_status[u] = f"HEAD {code} GET {urllib.request.urlopen(req, timeout=20).status}"
+            except Exception as ex2:
+                link_status[u] = f"HEAD {code} GET {getattr(ex2,'code',ex2)}"[:60]
+        else:
+            link_status[u] = str(code or ex)[:60]
 print("links", link_status, flush=True)
 
 # ---------- prevention gate: frame/caption/audio alignment ----------
@@ -486,6 +606,9 @@ qc = {"ep":EP,"sha256":sha,"duration":round(FD,1),"narration_dur":round(ND,1),
       "pool":len(pool),"max_asset_uses":max(p["uses"] for p in pool),
       "lufs":float(lm["input_i"]),"tp":float(lm["input_tp"]),"black_segments":blacks,
       "caption_events":len(events),"links":link_status,"gate_frames":frames,
+      "vision_fit":f"{VISION['fit']}/{len(assign)}" if VISION["checked"] else None,
+      "vision_checked":VISION["checked"],"vision_incomplete":VISION["incomplete"],
+      "adjacent_repeats":sum(1 for i in range(len(assign)-1) if assign[i]["asset"]==assign[i+1]["asset"]),
       "desc_first_line":pkg["description"].splitlines()[0]}
 json.dump(qc, open(f"{EV}/qc.json","w"), indent=1)
 print(json.dumps({k:v for k,v in qc.items() if k not in ("gate_frames","links")}, indent=1), flush=True)

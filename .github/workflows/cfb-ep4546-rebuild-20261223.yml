@@ -7,6 +7,7 @@ on:
       artifact_id: {description: "corrected finals artifact id (render)", required: false, type: string, default: ""}
       render_run_id: {description: "render run id (upload)", required: false, type: string, default: ""}
       allow_ids: {description: "scheduled original id allow-list (upload)", required: false, type: string, default: ""}
+      vision: {description: "1 = vision frame-check per cue (render)", required: false, type: string, default: "0"}
 permissions: {contents: read, actions: read}
 concurrency: {group: "cfb-ep4546-rebuild-${{ inputs.episode }}", cancel-in-progress: false}
 jobs:
@@ -15,6 +16,7 @@ jobs:
     timeout-minutes: 350
     env:
       EP: "${{ inputs.episode }}"
+      VISION_CHECK: "${{ inputs.vision }}"
       GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
       GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
       GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
@@ -30,7 +32,7 @@ jobs:
         with: {python-version: "3.12"}
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq unzip openssl ffmpeg fonts-dejavu-core
-          pip install -q "faster-whisper>=1.1" "av<14"
+          pip install -q "faster-whisper>=1.1" "av<14" pillow
           df -h . | tail -1
       - name: Pool probe (probe)
         if: inputs.mode == 'probe'

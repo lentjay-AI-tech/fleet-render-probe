@@ -15,9 +15,15 @@ uses = {}
 for a in assign:
     uses[a["asset"]] = uses.get(a["asset"], 0) + 1
     if any(b in a["title"].lower() for b in BLOCK): fails.append(f"generic/blocked asset cue{a['cue']}: {a['title']}")
-nofit = [a for a in assign if not a["fit"]]
-if len(nofit) > 0.10 * len(assign):
-    fails.append(f"FIT {len(assign)-len(nofit)}/{len(assign)} below 90%")
+if any(a.get("vision") for a in assign):
+    vfit = sum(1 for a in assign if a.get("vision")=="fit")
+    vchecked = sum(1 for a in assign if a.get("vision") in ("fit","mismatch","bad"))
+    if vchecked < len(assign): fails.append(f"vision incomplete {vchecked}/{len(assign)}")
+    if vfit <= 0.90 * len(assign): fails.append(f"VISION FIT {vfit}/{len(assign)} not >90%")
+else:
+    nofit = [a for a in assign if not a["fit"]]
+    if len(nofit) > 0.10 * len(assign):
+        fails.append(f"FIT {len(assign)-len(nofit)}/{len(assign)} below 90%")
 cap = max(12, int(len(assign) / max(1,len(uses)) * 1.6))
 for asset, n in uses.items():
     if n > cap: fails.append(f"repeated asset {asset} x{n} cap{cap}")
