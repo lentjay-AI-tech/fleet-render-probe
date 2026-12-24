@@ -307,8 +307,10 @@ total_frames = int(np.ceil(edit_dur * fps))
 sent_ends=[w["e"] for w in words if w["w"].endswith((".","?","!"))]
 bounds=[0.0]; target=edit_dur/N
 for t in sent_ends:
-    if len(bounds)<N and t-bounds[-1]>=target*0.72 and edit_dur-t>=(N-len(bounds))*2.8:
-        bounds.append(t)
+    if len(bounds)<N:
+        rem_t=(edit_dur-bounds[-1])/(N-len(bounds)+1)
+        if t-bounds[-1]>=rem_t*0.72 and edit_dur-t>=(N-len(bounds))*2.8:
+            bounds.append(t)
 while len(bounds)<N: bounds.append(bounds[-1]+target)
 bounds=bounds[:N]+[edit_dur]
 frames_per=[max(75,int(round((bounds[i+1]-bounds[i])*fps))) for i in range(N)]
