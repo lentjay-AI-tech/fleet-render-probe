@@ -72,8 +72,18 @@ def synth(txt):
             last = str(e)[:120]; print("TTS ERR", last, flush=True); time.sleep(5)
     raise SystemExit(f"TTS SEND_BACK all keys/models: {last}")
 
-wavs, models_used = [], set()
-for i, ch in enumerate(chunks):
+pre = os.path.join(ROOT, f"narration-pillar{P}.wav.mp3")
+if os.path.exists(pre) and os.path.getsize(pre) > 100000:
+    narr = os.path.join(W, "narration.wav")
+    run(["ffmpeg","-y","-v","error","-i",pre,"-ar","44100",narr])
+    nd = dur(narr); print(f"PREBUILT NARRATION {nd:.1f}s (3.8 TTS, gaps350/700)", flush=True)
+    models_used = {"gemini-3.8-flash-lite-tts"}
+    chunks = chunks  # keep count
+    globals()["_prebuilt"] = True
+else:
+    globals()["_prebuilt"] = False
+wavs = []
+for i, ch in enumerate([] if _prebuilt else chunks):
     raw = os.path.join(W, f"c{i:03d}.wav"); trim = os.path.join(W, f"t{i:03d}.wav")
     if not (os.path.exists(trim) and os.path.getsize(trim) > 5000):
         pcm, model = synth(ch); models_used.add(model)
@@ -85,7 +95,7 @@ for i, ch in enumerate(chunks):
              "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,areverse,"
              "aresample=44100", trim])
     wavs.append(trim)
-print("TTS_DONE models=", models_used, flush=True)
+print("TTS_DONE models=", models_used, flush=True) if not _prebuilt else None
 
 # ---------- assemble narration with 350/700 gaps, no SFX ----------
 inputs, fc, labels = [], [], []
@@ -103,10 +113,11 @@ for i, f in enumerate(wavs):
         gap = 0.70 if (i + 1) % 5 == 0 else 0.35
         inputs += ["-f","lavfi","-t",str(gap),"-i","anullsrc=r=44100:cl=mono"]
         labels.append(f"[{idx}:a]"); idx += 1
-narr = os.path.join(W, "narration.wav")
-run(["ffmpeg","-y","-v","error"] + inputs + ["-filter_complex",
-     "".join(labels) + f"concat=n={len(labels)}:v=0:a=1[a]", "-map","[a]", narr])
-nd = dur(narr); print(f"NARRATION {nd:.1f}s", flush=True)
+if not _prebuilt:
+    narr = os.path.join(W, "narration.wav")
+    run(["ffmpeg","-y","-v","error"] + inputs + ["-filter_complex",
+         "".join(labels) + f"concat=n={len(labels)}:v=0:a=1[a]", "-map","[a]", narr])
+    nd = dur(narr); print(f"NARRATION {nd:.1f}s", flush=True)
 
 # ---------- whisper word timing ----------
 from faster_whisper import WhisperModel
