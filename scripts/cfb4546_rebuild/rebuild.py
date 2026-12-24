@@ -322,7 +322,7 @@ if EP=="46":
     # whole-asset bans (loop11): wrong-brand / wrong-type sources, never usable
     BAN46={"prescription-for-percy-1954","YourName1960","EatforHe1954","Health_Check_-_Choosing_over-the-counter_medicines","VisittoS1963","AreYouPo1947",
            "Brooklyn_Center_Best_Buy_Store_Closing","youtube-Q5Jc3_rnLYI","Century21964","American1958","IntheSub1957",
-           "american_fashion_dept_1","CityTheP1939","DynamicA1956_2","TownThe1945","BigDeliv1951","0545_City_The","WhosBoss1950","Usingthe1947","OnceUpon1956","YoungMan1952","YoungMan1952_2","Wordtoth1955","RelaxedW1957","Chevrole1937","SixthCha1949","HabitPat1954","1955Chev1955","DetroitC1965","InMyMerr1932","HowtoBeW1949","FromtheG1954","Careofth1949","DuPontIMpulsePayOff_202307","18894allthedifferenceintheworldvwr"}
+           "american_fashion_dept_1","CityTheP1939","DynamicA1956_2","TownThe1945","BigDeliv1951","0545_City_The","WhosBoss1950","Usingthe1947","OnceUpon1956","YoungMan1952","YoungMan1952_2","Wordtoth1955","RelaxedW1957","Chevrole1937","SixthCha1949","HabitPat1954","1955Chev1955","DetroitC1965","InMyMerr1932","HowtoBeW1949","FromtheG1954","Careofth1949","DuPontIMpulsePayOff_202307","18894allthedifferenceintheworldvwr","ClassicT1948","ClassicT1948_2","ClassicT1948_3","ClassicT1948_5","CheckAnd1962","GoodEati1951","GoodTabl1951","ThisisCo1961","Foundati1951","ItsEvery1954","MakeMine1948","Revoluti1958","ArrangingThe","xd-10404b-vintage-pharmacy-drug-film-vwr","Designfo1956","Americas1955","Achievem1955"}
     # window bans: factory/smoke/grave segment windows only, rest of asset usable.
     # 60s window indices over usable range [10%,88%] of duration, from loop10
     # vision evidence (factory frames); vision loop also bans such windows live.
@@ -555,7 +555,7 @@ if os.environ.get("VISION_CHECK") == "1":
         return verdicts
     banned = {ci:set() for ci in range(len(assign))}; banned_windows = set()
     pending = list(range(len(assign)))
-    for rnd in range(4):
+    for rnd in range(8):
         VISION["rounds"] = rnd+1
         verdicts = vision_round(pending)
         bad = []; requeue = []; frame_invalid = set()
