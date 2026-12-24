@@ -1,0 +1,102 @@
+[
+ {
+  "cue": 1,
+  "line": "Protein before excuses. Eat like you mean to get stronger.",
+  "query": "man cooking eggs kitchen",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "cooking"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 2,
+  "line": "Most men train hard, then eat like they forgot the plan.",
+  "query": "man eating meal plate",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "eating"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 3,
+  "line": "One. Put protein on every plate. Eggs, meat, fish, or yogurt.",
+  "query": "eggs breakfast plate food",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "eggs"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 4,
+  "line": "Two. Eat it first, before the bread and the snacks take over.",
+  "query": "grilled chicken plate meal",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "chicken"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 5,
+  "line": "Three. Keep it simple and ready. Cook once, eat all week.",
+  "query": "man meal prep kitchen containers",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "preparing"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 6,
+  "line": "Muscle is built in the kitchen as much as the gym.",
+  "query": "man lifting weights gym",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "lifting"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 7,
+  "line": "No protein, no progress. That is not harsh. That is math.",
+  "query": "man eating steak dinner",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "eating"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 8,
+  "line": "You do not need perfect. You need enough, every single day.",
+  "query": "healthy food plate protein",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "food"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 9,
+  "line": "Comment PROTEIN after your next meal, and watch the full episode linked below.",
+  "query": "man cooking kitchen pan",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "cooking"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 10,
+  "line": "So protein before excuses. Every plate, every day, no debate.",
+  "query": "man eating breakfast eggs",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "eating"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ }
+]
