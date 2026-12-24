@@ -54,14 +54,14 @@ def coverr(query, used):
 
 def coverr_api(query, used, must=None):
     import time as _t
-    words=query.split(); variants=[query," ".join(words[:3])," ".join(words[-3:])]
+    words=query.split(); variants=[query," ".join(words[:3])," ".join(words[-3:])]+([must[0],"man "+must[0],must[0]+" man"," ".join(words[:2]),words[-1]] if must else [])
     seen=set()
     for variant in variants:
         if variant in seen or not variant: continue
         seen.add(variant); data=None
         for attempt in range(3):
             try:
-                url="https://coverr.co/api/videos?"+urllib.parse.urlencode({"query":variant,"page_size":20})
+                url="https://coverr.co/api/videos?"+urllib.parse.urlencode({"query":variant,"page_size":50})
                 req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 (X11; Linux x86_64)"})
                 with urllib.request.urlopen(req,timeout=60) as r: data=json.load(r)
                 break
@@ -77,7 +77,7 @@ def coverr_api(query, used, must=None):
             if re.search(r"\b(woman|girl|female|baby|child|shirtless|topless|shirt off|takes his shirt|mom|mother|daughter|cat|dog|hammock|snow|snowy|coat|camera|breakfast|glasses|pouring|pours|buffalo|field|outdoor|rooftop|panda|costume|pride|rainbow|kite|girlfriend|skateboard|skateboarder|airport|hourglass|delivery rider)\b",(h.get("title","")+" "+" ".join(h.get("tags") or [])).lower()): continue
             if must and not any(m in h.get("title","").lower() for m in must): continue  # must_title gate
             score=len(qt & set(re.findall(r"[a-z]+",blob)))
-            if score>=(1 if must else 2): cands.append((score,bool(h.get("is_vertical")),h.get("max_height") or 0,h))
+            if score>=(0 if must else 2): cands.append((score,bool(h.get("is_vertical")),h.get("max_height") or 0,h))
         print("coverr_api",variant,"cands",len(cands),flush=True)
         if not cands: continue
         cands.sort(key=lambda x:(x[0],x[1],x[2]),reverse=True)
@@ -250,7 +250,7 @@ def main():
         for i,p in enumerate(_segs):
             _items.append(p)
             if i<len(_segs)-1: _items.append(_sil)
-        open(_lst,"w").write("".join(f"file '{p}'\n" for p in _items))
+        open(_lst,"w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in _items))
         _new=f"{work}/narration_gapped.wav"
         run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i",_lst,"-ar","48000","-ac","1",_new])
         _off=0.0; _idx=0
@@ -298,7 +298,7 @@ def main():
         print(f"cue{i+1} {clip['id']} {clip['w']}x{clip['h']} span={span:.2f}", flush=True)
     json.dump(manifest, open(f"{work}/director-manifest.json","w"), indent=1)
     lst = f"{work}/concat.txt"
-    open(lst,"w").write("".join(f"file '{p}'\n" for p in parts))
+    open(lst,"w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in parts))
     video = f"{work}/video.mp4"
     run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i",lst,"-c","copy",video])
     # captions ASS FS110 middle-top, one word at a time as spoken
