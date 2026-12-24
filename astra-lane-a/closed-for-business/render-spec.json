@@ -1,0 +1,72 @@
+{
+ "intent_id": "astra-six-20261224-closed-for-business",
+ "slug": "closed-for-business",
+ "thumb_score": 94,
+ "thumb_final_score": 94,
+ "script_spoken_words": 904,
+ "script_target": [
+  600,
+  1300
+ ],
+ "paras": 11,
+ "footage_cues": [
+  {
+   "para": 1,
+   "cue": "real footage matching para 1 opening line word-for-word, FIT>90 required, credited fair-use, no generic/AI B-roll",
+   "status": "OWED_NOT_SOURCED"
+  },
+  {
+   "para": 2,
+   "cue": "real footage matching para 2 opening line word-for-word, FIT>90 required, credited fair-use, no generic/AI B-roll",
+   "status": "OWED_NOT_SOURCED"
+  },
+  {
+   "para": 3,
+   "cue": "real footage matching para 3 opening line word-for-word, FIT>90 required, credited fair-use, no generic/AI B-roll",
+   "status": "OWED_NOT_SOURCED"
+  },
+  {
+   "para": 4,
+   "cue": "real footage matching para 4 opening line word-for-word, FIT>90 required, credited fair-use, no generic/AI B-roll",
+   "status": "OWED_NOT_SOURCED"
+  },
+  {
+   "para": 5,
+   "cue": "real footage matching para 5 opening line word-for-word, FIT>90 required, credited fair-use, no generic/AI B-roll",
+   "status": "OWED_NOT_SOURCED"
+  },
+  {
+   "para": 6,
+   "cue": "real footage matching para 6 opening line word-for-word, FIT>90 required, credited fair-use, no generic/AI B-roll",
+   "status": "OWED_NOT_SOURCED"
+  },
+  {
+   "para": 7,
+   "cue": "real footage matching para 7 opening line word-for-word, FIT>90 required, credited fair-use, no generic/AI B-roll",
+   "status": "OWED_NOT_SOURCED"
+  },
+  {
+   "para": 8,
+   "cue": "real footage matching para 8 opening line word-for-word, FIT>90 required, credited fair-use, no generic/AI B-roll",
+   "status": "OWED_NOT_SOURCED"
+  },
+  {
+   "para": 9,
+   "cue": "real footage matching para 9 opening line word-for-word, FIT>90 required, credited fair-use, no generic/AI B-roll",
+   "status": "OWED_NOT_SOURCED"
+  }
+ ],
+ "captions": "1-line bottom60 word-for-word, populate as spoken never ahead",
+ "audio": "-14 LUFS, gaps 350/700ms, no SFX between phrases/transitions, TTS3.8 least-used $0 no generic voice, ear-pass required",
+ "judge": "fresh full-watch judge >90 every part, exactly 90 SEND_BACK loop",
+ "upload": "PRIVATE 12h checker, Studio single-instance gate, Facebook promo after public only",
+ "lane_cta": "infomercial mid-episode + free Scorecard first",
+ "blockers": [
+  "TTS3.8 quota 429 all alive keys 2026-12-24 (group-b verified), retry 2026-12-25 03:00 ET, $0 no generic substitute",
+  "footage FIT>90 per cue not yet sourced/credited",
+  "fresh full-watch judge >90 final file owed",
+  "PRIVATE12h upload + Studio gate browser seat owed"
+ ],
+ "render": "NOT RENDERED - fail-closed, no fake final",
+ "est_runtime_min_at_145wpm": 6.2
+}
