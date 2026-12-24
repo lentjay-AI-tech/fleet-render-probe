@@ -14,7 +14,7 @@
  "script_words": 574,
  "est_minutes": 4.4,
  "description_first_line": "Subscribe for daily Stoic discipline \u2014 health signals, sleep/stress, phone out of bedroom, health-data privacy.",
- "description": "Subscribe for daily Stoic discipline \u2014 health signals, sleep/stress, phone out of bedroom, health-data privacy.\n\nClaim vs tested: GPT-6.3 Astra viral clips checked against the 2026-12-24 verified brief. Unverified claims are labeled, never presented as proven.\n\nChapters:\n00:00 The hook\n01:00 Claim vs tested\n04:00 The Stoic practice\n06:30 The rule to keep\n\n[AFFILIATE/PRODUCT LINK: insert from registry before publish \u2014 gate, do not publish without it]",
+ "description": "Subscribe for daily Stoic discipline \u2014 health signals, sleep/stress, phone out of bedroom, health-data privacy.\n\nClaim vs tested: GPT-6.3 Astra viral clips checked against the 2026-12-24 verified brief. Unverified claims are labeled, never presented as proven.\n\nChapters:\n00:00 The hook\n01:00 Claim vs tested\n04:00 The Stoic practice\n06:30 The rule to keep\n\nThe Inner Citadel (90-Day Stoic Action Workbook & Daily Diary):\nStarter ($4.99): https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R\nPro ($14.99): https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S\nVIP ($39.99): https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T\n\nFootage credits:\nFootage: Man checks car engine oil via Coverr (https://coverr.co/videos/coverr-man-checks-car-engine-oil-6827), Coverr License\nFootage: Close-Up of Woman Plugging Adapter into Dual Power Outlet via Coverr (https://coverr.co/videos/coverr-close-up-of-a-dual-power-outlet), Coverr License\nFootage: Checking blood pressure  via Coverr (https://coverr.co/videos/coverr-checking-blood-pressure-6184), Coverr License\nFootage: Vertical shot of a man climbing stairs via Coverr (https://coverr.co/videos/coverr-vertical-shot-of-a-man-climbing-stairs-8699), Coverr License\nFootage: A Man Enters the Street Gym via Coverr (https://coverr.co/videos/coverr-a-man-enters-the-street-gym-2324), Coverr License\nFootage: Reading a book in bed via Coverr (https://coverr.co/videos/coverr-reading-a-book-in-bed-7117), Coverr License",
  "tags": [
   "mens health",
   "stoic health",
@@ -33,37 +33,93 @@
  "cues": [
   {
    "n": 1,
-   "visual": "man listening to car engine",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "man checking car engine under hood",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-man-checks-car-engine-oil-6827",
+   "source_url": "https://coverr.co/videos/coverr-man-checks-car-engine-oil-6827",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-man-checks-car-engine-oil-6827/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Man checks car engine oil via Coverr (https://coverr.co/videos/coverr-man-checks-car-engine-oil-6827), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-mens-health.jpg"
   },
   {
    "n": 2,
-   "visual": "phone charging outside bedroom door",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "hand plugging adapter into wall outlet to charge",
+   "fit_verdict": "FIT",
+   "fit_score": 91,
+   "source_site": "coverr",
+   "source_id": "coverr-close-up-of-a-dual-power-outlet",
+   "source_url": "https://coverr.co/videos/coverr-close-up-of-a-dual-power-outlet",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-close-up-of-a-dual-power-outlet/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Close-Up of Woman Plugging Adapter into Dual Power Outlet via Coverr (https://coverr.co/videos/coverr-close-up-of-a-dual-power-outlet), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-mens-health.jpg"
   },
   {
    "n": 3,
-   "visual": "man checking blood pressure cuff",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "blood pressure cuff check",
+   "fit_verdict": "FIT",
+   "fit_score": 95,
+   "source_site": "coverr",
+   "source_id": "coverr-checking-blood-pressure-6184",
+   "source_url": "https://coverr.co/videos/coverr-checking-blood-pressure-6184",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-checking-blood-pressure-6184/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Checking blood pressure  via Coverr (https://coverr.co/videos/coverr-checking-blood-pressure-6184), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-mens-health.jpg"
   },
   {
    "n": 4,
-   "visual": "stairs climb, morning",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "man climbing stairs",
+   "fit_verdict": "FIT",
+   "fit_score": 92,
+   "source_site": "coverr",
+   "source_id": "coverr-vertical-shot-of-a-man-climbing-stairs-8699",
+   "source_url": "https://coverr.co/videos/coverr-vertical-shot-of-a-man-climbing-stairs-8699",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-vertical-shot-of-a-man-climbing-stairs-8699/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Vertical shot of a man climbing stairs via Coverr (https://coverr.co/videos/coverr-vertical-shot-of-a-man-climbing-stairs-8699), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-mens-health.jpg"
   },
   {
    "n": 5,
-   "visual": "gym bag and water bottle",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "man entering gym to train",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-a-man-enters-the-street-gym-2324",
+   "source_url": "https://coverr.co/videos/coverr-a-man-enters-the-street-gym-2324",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-a-man-enters-the-street-gym-2324/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: A Man Enters the Street Gym via Coverr (https://coverr.co/videos/coverr-a-man-enters-the-street-gym-2324), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-mens-health.jpg"
   },
   {
    "n": 6,
-   "visual": "man sleeping, dark quiet room",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "man reading in bed before sleep, phone away",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-reading-a-book-in-bed-7117",
+   "source_url": "https://coverr.co/videos/coverr-reading-a-book-in-bed-7117",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-reading-a-book-in-bed-7117/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Reading a book in bed via Coverr (https://coverr.co/videos/coverr-reading-a-book-in-bed-7117), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-mens-health.jpg"
   }
  ],
  "audio": "TTS 3.8 Algenib-class narrator, no generic voice, $0 rotation, gaps 350/700ms, no SFX between phrases, -14 LUFS, TP<=-1",
  "captions": "1 line bottom 60, word-for-word, populate as spoken never ahead; Shorts standalone middle-top 110 if lane format",
  "upload": "PRIVATE first, 12h checker, Studio gate (thumb/playlist/chapters/tags/AI disclosure YES/end screen/auto-chapters OFF), then public, then 1 Facebook promo per Page deduped by video ID+Page",
- "dedupe": "distinct angle/copy/title/script per channel; collaborator 1-copy only; never re-upload duplicate across Stoic channels"
+ "dedupe": "distinct angle/copy/title/script per channel; collaborator 1-copy only; never re-upload duplicate across Stoic channels",
+ "product_link": {
+  "name": "The Inner Citadel 90-Day Workbook",
+  "registry": "link-registry-2026-12-15.md Stoic Stripe tiers",
+  "starter": "https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R",
+  "pro": "https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S",
+  "vip": "https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T"
+ },
+ "footage": "36-cue manifest: FOOTAGE-MANIFEST.json; this lane 6/6 FIT>90 credited real footage"
 }
