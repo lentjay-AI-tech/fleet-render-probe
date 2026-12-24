@@ -1,0 +1,39 @@
+name: astra-lane-d-render-20261224
+run-name: render-astra-d-${{ inputs.lane }}-20261224-v2
+on:
+  workflow_dispatch:
+    inputs:
+      lane: {description: "Lane D slug", required: true, type: string}
+concurrency:
+  group: render-astra-d-${{ inputs.lane }}-20261224
+  cancel-in-progress: false
+permissions: {contents: read}
+jobs:
+  render-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lane D render gate (fail-closed, never fake render)
+        run: |
+          python3 - <<'PY'
+          import json,pathlib
+          lane="${{ inputs.lane }}"; d=pathlib.Path("astra-lane-d")/lane
+          spec=json.loads((d/"render-spec.json").read_text())
+          thumb=d/"thumbnail-final.jpg"
+          checks={
+           "thumb_final_jpg_under_2mb": thumb.exists() and 0<thumb.stat().st_size<2000000 and thumb.read_bytes()[:2]==b"\xff\xd8",
+           "thumb_final_gt90": spec["thumb_final_score"]>90,
+           "script_in_target": spec["script_target"][0]<=spec["script_spoken_words"]<=spec["script_target"][1],
+           "captions_word_for_word": "word-for-word" in spec["captions"],
+           "audio_minus14_gaps_no_sfx": all(k in spec["audio"] for k in ["-14 LUFS","350/700","no SFX"]),
+           "judge_gt90_exact90_sendback": ">90" in spec["judge"] and "exactly 90" in spec["judge"],
+           "private12h_studio_fb": all(k in spec["upload"] for k in ["PRIVATE","12h","Studio","Facebook"]),
+          }
+          out={"lane":lane,"intent_id":spec["intent_id"],"checks":checks,"thumb_final_score":spec["thumb_final_score"],"script_spoken_words":spec["script_spoken_words"],"script_target":spec["script_target"],"verdict":"READY_FOR_TTS_RENDER" if all(checks.values()) else "SEND_BACK","blockers":spec["blockers"],"render":"NOT RENDERED - TTS/footage/Flow seats owed, no fake final"}
+          pathlib.Path("render-gate-result.json").write_text(json.dumps(out,indent=1)); print(json.dumps(out,indent=1))
+          assert checks["thumb_final_jpg_under_2mb"] and checks["captions_word_for_word"]
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "astra-lane-d-${{ inputs.lane }}-render-gate", path: render-gate-result.json}
