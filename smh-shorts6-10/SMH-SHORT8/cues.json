@@ -1,0 +1,102 @@
+[
+ {
+  "cue": 1,
+  "line": "Cold showers, clear mind. Thirty seconds is enough to start.",
+  "query": "man cold shower water",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "shower"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 2,
+  "line": "You are not doing it for fun. You are doing it for control.",
+  "query": "man breathing calm morning",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "breathing"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 3,
+  "line": "One. Shower warm first. Wash like normal. No drama.",
+  "query": "shower water bathroom",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "shower"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 4,
+  "line": "Two. Turn it cold for the last thirty seconds. Breathe slow.",
+  "query": "man showering water head",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "showering"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 5,
+  "line": "Three. Stay in. Do not dance. Do not run from it.",
+  "query": "man standing waterfall cold",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "waterfall"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 6,
+  "line": "The cold wakes you up faster than coffee and complaints.",
+  "query": "man drinking coffee morning",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "coffee"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 7,
+  "line": "You walk out calm because you already beat the hard part.",
+  "query": "man walking morning calm",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "walking"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 8,
+  "line": "Add ten seconds a week. Two minutes is plenty for most men.",
+  "query": "man shower water drops",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "shower"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 9,
+  "line": "Comment COLD after your first one, and watch the full episode linked below.",
+  "query": "man sunrise morning outdoors",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "sunrise"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 10,
+  "line": "So take cold showers. Cold water, clear mind, every morning.",
+  "query": "man cold water face",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "water"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ }
+]
