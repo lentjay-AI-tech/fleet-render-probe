@@ -50,6 +50,7 @@ jobs:
           s=s.replace('"voice":"Algenib","duration_s"','"voice":"Algenib","tts_key_name":os.environ.get("TTS_KEY_NAME",""),"duration_s"')
           p.write_text(s)
           d=pathlib.Path("packet-workspace/aiauto4/data.py"); t=d.read_text(); t=t.replace('(1140,"2 BAGS"','(45923,"2 BAGS"'); d.write_text(t)
+          s=p.read_text(); s=s.replace('p=HERE/f"sov{i}.png"','p=HERE/f"sov{i}-{si}.png"'); s=s.replace('p=HERE/f"scode{i}.jpg"','p=HERE/f"scode{i}-{si}.jpg"'); p.write_text(s)
           print("patched ok")
           PYEOF
           python3 /tmp/patch.py
