@@ -253,8 +253,17 @@ print("loudnorm meas", meas, flush=True)
 run(["ffmpeg","-y","-loglevel","error","-i","work/mix.wav","-af",
      f"loudnorm=I=-14:TP=-1.6:LRA=11:measured_I={meas['input_i']}:"
      f"measured_TP={meas['input_tp']}:measured_LRA={meas['input_lra']}:"
-     f"measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=true",
+     f"measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=true,alimiter=limit=0.70:level=false",
      "-ar","48000","-c:a","pcm_s16le","work/final-audio.wav"])
+# verify wav TP/LUFS before encode; trim gain if needed (AAC headroom)
+for _try in range(3):
+    _r=run(["ffmpeg","-i","work/final-audio.wav","-af","loudnorm=I=-14:TP=-1.6:print_format=json","-f","null","-"])
+    _m=json.loads(_r.stderr[_r.stderr.rindex("{"):_r.stderr.rindex("}")+1])
+    print("final-audio meas",_m,flush=True)
+    if float(_m["input_tp"])<=-1.4 and abs(float(_m["input_i"])+14)<=0.5: break
+    _g=min(-14-float(_m["input_i"]), -1.6-float(_m["input_tp"]))
+    run(["ffmpeg","-y","-loglevel","error","-i","work/final-audio.wav","-af",f"volume={_g:.2f}dB,alimiter=limit=0.70:level=false","-ar","48000","-c:a","pcm_s16le","work/final-audio2.wav"])
+    os.replace("work/final-audio2.wav","work/final-audio.wav")
 
 tokens = []
 for pi in range(43):
@@ -466,7 +475,7 @@ for s, e, name in chap_bounds:
     pool = titles + [x for x in img_path if x not in titles]
     tcur, k = s, 0
     while tcur < e - 0.05:
-        d = min([5.0,6.5,7.5,6.0,8.0,5.5][k % 6], e - tcur)
+        d = min([8.0,9.5,11.0,8.5,10.0,9.0][k % 6], e - tcur)  # cinematic, repeats->0 with 246 pool
         unused = [x for x in pool if x not in used_visuals]
         pick = unused[0] if unused else pool[k % len(pool)]
         used_visuals.add(pick); shot_visuals.append(pick)
