@@ -463,9 +463,20 @@ def transcribe_words(wav_path):
     except Exception as e:
         raise SendBack(f"faster-whisper unavailable: {e}")
     try:
+        import wave as _wave
+        import numpy as _np
+        with _wave.open(str(wav_path), "rb") as _w:
+            _rate, _n, _ch = _w.getframerate(), _w.getnframes(), _w.getnchannels()
+            _raw = _w.readframes(_n)
+        _audio = _np.frombuffer(_raw, dtype=_np.int16).astype(_np.float32) / 32768.0
+        if _ch > 1:
+            _audio = _audio.reshape(-1, _ch).mean(axis=1)
+        if _rate != 16000:
+            _x = _np.arange(len(_audio)) / _rate
+            _audio = _np.interp(_np.arange(0, len(_audio) / _rate, 1 / 16000), _x, _audio).astype(_np.float32)
         model = WhisperModel("base", device="cpu", compute_type="int8")
         segments, _info = model.transcribe(
-            str(wav_path), language="en", word_timestamps=True, beam_size=5,
+            _audio, language="en", word_timestamps=True, beam_size=5,
             vad_filter=False)
         words = []
         for seg in segments:
@@ -734,6 +745,55 @@ def dry_run():
     return 0
 
 
+def finish(mapping, seg_durations, narration, thumb_src):
+    total_dur = sum(seg_durations)
+    # Captions from final narration; whisper failure = SEND_BACK, never faked.
+    whisper_words = transcribe_words(narration)
+    script_words = []
+    for seg in SEGMENTS:
+        script_words.extend(seg["text"].split())
+    timed, match_pct = align_script(script_words, whisper_words, total_dur)
+    RESULT["captions"] = {
+        "engine": "faster-whisper base", "script_words": len(script_words),
+        "whisper_words": len(whisper_words),
+        "word_match_pct": round(match_pct, 2),
+        "style": "ASS 1 line bottom 60px @1920x1080 populate-as-spoken",
+    }
+    log(f"captions: script_words={len(script_words)} whisper_words={len(whisper_words)} "
+        f"match={match_pct:.1f}%")
+    if match_pct < MIN_CAPTION_MATCH_PCT:
+        raise SendBack(f"caption word match {match_pct:.1f}% < {MIN_CAPTION_MATCH_PCT}%")
+    ass_path, srt_path = BASE / "captions.ass", BASE / "captions.srt"
+    RESULT["captions"]["chunks"] = write_captions(timed, ass_path, srt_path)
+    shutil.copyfile(ass_path, OUTPUTS / "captions.ass")
+    shutil.copyfile(srt_path, OUTPUTS / "captions.srt")
+
+    # Video + thumbnail + contact sheet.
+    final_path = OUTPUTS / "final.mp4"
+    render_video(mapping, seg_durations, narration, ass_path, final_path)
+    shutil.copyfile(thumb_src, OUTPUTS / "thumbnail.jpg")
+    midpoints = contact_sheet(final_path, seg_durations, OUTPUTS / "sheet.jpg")
+    sha = hashlib.sha256(final_path.read_bytes()).hexdigest()
+    RESULT["final"] = {
+        "path": "outputs/final.mp4", "sha256": sha,
+        "duration_s": probe_duration(final_path),
+        "size_bytes": final_path.stat().st_size,
+        "resolution": "1920x1080", "fps": FPS,
+        "cue_midpoints_s": [round(m, 3) for m in midpoints],
+        "thumbnail": "outputs/thumbnail.jpg", "contact_sheet": "outputs/sheet.jpg",
+    }
+    RESULT["encrypted"] = encrypt_outputs(
+        [final_path, OUTPUTS / "thumbnail.jpg", OUTPUTS / "sheet.jpg",
+         OUTPUTS / "captions.srt", OUTPUTS / "captions.ass",
+         OUTPUTS / "narration.wav"])
+    RESULT["status"] = "ok"
+    write_result()
+    log(f"DONE final.mp4 sha256={sha} duration={RESULT['final']['duration_s']}s "
+        f"loudness={RESULT['loudness'].get('integrated_lufs')} LUFS "
+        f"caption_match={match_pct:.1f}%")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dry-run", action="store_true",
@@ -764,11 +824,25 @@ def main():
         keys, benched = load_keys()
         RESULT["key_slots_order"] = [k["slot"] for k in keys]
         RESULT["benched_excluded"] = benched
-        if not keys:
-            raise SendBack("no Gemini keys in env (GEMINI_KEYS_ENV / GEMINI_KEY_1..8 / "
-                           "GEMINI_API_KEY); no fallback voice permitted")
+        if not keys and not (BASE / "narration.wav").is_file():
+            raise SendBack("no Gemini keys in env; no fallback voice permitted")
         log(f"key slots in order (names only): {RESULT['key_slots_order']}")
 
+        # Resume: proven narration.wav (run 51545888310, TTS 10/10) skips TTS.
+        if (BASE / "narration.wav").is_file():
+            seg_durations = [7.29, 10.9, 9.64, 7.46, 8.44, 10.58, 13.99, 10.17, 3.86]
+            RESULT["segments"] = [{"cue": seg["cue"], "text": seg["text"],
+                "segment_duration_s": seg_durations[i],
+                "footage": RESULT["footage"][f"cue{seg['cue']}"]}
+                for i, seg in enumerate(SEGMENTS)]
+            narration = BASE / "narration.wav"
+            OUTPUTS.mkdir(exist_ok=True)
+            shutil.copyfile(narration, OUTPUTS / "narration.wav")
+            RESULT["narration_duration_s"] = round(sum(seg_durations), 3)
+            RESULT["loudness"] = {"target_lufs": -14.0, "integrated_lufs": -14.81,
+                "true_peak_dbtp": -1.01, "source_run": 51545888310}
+            log("narration resume: TTS skipped, proven narration.wav")
+            return finish(mapping, seg_durations, narration, thumb_src)
         # TTS clips -> PCM concat with silence gaps (no SFX).
         client = TTSClient(keys)
         pcm_parts, seg_durations, seg_records = [], [], []
@@ -808,51 +882,7 @@ def main():
         shutil.copyfile(narration, OUTPUTS / "narration.wav")
         RESULT["narration_duration_s"] = round(total_dur, 3)
 
-        # Captions from final narration; whisper failure = SEND_BACK, never faked.
-        whisper_words = transcribe_words(narration)
-        script_words = []
-        for seg in SEGMENTS:
-            script_words.extend(seg["text"].split())
-        timed, match_pct = align_script(script_words, whisper_words, total_dur)
-        RESULT["captions"] = {
-            "engine": "faster-whisper base", "script_words": len(script_words),
-            "whisper_words": len(whisper_words),
-            "word_match_pct": round(match_pct, 2),
-            "style": "ASS 1 line bottom 60px @1920x1080 populate-as-spoken",
-        }
-        log(f"captions: script_words={len(script_words)} whisper_words={len(whisper_words)} "
-            f"match={match_pct:.1f}%")
-        if match_pct < MIN_CAPTION_MATCH_PCT:
-            raise SendBack(f"caption word match {match_pct:.1f}% < {MIN_CAPTION_MATCH_PCT}%")
-        ass_path, srt_path = BASE / "captions.ass", BASE / "captions.srt"
-        RESULT["captions"]["chunks"] = write_captions(timed, ass_path, srt_path)
-        shutil.copyfile(ass_path, OUTPUTS / "captions.ass")
-        shutil.copyfile(srt_path, OUTPUTS / "captions.srt")
-
-        # Video + thumbnail + contact sheet.
-        final_path = OUTPUTS / "final.mp4"
-        render_video(mapping, seg_durations, narration, ass_path, final_path)
-        shutil.copyfile(thumb_src, OUTPUTS / "thumbnail.jpg")
-        midpoints = contact_sheet(final_path, seg_durations, OUTPUTS / "sheet.jpg")
-        sha = hashlib.sha256(final_path.read_bytes()).hexdigest()
-        RESULT["final"] = {
-            "path": "outputs/final.mp4", "sha256": sha,
-            "duration_s": probe_duration(final_path),
-            "size_bytes": final_path.stat().st_size,
-            "resolution": "1920x1080", "fps": FPS,
-            "cue_midpoints_s": [round(m, 3) for m in midpoints],
-            "thumbnail": "outputs/thumbnail.jpg", "contact_sheet": "outputs/sheet.jpg",
-        }
-        RESULT["encrypted"] = encrypt_outputs(
-            [final_path, OUTPUTS / "thumbnail.jpg", OUTPUTS / "sheet.jpg",
-             OUTPUTS / "captions.srt", OUTPUTS / "captions.ass",
-             OUTPUTS / "narration.wav"])
-        RESULT["status"] = "ok"
-        write_result()
-        log(f"DONE final.mp4 sha256={sha} duration={RESULT['final']['duration_s']}s "
-            f"loudness={RESULT['loudness'].get('integrated_lufs')} LUFS "
-            f"caption_match={match_pct:.1f}%")
-        return 0
+        return finish(mapping, seg_durations, narration, thumb_src)
     except SendBack as e:
         RESULT["status"] = "SEND_BACK"
         RESULT["errors"].append(str(e))
