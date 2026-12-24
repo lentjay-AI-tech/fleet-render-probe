@@ -170,7 +170,7 @@ jobs:
           THUMB_NAME: ${{ inputs.thumb_name }}
         run: |
           mkdir -p dec
-          for f in src/*.enc; do [ -e "$f" ] || continue; openssl enc -d -aes-256-cbc -pbkdf2 -in "$f" -out "dec/$(basename "${f%.enc}")" -pass env:PACKET_PASS; done
+          find src -name "*.enc" -type f | while read -r f; do openssl enc -d -aes-256-cbc -pbkdf2 -in "$f" -out "dec/$(basename "${f%.enc}")" -pass env:PACKET_PASS; done
           ls -la dec || true
           python3 - <<'PYEOF'
           import glob, json, os, sys
