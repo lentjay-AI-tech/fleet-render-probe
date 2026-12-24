@@ -28,7 +28,7 @@ jobs:
             curl -sL --retry 1 --max-time 45 --connect-timeout 10 -o "pool/${id}_512kb.mp4" "https://archive.org/download/${id}/${id}_512kb.mp4" &
           done; wait; ls -lh pool work/master.mp4 packet
       - name: Fetch stills (real entity anchors, real Ames dept store)
-        timeout-minutes: 10
+        timeout-minutes: 6
         run: |
           set -x
           mkdir -p stills
@@ -48,8 +48,6 @@ jobs:
           curl -sL --retry 1 --max-time 45 --connect-timeout 10 -o stills/mckeesport.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Broadway_at_US_30%2C_East_McKeesport.jpg?width=1600" &
           wait
           ls -lh stills
-          ls stills/*.jpg | xargs -P 4 -I{} sh -c 'f="{}"; timeout -k 5 45 ffmpeg -nostdin -v error -y -i "$f" -vf "scale=1280:-2" -frames:v 1 "$f.norm.jpg" && mv "$f.norm.jpg" "$f" && echo "NORM $f ok" || echo "NORM_FAIL $f"'
-          ls stills/*.jpg | xargs -P 4 -I{} sh -c 'f="{}"; timeout -k 5 90 ffmpeg -nostdin -v error -y -loop 1 -framerate 30 -i "$f" -t 6 -an -vf "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=30,format=yuv420p" -c:v libx264 -preset ultrafast -crf 21 "${f%.jpg}.mp4" && echo "PREENC $f ok" || echo "PREENC_FAIL $f"'
           ls -lh stills
       - name: Build loop16 (re-script + re-voice + render)
         env:
