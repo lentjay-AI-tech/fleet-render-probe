@@ -1,6 +1,7 @@
 name: astra-deep-upload-20261224
 run-name: packet-ai-automation-nlm-deep-astra-20261224-upload-private
-on: workflow_dispatch
+on:
+  workflow_dispatch:
 permissions: {contents: read, actions: read}
 jobs:
   upload:
