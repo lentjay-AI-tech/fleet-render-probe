@@ -16,7 +16,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p work && cp packets/tsf101-fix87/finalize.py work/ && cd work
-          gh api repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/17772290389/zip > art.zip
+          gh api repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/17780367426/zip > art.zip
           unzip -o -q art.zip
           ls -la
       - name: finalize
