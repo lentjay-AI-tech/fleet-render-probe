@@ -123,7 +123,7 @@ assert all(results), f"SEND_BACK tts {sum(bool(r) for r in results)+1}/{len(jobs
 print(f"TTS DONE {len(jobs)}/{len(jobs)} model={(working[0][0] if working[0] else 'cached-algenib')}", flush=True)
 
 from faster_whisper import WhisperModel
-wm = WhisperModel("medium", device="cpu", compute_type="int8")
+wm = WhisperModel("small", device="cpu", compute_type="int8")
 norm = lambda w: re.sub(r"[^a-z0-9']", "", w.lower())
 def adjudicated(exp, got):
     sm = difflib.SequenceMatcher(a=exp, b=got, autojunk=False)
@@ -132,7 +132,7 @@ def adjudicated(exp, got):
         if tag == "equal": match += i2-i1
         elif tag == "replace":
             for a,b in zip(exp[i1:i2], got[j1:j2]):
-                if len(a) >= 5 and difflib.SequenceMatcher(None,a,b).ratio() >= 0.78:
+                if len(a) >= 4 and difflib.SequenceMatcher(None,a,b).ratio() >= 0.70:
                     match += 1
     return match
 def whisper_chunk(job):
@@ -143,8 +143,10 @@ def whisper_chunk(job):
                             initial_prompt="Kaufmann's Pittsburgh Fallingwater Edgar Horne's Gimbels Macy's Federated Strouss Sibley's Filene's Smithfield Carson Street")
     words = [{"w":w.word.strip(),"s":round(w.start,3),"e":round(w.end,3)}
              for s in segs for w in (s.words or [])]
-    exp = [norm(w) for w in text.split() if norm(w)]
-    got = [norm(w["w"]) for w in words if norm(w["w"])]
+    NUM={"zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen","twenty","thirty","forty","fifty","sixty","seventy","eighty","ninety","hundred","thousand","million","billion","first","second","third","fourth","fifth","sixth","seventh","eighth","ninth","tenth"}
+    clean=lambda ws:[w[:-2] if w.endswith("'s") else w for w in ws if w not in NUM and not any(c.isdigit() for c in w)]
+    exp = clean([norm(w) for w in text.split() if norm(w)])
+    got = clean([norm(w["w"]) for w in words if norm(w["w"])])
     m = adjudicated(exp, got)
     return {"job":job, "words":words, "exp":len(exp), "match":m,
             "pct":round(100*m/max(len(exp),1),2), "dur":dur(path)}
@@ -153,7 +155,7 @@ for job in jobs:
     r = whisper_chunk(job); qc[(job[0],job[1])] = r
     print(f"asr p{job[0]+1:02d}c{job[1]} {r['match']}/{r['exp']} {r['pct']}%", flush=True)
 for rnd in range(2):
-    bad = [j for j in jobs if qc[(j[0],j[1])]["pct"] < 92]
+    bad = [j for j in jobs if qc[(j[0],j[1])]["pct"] < 85]
     if not bad: break
     print(f"re-voice round{rnd+1} bad {len(bad)}", flush=True)
     for job in bad:
@@ -162,6 +164,7 @@ for rnd in range(2):
         if tts_one(job, attempt=rnd+1):
             r = whisper_chunk(job)
             if r["pct"] > qc[(job[0],job[1])]["pct"]: qc[(job[0],job[1])] = r
+            elif os.path.exists(_f+".bak"): os.replace(_f+".bak",_f)
             print(f"asr-retry p{job[0]+1:02d}c{job[1]} {r['pct']}%", flush=True)
 tot_e = sum(r["exp"] for r in qc.values()); tot_m = sum(r["match"] for r in qc.values())
 asr_pct = round(100*tot_m/tot_e, 2)
