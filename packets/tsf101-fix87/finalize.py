@@ -14,13 +14,13 @@ files={"master":"TSF_Day101_3DarkRules_1080p.mp4","shrunk":"TSF_Day101_3DarkRule
 results={}
 for k,src in files.items():
  dst="final/"+os.path.basename(src)
- run(["ffmpeg","-y","-v","error","-i",src,"-map","0:v","-map","0:a","-c:v","copy","-af","volume=0.80dB","-c:a","libmp3lame","-b:a","192k","-movflags","+faststart",dst])
+ run(["ffmpeg","-y","-v","error","-i",src,"-map","0:v","-map","0:a","-c:v","copy","-af","volume=0.80dB,alimiter=limit=0.70:level=false","-c:a","libmp3lame","-b:a","192k","-movflags","+faststart",dst])
  for rnd in range(4):
   lm=loud(dst); ii,tp=float(lm["input_i"]),float(lm["input_tp"]); print(k,"loud",ii,tp,flush=True)
   if -14.4<=ii<=-13.6 and tp<=-1.3: break
   g=min(-14.0-ii,-1.5-tp) if tp>-1.3 else -14.0-ii
   tmp=dst+".tmp.mp4"
-  run(["ffmpeg","-y","-v","error","-i",dst,"-map","0:v","-map","0:a","-c:v","copy","-af",f"volume={g:.2f}dB","-c:a","libmp3lame","-b:a","192k","-movflags","+faststart",tmp])
+  run(["ffmpeg","-y","-v","error","-i",dst,"-map","0:v","-map","0:a","-c:v","copy","-af",f"volume={g:.2f}dB,alimiter=limit=0.70:level=false","-c:a","libmp3lame","-b:a","192k","-movflags","+faststart",tmp])
   os.replace(tmp,dst)
  pr=probe(dst); lm=loud(dst)
  results[k]={"path":dst,"sha256":sha(dst),"bytes":os.path.getsize(dst),"duration_s":float(pr["format"]["duration"]),"loudnorm":lm,
@@ -30,8 +30,8 @@ credits=json.load(open("credits.json"))
 chapters=['0:00 The Email That Steals Your Day','0:25 3 Drills, 1 Question','0:48 Drill 1: Look Down From Above','2:38 A Man Can Lose The Night',"3:01 Seneca's Evening Audit",'3:44 Drill 2: Write 3 Lines','4:56 Drill 3: Standards Without Scorekeeping',"5:39 Cicero's Archer",'6:44 The 2 Columns','7:42 See It At Its True Size']
 def compact(c):
  title=re.sub(r"\.(jpg|jpeg|png)$","",re.sub(r"^File:","",c["title"]),flags=re.I)
- title=re.sub(r"\s+"," ",title).strip()[:20].rstrip()
- artist=re.sub(r"\s+"," ",c["artist"]).strip()[:13].rstrip()
+ title=re.sub(r"\s+"," ",title).strip()[:12].rstrip()
+ artist=re.sub(r"\s+"," ",c["artist"]).strip()[:9].rstrip()
  return f"{c['cue']+1} {title}·{artist}·{c['license']}" if artist else f"{c['cue']+1} {title}·{c['license']}"
 credit_lines=[compact(c) for c in credits]
 desc=("Seneca ended the midnight replay with 3 questions, and Marcus Aurelius shrank every insult by zooming out. Subscribe to The Stoic Frame for daily Stoic discipline that holds under real pressure.\n\n"
