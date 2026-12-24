@@ -1,0 +1,155 @@
+{
+ "base": "/home/hatch/workspace/stoic-day94-build/",
+ "token": "token_stoic-frame.json",
+ "playlist": "PLYa2DBz7gvSw",
+ "items": [
+  {
+   "episode_id": "TSF-DAY94-PILLAR1",
+   "file": "/home/hatch/workspace/stoic-day94-build/staged_renders/TSF_DAY94_PILLAR1.mp4",
+   "thumb": "/home/hatch/workspace/stoic-day94-build/thumb-pillar1.jpg",
+   "title": "94 Brutal Days Marcus Survived Chaos (Citadel Mind)",
+   "analytics": {
+    "ok": true,
+    "slug": "stoic-frame",
+    "title": "94 Days. The Inner Citadel: How Marcus Aurelius Built an Unshakeable Mind",
+    "score": 90,
+    "pass": true,
+    "threshold": 50,
+    "reasons": [
+     "number-first (+30)",
+     "proven theme words ['aurelius', 'marcus'] (+20)",
+     "length 12 words inside proven band 7-11 (+20)",
+     "channel has >=3x outliers; packaging pattern active (+20)"
+    ],
+    "boost_bundle_title": {
+     "score": 70,
+     "notes": [
+      "Title is 73 letters. Aim for 40 to 70."
+     ]
+    }
+   },
+   "description": "The Stoic Frame: daily Stoic discipline for men who refuse to break. Subscribe and build the mind nothing can shake.\nMarcus Aurelius (Meditations 8.48) and Epictetus (Discourses 4.5) on building an unshakeable Inner Citadel.\n\nChapters:\n0:00 94 Days: The Fortress Marcus Built\n1:55 Meditations 8.48: The Ruling Center\n3:56 Epictetus: What No One Can Take\n5:57 Guarding the Gates Daily\n7:42 Build Your Inner Citadel\n---\nThe Inner Citadel (90-Day Stoic Action Workbook & Daily Diary):\nStarter ($4.99): https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R\nPro ($14.99): https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S\nVIP ($39.99): https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T\nThe Sovereign Masculine 4-Tier Suite: https://drive.google.com/drive/folders/1DZwqwtcsXbR9S-xYtnWscmAwNvbfAeo9\nRecommended Stoic Reading (Amazon Associates): https://www.amazon.com/s?k=Meditations+Marcus+Aurelius+Gregory+Hays&tag=sovereignco05-20\n#Stoicism #MarcusAurelius #StoicFrame",
+   "tags": [
+    "Brutal",
+    "Days",
+    "Marcus",
+    "Survived",
+    "Chaos",
+    "Citadel",
+    "Mind",
+    "Stoicism",
+    "Inner Citadel",
+    "Marcus Aurelius",
+    "Epictetus",
+    "The Stoic Frame",
+    "Stoic Frame",
+    "Seneca",
+    "Stoic Wisdom"
+   ],
+   "categoryId": "27",
+   "privacy": "private",
+   "private_hold_hours": 12,
+   "pinned_comment": "Get The Inner Citadel 90-Day Stoic Workbook \u2014 Starter ($4.99): https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R | Pro ($14.99): https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S | VIP ($39.99): https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T",
+   "thumb_hook": "94 HIDDEN STONE WALLS (NOTHING IN)"
+  },
+  {
+   "episode_id": "TSF-DAY94-PILLAR2",
+   "file": "/home/hatch/workspace/stoic-day94-build/staged_renders/TSF_DAY94_PILLAR2.mp4",
+   "thumb": "/home/hatch/workspace/stoic-day94-build/thumb-pillar2.jpg",
+   "title": "94 Days Seneca Killed Anger Cold (Delay Wins)",
+   "analytics": {
+    "ok": true,
+    "slug": "stoic-frame",
+    "title": "94 Days. Anger Is Temporary Madness: Seneca's Playbook for Staying Cool Under Fire",
+    "score": 70,
+    "pass": true,
+    "threshold": 50,
+    "reasons": [
+     "number-first (+30)",
+     "proven theme words [] (+0)",
+     "length 13 words inside proven band 7-11 (+20)",
+     "channel has >=3x outliers; packaging pattern active (+20)"
+    ],
+    "boost_bundle_title": {
+     "score": 55,
+     "notes": [
+      "Title is 82 letters. Aim for 40 to 70.",
+      "Too many words. Aim for 12 or fewer."
+     ]
+    }
+   },
+   "description": "The Stoic Frame: daily Stoic discipline for men who refuse to break. Subscribe and build the mind nothing can shake.\nSeneca (On Anger 2.29, 3.36) on using delay and nightly review to master anger.\n\nChapters:\n0:00 5 Minutes of Unchecked Anger\n2:26 Seneca: Delay Is the Remedy\n5:03 The Nightly Review\n6:33 The 7-Day Anger Practice\n10:21 Stay Cool Under Fire\n---\nThe Inner Citadel (90-Day Stoic Action Workbook & Daily Diary):\nStarter ($4.99): https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R\nPro ($14.99): https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S\nVIP ($39.99): https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T\nThe Sovereign Masculine 4-Tier Suite: https://drive.google.com/drive/folders/1DZwqwtcsXbR9S-xYtnWscmAwNvbfAeo9\nRecommended Stoic Reading (Amazon Associates): https://www.amazon.com/s?k=Meditations+Marcus+Aurelius+Gregory+Hays&tag=sovereignco05-20\n#Stoicism #MarcusAurelius #StoicFrame",
+   "tags": [
+    "Days",
+    "Seneca",
+    "Killed",
+    "Anger",
+    "Cold",
+    "Delay",
+    "Wins",
+    "Mens Mental Health",
+    "Stoicism",
+    "Anger Management",
+    "The Stoic Frame",
+    "Stoic Frame",
+    "Marcus Aurelius",
+    "Epictetus",
+    "Stoic Wisdom"
+   ],
+   "categoryId": "27",
+   "privacy": "private",
+   "private_hold_hours": 12,
+   "pinned_comment": "Get The Inner Citadel 90-Day Stoic Workbook \u2014 Starter ($4.99): https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R | Pro ($14.99): https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S | VIP ($39.99): https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T",
+   "thumb_hook": "94 BRUTAL WAIT IT OUT (STAY COOL)"
+  },
+  {
+   "episode_id": "TSF-DAY94-PILLAR3",
+   "file": "/home/hatch/workspace/stoic-day94-build/staged_renders/TSF_DAY94_PILLAR3.mp4",
+   "thumb": "/home/hatch/workspace/stoic-day94-build/thumb-pillar3.jpg",
+   "title": "94 Secret Consistency Survived Dating (Steady Wins)",
+   "analytics": {
+    "ok": true,
+    "slug": "stoic-frame",
+    "title": "94 Days. Protect Your Peace: Why Consistency Beats Intensity in Modern Dating",
+    "score": 70,
+    "pass": true,
+    "threshold": 50,
+    "reasons": [
+     "number-first (+30)",
+     "proven theme words [] (+0)",
+     "length 12 words inside proven band 7-11 (+20)",
+     "channel has >=3x outliers; packaging pattern active (+20)"
+    ],
+    "boost_bundle_title": {
+     "score": 70,
+     "notes": [
+      "Title is 77 letters. Aim for 40 to 70."
+     ]
+    }
+   },
+   "description": "The Stoic Frame: daily Stoic discipline for men who refuse to break. Subscribe and build the mind nothing can shake.\nMusonius Rufus (Lectures 13A & 14) and Marcus Aurelius (Meditations 1.16) on why steadiness wins in relationships.\n\nChapters:\n0:00 7 Days: Consistency Over Fireworks\n2:08 Musonius Rufus: Mutual Care\n3:17 Marcus Aurelius: Steadiness\n8:41 The 7-Day Peace Practice\n11:10 Choose Steadiness\n---\nThe Inner Citadel (90-Day Stoic Action Workbook & Daily Diary):\nStarter ($4.99): https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R\nPro ($14.99): https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S\nVIP ($39.99): https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T\nThe Sovereign Masculine 4-Tier Suite: https://drive.google.com/drive/folders/1DZwqwtcsXbR9S-xYtnWscmAwNvbfAeo9\nRecommended Stoic Reading (Amazon Associates): https://www.amazon.com/s?k=Meditations+Marcus+Aurelius+Gregory+Hays&tag=sovereignco05-20\n#Stoicism #MarcusAurelius #StoicFrame",
+   "tags": [
+    "Secret",
+    "Consistency",
+    "Survived",
+    "Dating",
+    "Steady",
+    "Wins",
+    "Stoic Dating",
+    "Musonius Rufus",
+    "Marcus Aurelius",
+    "The Stoic Frame",
+    "Stoic Frame",
+    "Seneca",
+    "Epictetus",
+    "Stoic Wisdom",
+    "Discipline Daily"
+   ],
+   "categoryId": "27",
+   "privacy": "private",
+   "private_hold_hours": 12,
+   "pinned_comment": "Get The Inner Citadel 90-Day Stoic Workbook \u2014 Starter ($4.99): https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R | Pro ($14.99): https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S | VIP ($39.99): https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T",
+   "thumb_hook": "94 NEVER CHASE HER (PEACE STAYS)"
+  }
+ ]
+}
