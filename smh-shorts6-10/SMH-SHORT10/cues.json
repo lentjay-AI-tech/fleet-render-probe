@@ -1,0 +1,102 @@
+[
+ {
+  "cue": 1,
+  "line": "Sunlight before screens. Your phone can wait ten minutes.",
+  "query": "man sunrise morning outdoors",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "sunrise"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 2,
+  "line": "Most men wake up and let a screen set their mood.",
+  "query": "man looking phone bed morning",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "phone"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 3,
+  "line": "One. Get outside within an hour of waking up.",
+  "query": "man walking outside morning",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "walking"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 4,
+  "line": "Two. Face the morning light. Walk, stretch, or just stand there.",
+  "query": "man stretching sunrise outdoors",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "stretching"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 5,
+  "line": "Three. No phone in your hand until that light hits your eyes.",
+  "query": "sunrise sky morning light",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "sunrise"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 6,
+  "line": "Morning light helps your body clock know what time it is.",
+  "query": "man morning sunlight face",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "sunlight"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 7,
+  "line": "You sleep better at night when your mornings start right.",
+  "query": "man sleeping night bed",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "sleeping"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 8,
+  "line": "Cloudy counts too. Outside light still beats indoor light.",
+  "query": "cloudy morning sky outdoors",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "cloudy"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 9,
+  "line": "Comment SUN after tomorrow morning, and watch the full episode linked below.",
+  "query": "man walking sunrise path",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "walking"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 10,
+  "line": "So sunlight before screens. Sun first, phone later, every day.",
+  "query": "sunrise over hills morning",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "sunrise"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ }
+]
