@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# === 4K UPLOAD GATE (owner 2026-12-13 22:46 EST) — wired the right way: exact 3840x2160/2160x3840 ffprobe-verified, non-4K direct-converts or HOLD, never bypass. Do not remove. ===
+import os as _os4k, sys as _sys4k
+_sys4k.path.insert(0, _os4k.path.expanduser('~/workspace/pipeline-core'))
+import upload_4k_guard as _g4k; _g4k.install()
 """Chronos Ep01 full Algenib gemini-3.8 re-narration (2026-12-24).
 Hook84 fix: narration-text hook 100, full re-narration (no splice),
 master visuals reused per-block retimed to new speech (cue alignment),
@@ -13,7 +17,7 @@ import urllib.request, urllib.error, wave
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK = os.path.join(HERE, "work"); OUT = os.path.join(HERE, "out")
 VOICE = "Algenib"
-MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
+MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"]  # lite first: flash 429 all slots run 51527592328, lite succeeded
 STAKES = set("secret truth never nobody everyone million billion died "
              "killed lost gone bankrupt collapse warning mistake lies "
              "hidden forbidden shocking finally stopped wrong".split())
@@ -59,48 +63,56 @@ print("key pool slots", len(KEYS), "(least-used first)", flush=True)
 slot = [0]; dead = set()
 
 
+DEADLINE = time.time() + 300 * 60
 def tts(text, out_wav):
-    """Algenib, 3.8 models only. Returns model used."""
-    for model in MODELS:
-        for attempt in range(len(KEYS) * 2):
-            s = (slot[0] + attempt) % len(KEYS)
-            if s in dead: continue
-            body = {"contents": [{"parts": [{"text": text}]}],
-                    "generationConfig": {"responseModalities": ["AUDIO"],
-                     "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig":
-                                      {"voiceName": VOICE}}}}}
-            req = urllib.request.Request(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                data=json.dumps(body).encode(),
-                headers={"Content-Type": "application/json",
-                         "x-goog-api-key": KEYS[s]})
-            try:
-                with urllib.request.urlopen(req, timeout=180) as resp:
-                    d = json.load(resp)
-                pcm = None
-                for cand in d.get("candidates", []):
-                    for part in cand.get("content", {}).get("parts", []):
-                        inline = part.get("inlineData") or part.get("inline_data")
-                        if inline and inline.get("data"):
-                            pcm = base64.b64decode(inline["data"]); break
-                    if pcm: break
-                if not pcm:
-                    print("TTS no-audio", model, "slot", s, flush=True); continue
-                with wave.open(out_wav, "wb") as w:
-                    w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000)
-                    w.writeframes(pcm)
-                slot[0] = (s + 1) % len(KEYS)
-                return model, s
-            except urllib.error.HTTPError as e:
-                print("TTS rotate", model, "slot", s, e.code, flush=True)
-                if e.code in (401, 402, 403): dead.add(s)  # $0: never billing
-                elif e.code == 429: time.sleep(min(30, 5 + attempt * 3))
-                elif e.code in (400, 404, 422): break  # bad model -> next
-                else: time.sleep(3)
-            except Exception as e:
-                print("TTS rotate", model, "slot", s, type(e).__name__, flush=True)
-                time.sleep(3)
-    raise SystemExit(f"TTS exhausted (3.8 only, Algenib): {text[:60]}")
+    """Algenib, 3.8 models only. 429 = quota: wait cycles, never give up
+    early (run 51527592328 exhausted in 14m); cache preserves progress."""
+    cycle = 0
+    while True:
+     cycle += 1
+     for model in MODELS:
+         for attempt in range(len(KEYS) * 2):
+             s = (slot[0] + attempt) % len(KEYS)
+             if s in dead: continue
+             body = {"contents": [{"parts": [{"text": text}]}],
+                     "generationConfig": {"responseModalities": ["AUDIO"],
+                      "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig":
+                                       {"voiceName": VOICE}}}}}
+             req = urllib.request.Request(
+                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                 data=json.dumps(body).encode(),
+                 headers={"Content-Type": "application/json",
+                          "x-goog-api-key": KEYS[s]})
+             try:
+                 with urllib.request.urlopen(req, timeout=180) as resp:
+                     d = json.load(resp)
+                 pcm = None
+                 for cand in d.get("candidates", []):
+                     for part in cand.get("content", {}).get("parts", []):
+                         inline = part.get("inlineData") or part.get("inline_data")
+                         if inline and inline.get("data"):
+                             pcm = base64.b64decode(inline["data"]); break
+                     if pcm: break
+                 if not pcm:
+                     print("TTS no-audio", model, "slot", s, flush=True); continue
+                 with wave.open(out_wav, "wb") as w:
+                     w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000)
+                     w.writeframes(pcm)
+                 slot[0] = (s + 1) % len(KEYS)
+                 return model, s
+             except urllib.error.HTTPError as e:
+                 print("TTS rotate", model, "slot", s, e.code, flush=True)
+                 if e.code in (401, 402, 403): dead.add(s)  # $0: never billing
+                 elif e.code == 429: time.sleep(2)
+                 elif e.code in (400, 404, 422): break  # bad model -> next
+                 else: time.sleep(3)
+             except Exception as e:
+                 print("TTS rotate", model, "slot", s, type(e).__name__, flush=True)
+                 time.sleep(3)
+     if time.time() > DEADLINE:
+         raise SystemExit(f"TTS exhausted after quota-wait (3.8 only, Algenib): {text[:60]}")
+     print(f"TTS quota-wait cycle {cycle}: all slots 429/402, sleep 900s", flush=True)
+     time.sleep(900)
 
 
 def wav_dur(p):
