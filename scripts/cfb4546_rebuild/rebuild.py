@@ -135,13 +135,26 @@ for tag,i1,i2,j1,j2 in sm.get_opcodes():
     if tag == "equal":
         for k in range(i2-i1):
             sw[i1+k]["s"] = words[j1+k]["s"]; sw[i1+k]["e"] = words[j1+k]["e"]
-# interpolate missing
-last = 0.0
-for i,x in enumerate(sw):
-    if x["s"] is None:
-        nxt = next((y["s"] for y in sw[i:] if y["s"] is not None), ND)
-        x["s"] = last; x["e"] = max(last+0.05, nxt)
-    last = x["e"]
+# interpolate missing: distribute evenly across the gap (loop12: old code gave
+# every missing word the same s/e = degenerate overlapping cues)
+_i = 0
+while _i < len(sw):
+    if sw[_i]["s"] is not None: _i += 1; continue
+    _j = _i
+    while _j < len(sw) and sw[_j]["s"] is None: _j += 1
+    _start = sw[_i-1]["e"] if _i else 0.0
+    _end = sw[_j]["s"] if _j < len(sw) else ND
+    if _end <= _start: _end = _start + 0.05*(_j-_i)
+    _step = (_end-_start)/(_j-_i)
+    for _k in range(_i,_j):
+        sw[_k]["s"] = _start + _step*(_k-_i); sw[_k]["e"] = _start + _step*(_k-_i+1)
+    _i = _j
+# monotonic starts, non-degenerate, word end never past next word start
+_prev_s = 0.0
+for x in sw:
+    x["s"] = max(x["s"], _prev_s); x["e"] = max(x["e"], x["s"]+0.05); _prev_s = x["s"]
+for _i in range(len(sw)-1):
+    if sw[_i]["e"] > sw[_i+1]["s"] > sw[_i]["s"]: sw[_i]["e"] = sw[_i+1]["s"]
 def wer(ref, hyp):
     r, h = norm(ref), norm(hyp); d = list(range(len(h)+1))
     for i,rv_ in enumerate(r,1):
@@ -156,10 +169,17 @@ def wer_norm(t):
       ("care drug","kerr drug"),("catalogue","catalog"),("industrialised","industrialized"),
       ("modernised","modernized"),("organised","organized"),("recognised","recognized"),
       ("labour","labor"),("centre","center"),("there's","there is"),("it's","it is"),("that's","that is"),
-      ("didn't","did not"),("doesn't","does not"),("wasn't","was not"),("isn't","is not"),("o'clock","oclock")]:
+      ("didn't","did not"),("doesn't","does not"),("wasn't","was not"),("isn't","is not"),("o'clock","oclock"),("jcpenney","jc penney"),("j c penney","jc penney")]:
         t=t.replace(a,b)
     NUM=set("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion first second third fourth fifth sixth seventh eighth ninth tenth twenties thirties forties fifties sixties seventies eighties nineties".split())
-    return " ".join(w for w in norm(t) if not w.isdigit() and w not in NUM)
+    # collapse spaced initials: "j c penney" == "jc penney" (loop12)
+    _out=[]; _run=""
+    for w in (w for w in norm(t) if not w.isdigit() and w not in NUM):
+        if len(w)==1 and w.isalpha(): _run+=w; continue
+        if _run: _out.append(_run); _run=""
+        _out.append(w)
+    if _run: _out.append(_run)
+    return " ".join(_out)
 _ref = wer_norm(script_fixed).split(); _hyp = wer_norm(" ".join(w["w"] for w in words)).split()
 WER = wer(" ".join(_ref), " ".join(_hyp))
 _sm = difflib.SequenceMatcher(a=_ref, b=_hyp, autojunk=False)
@@ -167,12 +187,19 @@ DELETIONS = sum(i2-i1 for tag,i1,i2,j1,j2 in _sm.get_opcodes() if tag in ("delet
 DEL_RATE = DELETIONS/max(1,len(_ref))
 print("words script/heard", len(sw), len(words), "WER", round(WER,4),
       "deletions", DELETIONS, "/", len(_ref), round(DEL_RATE,4), flush=True)
+_SUBS=sum(min(i2-i1,j2-j1) for tag,i1,i2,j1,j2 in _sm.get_opcodes() if tag=="replace")
+_INS=sum(j2-j1 for tag,i1,i2,j1,j2 in _sm.get_opcodes() if tag in ("insert","replace"))-_SUBS
 json.dump({"wer":round(WER,4),"deletions":DELETIONS,"ref_words":len(_ref),
-           "deletion_rate":round(DEL_RATE,4),"model":"whisper-medium"},
+           "hyp_words":len(_hyp),"substitutions":_SUBS,"insertions":max(0,_INS),
+           "deletion_rate":round(DEL_RATE,4),"model":"whisper-medium",
+           "normalization":"lowercase/punct-strip, numbers stripped, spelling variants, spaced initials collapsed (j c penney=jc penney)"},
           open(f"{EV}/asr.json","w"), indent=1)
+print("WER-NORM proof ref",len(_ref),"hyp",len(_hyp),"subs",_SUBS,"ins",max(0,_INS),"del",DELETIONS, flush=True)
 
 # sentence cues
-sentences = re.split(r"(?<=[.!?])\s+", script_fixed.replace("\n"," "))
+# protect initials (loop12: "J. C. Penney" split into degenerate J./C. cues)
+_prot = re.sub(r"\b([A-Z])\.(?=\s*[A-Z]\.\s|\s+[A-Z][a-z])", r"\1<dot>", script_fixed.replace("\n"," "))
+sentences = [x.replace("<dot>",".") for x in re.split(r"(?<=[.!?])\s+", _prot)]
 cues_out = []; wi = 0
 for sent in sentences:
     n = len(sent.split())
@@ -193,6 +220,9 @@ for c in final_cues:
         j = i
         while j < len(ws) and j-i < 7 and ws[j]["e"]-ws[i]["s"] < 6.0: j += 1
         if j == i: j = i+1
+        # never end a cue on initials (J. C. | Penney) or a degenerate <0.35s stub
+        while j < len(ws) and (re.fullmatch(r"(?:[A-Z]\.)+", ws[j-1]["w"])
+                               or ws[j-1]["e"]-ws[i]["s"] < 0.35): j += 1
         part = ws[i:j]
         split_cues.append({"text":" ".join(x["w"] for x in part),"s":part[0]["s"],"e":part[-1]["e"],"words":part})
         i = j
@@ -353,6 +383,22 @@ for ci,c in enumerate(split_cues):
                    "chapter_topic":ct,"asset_topic":p.get("topic"),
                    "fit": overlap >= 1 or topic_hit or p.get("topic")==ct})
 if EP=="46":
+    # loop12 hook: opening cues 0-2 forced storefront assets, alternating so
+    # no adjacent repeat; least-used window of each asset (cap/distinct safe)
+    for ci,aid in enumerate(["201472_Royal_Collection_011062","ToMarket1942","201472_Royal_Collection_011062"]):
+        _cand=[x for x in pool if x["id"]==aid and x["uses"]<15]
+        assert _cand, f"forced opening asset missing/capped {aid} cue {ci}"
+        _new=min(_cand,key=lambda x:x["uses"])
+        _old=next(x for x in pool if x["window_id"]==assign[ci]["window_id"])
+        if _old is not _new:
+            _old["uses"]-=1; asset_uses[_old["id"]]=asset_uses.get(_old["id"],1)-1
+            _new["uses"]+=1; asset_uses[_new["id"]]=asset_uses.get(_new["id"],0)+1
+        assign[ci].update({"asset":_new["id"],"window_id":_new["window_id"],"win":_new["win"],
+            "win_start":_new["win_start"],"win_end":_new["win_end"],"title":_new["title"],
+            "query":_new["query"],"asset_topic":_new.get("topic"),"fit":True,"forced_opening":True})
+    assert [assign[i]["asset"] for i in range(3)]==["201472_Royal_Collection_011062","ToMarket1942","201472_Royal_Collection_011062"]
+    print("EP46 FORCED OPENING cues0-2",[assign[i]["window_id"] for i in range(3)],flush=True)
+if EP=="46":
     _wc={}
     for a in assign: _wc[a["window_id"]] = _wc.get(a["window_id"],0)+1
     assert len(_wc) >= 69, f"distinct windows {len(_wc)} < 69 for {len(assign)} cues"
@@ -463,6 +509,7 @@ if os.environ.get("VISION_CHECK") == "1":
         if not bad or rnd == 9: break
         # reassign bad cues: next-best metadata fit, not banned, not adjacent-equal, cap-aware
         for ci in bad:
+            if assign[ci].get("forced_opening"): continue  # loop12: gate t=2 decides, fail-closed
             _old = pool_by_window(assign[ci])
             if rnd < 2 and assign[ci]["window_id"] not in banned_windows:
                 # segment-window deepen: same asset, different distinct window, cap-aware
@@ -510,10 +557,14 @@ run(["ffmpeg","-y","-v","error","-i",f"{W}/infomercial.mp4","-filter_complex",
      f"[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p,split=2[main][own];"
      f"[own]trim=start={_own}:end={_own+15},setpts=PTS-STARTPTS,crop=1920:886:0:0,scale=1920:1080[head];"
      f"[main]trim=start=15,setpts=PTS-STARTPTS[tail];[head][tail]concat=n=2:v=1:a=0[v]",
-     "-map","[v]","-map","0:a","-af","aresample=48000","-c:v","libx264","-preset","veryfast","-crf","19",
-     "-c:a","aac","-b:a","192k","-ar","48000",f"{W}/inf-norm.mp4"])
+     "-map","[v]","-an","-c:v","libx264","-preset","veryfast","-crf","19",f"{W}/inf-norm.mp4"])
 print("infomercial owner-first head from", _own, "dur", _inf_dur0, flush=True)
-INF_DUR = dur(f"{W}/inf-norm.mp4")
+INF_DUR = dur(f"{W}/inf-norm.mp4"); OWNER_HEAD_SRC = _own
+# loop12: video-only head swap; original audio taken untouched below
+assert abs(INF_DUR-_inf_dur0) < 0.6, f"inf video dur {INF_DUR} != source {_inf_dur0}"
+if EP=="46":
+    assert abs(insert_at-1196.1) < 2.0, f"insert_at {insert_at} != 1196.1"
+    assert abs(INF_DUR-81.5) < 2.0, f"inf dur {INF_DUR} != 81.5"
 os.makedirs(f"{W}/segs", exist_ok=True)
 seg_files = []; use_count = {}
 def seg_offset(asset_id, ci, pdur, seg_len, win=0, win_start=None, win_end=None):
@@ -572,7 +623,7 @@ run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i",f"{W}/segs.txt","
 # audio: narration with infomercial audio inserted at insert_at
 run(["ffmpeg","-y","-v","error","-t",str(insert_at),"-i",f"{W}/narration.wav","-c:a","pcm_s16le",f"{W}/audA.wav"])
 run(["ffmpeg","-y","-v","error","-ss",str(insert_at),"-i",f"{W}/narration.wav","-c:a","pcm_s16le",f"{W}/audB.wav"])
-run(["ffmpeg","-y","-v","error","-i",f"{W}/inf-norm.mp4","-vn","-ac","2","-ar","48000","-c:a","pcm_s16le",f"{W}/audINF.wav"])
+run(["ffmpeg","-y","-v","error","-i",f"{W}/infomercial.mp4","-vn","-ac","2","-ar","48000","-c:a","pcm_s16le",f"{W}/audINF.wav"])  # original audio intact
 with open(f"{W}/aud.txt","w") as f:
     for p in ["audA.wav","audINF.wav","audB.wav"]: f.write(f"file '{os.path.abspath(W+'/'+p)}'\n")
 run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i",f"{W}/aud.txt","-c:a","pcm_s16le",f"{W}/full-audio.wav"])
@@ -607,16 +658,27 @@ inf_cues=inf_split
 for s,e,t in inf_cues:
     srt_out.append((insert_at+s, insert_at+e, t))
 # clamp: 1-line (<=55 chars by 7-word split), never ahead, zero overlaps
+# loop12: subdivide multi-chunk cues proportionally (old code stamped every
+# chunk with the same start = 48 overlaps), then sequential clamp, 0 overlaps
 _srt=[]
 for s0,e0,t0 in sorted(srt_out):
-    for c in _chunks(t0):
-        _srt.append([s0,e0,c])
-srt_out=[]
+    _cs=_chunks(t0); _tot=sum(len(c.split()) for c in _cs); _cur=s0
+    for _k,c in enumerate(_cs):
+        _end=e0 if _k==len(_cs)-1 else _cur+(e0-s0)*len(c.split())/_tot
+        _srt.append([_cur,max(_end,_cur+0.05),c]); _cur=_end
+srt_out=[]; _prev_e=0.0
 for i,(s0,e0,t0) in enumerate(_srt):
-    nxt=_srt[i+1][0] if i+1<len(_srt) else e0
-    e1=min(e0, s0+6.0, nxt) if nxt>s0 else s0+0.4
-    if e1<=s0: e1=s0+0.4
-    srt_out.append((s0,e1,t0))
+    nxt=_srt[i+1][0] if i+1<len(_srt) else None
+    s1=max(s0,_prev_e)  # delay only, never ahead of speech
+    e1=min(e0,nxt) if (nxt is not None and nxt>s1) else e0
+    e1=min(max(e1,s1+0.05),s1+6.0)
+    srt_out.append((s1,e1,t0)); _prev_e=e1
+assert all(srt_out[i][1]<=srt_out[i+1][0] for i in range(len(srt_out)-1)), "caption overlaps remain"
+assert not any(re.fullmatch(r"(?:[A-Z]\.\s*)+",t) for _,_,t in srt_out), "degenerate initials cue remains"
+_cap_words=" ".join(t for s,e,t in srt_out if not (insert_at-0.01<=s<insert_at+INF_DUR))
+CAPTION_WER=wer(wer_norm(script_fixed),wer_norm(_cap_words))
+print("CAPTION proof overlaps 0 cues",len(srt_out),"caption_wer_norm",round(CAPTION_WER,4),flush=True)
+assert CAPTION_WER<0.01, f"caption text != script, normalized WER {CAPTION_WER}"
 header = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\nWrapStyle: 2\n\n"
  "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
  "Style: Default,DejaVu Sans,60,&H00FFFFFF,&H0000FFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,40,40,36,1\n"
@@ -631,16 +693,52 @@ _parsed=[]
 for ev in events:
     f=ev.split(",",9); _parsed.append([_ev_t(f[1]),_ev_t(f[2]),f])
 _parsed.sort(key=lambda x:x[0])
-events=[]
+events=[]; _prev_e=0.0
 for i,(s0,e0,f) in enumerate(_parsed):
-    nxt=_parsed[i+1][0] if i+1<len(_parsed) else e0
-    e1=min(e0,nxt) if nxt>s0 else s0+0.4
-    if e1<=s0+0.05: continue
-    f[1]=ats(s0); f[2]=ats(e1); events.append(",".join(f))
+    nxt=_parsed[i+1][0] if i+1<len(_parsed) else None
+    s1=max(s0,_prev_e)
+    e1=min(e0,nxt) if (nxt is not None and nxt>s1) else e0
+    e1=max(e1,s1+0.05)
+    f[1]=ats(s1); f[2]=ats(e1); events.append(",".join(f)); _prev_e=e1
+ASS_OVERLAPS=sum(1 for i in range(len(_parsed)-1) if _ev_t(events[i].split(",",9)[2])>_ev_t(events[i+1].split(",",9)[1]))
+assert ASS_OVERLAPS==0, f"ASS overlaps {ASS_OVERLAPS}"
 open(f"{EV}/captions.ass","w").write(header + "\n".join(events) + "\n")
 with open(f"{EV}/captions.srt","w") as f:
     for i,(s,e,t) in enumerate(srt_out,1): f.write(f"{i}\n{sts(s)} --> {sts(e)}\n{t}\n\n")
 print("caption events", len(events), flush=True)
+
+# ---------- loop12 gate: t=2 storefront, insert+2 owner, fail-closed ----------
+GATE_VISION={}
+if EP=="46":
+    import base64 as _b64
+    def _gate(t,label,question):
+        fp=f"{EV}/gate-{label}.jpg"
+        subprocess.run(["ffmpeg","-y","-v","error","-ss",str(t),"-i",f"{W}/visuals.mp4",
+                        "-vf","scale=768:432","-frames:v","1","-q:v","4",fp],check=False)
+        assert os.path.exists(fp), f"gate frame missing {label} t={t}"
+        keys=[os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)]+[os.environ.get("GEMINI_API_KEY","")]
+        keys=[k for k in keys if k]
+        assert keys, "gate vision: no Gemini key (fail-closed)"
+        body=json.dumps({"contents":[{"parts":[{"text":question+
+            ' Return ONLY JSON {"yes":true|false,"seen":"3-6 words"}. When unsure, yes=false.'},
+            {"inlineData":{"mimeType":"image/jpeg","data":_b64.b64encode(open(fp,"rb").read()).decode()}}]}],
+            "generationConfig":{"temperature":0,"responseMimeType":"application/json"}}).encode()
+        last=None
+        for k in keys:
+            try:
+                req=urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key="+k,
+                    data=body,headers={"Content-Type":"application/json"})
+                r=json.load(urllib.request.urlopen(req,timeout=180))
+                v=json.loads(r["candidates"][0]["content"]["parts"][0]["text"])
+                GATE_VISION[label]={"t":round(t,1),"yes":bool(v.get("yes")),"seen":str(v.get("seen",""))[:60]}
+                assert GATE_VISION[label]["yes"], f"GATE FAIL {label} t={t} seen={GATE_VISION[label]['seen']}"
+                print("GATE PASS",label,t,GATE_VISION[label]["seen"],flush=True); return
+            except AssertionError: raise
+            except Exception as ex: last=ex; print("gate key fail",label,str(ex)[:120],flush=True)
+        raise SystemExit(f"gate vision unavailable {label} (fail-closed): {last}")
+    _gate(2.0,"t2-storefront","Does this frame clearly show a storefront, drugstore/store exterior, or store entrance/interior frontage? Not blank, cartoon, title card, or unrelated closeup.")
+    _gate(insert_at+2,"inf-owner","Is a human presenter visibly on screen in the scene in this infomercial frame? Not just product, text, graphics, or B-roll without a person.")
+    json.dump(GATE_VISION,open(f"{EV}/gate-vision.json","w"),indent=1)
 
 # ---------- final mux: burn captions, loudnorm -14 (Burtt) ----------
 r = subprocess.run(["ffmpeg","-i",f"{W}/full-audio.wav","-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"],
@@ -698,7 +796,11 @@ if EP=="46":
     pkg["burned_captions_ass"]="ev/captions.ass (1-line bottom60, clamp zero-overlap)"
     pkg["publishAt"]=None; pkg["publishAt_note"]="PRIVATE 12h checker hold only; no publishAt, no swap/delete/unlist/public without owner exact go"
     pkg["infomercial"]={"required":True,"status":"inserted_owner_in_scene","insert_at_s":round(insert_at,1),
-      "note":"owner walking in-scene from first infomercial frame (head replaced with owner segment); paid promotion chapter in description"}
+      "duration_s":round(INF_DUR,1),"owner_head_src_s":round(OWNER_HEAD_SRC,1),
+      "audio":"original infomercial audio intact; video-only owner head swap",
+      "note":"owner on screen opening seconds (gate insert+2 verified); paid promotion chapter in description"}
+    assert pkg["publishAt"] is None and len(pkg["tags"])>=16
+    assert pkg["thumbnail_sha256"]=="df49fd1d7d56e6fd8004043060d78275dfafc918f1ef04b337da81a780f34753" and pkg["thumbnail_bytes"]==1354434
     pkg["tags"]=["thrift drug","thrift drug pittsburgh","eckerd","jc penney drugstores","drugstore history",
       "pittsburgh history","dead retailers","retail documentary","business documentary","closed for business",
       "rite aid history","pharmacy history","pennsylvania history","retail collapse","soda fountain","corner drugstore"]
@@ -760,6 +862,9 @@ qc = {"ep":EP,"sha256":sha,"duration":round(FD,1),"narration_dur":round(ND,1),
       "adjacent_repeats":sum(1 for i in range(len(assign)-1) if assign[i]["asset"]==assign[i+1]["asset"]),
       "deletions":DELETIONS,"deletion_rate":round(DEL_RATE,4),"asr_model":"whisper-medium","use_cap":cap,
       "caption_overlaps":sum(1 for i in range(len(srt_out)-1) if srt_out[i][1]>srt_out[i+1][0]),
+      "ass_overlaps":ASS_OVERLAPS,"caption_wer_norm":round(CAPTION_WER,4),
+      "forced_opening":[assign[i]["window_id"] for i in range(3)] if EP=="46" else None,
+      "gate_vision":GATE_VISION,"owner_head_src_s":round(OWNER_HEAD_SRC,1),
       "caption_maxlen":max(len(t) for _,_,t in srt_out),
       "desc_first_line":pkg["description"].splitlines()[0]}
 json.dump(qc, open(f"{EV}/qc.json","w"), indent=1)
