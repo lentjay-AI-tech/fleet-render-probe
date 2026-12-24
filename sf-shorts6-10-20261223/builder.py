@@ -71,6 +71,24 @@ def mixkit_cands(query):
                     "src":f"https://mixkit.co/free-stock-video/{slug}-{vid}/",
                     "license":notice or "unknown_check_clip_page","provider":"mixkit"})
     return out
+
+def commons_cands(query):
+    p={"action":"query","generator":"search","gsrnamespace":6,"gsrsearch":query+" filetype:video","gsrlimit":20,"prop":"imageinfo","iiprop":"url|size|mime|extmetadata","format":"json"}
+    try: d=getj("https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode(p))
+    except Exception as e: print("commons fail",str(e)[:80],flush=True); return []
+    out=[]
+    for page in (d.get("query",{}).get("pages",{}) or {}).values():
+        for info in page.get("imageinfo",[]) or []:
+            title=page.get("title","")
+            if not info.get("mime","").startswith("video/"): continue
+            if not (50000<info.get("size",0)<30000000): continue
+            lic=""
+            try: lic=info["extmetadata"]["LicenseShortName"]["value"]
+            except Exception: pass
+            if not re.search(r"public domain|cc0|cc by(?!-nc|-nd|-sa)",lic,re.I): continue
+            out.append({"url":info["url"],"title":title,"src":info.get("descriptionurl") or info["url"],
+                        "license":lic,"provider":"wikimedia-commons"})
+    return out
 def mixkit_free(cand):
     if cand["provider"]!="mixkit": return True
     if "restricted" in cand["license"].lower(): return False
@@ -92,9 +110,10 @@ for c in man:
     if c.get("alt_query"):
         aw=c["alt_query"].split(); variants=[c["alt_query"], " ".join(aw[-2:])]+variants
     variants=list(dict.fromkeys(v for v in variants if len(v.split())>=2))
+    variants += [words[-1]] + ([c["alt_query"].split()[-1]] if c.get("alt_query") else [])
     want=stoks(c["query"]+" "+c.get("alt_query","")); cands=[]
     for v in variants:
-        for fn in (coverr_cands, mixkit_cands):
+        for fn in (coverr_cands, mixkit_cands, commons_cands):
             try: found=fn(v)
             except Exception as e: print(fn.__name__,"fail",str(e)[:80],flush=True); found=[]
             for cand in found:
@@ -102,12 +121,13 @@ for c in man:
                 if ("smartphone" in cand["title"].lower() or " phone" in cand["title"].lower()) and "phone" not in (c["query"]+c.get("alt_query","")): continue
                 kw=sorted(stoks(cand["title"])&want)
                 cand=dict(cand); cand["kw"]=kw; cand["score"]=len(kw)
-                if cand["score"]>=2: cands.append(cand)
+                CONCRETE={"timer","statue","checklist","journal","phone","smartphone","notebook","calendar","hourglass","clock","desk","window","chair","bed","coffee","sunrise","laptop","paper","pen","door","gate","book","money","list","lamp","writing","typing","scrolling","sleeping","reading","waiting","thinking"}
+                if cand["score"]>=2 or (cand["score"]>=1 and set(cand["kw"]) & CONCRETE): cands.append(cand)
             time.sleep(1.0)
         if any(x["score"]>=3 for x in cands): break
     by={}
     for x in cands: by.setdefault(x["url"],x)
-    cands=sorted(by.values(),key=lambda x:-x["score"])
+    cands=sorted(by.values(),key=lambda x:(-x["score"], 0 if "free" in x["license"].lower() else 1))
     print(f"CUE {c['cue']} query={c['query']!r} FIT cands={len(cands)}",flush=True)
     done=False
     for cand in cands[:8]:
