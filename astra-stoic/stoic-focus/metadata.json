@@ -14,7 +14,7 @@
  "script_words": 565,
  "est_minutes": 4.3,
  "description_first_line": "Subscribe for daily Stoic discipline \u2014 attention / prosoche; viral bait vs tested truth.",
- "description": "Subscribe for daily Stoic discipline \u2014 attention / prosoche; viral bait vs tested truth.\n\nClaim vs tested: GPT-6.3 Astra viral clips checked against the 2026-12-24 verified brief. Unverified claims are labeled, never presented as proven.\n\nChapters:\n00:00 The hook\n01:00 Claim vs tested\n04:00 The Stoic practice\n06:30 The rule to keep\n\n[AFFILIATE/PRODUCT LINK: insert from registry before publish \u2014 gate, do not publish without it]",
+ "description": "Subscribe for daily Stoic discipline \u2014 attention / prosoche; viral bait vs tested truth.\n\nClaim vs tested: GPT-6.3 Astra viral clips checked against the 2026-12-24 verified brief. Unverified claims are labeled, never presented as proven.\n\nChapters:\n00:00 The hook\n01:00 Claim vs tested\n04:00 The Stoic practice\n06:30 The rule to keep\n\nThe Inner Citadel (90-Day Stoic Action Workbook & Daily Diary):\nStarter ($4.99): https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R\nPro ($14.99): https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S\nVIP ($39.99): https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T\n\nFootage credits:\nFootage: Social media on a smartphone via Coverr (https://coverr.co/videos/coverr-social-media-on-a-smartphone-9524), Coverr License\nFootage: Elderly man writing in a notebook via Coverr (https://coverr.co/videos/coverr-elderly-man-writing-in-a-notebook-2757), Coverr License\nFootage: sand falling from an hourglass on a black background via Mixkit (https://mixkit.co/free-stock-video/sand-falling-from-an-hourglass-on-a-black-background-28901/), Mixkit Free License\nFootage: A man opens the shredder machine after cutting a sheet via Coverr (https://coverr.co/videos/coverr-a-man-opens-the-shredder-machine-after-cutting-a-sheet-5199), Coverr License\nFootage: A man carefully reading a book at night via Coverr (https://coverr.co/videos/coverr-a-man-carefully-reading-a-book-at-night-5418), Coverr License\nFootage: Focused worker working on a laptop via Coverr (https://coverr.co/videos/coverr-focused-worker-working-on-a-laptop-6221), Coverr License",
  "tags": [
   "stoic focus",
   "attention",
@@ -33,37 +33,93 @@
  "cues": [
   {
    "n": 1,
-   "visual": "phone notifications stacking, then silenced",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "social media feed on smartphone screen",
+   "fit_verdict": "FIT",
+   "fit_score": 92,
+   "source_site": "coverr",
+   "source_id": "coverr-social-media-on-a-smartphone-9524",
+   "source_url": "https://coverr.co/videos/coverr-social-media-on-a-smartphone-9524",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-social-media-on-a-smartphone-9524/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Social media on a smartphone via Coverr (https://coverr.co/videos/coverr-social-media-on-a-smartphone-9524), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-focus.jpg"
   },
   {
    "n": 2,
-   "visual": "man writing claim in notebook",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "man writing in notebook",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-elderly-man-writing-in-a-notebook-2757",
+   "source_url": "https://coverr.co/videos/coverr-elderly-man-writing-in-a-notebook-2757",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-elderly-man-writing-in-a-notebook-2757/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Elderly man writing in a notebook via Coverr (https://coverr.co/videos/coverr-elderly-man-writing-in-a-notebook-2757), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-focus.jpg"
   },
   {
    "n": 3,
-   "visual": "hourglass / morning light desk",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "sand falling through hourglass",
+   "fit_verdict": "FIT",
+   "fit_score": 95,
+   "source_site": "mixkit",
+   "source_id": "28901",
+   "source_url": "https://mixkit.co/free-stock-video/sand-falling-from-an-hourglass-on-a-black-background-28901/",
+   "direct_url": "https://assets.mixkit.co/videos/28901/28901-720.mp4",
+   "license": "Mixkit Free License",
+   "credit": "Footage: sand falling from an hourglass on a black background via Mixkit (https://mixkit.co/free-stock-video/sand-falling-from-an-hourglass-on-a-black-background-28901/), Mixkit Free License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-focus.jpg"
   },
   {
    "n": 4,
-   "visual": "shredded paper vs whole page",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "man opening shredder after cutting sheet",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-a-man-opens-the-shredder-machine-after-cutting-a-sheet-5199",
+   "source_url": "https://coverr.co/videos/coverr-a-man-opens-the-shredder-machine-after-cutting-a-sheet-5199",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-a-man-opens-the-shredder-machine-after-cutting-a-sheet-5199/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: A man opens the shredder machine after cutting a sheet via Coverr (https://coverr.co/videos/coverr-a-man-opens-the-shredder-machine-after-cutting-a-sheet-5199), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-focus.jpg"
   },
   {
    "n": 5,
-   "visual": "man reading book, phone away",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "man reading book at night, phone away",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-a-man-carefully-reading-a-book-at-night-5418",
+   "source_url": "https://coverr.co/videos/coverr-a-man-carefully-reading-a-book-at-night-5418",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-a-man-carefully-reading-a-book-at-night-5418/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: A man carefully reading a book at night via Coverr (https://coverr.co/videos/coverr-a-man-carefully-reading-a-book-at-night-5418), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-focus.jpg"
   },
   {
    "n": 6,
-   "visual": "calm workspace, single task",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "focused man working on laptop, single task",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-focused-worker-working-on-a-laptop-6221",
+   "source_url": "https://coverr.co/videos/coverr-focused-worker-working-on-a-laptop-6221",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-focused-worker-working-on-a-laptop-6221/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Focused worker working on a laptop via Coverr (https://coverr.co/videos/coverr-focused-worker-working-on-a-laptop-6221), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-focus.jpg"
   }
  ],
  "audio": "TTS 3.8 Algenib-class narrator, no generic voice, $0 rotation, gaps 350/700ms, no SFX between phrases, -14 LUFS, TP<=-1",
  "captions": "1 line bottom 60, word-for-word, populate as spoken never ahead; Shorts standalone middle-top 110 if lane format",
  "upload": "PRIVATE first, 12h checker, Studio gate (thumb/playlist/chapters/tags/AI disclosure YES/end screen/auto-chapters OFF), then public, then 1 Facebook promo per Page deduped by video ID+Page",
- "dedupe": "distinct angle/copy/title/script per channel; collaborator 1-copy only; never re-upload duplicate across Stoic channels"
+ "dedupe": "distinct angle/copy/title/script per channel; collaborator 1-copy only; never re-upload duplicate across Stoic channels",
+ "product_link": {
+  "name": "The Inner Citadel 90-Day Workbook",
+  "registry": "link-registry-2026-12-15.md Stoic Stripe tiers",
+  "starter": "https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R",
+  "pro": "https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S",
+  "vip": "https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T"
+ },
+ "footage": "36-cue manifest: FOOTAGE-MANIFEST.json; this lane 6/6 FIT>90 credited real footage"
 }
