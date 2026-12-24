@@ -1,0 +1,67 @@
+{
+ "eid": "SRW-SHORT6",
+ "channel": "Stoic Relationships for Women",
+ "channel_id": "UCVXuU5mO9YPKQzpahGEapVA",
+ "title": "Silence Is a Boundary",
+ "thumb_hook": "SAY LESS / MEAN MORE",
+ "description": "Daily Stoic relationship wisdom for women who choose peace over chasing - subscribe to Stoic Relationships for Women for 1 Short every day.\n\nSilence is a boundary. You do not owe every message an answer.\n\nNext: \"3 Boundaries a Stoic Woman Never Apologizes For\" on this channel.\nChannel: https://www.youtube.com/channel/UCVXuU5mO9YPKQzpahGEapVA\nPlaylist: https://www.youtube.com/playlist?list=PLETItTyr2qic\n\nRead the Stoics free for 30 days with Kindle Unlimited (affiliate link - I may earn a commission at no cost to you): https://www.amazon.com/kindleunlimited?tag=sovereignco05-20\n\nAI disclosure: synthetic narration voice and edited stock footage.\n#Shorts #Stoic #SelfRespect #Boundaries #StoicWoman",
+ "tags": [
+  "silence is a boundary",
+  "stoic woman",
+  "boundaries",
+  "self respect",
+  "stop explaining",
+  "dating advice for women",
+  "feminine energy",
+  "stoic relationships",
+  "no contact",
+  "emotional steadiness",
+  "relationship advice",
+  "shorts"
+ ],
+ "lines": [
+  "Silence is a boundary. You do not owe every message an answer.",
+  "A boundary is not a speech. It is what you stop doing.",
+  "1. Stop explaining a no that was already clear.",
+  "2. Stop replying fast to someone who replies when bored.",
+  "3. Stop filling silence just to feel chosen.",
+  "Marcus Aurelius kept his mind his own. Keep your access yours.",
+  "If he respects you, quiet will not scare him away.",
+  "If he only liked your availability, silence will show that fast.",
+  "Watch 3 Boundaries a Stoic Woman Never Apologizes For next, and follow for daily Stoic self-respect.",
+  "Because silence is a boundary."
+ ],
+ "script": "Silence is a boundary. You do not owe every message an answer. A boundary is not a speech. It is what you stop doing. 1. Stop explaining a no that was already clear. 2. Stop replying fast to someone who replies when bored. 3. Stop filling silence just to feel chosen. Marcus Aurelius kept his mind his own. Keep your access yours. If he respects you, quiet will not scare him away. If he only liked your availability, silence will show that fast. Watch 3 Boundaries a Stoic Woman Never Apologizes For next, and follow for daily Stoic self-respect. Because silence is a boundary.",
+ "word_count": 104,
+ "voice": "Algenib",
+ "tts_models_only": [
+  "gemini-3.8-flash-tts",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "captions": "FS110 middle-top MarginV300, word-by-word populate-as-spoken, whisper-timed",
+ "audio": "per-line TTS, 400ms silence gaps >=350ms, NO SFX, bed -22dB, loudnorm -14 LUFS TP<=-1",
+ "playlist": "PLETItTyr2qic",
+ "related_video": {
+  "title": "3 Boundaries a Stoic Woman Never Apologizes For",
+  "video_id": null,
+  "note": "set related link in Studio finish; episode video_id unverified (quota) - do not invent"
+ },
+ "affiliate": {
+  "name": "Kindle Unlimited free trial",
+  "url": "https://www.amazon.com/kindleunlimited?tag=sovereignco05-20",
+  "verified": "2026-12-23 (SRW-SHORT5 meta, HTTP 200)"
+ },
+ "ai_disclosure": "YES - synthetic narration, in description; set altered-content YES at upload",
+ "pinned_comment": "Where do you need more silence: replies, explaining, or chasing?",
+ "privacy": "private",
+ "publish_law": "PRIVATE first, 12h checker hold, then public",
+ "seats": {
+  "script": "Dan Koe",
+  "packaging": "Paddy Galloway",
+  "footage": "Ken Burns",
+  "captions": "Agnes Varda",
+  "audio": "Ben Burtt",
+  "judge": "Thelma Schoonmaker",
+  "studio_upload": "Nick Nimmin"
+ }
+}
