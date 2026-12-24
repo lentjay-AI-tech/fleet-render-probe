@@ -1,9 +1,9 @@
 {
  "lane": "chronos",
- "intent_id": "astra-d-chronos-20261224-render2",
- "thumb_final_score": 88,
- "thumb_note": "SEND_BACK likeness unverified vs owner reference; concept 93 not final",
- "script_spoken_words": 0,
+ "intent_id": "astra-d-chronos-20261224-v3",
+ "thumb_final_score": 92,
+ "thumb_note": "locked template rebuild: gold Pirata masthead center+lines, all-red wax seal behind CLAIM VS TESTED, owner in-scene somber shredding, text clear of face/body; likeness vs owner reference still unverified by independent seat",
+ "script_spoken_words": 8077,
  "script_target": [
   7800,
   8400
@@ -14,10 +14,9 @@
  "judge": "fresh full-watch >90 every part final file, exactly 90 SEND_BACK",
  "upload": "PRIVATE first +12h checker, Studio gate JPG<2MB playlist own chapters tags AI YES end screen auto-chapters OFF, Facebook promo only after public",
  "blockers": [
-  "TTS3.8 quota exhausted retry 2026-12-25 03:00 ET (Group A verified)",
-  "footage FIT>90 cue-per-line sourcing not supplied in bundle",
-  "script runtime expansion to target",
-  "final thumb >90 rebuild",
-  "render seat after TTS"
+  "TTS3.8 quota exhausted retry 2026-12-25 03:00 ET; lane-D cron armed (see DISPATCH.md)",
+  "credited viral-clip/news FIT>90 cue-per-line sourcing; Algenib narrator TTS",
+  "judge >90 every part on FINAL file after render, exactly 90 SEND_BACK",
+  "PRIVATE first +12h checker, Studio 1 paced queue gate, Facebook promo only after public"
  ]
 }
