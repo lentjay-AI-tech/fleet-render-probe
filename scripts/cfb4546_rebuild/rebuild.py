@@ -281,14 +281,39 @@ else:
             if any(x["id"] == d["identifier"] for x in pool): continue
             c = fetch_clip(d["identifier"], q, str(d.get("title","")))
             if c: pool.append(c); got += 1
+BAN46=set(); WINDOW_BAN46={}
 if EP=="46":
+    # whole-asset bans (loop11): wrong-brand / wrong-type sources, never usable
     BAN46={"prescription-for-percy-1954","YourName1960","EatforHe1954","Health_Check_-_Choosing_over-the-counter_medicines","VisittoS1963","AreYouPo1947",
-           "youtube-Q5Jc3_rnLYI","Brooklyn_Center_Best_Buy_Store_Closing","Century21964","CityTheP1939","CityTheP1939_2","0545_City_The"}
+           "Brooklyn_Center_Best_Buy_Store_Closing","youtube-Q5Jc3_rnLYI","Century21964","American1958","IntheSub1957",
+           "american_fashion_dept_1","CityTheP1939","DynamicA1956_2","TownThe1945","BigDeliv1951","0545_City_The"}
+    # window bans: factory/smoke/grave segment windows only, rest of asset usable.
+    # 60s window indices over usable range [10%,88%] of duration, from loop10
+    # vision evidence (factory frames); vision loop also bans such windows live.
+    WINDOW_BAN46={"Shopping1957":{5,9,11},"FromDawn1937_2":{0,3,4,7},"Usingthe1947":{7},"CityTheP1939_2":set()}
     pool=[x for x in pool if x["id"] not in BAN46]
-    _badbrand=("blockbuster","circuit city","best buy","rainbow foods","united science","gravestone","cemetery")
+    _badbrand=("blockbuster","circuit city","best buy","geek squad","rainbow foods","united science",
+               "walgreens","rite aid","walmart","kmart","sears","revco","eckerd","phar-mor","gravestone","cemetery")
     pool=[x for x in pool if not any(b in x["title"].lower() for b in _badbrand)]
+    # expand each asset into distinct 60s segment windows; reuse cap is per window
+    _windows=[]
+    for p in pool:
+        _lo=p["dur"]*0.10; _hi=p["dur"]*0.88
+        for w in range(max(1,int((_hi-_lo)//60))):
+            if w in WINDOW_BAN46.get(p["id"],set()): continue
+            q=dict(p); q.update({"win":w,"window_id":f"{p['id']}#{w}",
+                "win_start":round(_lo+w*60,2),"win_end":round(min(_hi,_lo+(w+1)*60),2),"uses":0,"last":-99})
+            _windows.append(q)
+    pool=_windows
+else:
+    for p in pool: p.update({"win":0,"window_id":p["id"],"win_start":None,"win_end":None})
 print("pool size", len(pool), flush=True)
-assert len(pool) >= (72 if EP=="46" else 18), f"footage pool too small {len(pool)}"
+assert len(pool) >= (69 if EP=="46" else 18), f"footage pool too small {len(pool)}"
+if EP=="46":
+    # fail-closed pre-render: cap15/window needs >=69 windows for 1028 cues
+    assert not any(p["id"] in BAN46 for p in pool), "banned asset in pool"
+    assert 15*len(pool) >= len(split_cues), f"cap15 capacity {15*len(pool)} < cues {len(split_cues)}"
+    print(f"EP46 WINDOWS available={len(pool)} assets={len(set(p['id'] for p in pool))} cues={len(split_cues)} cap=15 capacity={15*len(pool)}", flush=True)
 
 BLOCK = ["bodycam","police","sweet potato","pumpkin","jackhammer","hotel","military","war combat","prison","drug addiction","narcotics","overdose"]
 CHAPTER_TOPICS = [(0,"store"),(87,"customer"),(120,"pharmacy"),(247,"street"),(300,"counter"),(451,"street"),(552,"store"),(680,"counter"),(793,"office"),(901,"store"),(1051,"office"),(1191,"store"),(1413,"office"),(1703,"store"),(1913,"closing"),(2158,"customer"),(2209,"store")]
@@ -298,7 +323,7 @@ def chapter_topic(t):
         if t>=ct: cur=topic
     return cur
 TOPIC_KW={"pharmacy":{"pharmacy","prescription","medicine","drugstore","bottle","counter"},"medicine":{"medicine","pharmacy","bottle"},"shelf":{"shelf","store","goods","aisle"},"store":{"store","shopping","customer","sign","price","goods"},"counter":{"counter","diner","soda","fountain","customer"},"street":{"street","town","neighborhood","corner","car","suburbs"},"suburbs":{"suburbs","street","neighborhood","car","family"},"office":{"office","building","worker","bank","sign"},"boardroom":{"office","building","worker"},"sign":{"sign","name","store","closing"},"customer":{"customer","family","store","counter"},"closing":{"closing","sign","empty","store","name"}}
-assign = []
+assign = []; asset_uses = {}
 cap = 15 if EP=="46" else max(16, int(len(split_cues)/max(1,len(pool))*1.05)+1)
 print("use cap",cap,flush=True)
 for ci,c in enumerate(split_cues):
@@ -307,11 +332,12 @@ for ci,c in enumerate(split_cues):
         if any(x in p["title"].lower() for x in BLOCK): continue
         if EP=="46" and ci < 15 and p.get("topic") not in ("pharmacy","store","closing","shelf"): continue
         if p["uses"] >= cap: continue
+        if EP=="46" and asset_uses.get(p["id"],0) >= 30: continue
         if assign and p["id"] == assign[-1]["asset"]: continue
         overlap = len(ck & p["kw"])
         topic_hit = bool(p.get("topic") and (p["topic"] in ck or TOPIC_KW.get(p["topic"],set()) & ck))
         is_fit = overlap >= 1 or topic_hit or p.get("topic")==ct
-        score = overlap*5 + (25 if topic_hit else 0) + (35 if p.get("topic")==ct else 0) - p["uses"]*2.2
+        score = overlap*5 + (25 if topic_hit else 0) + (35 if p.get("topic")==ct else 0) - p["uses"]*2.2 - asset_uses.get(p["id"],0)*0.7
         if not is_fit: score -= 60
         if ci - p["last"] < 14: score -= 18
         if best is None or score > best[0]: best = (score, p, overlap, topic_hit)
@@ -319,18 +345,30 @@ for ci,c in enumerate(split_cues):
         assert EP!="46", f"cap15 exhausted at cue {ci} pool {len(pool)}"
         p = min(pool, key=lambda x:x["uses"]); best=(0,p,len(ck&p["kw"]),False)
     score, p, overlap, topic_hit = best
-    p["uses"] += 1; p["last"] = ci
+    p["uses"] += 1; p["last"] = ci; asset_uses[p["id"]] = asset_uses.get(p["id"],0)+1
     assign.append({"cue":ci,"s":round(c["s"],2),"e":round(c["e"],2),"text":c["text"][:140],
-                   "asset":p["id"],"title":p["title"],"query":p["query"],"overlap":overlap,
+                   "asset":p["id"],"window_id":p["window_id"],"win":p["win"],
+                   "win_start":p["win_start"],"win_end":p["win_end"],
+                   "title":p["title"],"query":p["query"],"overlap":overlap,
                    "chapter_topic":ct,"asset_topic":p.get("topic"),
                    "fit": overlap >= 1 or topic_hit or p.get("topic")==ct})
+if EP=="46":
+    _wc={}
+    for a in assign: _wc[a["window_id"]] = _wc.get(a["window_id"],0)+1
+    assert len(_wc) >= 69, f"distinct windows {len(_wc)} < 69 for {len(assign)} cues"
+    assert max(_wc.values()) <= 15, f"window cap exceeded {max(_wc.values())} > 15"
+    assert not any(a["asset"] in BAN46 for a in assign), "banned asset assigned"
+    print(f"EP46 CAP PROOF pre-vision cues={len(assign)} distinct_windows={len(_wc)} max_per_window={max(_wc.values())} cap=15", flush=True)
 fit_n = sum(1 for x in assign if x["fit"])
 json.dump(assign, open(f"{EV}/cue-assignments.json","w"), indent=1)
 print(f"FIT {fit_n}/{len(assign)}", flush=True)
 
 
-def seg_offset(asset_id, ci, pdur, seg_len, win=0):
-    lo = pdur*0.12; hi = max(lo+1, pdur*0.85 - seg_len)
+def seg_offset(asset_id, ci, pdur, seg_len, win=0, win_start=None, win_end=None):
+    if win_start is not None and win_end is not None:
+        lo = win_start; hi = max(lo, win_end - seg_len)
+    else:
+        lo = pdur*0.12; hi = max(lo+1, pdur*0.85 - seg_len)
     h = int(hashlib.md5(f"{asset_id}:{ci}:{win}".encode()).hexdigest()[:8],16)
     return lo + (h % 10000)/10000.0 * max(0.0, hi-lo)
 # ---------- vision frame-check per cue (Burns footage seat, Ep46 loop6) ----------
@@ -341,10 +379,10 @@ VISION = {"checked":0,"fit":0,"rounds":0,"mismatches":[],"incomplete":False}
 if os.environ.get("VISION_CHECK") == "1":
     import base64, time
     from concurrent.futures import ThreadPoolExecutor
-    def pool_by_id(aid): return next(x for x in pool if x["id"]==aid)
+    def pool_by_window(a): return next(x for x in pool if x["window_id"]==a.get("window_id",a["asset"]))
     def cue_frame(ci):
-        a = assign[ci]; p = pool_by_id(a["asset"]); seg = max(0.8, a["e"]-a["s"])
-        off = seg_offset(p["id"], ci, p["dur"], seg, a.get("win",0)) + seg/2
+        a = assign[ci]; p = pool_by_window(a); seg = max(0.8, a["e"]-a["s"])
+        off = seg_offset(p["id"], ci, p["dur"], seg, a.get("win",0), a.get("win_start"), a.get("win_end")) + seg/2
         fp = f"{W}/vframes/{ci:04d}.jpg"; os.makedirs(f"{W}/vframes", exist_ok=True)
         subprocess.run(["ffmpeg","-y","-v","error","-ss",str(off),"-i",p["path"],
                         "-vf","scale=384:216","-frames:v","1","-q:v","5",fp], check=False)
@@ -361,7 +399,7 @@ if os.environ.get("VISION_CHECK") == "1":
           "or an unrelated closeup (coffee cup, person sick in bed, unrelated product/food/animal) unless the cue is about that. "
           "verdict 'mismatch' if the scene does not clearly show the cue subject or its exact chapter setting "
           "(pharmacy counter/prescription, drugstore/store interior or storefront, soda/candy counter, Pittsburgh-era street, office/boardroom, sign/closing storefront, customers). "
-          "STRICT: 'bad' for any visible wrong-brand signage (Blockbuster, Circuit City, Best Buy, Rainbow, United Science), gravestone/cemetery, smoke/skyline filler, "
+          "STRICT: 'bad' for ANY legible named retail chain or brand signage other than Thrift Drug itself, including Blockbuster, Circuit City, Best Buy, Geek Squad, Rainbow Foods, United Science, Walgreens, CVS, Rite Aid, Revco, Eckerd, Phar-Mor, Walmart, Target, Kmart, Sears, JCPenney, Macy's, Kroger or Giant Eagle; also 'bad' for gravestone/cemetery/grave, factory/assembly-line machinery, industrial smoke or smoke/skyline filler, "
           "house-only or lawn-only shots for store/pharmacy cues, kitchen/bedroom/domestic interiors unless cue is about home/family, playground, classroom, factory machinery, "
           "kitchen appliances, or a lone object closeup unrelated to the cue. Era B-roll is 'fit' ONLY when subject/setting above is unmistakable in frame. When unsure, 'mismatch'. "
           "Return ONLY a JSON array: [{\"i\":number,\"v\":\"fit|mismatch|bad\",\"seen\":\"3-6 words\"}] for every cell.\n" + listing)
@@ -406,7 +444,7 @@ if os.environ.get("VISION_CHECK") == "1":
                 verdicts[ci] = res.get(n, {"v":"unchecked","seen":"missing"})
             print("vision grid", g//25, "fit", sum(1 for ci in items if verdicts[ci]["v"]=="fit"), "/", len(items), flush=True)
         return verdicts
-    banned = {ci:set() for ci in range(len(assign))}
+    banned = {ci:set() for ci in range(len(assign))}; banned_windows = set()
     pending = list(range(len(assign)))
     for rnd in range(10):
         VISION["rounds"] = rnd+1
@@ -418,29 +456,43 @@ if os.environ.get("VISION_CHECK") == "1":
             if v not in ("fit","mismatch","bad","unchecked"): v="unchecked"
             verdicts[ci]["v"]=v; assign[ci]["vision"] = v; assign[ci]["vision_seen"] = verdicts[ci].get("seen","")
             if v in ("mismatch","bad","unchecked"): bad.append(ci)
+            _seen = str(verdicts[ci].get("seen","")).lower()
+            if re.search(r"factory|assembly|industrial smoke|smoke|grave|cemetery|tombstone|graveyard|circuit city|blockbuster|best buy|geek squad|walgreens|rite aid|revco|eckerd|phar-mor|walmart|kmart|sears|rainbow|united science", _seen):
+                banned_windows.add(assign[ci]["window_id"])  # window-ban: never reuse this segment window
         print(f"vision round {rnd+1}: checked {len(pending)} bad {len(bad)}", flush=True)
         if not bad or rnd == 9: break
         # reassign bad cues: next-best metadata fit, not banned, not adjacent-equal, cap-aware
         for ci in bad:
-            if rnd < 2:  # segment-window deepen: same asset, new window
-                assign[ci]["win"] = assign[ci].get("win",0) + 1
-                continue
-            banned[ci].add(assign[ci]["asset"])
-            pool_by_id(assign[ci]["asset"])["uses"] -= 1
+            _old = pool_by_window(assign[ci])
+            if rnd < 2 and assign[ci]["window_id"] not in banned_windows:
+                # segment-window deepen: same asset, different distinct window, cap-aware
+                _alt = [p for p in pool if p["id"]==assign[ci]["asset"] and p["window_id"]!=assign[ci]["window_id"]
+                        and p["window_id"] not in banned_windows and p["uses"] < cap]
+                if _alt:
+                    _new = min(_alt, key=lambda x:x["uses"]); _old["uses"] -= 1; _new["uses"] += 1
+                    assign[ci].update({"win":_new["win"],"window_id":_new["window_id"],
+                                       "win_start":_new["win_start"],"win_end":_new["win_end"]})
+                    continue
+            banned[ci].add(assign[ci]["asset"]); banned_windows.add(assign[ci]["window_id"])
+            _old["uses"] -= 1; asset_uses[assign[ci]["asset"]] = asset_uses.get(assign[ci]["asset"],1)-1
             ck = keywords(assign[ci]["text"]); ct = assign[ci]["chapter_topic"]; best=None
             for p in pool:
-                if p["id"] in banned[ci]: continue
+                if p["id"] in banned[ci] or p["window_id"] in banned_windows: continue
+                if EP=="46" and asset_uses.get(p["id"],0) >= 30: continue
                 if ci>0 and assign[ci-1]["asset"]==p["id"]: continue
                 if ci+1<len(assign) and assign[ci+1]["asset"]==p["id"]: continue
                 if p["uses"] >= cap: continue
                 if EP=="46" and ci < 15 and p.get("topic") not in ("pharmacy","store","closing","shelf"): continue
                 overlap = len(ck & p["kw"])
                 topic_hit = bool(p.get("topic") and (p["topic"] in ck or TOPIC_KW.get(p["topic"],set()) & ck))
-                score = overlap*5 + (25 if topic_hit else 0) + (35 if p.get("topic")==ct else 0) - p["uses"]*2.2
+                score = overlap*5 + (25 if topic_hit else 0) + (35 if p.get("topic")==ct else 0) - p["uses"]*2.2 - asset_uses.get(p["id"],0)*0.7
                 if best is None or score>best[0]: best=(score,p,overlap,topic_hit)
+            assert EP!="46" or best, f"vision reassign exhausted at cue {ci} (cap/ban fail-closed)"
             if best:
-                _,p,overlap,topic_hit = best; p["uses"]+=1
-                assign[ci].update({"asset":p["id"],"title":p["title"],"query":p["query"],"overlap":overlap,
+                _,p,overlap,topic_hit = best; p["uses"]+=1; asset_uses[p["id"]] = asset_uses.get(p["id"],0)+1
+                assign[ci].update({"asset":p["id"],"window_id":p["window_id"],"win":p["win"],
+                                   "win_start":p["win_start"],"win_end":p["win_end"],
+                                   "title":p["title"],"query":p["query"],"overlap":overlap,
                                    "asset_topic":p.get("topic"),"fit":overlap>=1 or topic_hit or p.get("topic")==ct})
         pending = bad
     VISION["checked"] = sum(1 for a in assign if a.get("vision") in ("fit","mismatch","bad"))
@@ -464,8 +516,11 @@ print("infomercial owner-first head from", _own, "dur", _inf_dur0, flush=True)
 INF_DUR = dur(f"{W}/inf-norm.mp4")
 os.makedirs(f"{W}/segs", exist_ok=True)
 seg_files = []; use_count = {}
-def seg_offset(asset_id, ci, pdur, seg_len, win=0):
-    lo = pdur*0.12; hi = max(lo+1, pdur*0.85 - seg_len)
+def seg_offset(asset_id, ci, pdur, seg_len, win=0, win_start=None, win_end=None):
+    if win_start is not None and win_end is not None:
+        lo = win_start; hi = max(lo, win_end - seg_len)
+    else:
+        lo = pdur*0.12; hi = max(lo+1, pdur*0.85 - seg_len)
     h = int(hashlib.md5(f"{asset_id}:{ci}:{win}".encode()).hexdigest()[:8],16)
     return lo + (h % 10000)/10000.0 * max(0.0, hi-lo)
 # timeline pieces: cues split at insert_at
@@ -490,14 +545,22 @@ for i,p in enumerate(pieces):
     if nxt is not None and nxt > e: e = nxt
     if i == 0: s = 0.0
     tl.append((s, e, ci))
+if EP=="46":
+    _wc={}
+    for a in assign: _wc[a["window_id"]] = _wc.get(a["window_id"],0)+1
+    assert len(assign) == len(split_cues), f"assign {len(assign)} != cues {len(split_cues)}"
+    assert len(_wc) >= 69, f"distinct windows {len(_wc)} < 69 for {len(assign)} cues"
+    assert max(_wc.values()) <= 15, f"window cap exceeded {max(_wc.values())} > 15"
+    assert not any(a["asset"] in BAN46 for a in assign), "banned asset assigned pre-render"
+    print(f"EP46 CAP PROOF pre-render cues={len(assign)} distinct_windows={len(_wc)} max_per_window={max(_wc.values())} cap=15 windows_available={len(pool)}", flush=True)
 for i,(s,e,ci) in enumerate(tl):
     out = f"{W}/segs/{i:04d}.mp4"
     if s == "INF":
         run(["ffmpeg","-y","-v","error","-i",f"{W}/inf-norm.mp4","-an","-c:v","copy",out])
     else:
-        p = next(x for x in pool if x["id"] == assign[ci]["asset"])
-        use_count[p["id"]] = use_count.get(p["id"],0) + 1
-        off = seg_offset(p["id"], ci, p["dur"], e-s, assign[ci].get("win",0))
+        p = next(x for x in pool if x["window_id"] == assign[ci].get("window_id",assign[ci]["asset"]))
+        use_count[p["window_id"]] = use_count.get(p["window_id"],0) + 1
+        off = seg_offset(p["id"], ci, p["dur"], e-s, assign[ci].get("win",0), assign[ci].get("win_start"), assign[ci].get("win_end"))
         run(["ffmpeg","-y","-v","error","-ss",str(off),"-t",str(e-s),"-i",p["path"],
              "-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,eq=brightness=0.07:contrast=0.96,format=yuv420p",
              "-an","-c:v","libx264","-preset","veryfast","-crf","19",out])
@@ -683,10 +746,13 @@ lm = json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr, re.S).group(
 r2 = subprocess.run(["ffmpeg","-i",f"{W}/rebuilt.mp4","-vf","blackdetect=d=1:pix_th=0.10","-an","-f","null","-"],
                     capture_output=True, text=True)
 blacks = r2.stderr.count("black_start"); open(f"{EV}/blackdetect.log","w").write("\n".join(l for l in r2.stderr.splitlines() if "black_" in l))
+_win_counts={}
+for a in assign: _win_counts[a["window_id"]] = _win_counts.get(a["window_id"],0)+1
 qc = {"ep":EP,"sha256":sha,"duration":round(FD,1),"narration_dur":round(ND,1),
       "insert_at":round(insert_at,1),"inf_dur":round(INF_DUR,1),
       "wer":round(WER,4),"cues":len(split_cues),"fit":f"{fit_n}/{len(assign)}",
-      "pool":len(pool),"max_asset_uses":max(p["uses"] for p in pool),
+      "pool":len(pool),"windows_available":len(pool),"distinct_windows_used":len(_win_counts),
+      "max_uses_per_window":max(_win_counts.values()),"max_asset_uses":max(asset_uses.values()) if asset_uses else max(p["uses"] for p in pool),
       "lufs":float(lm["input_i"]),"tp":float(lm["input_tp"]),"black_segments":blacks,
       "caption_events":len(events),"links":link_status,"gate_frames":frames,
       "vision_fit":f"{VISION['fit']}/{len(assign)}" if VISION["checked"] else None,
