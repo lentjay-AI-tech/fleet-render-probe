@@ -43,6 +43,11 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
           pip install -q faster-whisper numpy
+      - uses: actions/cache@v4
+        if: steps.gate.outputs.skip == 'false'
+        with:
+          path: smh-shorts6-10/${{ matrix.eid }}/narration.wav
+          key: smh-narration-${{ matrix.eid }}-${{ hashFiles('smh-shorts6-10/**/short-meta.json') }}
       - name: Render ${{ matrix.eid }}
         if: steps.gate.outputs.skip == 'false'
         run: |
