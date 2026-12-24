@@ -54,7 +54,7 @@ def coverr(query, used):
 
 def coverr_api(query, used, must=None):
     import time as _t
-    SYN={"breathing":["breath","meditating","meditation"],"rowing":["canoe","pulling","lifting","deadlift"],"sleeping":["sleep","waking","nap","bed"],"carrying":["carry","carries"],"gripping":["grip","gripping","holding"],"hanging":["hang","hanging","pull"],"showering":["shower"],"preparing":["preparing","cooking","meal"],"stretching":["stretching","stretch"],"sunlight":["sunlight","sunrise","sun"],"cloudy":["cloudy","clouds","overcast"],"water":["shower","showering"],"eating":["eating","meal"]}
+    SYN={"breathing":["breath","meditating","meditation"],"rowing":["canoe","pulling","lifting","deadlift"],"sleeping":["sleep","waking","nap","bed"],"carrying":["carry","carries"],"carry":["carrying","carries","lifting","weights"],"gripping":["grip","gripping","holding"],"hanging":["hang","hanging","pull"],"showering":["shower"],"preparing":["preparing","cooking","meal"],"stretching":["stretching","stretch"],"sunlight":["sunlight","sunrise","sun"],"cloudy":["cloudy","clouds","overcast"],"water":["shower","showering"],"eating":["eating","meal"]}
     if must:
         must=list(must)+[x for m in list(must) for x in SYN.get(m,[])]
     words=query.split(); variants=[query," ".join(words[:3])," ".join(words[-3:])]+([must[0],"man "+must[0],must[0]+" man"," ".join(words[:2]),words[-1]]+must[1:] if must else [])
