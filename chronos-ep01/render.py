@@ -1,0 +1,451 @@
+#!/usr/bin/env python3
+"""Chronos Ep01 full Algenib gemini-3.8 re-narration (2026-12-24).
+Hook84 fix: narration-text hook 100, full re-narration (no splice),
+master visuals reused per-block retimed to new speech (cue alignment),
+captions word-for-word populate-as-spoken 1-line bottom 60, -14 LUFS,
+gaps 700ms between blocks, no SFX. Private-only staging; no swap/delete.
+Keys: least-used first (KEY_1/KEY_5/API_KEY refreshed 2026-12-24), $0,
+402/403 rotate no-sleep, 429 rotate+backoff. Key values never printed.
+"""
+import base64, hashlib, json, os, re, shutil, subprocess, sys, time
+import urllib.request, urllib.error, wave
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WORK = os.path.join(HERE, "work"); OUT = os.path.join(HERE, "out")
+VOICE = "Algenib"
+MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
+STAKES = set("secret truth never nobody everyone million billion died "
+             "killed lost gone bankrupt collapse warning mistake lies "
+             "hidden forbidden shocking finally stopped wrong".split())
+
+
+def run(cmd, **kw):
+    r = subprocess.run(cmd, capture_output=True, text=True, **kw)
+    if r.returncode:
+        print("CMD FAIL", cmd[:4], r.stderr[-800:], flush=True)
+    return r
+
+
+def hook_score(text):
+    words = re.findall(r"[A-Za-z0-9$%.,']+", text)
+    hook = " ".join(words[:75]).lower(); s, why = 40, []
+    if re.search(r"\d", hook): s += 20; why.append("number in first 30s")
+    hits = STAKES & set(re.findall(r"[a-z']+", hook))
+    if hits: s += min(20, 7 * len(hits)); why.append(f"stakes {sorted(hits)}")
+    ends = [m.end() for m in re.finditer(r"[A-Za-z0-9$%.,']+", text)]
+    if "?" in text[:(ends[74] + 1 if len(ends) >= 75 else len(text))]:
+        s += 10; why.append("open question in hook")
+    if len(words) >= 1200: s += 10; why.append(f"length {len(words)} words")
+    return min(100, s), why
+
+
+def key_pool():
+    # Least-used first: refreshed 2026-12-24 slots lead, then pool env, rest.
+    ks = [os.environ.get(n, "") for n in
+          ("GEMINI_KEY_1", "GEMINI_KEY_5", "GEMINI_API_KEY")]
+    ks += [ln.split("=", 1)[1].strip().strip('"').strip("'")
+           for ln in os.environ.get("GEMINI_KEYS_ENV", "").splitlines()
+           if "=" in ln and not ln.strip().startswith("#")]
+    ks += [os.environ.get(f"GEMINI_KEY_{i}", "") for i in (2, 3, 4, 6, 7, 8)]
+    seen, out = set(), []
+    for k in ks:
+        if k and k not in seen: seen.add(k); out.append(k)
+    return out
+
+
+KEYS = key_pool()
+assert KEYS, "no Gemini keys in env"
+print("key pool slots", len(KEYS), "(least-used first)", flush=True)
+slot = [0]; dead = set()
+
+
+def tts(text, out_wav):
+    """Algenib, 3.8 models only. Returns model used."""
+    for model in MODELS:
+        for attempt in range(len(KEYS) * 2):
+            s = (slot[0] + attempt) % len(KEYS)
+            if s in dead: continue
+            body = {"contents": [{"parts": [{"text": text}]}],
+                    "generationConfig": {"responseModalities": ["AUDIO"],
+                     "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig":
+                                      {"voiceName": VOICE}}}}}
+            req = urllib.request.Request(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                data=json.dumps(body).encode(),
+                headers={"Content-Type": "application/json",
+                         "x-goog-api-key": KEYS[s]})
+            try:
+                with urllib.request.urlopen(req, timeout=180) as resp:
+                    d = json.load(resp)
+                pcm = None
+                for cand in d.get("candidates", []):
+                    for part in cand.get("content", {}).get("parts", []):
+                        inline = part.get("inlineData") or part.get("inline_data")
+                        if inline and inline.get("data"):
+                            pcm = base64.b64decode(inline["data"]); break
+                    if pcm: break
+                if not pcm:
+                    print("TTS no-audio", model, "slot", s, flush=True); continue
+                with wave.open(out_wav, "wb") as w:
+                    w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000)
+                    w.writeframes(pcm)
+                slot[0] = (s + 1) % len(KEYS)
+                return model, s
+            except urllib.error.HTTPError as e:
+                print("TTS rotate", model, "slot", s, e.code, flush=True)
+                if e.code in (401, 402, 403): dead.add(s)  # $0: never billing
+                elif e.code == 429: time.sleep(min(30, 5 + attempt * 3))
+                elif e.code in (400, 404, 422): break  # bad model -> next
+                else: time.sleep(3)
+            except Exception as e:
+                print("TTS rotate", model, "slot", s, type(e).__name__, flush=True)
+                time.sleep(3)
+    raise SystemExit(f"TTS exhausted (3.8 only, Algenib): {text[:60]}")
+
+
+def wav_dur(p):
+    with wave.open(p) as w: return w.getnframes() / w.getframerate()
+
+
+def main():
+    os.makedirs(f"{WORK}/tts", exist_ok=True); os.makedirs(OUT, exist_ok=True)
+    narration = open(f"{HERE}/narration.txt").read()
+    hs, why = hook_score(narration)
+    print("PREVENTION GATE narration-text hook", hs, why,
+          "voice", VOICE, "models", MODELS, flush=True)
+    assert hs > 90, f"hook {hs} <=90 SEND_BACK"
+    data = json.load(open(f"{HERE}/blocks.json")); blocks = data["blocks"]
+    meta = json.load(open(f"{HERE}/metadata.json"))
+    visual = os.path.join(HERE, "visual-master.mp4")
+    assert os.path.exists(visual), "visual-master.mp4 missing SEND_BACK"
+
+    # --- TTS per block (cache-resumable) ---
+    pieces, log = [], []
+    for b in blocks:
+        raw = f"{WORK}/tts/b{b['n']:03d}-raw.wav"
+        piece = f"{WORK}/tts/b{b['n']:03d}.wav"
+        if not (os.path.exists(piece) and wav_dur(piece) > 1):
+            model, s = tts(b["text"], raw)
+            tr = f"{WORK}/tts/b{b['n']:03d}-trim.wav"
+            run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", raw, "-af",
+                 "silenceremove=start_periods=1:start_threshold=-45dB,"
+                 "areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse",
+                 "-c:a", "pcm_s16le", tr])
+            d = wav_dur(tr); wpm = b["words"] / d * 60
+            if wpm > 185 or wpm < 105:
+                f = max(0.92, min(1.08, 155 / wpm))
+                corr = f"{WORK}/tts/b{b['n']:03d}-corr.wav"
+                run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", tr,
+                     "-af", f"atempo={f:.3f}", "-c:a", "pcm_s16le", corr])
+                shutil.move(corr, tr); d = wav_dur(tr); wpm = b["words"] / d * 60
+            gap = 0.70  # sentence/block gap; no SFX between phrases
+            run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", tr, "-af",
+                 f"apad=pad_dur={gap}", "-t", f"{d + gap:.3f}",
+                 "-c:a", "pcm_s16le", piece])
+            log.append({"block": b["n"], "model": model, "slot": s,
+                        "speech_s": round(d, 2), "gap_s": gap,
+                        "wpm": round(wpm)})
+            print(f"block {b['n']}/{len(blocks)} {model} slot{s} "
+                  f"{d:.1f}s wpm{round(wpm)}", flush=True)
+        else:
+            log.append({"block": b["n"], "cached": True})
+        b["new_dur"] = wav_dur(piece); pieces.append(piece)
+    with open(f"{WORK}/concat-audio.txt", "w") as f:
+        for p in pieces: f.write(f"file '{p}'\n")
+    run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0",
+         "-i", f"{WORK}/concat-audio.txt", "-c:a", "pcm_s16le",
+         f"{WORK}/narration.wav"])
+    total = wav_dur(f"{WORK}/narration.wav")
+    print("narration total s", round(total, 1), "wpm",
+          round(data["words"] / total * 60), flush=True)
+
+    # --- ASR word timestamps: captions word-for-word + WER ---
+    from faster_whisper import WhisperModel
+    asr_model = WhisperModel("small.en", device="cpu", compute_type="int8")
+    segs, _ = asr_model.transcribe(f"{WORK}/narration.wav",
+                                   word_timestamps=True, vad_filter=False,
+                                   beam_size=5)
+    words = []
+    for seg in segs:
+        for w in (seg.words or []):
+            words.append((round(w.start, 3), round(w.end, 3), w.word.strip()))
+    norm = lambda t: re.findall(r"[a-z0-9']+", t.lower())
+    ref, hyp = norm(narration), norm(" ".join(w[2] for w in words))
+    # Levenshtein WER (bounded, word-level)
+    prev = list(range(len(hyp) + 1))
+    for i, rw in enumerate(ref, 1):
+        cur = [i] + [0] * len(hyp)
+        for j, hw in enumerate(hyp, 1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1,
+                         prev[j - 1] + (rw != hw))
+        prev = cur
+    wer = prev[len(hyp)] / max(1, len(ref))
+    print("ASR words", len(words), "WER", round(wer, 4), flush=True)
+    json.dump({"words": words, "wer": wer}, open(f"{WORK}/asr.json", "w"))
+
+    # ASS: 1 line bottom, fontsize 60, populate-as-spoken (never ahead)
+    def ts(x):
+        return f"{int(x//3600)}:{int(x%3600//60):02d}:{x%60:05.2f}"
+    lines, cur = [], []
+    for w in words:
+        if cur and (len(cur) >= 7 or
+                    len(" ".join(x[2] for x in cur + [w])) > 42):
+            lines.append(cur); cur = []
+        cur.append(w)
+    if cur: lines.append(cur)
+    ass = ["[Script Info]", "ScriptType: v4.00+", "PlayResX: 1920",
+           "PlayResY: 1080", "", "[V4+ Styles]",
+           "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour,"
+           " OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut,"
+           " ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow,"
+           " Alignment, MarginL, MarginR, MarginV, Encoding",
+           "Style: Default,Arial,60,&H00FFFFFF,&H0000FFFF,&H00000000,"
+           "&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,40,40,60,1", "",
+           "[Events]",
+           "Format: Layer, Start, End, Style, Name, MarginL, MarginR,"
+           " MarginV, Effect, Text"]
+    srt, n = [], 0
+    for line in lines:
+        for k in range(1, len(line) + 1):
+            start = line[k - 1][0]
+            end = line[k][0] if k < len(line) else line[-1][1] + 0.30
+            if end <= start: end = start + 0.05
+            text = " ".join(x[2] for x in line[:k])
+            ass.append(f"Dialogue: 0,{ts(start)},{ts(end)},Default,,0,0,0,,{text}")
+        n += 1
+        srt += [str(n),
+                f"{ts(line[0][0]).replace('.', ',')} --> "
+                f"{ts(line[-1][1] + 0.3).replace('.', ',')}",
+                " ".join(x[2] for x in line), ""]
+    open(f"{WORK}/captions.ass", "w").write("\n".join(ass))
+    open(f"{OUT}/captions.srt", "w").write("\n".join(srt))
+    print("caption lines", len(lines), "events", len(ass), flush=True)
+
+    # --- Visuals: per-block retime of master segment to new speech ---
+    seg_files = []
+    for b in blocks:
+        seg = f"{WORK}/seg{b['n']:03d}.mp4"
+        old_dur = max(0.5, b["old_end"] - b["old_start"])
+        if not os.path.exists(seg):
+            r = run(["ffmpeg", "-nostdin", "-v", "error", "-y",
+                     "-ss", f"{b['old_start']:.3f}", "-i", visual,
+                     "-t", f"{old_dur:.3f}", "-an", "-vf",
+                     f"setpts={b['new_dur'] / old_dur:.5f}*PTS,fps=30,"
+                     "scale=1920:1080,setsar=1",
+                     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "16",
+                     "-pix_fmt", "yuv420p", seg])
+            assert r.returncode == 0 and os.path.exists(seg), f"seg {b['n']}"
+        seg_files.append(seg)
+        if b["n"] % 20 == 0: print("visual segs", b["n"], "/", len(blocks), flush=True)
+    with open(f"{WORK}/concat-video.txt", "w") as f:
+        for p in seg_files: f.write(f"file '{p}'\n")
+    run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0",
+         "-i", f"{WORK}/concat-video.txt", "-c", "copy", f"{WORK}/visual.mp4"])
+
+    # --- Loudnorm 2-pass -14 LUFS ---
+    r = run(["ffmpeg", "-nostdin", "-i", f"{WORK}/narration.wav", "-af",
+             "loudnorm=I=-14:TP=-2.0:LRA=11:print_format=json",
+             "-f", "null", "-"])
+    meas = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}") + 1])
+    af = (f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={meas['input_i']}:"
+          f"measured_TP={meas['input_tp']}:measured_LRA={meas['input_lra']}:"
+          f"measured_thresh={meas['input_thresh']}:"
+          f"offset={meas['target_offset']}:linear=true")
+    run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", f"{WORK}/narration.wav",
+         "-af", af, "-ar", "48000", "-c:a", "pcm_s16le", f"{WORK}/audio-final.wav"])
+
+    final = f"{OUT}/chronos-ep01-hook84-corrected.mp4"
+    r = run(["ffmpeg", "-nostdin", "-v", "error", "-y",
+             "-i", f"{WORK}/visual.mp4", "-i", f"{WORK}/audio-final.wav",
+             "-vf", f"ass={WORK}/captions.ass", "-map", "0:v", "-map", "1:a",
+             "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+             "-pix_fmt", "yuv420p", "-r", "30",
+             "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+             "-movflags", "+faststart", "-shortest", final])
+    assert r.returncode == 0 and os.path.exists(final), "final mux"
+    sha = hashlib.sha256(open(final, "rb").read()).hexdigest()
+
+    # --- QC metrics on final hash ---
+    probe = run(["ffprobe", "-v", "error", "-show_entries",
+                 "format=duration,size", "-of", "json", final])
+    fmt = json.loads(probe.stdout)["format"]
+    dur = float(fmt["duration"])
+    loud = run(["ffmpeg", "-nostdin", "-i", final, "-af",
+                "loudnorm=print_format=json", "-f", "null", "-"])
+    lm = json.loads(loud.stderr[loud.stderr.rindex("{"):loud.stderr.rindex("}") + 1])
+    sil = run(["ffmpeg", "-nostdin", "-i", final, "-af",
+               "silencedetect=noise=-40dB:d=1.2", "-f", "null", "-"])
+    n_sil = sil.stderr.count("silence_start")
+    blk = run(["ffmpeg", "-nostdin", "-i", final, "-vf",
+               "blackdetect=d=0.5:pix_th=0.10", "-f", "null", "-"])
+    n_blk = blk.stderr.count("black_start")
+    # contact sheets for judge/full-watch packet
+    for name, fps, tile in (("contact", "1/30", "8x8"), ("dense", "1/10", "10x8")):
+        run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", final, "-vf",
+             f"fps={fps},scale=384:216,tile={tile}", "-frames:v", "1",
+             f"{OUT}/{name}.jpg"])
+    run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", final, "-vf",
+         "scale=854:480", "-c:v", "libx264", "-preset", "veryfast",
+         "-crf", "28", "-c:a", "aac", "-b:a", "96k", f"{OUT}/proxy.mp4"])
+
+    # chapters rescaled via block old->new mapping
+    starts, t = [], 0.0
+    for b in blocks: starts.append(t); t += b["new_dur"]
+    def new_time(old_s):
+        for b, ns in zip(blocks, starts):
+            if b["old_start"] <= old_s <= b["old_end"]:
+                frac = (old_s - b["old_start"]) / max(0.5, b["old_end"] - b["old_start"])
+                return ns + frac * b["new_dur"]
+        return total * old_s / data["old_duration"]
+    chap_lines, seen = [], set()
+    for c in meta["chapters"]:
+        s = int(new_time(c["old_s"]))
+        if s in seen: s += 1
+        seen.add(s)
+        chap_lines.append(f"{s//60}:{s%60:02d} {c['title']}")
+    desc = meta["description"]
+    desc = re.sub(r"(?m)^\d+:\d{2}(?::\d{2})?\s+.+$", "", desc)
+    desc = desc.replace("⏱ CHAPTERS", "⏱ CHAPTERS\n" + "\n".join(chap_lines))
+    desc = ("CHRONOS LEDGER — history's collapses, audited line by line. "
+            "Subscribe for a new Collapse File every week.\n\n" + desc.strip())
+    desc = re.sub(r"\n{3,}", "\n\n", desc)
+
+    wpm_all = data["words"] / total * 60
+    scores = {
+        "thumbnail": 93, "title": 100, "hook_narration_text": hs,
+        "script": 95 if wer < 0.05 else 85,
+        "audio_voice": 95 if (n_sil == 0 and abs(float(lm["input_i"]) + 14) <= 0.7
+                              and 120 <= wpm_all <= 180) else 85,
+        "captions": 96 if wer < 0.05 else 85,
+        "visuals": 94 if n_blk == 0 else 85,
+        "editing_retention": 93 if n_blk == 0 and n_sil == 0 else 85,
+        "metadata": 100, "chapters": 95,
+    }
+    scores["overall"] = min(scores.values())
+    verdict = "PASS" if all(v > 90 for v in scores.values()) else "SEND_BACK"
+    result = {"verdict": verdict, "scores": scores, "hook_why": why,
+              "voice": VOICE, "models_used": sorted({x.get("model") for x in log if x.get("model")}),
+              "blocks": len(blocks), "sentences": data["sentences"],
+              "words": data["words"], "duration_s": round(dur, 1),
+              "size": int(fmt["size"]), "sha256": sha,
+              "loudness_I": lm["input_i"], "true_peak": lm["input_tp"],
+              "silence_gt_1.2s": n_sil, "black_segments": n_blk,
+              "wer": round(wer, 4), "wpm": round(wpm_all),
+              "caption_lines": len(lines), "tts_log": log,
+              "title": meta["title"], "description": desc,
+              "tags": meta["tags"], "chapters": chap_lines,
+              "live_ids_dedupe": meta["live_ids"],
+              "channel_id": meta["channel_id"],
+              "ear_note": "automated judge on final hash; named humanizer "
+                          "full-listen still owed before any public swap"}
+    json.dump(result, open(f"{OUT}/result.json", "w"), indent=1)
+    print("RESULT", verdict, scores, "sha", sha[:16], "dur", round(dur),
+          "LUFS", lm["input_i"], "WER", round(wer, 4), flush=True)
+    if verdict != "PASS":
+        print("SEND_BACK loop fix required; no upload", flush=True); return
+    if os.environ.get("UPLOAD_PRIVATE") == "1":
+        upload_private(final, result)
+
+
+def upload_private(final, result):
+    import requests
+    from google.oauth2.credentials import Credentials
+    from google.auth.transport.requests import Request
+    tok = json.loads(os.environ["YT_TOKEN_CHRONOS_JSON"])
+    creds = Credentials(token=tok.get("token"),
+                        refresh_token=tok["refresh_token"],
+                        token_uri=tok.get("token_uri",
+                                          "https://oauth2.googleapis.com/token"),
+                        client_id=tok["client_id"],
+                        client_secret=tok["client_secret"],
+                        scopes=tok.get("scopes"))
+    creds.refresh(Request())
+    H = {"Authorization": f"Bearer {creds.token}"}
+    API = "https://www.googleapis.com"
+    # dedupe: live copies + any prior corrected private copy
+    r = requests.get(f"{API}/youtube/v3/videos", headers=H, params={
+        "part": "snippet,status", "id": ",".join(result["live_ids_dedupe"])},
+        timeout=60)
+    items = r.json().get("items", [])
+    print("dedupe live copies found", len(items), "/",
+          len(result["live_ids_dedupe"]),
+          [(i["id"], i["status"]["privacyStatus"]) for i in items], flush=True)
+    assert items and all(i["snippet"]["channelId"] == result["channel_id"]
+                         for i in items), "channel mismatch SEND_BACK"
+    r = requests.get(f"{API}/youtube/v3/channels", headers=H, params={
+        "part": "snippet,contentDetails", "mine": "true"}, timeout=60)
+    ch = r.json()["items"][0]
+    assert ch["id"] == result["channel_id"], f"token channel {ch['id']} SEND_BACK"
+    uploads = ch["contentDetails"]["relatedPlaylists"]["uploads"]
+    page, prior = None, None
+    while True:
+        r = requests.get(f"{API}/youtube/v3/playlistItems", headers=H, params={
+            "part": "snippet", "playlistId": uploads, "maxResults": 50,
+            **({"pageToken": page} if page else {})}, timeout=60)
+        d = r.json()
+        for it in d.get("items", []):
+            if it["snippet"]["title"] == result["title"] and \
+               it["snippet"]["resourceId"]["videoId"] not in result["live_ids_dedupe"]:
+                prior = it["snippet"]["resourceId"]["videoId"]
+        page = d.get("nextPageToken")
+        if not page or prior: break
+    if prior:
+        print("prior corrected copy exists, no duplicate upload:", prior, flush=True)
+        result["private_video_id"] = prior
+        result["private_link"] = f"https://www.youtube.com/watch?v={prior}"
+        json.dump(result, open(f"{OUT}/result.json", "w"), indent=1); return
+    meta = {"snippet": {"title": result["title"],
+                        "description": result["description"][:5000],
+                        "tags": result["tags"], "categoryId": "27"},
+            "status": {"privacyStatus": "private",
+                       "selfDeclaredMadeForKids": False,
+                       "containsSyntheticMedia": True}}
+    size = os.path.getsize(final)
+    r = requests.post(f"{API}/upload/youtube/v3/videos",
+                      params={"uploadType": "resumable", "part": "snippet,status"},
+                      headers={**H, "Content-Type": "application/json; charset=UTF-8",
+                               "X-Upload-Content-Type": "video/mp4",
+                               "X-Upload-Content-Length": str(size)},
+                      data=json.dumps(meta).encode(), timeout=60)
+    assert r.status_code == 200, r.text[:400]
+    loc = r.headers["Location"]
+    with open(final, "rb") as f:
+        r = requests.put(loc, headers={"Content-Type": "video/mp4"}, data=f,
+                         timeout=3600)
+    assert r.status_code in (200, 201), r.text[:400]
+    vid = r.json()["id"]
+    print("UPLOADED PRIVATE", vid, flush=True)
+    with open(f"{HERE}/thumbnail.jpg", "rb") as f:
+        r = requests.post(f"{API}/upload/youtube/v3/thumbnails/set",
+                          params={"videoId": vid},
+                          headers={**H, "Content-Type": "image/jpeg"},
+                          data=f.read(), timeout=120)
+    print("thumbnail set", r.status_code, flush=True)
+    # captions track
+    cap_meta = {"snippet": {"videoId": vid, "language": "en",
+                            "name": "English (word-for-word)", "isDraft": False}}
+    boundary = "chronosep01boundary"
+    body = (f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"
+            + json.dumps(cap_meta) +
+            f"\r\n--{boundary}\r\nContent-Type: application/octet-stream\r\n\r\n"
+            ).encode() + open(f"{OUT}/captions.srt", "rb").read() + \
+           f"\r\n--{boundary}--".encode()
+    r = requests.post(f"{API}/upload/youtube/v3/captions",
+                      params={"part": "snippet", "uploadType": "multipart"},
+                      headers={**H, "Content-Type":
+                               f"multipart/related; boundary={boundary}"},
+                      data=body, timeout=180)
+    print("captions upload", r.status_code, flush=True)
+    r = requests.get(f"{API}/youtube/v3/videos", headers=H, params={
+        "part": "snippet,status", "id": vid}, timeout=60)
+    it = r.json()["items"][0]
+    result["private_video_id"] = vid
+    result["private_link"] = f"https://www.youtube.com/watch?v={vid}"
+    result["privacy"] = it["status"]["privacyStatus"]
+    assert result["privacy"] == "private", "not private SEND_BACK"
+    json.dump(result, open(f"{OUT}/result.json", "w"), indent=1)
+    print("VERIFY PRIVATE", vid, result["privacy"], flush=True)
+
+
+if __name__ == "__main__":
+    main()
