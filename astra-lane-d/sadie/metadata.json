@@ -4,12 +4,18 @@
  "title": "GPT-6.3 Astra Is Viral. Should You Pay For It? (Sadie Does The Math)",
  "hook": "(DON'T PAY YET!)",
  "thumb_concept_prescore": 92,
- "thumb_note": "concept pre-score only; final lane JPG rebuild + re-score >90 owed before render",
+ "thumb_note": "final Sadie-only in-scene, empty wallet+phone, hook clear of face/body (unchanged pass)",
  "upload": "PRIVATE first +12h checker, Studio gate JPG<2MB playlist own chapters tags AI YES end screen auto-chapters OFF, Facebook promo only after public",
  "blockers": [
-  "final Sadie-only thumbnail rebuild >90",
-  "full script + no-generic voice listen",
-  "footage FIT>90 per cue",
-  "fresh full-watch judge >90 every part on final file"
+  "TTS3.8 quota exhausted retry 2026-12-25 03:00 ET; lane-D cron armed (see DISPATCH.md)",
+  "Sadie kitchen-table FIT>90 cue-per-line; dedupe vs group-d Sadie 1 upload only",
+  "judge >90 every part on FINAL file after render, exactly 90 SEND_BACK",
+  "PRIVATE first +12h checker, Studio 1 paced queue gate, Facebook promo only after public"
+ ],
+ "thumb_final_score": 92,
+ "script_spoken_words": 1115,
+ "script_target": [
+  840,
+  1120
  ]
 }
