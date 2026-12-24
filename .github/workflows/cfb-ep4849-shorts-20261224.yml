@@ -1,0 +1,45 @@
+name: cfb-ep4849-shorts-20261224
+on: {workflow_dispatch: {}}
+permissions: {contents: read, actions: read}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core && pip install -q faster-whisper pillow
+      - name: Fetch encrypted packet
+        env:
+          PASS: "${{ secrets.CFB_EP4849_SHORTS_PASS }}"
+          GH_TOKEN: "${{ github.token }}"
+        run: |
+          set -euo pipefail
+          gh release download cfb-ep4849-shorts-20261224 -R "${{ github.repository }}" -p "packet.tar.enc" -O packet.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PASS -in packet.tar.enc -out packet.tar
+          tar -xf packet.tar && rm packet.tar packet.tar.enc && ls -R packet | head -40
+      - name: Build ep48 then ep49 (1 heavy job, sequential)
+        env:
+          GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+          GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+          GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
+          GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
+          GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
+        run: python3 packet/build.py
+      - name: Judge full-watch gates + upload public + readback
+        env:
+          YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"
+        run: python3 packet/qc_upload.py
+      - name: Evidence artifact (no plaintext video)
+        if: always()
+        run: |
+          mkdir -p evidence
+          cp out/build.json out/evidence.json out/upload.json evidence/ 2>/dev/null || true
+          cp out/ep48/frames.jpg out/ep48/frame-hook.jpg out/ep48/thumbnail.jpg evidence/ 2>/dev/null || true
+          cp out/ep49/frames.jpg out/ep49/frame-hook.jpg evidence/ 2>/dev/null || true
+          mv evidence/thumbnail.jpg evidence/ep48-thumbnail.jpg 2>/dev/null || true
+          cp out/ep49/thumbnail.jpg evidence/ep49-thumbnail.jpg 2>/dev/null || true
+          ls -lh evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "cfb-ep4849-shorts-evidence-${{ github.run_id }}", path: evidence/, retention-days: 14}
