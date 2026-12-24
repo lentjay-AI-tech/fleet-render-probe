@@ -28,49 +28,91 @@ def getj(url):
 STOP=set("the a an and or of to in on for with at by from your when that are you not".split())
 def toks(s): return set(w for w in re.findall(r"[a-z]{3,}", (s or "").lower()) if w not in STOP)
 BAD=re.compile(r"map|diagram|chart|logo|screenshot|flag|poster|illustration|drawing|icon|cigarette|anime|cartoon",re.I)
-# ---------- fetch real clips ----------
+# ---------- fetch real clips: Coverr + Mixkit keyless (proven routes) ----------
+import time, gzip
+BROWSER_UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+def fetch_text(url):
+    req=urllib.request.Request(url,headers={"User-Agent":BROWSER_UA,"Accept-Encoding":"gzip"})
+    try:
+        with urllib.request.urlopen(req,timeout=45) as r:
+            raw=r.read()
+            if "gzip" in str(r.headers.get("Content-Encoding","")):
+                try: raw=gzip.decompress(raw)
+                except Exception: pass
+            return r.status, raw.decode("utf-8","ignore")
+    except Exception as e:
+        print("fetch_text fail",url[:80],str(e)[:80],flush=True); return 0,""
+def stem(w): return w[:-1] if len(w)>3 and w.endswith("s") else w
+def stoks(s): return set(stem(w) for w in toks(s))
+AI_SLUG=re.compile(r"(^user-ai-generation-|ai-generated|ai-generation)")
+def coverr_cands(query):
+    st,html=fetch_text("https://coverr.co/s?q="+urllib.parse.quote_plus(query))
+    out=[]; seen=set(); alt={}
+    for a,slug in re.findall(r'alt="([^"]{3,120})"[^>]*src="https://cdn(?:-staging)?\.coverr\.co/videos/([a-z0-9\-]+)/thumbnail',html):
+        alt.setdefault(slug,a)
+    for host,slug in re.findall(r'(cdn(?:-staging)?\.coverr\.co)/videos/([a-z0-9\-]+)/',html):
+        if slug in seen or AI_SLUG.search(slug): continue
+        seen.add(slug); title=alt.get(slug) or slug.replace("-"," ")
+        out.append({"url":f"https://{host}/videos/{slug}/720p.mp4","title":title+" "+slug.replace("-"," "),
+                    "src":f"https://coverr.co/videos/{slug}","license":"Coverr License","provider":"coverr"})
+    return out
+def mixkit_cands(query):
+    slugq=re.sub(r"[^a-z0-9]+","-",query.lower()).strip("-")
+    st,html=fetch_text(f"https://mixkit.co/free-stock-video/{slugq}/")
+    lic={}
+    for name,notice in re.findall(r'"name":"([^"]+)","copyrightNotice":"([^"]+)"',html):
+        lic[name.strip().lower()]=notice
+    out=[]; seen=set()
+    for slug,vid in re.findall(r'href="/free-stock-video/([a-z0-9\-]+)-(\d+)/"',html):
+        if vid in seen: continue
+        seen.add(vid); title=slug.replace("-"," ")
+        notice=lic.get(title.lower())
+        out.append({"url":f"https://assets.mixkit.co/videos/{vid}/{vid}-720.mp4","title":title,
+                    "src":f"https://mixkit.co/free-stock-video/{slug}-{vid}/",
+                    "license":notice or "unknown_check_clip_page","provider":"mixkit"})
+    return out
+def mixkit_free(cand):
+    if cand["provider"]!="mixkit": return True
+    if "restricted" in cand["license"].lower(): return False
+    if "free" in cand["license"].lower(): return True
+    st,html=fetch_text(cand["src"])
+    m=re.search(r'data-license="video(Free|Restricted)"',html)
+    if m: cand["license"]="Mixkit "+m.group(1)+" License"; return m.group(1)=="Free"
+    if "Mixkit Restricted License" in html: return False
+    if "Mixkit Free License" in html: cand["license"]="Mixkit Free License"; return True
+    return False
 clipdir=os.path.join(D,"clips"); os.makedirs(clipdir,exist_ok=True)
 used=set()
 for c in man:
     target=os.path.join(clipdir,f"cue{c['cue']:02d}.mp4")
     if os.path.exists(target) and os.path.getsize(target)>50000:
         used.add(sha(target)); continue
-    want=toks(c["query"]); cands=[]
-    # Openverse videos
-    try:
-        q=urllib.parse.urlencode({"q":c["query"],"license_type":"all","size":"medium","page_size":20})
-        d=getj(f"https://api.openverse.org/v1/videos/?{q}")
-        for r in d.get("results",[]):
-            url=r.get("url") or ""
-            if not re.search(r"\.(mp4|webm|mov)(\?|$)",url,re.I): continue
-            title=(r.get("title") or "")+" "+" ".join(r.get("tags",[]) if isinstance(r.get("tags"),list) else [])
-            if BAD.search(title): continue
-            kw=sorted(toks(title)&want)
-            cands.append({"score":len(kw),"kw":kw,"url":url,"title":r.get("title") or "","src":r.get("foreign_landing_url") or url,"license":r.get("license") or "see source","provider":"openverse"})
-    except Exception as e: print("openverse fail",c["cue"],str(e)[:100],flush=True)
-    # Wikimedia Commons videos
-    try:
-        p={"action":"query","generator":"search","gsrnamespace":6,"gsrsearch":c["query"]+" filetype:video","gsrlimit":20,"prop":"imageinfo","iiprop":"url|size|mime|extmetadata","format":"json"}
-        d=getj("https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode(p))
-        for page in (d.get("query",{}).get("pages",{}) or {}).values():
-            for info in page.get("imageinfo",[]) or []:
-                title=page.get("title","")
-                if BAD.search(title) or not (info.get("mime","").startswith("video/")): continue
-                if not (50000<info.get("size",0)<30000000): continue
-                kw=sorted(toks(title)&want)
-                lic=""
-                try: lic=info["extmetadata"]["LicenseShortName"]["value"]
-                except Exception: pass
-                cands.append({"score":len(kw),"kw":kw,"url":info["url"],"title":title,"src":info.get("descriptionurl") or info["url"],"license":lic or "see source","provider":"wikimedia-commons"})
-    except Exception as e: print("commons fail",c["cue"],str(e)[:100],flush=True)
-    cands=[x for x in cands if x["score"]>=2]
-    cands.sort(key=lambda x:-x["score"])
+    words=c["query"].split()
+    variants=[" ".join(words), " ".join(words[-3:]), " ".join(words[:3]), " ".join(words[-2:])]
+    variants=list(dict.fromkeys(v for v in variants if len(v.split())>=2))
+    want=stoks(c["query"]); cands=[]
+    for v in variants:
+        for fn in (coverr_cands, mixkit_cands):
+            try: found=fn(v)
+            except Exception as e: print(fn.__name__,"fail",str(e)[:80],flush=True); found=[]
+            for cand in found:
+                if BAD.search(cand["title"]): continue
+                kw=sorted(stoks(cand["title"])&want)
+                cand=dict(cand); cand["kw"]=kw; cand["score"]=len(kw)
+                if cand["score"]>=2: cands.append(cand)
+            time.sleep(1.0)
+        if any(x["score"]>=3 for x in cands): break
+    by={}
+    for x in cands: by.setdefault(x["url"],x)
+    cands=sorted(by.values(),key=lambda x:-x["score"])
     print(f"CUE {c['cue']} query={c['query']!r} FIT cands={len(cands)}",flush=True)
     done=False
     for cand in cands[:8]:
+        if not mixkit_free(cand):
+            print(f"CUE {c['cue']} mixkit license not Free, skip",flush=True); continue
         tmp=target+".dl"
         try:
-            req=urllib.request.Request(cand["url"],headers=UA)
+            req=urllib.request.Request(cand["url"],headers={"User-Agent":BROWSER_UA})
             n=0
             with urllib.request.urlopen(req,timeout=120) as r,open(tmp,"wb") as f:
                 while True:
@@ -92,12 +134,14 @@ for c in man:
         except SystemExit: raise
         except Exception as e:
             print(f"CUE {c['cue']} cand fail {str(e)[:100]}",flush=True)
-            for p in (tmp,target):
-                if os.path.exists(p): os.remove(p)
+            for pth in (tmp,target):
+                if os.path.exists(pth): os.remove(pth)
         finally:
             if os.path.exists(tmp): os.remove(tmp)
     if not done:
         json.dump(man,open(os.path.join(D,"director-manifest.render.json"),"w"),indent=1)
+        raise SystemExit(f"SEND_BACK NO_FIT_CLIP cue{c['cue']} query={c['query']}")
+json.dump(man,open(os.path.join(D,"director-manifest.render.json"),"w"),indent=1)
         raise SystemExit(f"SEND_BACK NO_FIT_CLIP cue{c['cue']} query={c['query']}")
 json.dump(man,open(os.path.join(D,"director-manifest.render.json"),"w"),indent=1)
 # ---------- TTS ----------
