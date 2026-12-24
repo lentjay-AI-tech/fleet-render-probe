@@ -1,0 +1,60 @@
+name: smh-shorts6-10-20261223
+run-name: smh-shorts6-10-${{ inputs.eid }}
+on:
+  workflow_dispatch:
+    inputs:
+      eid:
+        description: "SMH-SHORT6..10 or all"
+        required: true
+        default: "all"
+        type: string
+permissions: {contents: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        eid: [SMH-SHORT6, SMH-SHORT7, SMH-SHORT8, SMH-SHORT9, SMH-SHORT10]
+    env:
+      GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+      GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+      GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+      GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+      GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+      GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+      GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+      GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: smh-shorts6-10
+      - name: Gate eid selection
+        id: gate
+        run: |
+          if [ "${{ inputs.eid }}" != "all" ] && [ "${{ inputs.eid }}" != "${{ matrix.eid }}" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-python@v5
+        if: steps.gate.outputs.skip == 'false'
+        with: {python-version: "3.12"}
+      - name: Deps
+        if: steps.gate.outputs.skip == 'false'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q faster-whisper numpy
+      - name: Render ${{ matrix.eid }}
+        if: steps.gate.outputs.skip == 'false'
+        run: |
+          cp smh-shorts6-10/bed.mp3 "smh-shorts6-10/${{ matrix.eid }}/bed.mp3"
+          python3 smh-shorts6-10/render_smh_short.py --dir "smh-shorts6-10/${{ matrix.eid }}"
+      - name: Upload outputs
+        if: always() && steps.gate.outputs.skip == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: smh-${{ matrix.eid }}-20261223
+          path: |
+            smh-shorts6-10/${{ matrix.eid }}/outputs/*.enc
+            smh-shorts6-10/${{ matrix.eid }}/thumbnail.jpg
+            smh-shorts6-10/${{ matrix.eid }}/short-meta.json
+          if-no-files-found: ignore
