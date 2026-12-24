@@ -122,7 +122,11 @@ if not _prebuilt:
 # ---------- whisper word timing ----------
 from faster_whisper import WhisperModel
 wm = WhisperModel("base.en", device="cpu", compute_type="int8")
-segs, _ = wm.transcribe(narr, word_timestamps=True, vad_filter=False)
+import numpy as np
+raw16 = os.path.join(W, "narr16k.raw")
+run(["ffmpeg","-y","-v","error","-i",narr,"-ar","16000","-ac","1","-f","f32le",raw16])
+audio = np.fromfile(raw16, dtype=np.float32)
+segs, _ = wm.transcribe(audio, word_timestamps=True, vad_filter=False)
 heard = []
 for s in segs:
     for w in (s.words or []):
