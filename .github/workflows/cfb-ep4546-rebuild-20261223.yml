@@ -36,7 +36,8 @@ jobs:
           df -h . | tail -1
       - name: Pool probe (probe)
         if: inputs.mode == 'probe'
-        run: python3 scripts/cfb4546_rebuild/pool_probe.py
+        run: |
+          if [ "$VISION_CHECK" = "1" ]; then python3 scripts/cfb4546_rebuild/vision_probe.py; else python3 scripts/cfb4546_rebuild/pool_probe.py; fi
       - if: always() && inputs.mode == 'probe'
         uses: actions/upload-artifact@v4
         with:
