@@ -13,9 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 B = "work/bundle"; OUT = "out-ep52"; os.makedirs(OUT, exist_ok=True)
 os.makedirs("work/tts", exist_ok=True); os.makedirs("work/img", exist_ok=True)
 os.makedirs("work/shots", exist_ok=True)
-MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts",
-          "gemini-2.5-pro-preview-tts", "gemini-3.8-flash-tts",
-          "gemini-3.8-flash-lite-tts"]
+MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
 CH = [("Cold Open",1),("The Clerk From Coalton",3),
       ("The Dance Hall Store",6),("Inventing the Supermarket",9),
       ("The Weekly Ritual",12),("Two Doors, One Car Park",15),
@@ -40,11 +38,14 @@ def dur(path):
     return float(run(["ffprobe","-v","error","-show_entries","format=duration",
                       "-of","csv=p=0",path]).stdout.strip())
 def pool():
-    ks = [ln.split("=",1)[1].strip().strip('"').strip("'")
-          for ln in os.environ.get("GEMINI_KEYS_ENV","").splitlines()
-          if "=" in ln and not ln.strip().startswith("#")]
-    ks += [os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)]
-    ks += [os.environ.get("GEMINI_API_KEY","")]
+    named = {}
+    for ln in os.environ.get("GEMINI_KEYS_ENV","").splitlines():
+        if "=" in ln and not ln.strip().startswith("#"):
+            k, v = ln.split("=", 1)
+            named[k.strip()] = v.strip().strip('"').strip("'")
+    order = ["LENTJASON45", "JUSTJAYLENT21"]
+    ks = [named.pop(k) for k in order if named.get(k)]
+    ks += [v for v in named.values() if v]
     return [k for k in dict.fromkeys(ks) if k]
 KEYS = pool(); print(f"tts pool keys={len(KEYS)} (values not logged)", flush=True)
 
@@ -83,8 +84,8 @@ def tts_one(job, attempt=0):
             "generationConfig":{"responseModalities":["AUDIO"],
             "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":
             {"voiceName":"Orus"}}}}}
-    for rnd in range(8):
-        models = MODELS[:1] if rnd < 3 else MODELS
+    for rnd in range(2):
+        models = MODELS
         for model in models:
             for ki in range(len(KEYS)):
                 req = urllib.request.Request(
