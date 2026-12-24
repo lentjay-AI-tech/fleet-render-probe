@@ -122,7 +122,7 @@ open(f"{EV}/script-fixed.txt","w").write(script_fixed)
 
 # ---------- whisper word timings + alignment (Varda) ----------
 from faster_whisper import WhisperModel
-model = WhisperModel("base", device="cpu", compute_type="int8")
+model = WhisperModel("small", device="cpu", compute_type="int8")
 wsegs, _ = model.transcribe(f"{W}/narration.wav", word_timestamps=True, language="en")
 words = [{"w":w.word.strip(),"s":round(w.start,2),"e":round(w.end,2)} for s in wsegs for w in (s.words or [])]
 json.dump(words, open(f"{EV}/whisper-words.json","w"))
@@ -150,7 +150,13 @@ def wer(ref, hyp):
             cur = d[j]; d[j] = min(d[j]+1, d[j-1]+1, prev+(rv_!=hv)); prev = cur
     return d[len(h)]/max(1,len(r))
 def wer_norm(t):
-    t = t.lower().replace("labour","labor").replace("neighbourhood","neighborhood").replace("centre","center")
+    t = t.lower()
+    for a,b in [("labour","labor"),("neighbourhood","neighborhood"),("neighbour","neighbor"),("centre","center"),
+      ("modernised","modernized"),("organised","organized"),("recognised","recognized"),("memorialise","memorialize"),
+      ("there's","there is"),("it's","it is"),("that's","that is"),("didn't","did not"),("doesn't","does not"),
+      ("wasn't","was not"),("weren't","were not"),("isn't","is not"),("can't","cannot"),("won't","will not"),
+      ("o'clock","oclock"),("j. c.","jc"),("j.c.","jc")]:
+        t=t.replace(a,b)
     return " ".join(w for w in norm(t) if not w.isdigit())
 WER = wer(wer_norm(script_fixed), wer_norm(" ".join(w["w"] for w in words)))
 print("words script/heard", len(sw), len(words), "WER", round(WER,4), flush=True)
@@ -212,7 +218,7 @@ SYN = {"pharmacists":"pharmacy","pharmacist":"pharmacy","prescriptions":"prescri
 "leases":"building","building":"storefront","headquarters":"building","office":"building","manager":"worker",
 "managers":"worker","career":"worker","wage":"worker","job":"worker","christmas":"holiday","candy":"sweets",
 "lunch":"diner","counter":"diner","fountain":"soda","soda":"fountain","toy":"toys","toys":"toy",
-"clothing":"clothes","dress":"clothes","shoes":"clothes","grocery":"groceries","food":"groceries"}
+"clothing":"clothes","dress":"clothes","shoes":"clothes","grocery":"groceries","food":"groceries","merger":"office","acquisition":"office","acquired":"office","bought":"store","purchase":"store","sold":"store","profit":"office","margin":"office","revenue":"office","bankruptcy":"closing","liquidated":"closing","fountain":"counter","phosphate":"soda","teenager":"customer","prescription":"pharmacy","pharmacist":"pharmacy","penney":"store","eckerd":"pharmacy","rite":"pharmacy","walgreens":"pharmacy","cvs":"pharmacy"}
 def keywords(s):
     out=set()
     for w in norm(s):
@@ -277,17 +283,19 @@ def chapter_topic(t):
     return cur
 TOPIC_KW={"pharmacy":{"pharmacy","prescription","medicine","drugstore","bottle","counter"},"medicine":{"medicine","pharmacy","bottle"},"shelf":{"shelf","store","goods","aisle"},"store":{"store","shopping","customer","sign","price","goods"},"counter":{"counter","diner","soda","fountain","customer"},"street":{"street","town","neighborhood","corner","car","suburbs"},"suburbs":{"suburbs","street","neighborhood","car","family"},"office":{"office","building","worker","bank","sign"},"boardroom":{"office","building","worker"},"sign":{"sign","name","store","closing"},"customer":{"customer","family","store","counter"},"closing":{"closing","sign","empty","store","name"}}
 assign = []
-cap = max(12, int(len(split_cues)/max(1,len(pool))*1.9)+1)
+cap = max(14, int(len(split_cues)/max(1,len(pool))*1.35)+1)
 print("use cap",cap,flush=True)
 for ci,c in enumerate(split_cues):
     ck = keywords(c["text"]); ct = chapter_topic(c["s"]); best = None
     for p in pool:
         if any(x in p["title"].lower() for x in BLOCK): continue
-        if p["uses"] >= cap and p.get("topic")!=ct: continue
+        if p["uses"] >= cap: continue
         overlap = len(ck & p["kw"])
         topic_hit = bool(p.get("topic") and (p["topic"] in ck or TOPIC_KW.get(p["topic"],set()) & ck))
-        score = overlap*3 + (4 if topic_hit else 0) + (3 if p.get("topic")==ct else 0) - p["uses"]*0.9
-        if ci - p["last"] < 10: score -= 12
+        is_fit = overlap >= 1 or topic_hit or p.get("topic")==ct
+        score = overlap*5 + (25 if topic_hit else 0) + (35 if p.get("topic")==ct else 0) - p["uses"]*2.2
+        if not is_fit: score -= 60
+        if ci - p["last"] < 14: score -= 18
         if best is None or score > best[0]: best = (score, p, overlap, topic_hit)
     if best is None:  # cap exhausted: least-used
         p = min(pool, key=lambda x:x["uses"]); best=(0,p,len(ck&p["kw"]),False)
@@ -410,8 +418,9 @@ open(f"{EV}/rebuilt.sha256","w").write(sha + "\n")
 # ---------- package fix: first line sell+subscribe, affiliate, chapters ----------
 pkg = json.load(open(f"{B}/package.json")); desc = pkg["description"]
 first = "Closed for Business tells the true story of the companies America lost, one case file at a time. Subscribe for a new episode every night at 8 PM ET."
-lines = [l for l in desc.splitlines() if not l.startswith("FREE first")]
-desc = "\n".join(lines).strip()
+free_line = "FREE first — download the Collapse Scorecard (free PDF, instant download): https://drive.google.com/file/d/1dy7RCbQTxd9Vw2IksLhmqvXy41DIRt1Z/view?usp=drivesdk\nJoin the free list: https://jasons-newsletter-d9a419.beehiiv.com/"
+lines = [l for l in desc.splitlines() if not l.startswith("FREE first") and not l.startswith("Join the free list")]
+desc = free_line + "\n\n" + "\n".join(lines).strip()
 aff = ("Listen free with an Audible trial: https://www.amazon.com/hz/audible/arya/mlp?tag=sovereignco05-20\n"
        "As an Amazon Associate I earn from qualifying purchases.\n")
 if "audible" not in desc.lower(): desc = desc.replace("\nChapters:", f"\n{aff}\nChapters:")
@@ -422,10 +431,18 @@ def ch_time(s):
 chs = []
 for c in pkg["chapters"]:
     t = ch_time(c); title = c.split(" ",1)[1]
-    if t > ins_start: t = int(t + delta)
+    if t >= insert_at: t = int(t + INF_DUR)
     chs.append((t, title))
 chs.append((int(insert_at), "Paid Promotion: Collapse Scorecard"))
 chs = sorted(set(chs))
+# enforce >=10s chapter gaps (YouTube rule): drop earlier of a too-close pair, keep paid promotion
+fixed=[]
+for t,title in chs:
+    if fixed and t-fixed[-1][0] < 10:
+        if "Paid Promotion" in title: fixed[-1]=(t,title)
+        continue
+    fixed.append((t,title))
+chs=fixed
 ch_lines = [f"{t//60}:{t%60:02d} {title}" for t,title in chs]
 desc = re.sub(r"Chapters:\n(?:.*\n?)*$", "Chapters:\n" + "\n".join(ch_lines) + "\n", desc)
 pkg["description"] = first + "\n\n" + desc
@@ -453,13 +470,13 @@ for t in gate_times:
     h = hashlib.md5(open(fp,"rb").read()).hexdigest()[:10] if os.path.exists(fp) else "missing"
     frames.append({"t":round(t,1),"caption":cap[:120],"frame_md5":h})
 subprocess.run(["ffmpeg","-y","-v","error","-i",f"{W}/rebuilt.mp4","-vf",
-                "fps=1/120,scale=384:216,tile=5x5:margin=4:padding=4","-frames:v","1",f"{EV}/contact.jpg"], check=False)
+                "fps=1/60,scale=320:180,tile=7x6:margin=4:padding=4","-frames:v","1",f"{EV}/contact.jpg"], check=False)
 r = subprocess.run(["ffmpeg","-i",f"{W}/rebuilt.mp4","-vn","-af","loudnorm=print_format=json","-f","null","-"],
                    capture_output=True, text=True)
 lm = json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr, re.S).group())
 r2 = subprocess.run(["ffmpeg","-i",f"{W}/rebuilt.mp4","-vf","blackdetect=d=1:pix_th=0.10","-an","-f","null","-"],
                     capture_output=True, text=True)
-blacks = r2.stderr.count("black_start")
+blacks = r2.stderr.count("black_start"); open(f"{EV}/blackdetect.log","w").write("\n".join(l for l in r2.stderr.splitlines() if "black_" in l))
 qc = {"ep":EP,"sha256":sha,"duration":round(FD,1),"narration_dur":round(ND,1),
       "insert_at":round(insert_at,1),"inf_dur":round(INF_DUR,1),
       "wer":round(WER,4),"cues":len(split_cues),"fit":f"{fit_n}/{len(assign)}",
