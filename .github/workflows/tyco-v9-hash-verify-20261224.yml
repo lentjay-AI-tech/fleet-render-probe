@@ -7,17 +7,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Download preserved v9 release, unzip, decrypt, hash only
+      - name: Download v9 artifact zip, unzip, decrypt, hash only
         env:
-          GH_TOKEN: ${{ secrets.FLEET_PAT }}
+          GH_TOKEN: ${{ github.token }}
           EP37_REBUILD_KEY: ${{ secrets.EP37_REBUILD_KEY }}
         run: |
           set -euo pipefail
           mkdir -p dl inner
-          gh release download cfb-ep37-tyco-v9-preserve-20261223 -R lentjay-AI-tech/video-pipeline -p "cfb-ep37-v9-51310430941.zip.part1" -p "cfb-ep37-v9-51310430941.zip.part2" -p "cfb-ep37-v9-qc-51329636670.zip" -D dl
-          ls -l dl; sha256sum dl/*
-          cat dl/cfb-ep37-v9-51310430941.zip.part1 dl/cfb-ep37-v9-51310430941.zip.part2 > dl/cfb-ep37-v9-51310430941.zip
-          ls -l dl/cfb-ep37-v9-51310430941.zip; sha256sum dl/cfb-ep37-v9-51310430941.zip
+          gh api repos/lentjay-AI-tech/written-in-scripture-shop/actions/artifacts/17659969741/zip > dl/cfb-ep37-v9-51310430941.zip
+          ls -l dl; sha256sum dl/cfb-ep37-v9-51310430941.zip
           unzip -l dl/cfb-ep37-v9-51310430941.zip
           unzip -q dl/cfb-ep37-v9-51310430941.zip -d inner
           find inner -type f -printf '%s %p\n' | sort -k2
@@ -26,21 +24,3 @@ jobs:
           echo "=== verify.json ==="; head -c 3000 inner/verify.json; echo
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP37_REBUILD_KEY -in inner/EP37-V9-2026-12-23.mp4.enc -out inner/EP37-V9-2026-12-23.mp4
           ls -l inner/EP37-V9-2026-12-23.mp4; sha256sum inner/EP37-V9-2026-12-23.mp4
-          echo "=== qc zip ==="; unzip -l dl/cfb-ep37-v9-qc-51329636670.zip
-  captionfix:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Download captionfix artifact, unzip, decrypt, hash only
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EP37_REBUILD_KEY: ${{ secrets.EP37_REBUILD_KEY }}
-        run: |
-          set -euo pipefail
-          mkdir -p art inner
-          gh run download 50949071455 -R "${{ github.repository }}" -n cfb-ep37-captionfix-50949071455 -D art
-          find art -type f -printf '%s %p\n' | sort -k2
-          find art -type f -exec sha256sum {} \; | sort -k2
-          echo "=== final.sha256 ==="; cat art/final.sha256 || find art -name final.sha256 -exec cat {} \;
-          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP37_REBUILD_KEY -in art/EP37-CAPTIONFIX-2026-12-21.mp4.enc -out inner/EP37-CAPTIONFIX-2026-12-21.mp4
-          ls -l inner/EP37-CAPTIONFIX-2026-12-21.mp4; sha256sum inner/EP37-CAPTIONFIX-2026-12-21.mp4
