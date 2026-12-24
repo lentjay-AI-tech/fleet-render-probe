@@ -54,7 +54,10 @@ def coverr(query, used):
 
 def coverr_api(query, used, must=None):
     import time as _t
-    words=query.split(); variants=[query," ".join(words[:3])," ".join(words[-3:])]+([must[0],"man "+must[0],must[0]+" man"," ".join(words[:2]),words[-1]] if must else [])
+    SYN={"breathing":["breath","meditating","meditation"],"rowing":["canoe","pulling","lifting","deadlift"],"sleeping":["sleep","waking","nap","bed"],"carrying":["carry","carries"],"gripping":["grip","gripping","holding"],"hanging":["hang","hanging","pull"],"showering":["shower"],"preparing":["preparing","cooking","meal"],"stretching":["stretching","stretch"],"sunlight":["sunlight","sunrise","sun"],"cloudy":["cloudy","clouds","overcast"]}
+    if must:
+        must=list(must)+[x for m in list(must) for x in SYN.get(m,[])]
+    words=query.split(); variants=[query," ".join(words[:3])," ".join(words[-3:])]+([must[0],"man "+must[0],must[0]+" man"," ".join(words[:2]),words[-1]]+must[1:] if must else [])
     seen=set()
     for variant in variants:
         if variant in seen or not variant: continue
@@ -74,7 +77,7 @@ def coverr_api(query, used, must=None):
             slug=h.get("base_filename") or ""
             if not slug or f"coverr-{slug}" in used or "premium" in slug or "-ai-" in slug or "temp-" in slug or "watermark" in slug: continue
             blob=(h.get("title","")+" "+" ".join(h.get("tags") or [])).lower()
-            if re.search(r"\b(woman|girl|female|baby|child|shirtless|topless|shirt off|takes his shirt|mom|mother|daughter|cat|dog|hammock|snow|snowy|coat|camera|breakfast|glasses|pouring|pours|buffalo|field|outdoor|rooftop|panda|costume|pride|rainbow|kite|girlfriend|skateboard|skateboarder|airport|hourglass|delivery rider)\b",(h.get("title","")+" "+" ".join(h.get("tags") or [])).lower()): continue
+            if re.search(r"\b(woman|girl|female|baby|child|shirtless|topless|shirt off|takes his shirt|mom|mother|daughter|cat|dog|hammock|snow|snowy|coat|camera|breakfast|glasses|pouring|pours|buffalo|rooftop|panda|costume|pride|rainbow|kite|girlfriend|skateboard|skateboarder|airport|hourglass|delivery rider)\b",(h.get("title","")+" "+" ".join(h.get("tags") or [])).lower()): continue
             if must and not any(m in h.get("title","").lower() for m in must): continue  # must_title gate
             score=len(qt & set(re.findall(r"[a-z]+",blob)))
             if score>=(0 if must else 2): cands.append((score,bool(h.get("is_vertical")),h.get("max_height") or 0,h))
