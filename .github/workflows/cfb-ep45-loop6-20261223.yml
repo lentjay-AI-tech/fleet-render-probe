@@ -21,7 +21,7 @@ jobs:
           ENC=$(find work/prev -name "final-ep45-captionfix.mp4.enc" | head -1)
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in "$ENC" -out work/master.mp4
           rm -rf work/prev
-          gh release download cfb-ep45-loop6-20261223 -R "${{ github.repository }}" -p "packet-ep45-loop4.tar.enc" -O work/packet.tar.enc
+          gh release download cfb-ep45-loop4-20261223 -R "${{ github.repository }}" -p "packet-ep45-loop4.tar.enc" -O work/packet.tar.enc
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_EP45_LOOP2_KEY -in work/packet.tar.enc -out work/packet.tar
           mkdir -p packet && tar -xf work/packet.tar -C packet && rm work/packet.tar*
           for id in Shopping1957 american_fashion_dept_1 Consumer1960_2 TraderTh1956 Pharmaci1946 American1962_2 Wordtoth1955 VisittoS1963 IntheSub1957 birth_of_a_city making_ends_meet; do
