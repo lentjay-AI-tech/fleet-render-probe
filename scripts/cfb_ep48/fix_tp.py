@@ -18,6 +18,6 @@ r = subprocess.run(["ffmpeg","-y","-loglevel","error","-i",src,"-map","0:v",
 if r.returncode != 0:
     print(r.stderr[-1500:]); sys.exit(1)
 m2 = measure(dst); print("TPFIX after", m2, flush=True)
-assert abs(float(m2["input_i"]) + 14) <= 0.6 and float(m2["input_tp"]) <= -0.9, m2
+assert abs(float(m2["input_i"]) + 14) <= 0.5 and float(m2["input_tp"]) <= -1.0, m2
 os.replace(dst, src)
 print("TPFIX PASS", m2["input_i"], m2["input_tp"], flush=True)
