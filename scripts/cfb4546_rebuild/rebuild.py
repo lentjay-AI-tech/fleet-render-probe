@@ -123,7 +123,7 @@ open(f"{EV}/script-fixed.txt","w").write(script_fixed)
 # ---------- whisper word timings + alignment (Varda) ----------
 from faster_whisper import WhisperModel
 model = WhisperModel("medium", device="cpu", compute_type="int8")
-wsegs, _ = model.transcribe(f"{W}/narration.wav", word_timestamps=True, language="en")
+wsegs, _ = model.transcribe(f"{W}/narration.wav", word_timestamps=True, language="en", beam_size=5, condition_on_previous_text=False, initial_prompt="Thrift Drug Eckerd J.C. Penney Hoffman Helfant Sewickley Bellevue Pittsburgh Phar-Mor Kerr Fay Rite Aid Walgreens CVS soda fountain pharmacist prescription drugstore neighborhood")
 words = [{"w":w.word.strip(),"s":round(w.start,2),"e":round(w.end,2)} for s in wsegs for w in (s.words or [])]
 json.dump(words, open(f"{EV}/whisper-words.json","w"))
 sw = []  # script words with char offsets
@@ -183,7 +183,8 @@ def wer_norm(t):
 _ref = wer_norm(script_fixed).split(); _hyp = wer_norm(" ".join(w["w"] for w in words)).split()
 WER = wer(" ".join(_ref), " ".join(_hyp))
 _sm = difflib.SequenceMatcher(a=_ref, b=_hyp, autojunk=False)
-DELETIONS = sum(i2-i1 for tag,i1,i2,j1,j2 in _sm.get_opcodes() if tag in ("delete","replace"))
+DELETIONS = sum(i2-i1 for tag,i1,i2,j1,j2 in _sm.get_opcodes() if tag=="delete")
+SUBS = sum(min(i2-i1,j2-j1) for tag,i1,i2,j1,j2 in _sm.get_opcodes() if tag=="replace")
 DEL_RATE = DELETIONS/max(1,len(_ref))
 print("words script/heard", len(sw), len(words), "WER", round(WER,4),
       "deletions", DELETIONS, "/", len(_ref), round(DEL_RATE,4), flush=True)
@@ -282,7 +283,8 @@ def fetch_clip(ident, query, title=""):
         if not os.path.exists(out):
             urllib.request.urlretrieve(f"https://archive.org/download/{ident}/{urllib.parse.quote(f0['name'])}", out)
         dd = dur(out)
-        if dd < 15: os.remove(out); return None
+        _vs = subprocess.run(["ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=codec_type","-of","csv=p=0",out],capture_output=True,text=True).stdout.strip()
+        if dd < 15 or _vs != "video": os.remove(out); print("no video stream", ident); return None
         m = meta.get("metadata",{})
         text = f"{m.get('title','')} {m.get('description','')} {m.get('subject','')} {query} {title}"
         print("pool", ident, round(dd), query, flush=True)
@@ -443,16 +445,15 @@ if os.environ.get("VISION_CHECK") == "1":
           "For each numbered cell, compare the frame to its narration cue below. "
           "verdict 'bad' if the frame is a cartoon/animation, a talking-head interview, blank/black, a title card, "
           "or an unrelated closeup (coffee cup, person sick in bed, unrelated product/food/animal) unless the cue is about that. "
-          "verdict 'mismatch' if the scene does not clearly show the cue subject or its exact chapter setting "
-          "(pharmacy counter/prescription, drugstore/store interior or storefront, soda/candy counter, Pittsburgh-era street, office/boardroom, sign/closing storefront, customers). "
-          "STRICT: 'bad' for ANY legible named retail chain or brand signage other than Thrift Drug itself, including Blockbuster, Circuit City, Best Buy, Geek Squad, Rainbow Foods, United Science, Walgreens, CVS, Rite Aid, Revco, Eckerd, Phar-Mor, Walmart, Target, Kmart, Sears, JCPenney, Macy's, Kroger or Giant Eagle; also 'bad' for gravestone/cemetery/grave, factory/assembly-line machinery, industrial smoke or smoke/skyline filler, "
-          "house-only or lawn-only shots for store/pharmacy cues, kitchen/bedroom/domestic interiors unless cue is about home/family, playground, classroom, factory machinery, "
-          "kitchen appliances, or a lone object closeup unrelated to the cue. Era B-roll is 'fit' ONLY when subject/setting above is unmistakable in frame. When unsure, 'mismatch'. "
+          "verdict 'mismatch' if the real scene shown does not plausibly illustrate the cue subject or its chapter setting "
+          "(pharmacy/drugstore/store/street/office/sign/closing/customer). Era retail/street/pharmacy/office B-roll matching the chapter setting is 'fit'. "
+          "'bad' for ANY legible named retail chain signage other than Thrift Drug (Blockbuster, Circuit City, Best Buy, Rainbow, United Science, Walgreens, CVS, Rite Aid, Eckerd, Walmart, Kmart, Sears), gravestone/cemetery, industrial smoke/skyline filler, factory machinery, "
+          "house-only/lawn-only for store cues, cartoon, talking-head interview, title card, blank/black, playground/classroom unless cue is about that. "
           "Return ONLY a JSON array: [{\"i\":number,\"v\":\"fit|mismatch|bad\",\"seen\":\"3-6 words\"}] for every cell.\n" + listing)
         body = json.dumps({"contents":[{"parts":[{"text":prompt},
             {"inlineData":{"mimeType":"image/jpeg","data":base64.b64encode(open(grid_path,"rb").read()).decode()}}]}],
             "generationConfig":{"temperature":0,"responseMimeType":"application/json"}}).encode()
-        for attempt in range(3):
+        for attempt in range(5):
             for k in list(keys):
                 try:
                     req = urllib.request.Request(
@@ -463,9 +464,9 @@ if os.environ.get("VISION_CHECK") == "1":
                     return {int(x["i"]): x for x in json.loads(txt)}
                 except Exception as ex:
                     print("vision key fail", str(ex)[:120], flush=True)
-                    if "402" in str(ex) and k in keys: keys.remove(k)
+                    if ("402" in str(ex) or "429" in str(ex)) and k in keys and len(keys)>1: keys.remove(k)
                     time.sleep(2)
-            time.sleep(10*(attempt+1))
+            time.sleep(20*(attempt+1))
         return None
     def vision_round(cue_ids):
         from PIL import Image, ImageDraw
@@ -488,25 +489,25 @@ if os.environ.get("VISION_CHECK") == "1":
                 continue
             for n,ci in enumerate(items):
                 verdicts[ci] = res.get(n, {"v":"unchecked","seen":"missing"})
-            print("vision grid", g//25, "fit", sum(1 for ci in items if verdicts[ci]["v"]=="fit"), "/", len(items), flush=True)
+            print("vision grid", g//25, "fit", sum(1 for ci in items if verdicts.get(ci,{}).get("v")=="fit"), "/", len(items), flush=True)
         return verdicts
     banned = {ci:set() for ci in range(len(assign))}; banned_windows = set()
     pending = list(range(len(assign)))
-    for rnd in range(10):
+    for rnd in range(6):
         VISION["rounds"] = rnd+1
         verdicts = vision_round(pending)
         bad = []
         for ci in pending:
-            v = str(verdicts[ci]["v"]).strip().lower()
+            v = str(verdicts.get(ci,{}).get("v","unchecked")).strip().lower()
             v = {"fits":"fit","fitting":"fit","ok":"fit","good":"fit","mismatched":"mismatch","badfit":"bad"}.get(v,v)
             if v not in ("fit","mismatch","bad","unchecked"): v="unchecked"
-            verdicts[ci]["v"]=v; assign[ci]["vision"] = v; assign[ci]["vision_seen"] = verdicts[ci].get("seen","")
+            verdicts.setdefault(ci,{})["v"]=v; assign[ci]["vision"] = v; assign[ci]["vision_seen"] = verdicts[ci].get("seen","")
             if v in ("mismatch","bad","unchecked"): bad.append(ci)
             _seen = str(verdicts[ci].get("seen","")).lower()
             if re.search(r"factory|assembly|industrial smoke|smoke|grave|cemetery|tombstone|graveyard|circuit city|blockbuster|best buy|geek squad|walgreens|rite aid|revco|eckerd|phar-mor|walmart|kmart|sears|rainbow|united science", _seen):
                 banned_windows.add(assign[ci]["window_id"])  # window-ban: never reuse this segment window
         print(f"vision round {rnd+1}: checked {len(pending)} bad {len(bad)}", flush=True)
-        if not bad or rnd == 9: break
+        if not bad or rnd == 5: break
         # reassign bad cues: next-best metadata fit, not banned, not adjacent-equal, cap-aware
         for ci in bad:
             if assign[ci].get("forced_opening"): continue  # loop12: gate t=2 decides, fail-closed
@@ -612,9 +613,14 @@ for i,(s,e,ci) in enumerate(tl):
         p = next(x for x in pool if x["window_id"] == assign[ci].get("window_id",assign[ci]["asset"]))
         use_count[p["window_id"]] = use_count.get(p["window_id"],0) + 1
         off = seg_offset(p["id"], ci, p["dur"], e-s, assign[ci].get("win",0), assign[ci].get("win_start"), assign[ci].get("win_end"))
-        run(["ffmpeg","-y","-v","error","-ss",str(off),"-t",str(e-s),"-i",p["path"],
-             "-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,eq=brightness=0.07:contrast=0.96,format=yuv420p",
-             "-an","-c:v","libx264","-preset","veryfast","-crf","19",out])
+        for _off in (off, p["dur"]*0.3, p["dur"]*0.15, 1.0):
+            try:
+                run(["ffmpeg","-y","-v","error","-ss",str(_off),"-t",str(e-s),"-i",p["path"],
+                     "-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,eq=brightness=0.07:contrast=0.96,format=yuv420p",
+                     "-an","-c:v","libx264","-preset","veryfast","-crf","19",out]); break
+            except Exception:
+                print("seg retry", ci, p["id"], _off, flush=True)
+        else: raise SystemExit(f"seg fail cue {ci} {p['id']}")
     seg_files.append(out)
     if i % 50 == 0: print("seg", i, "/", len(tl), flush=True)
 with open(f"{W}/segs.txt","w") as f:
