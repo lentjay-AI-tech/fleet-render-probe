@@ -322,11 +322,11 @@ if EP=="46":
     # whole-asset bans (loop11): wrong-brand / wrong-type sources, never usable
     BAN46={"prescription-for-percy-1954","YourName1960","EatforHe1954","Health_Check_-_Choosing_over-the-counter_medicines","VisittoS1963","AreYouPo1947",
            "Brooklyn_Center_Best_Buy_Store_Closing","youtube-Q5Jc3_rnLYI","Century21964","American1958","IntheSub1957",
-           "american_fashion_dept_1","CityTheP1939","DynamicA1956_2","TownThe1945","BigDeliv1951","0545_City_The","WhosBoss1950","Usingthe1947","OnceUpon1956","YoungMan1952","YoungMan1952_2","Wordtoth1955","RelaxedW1957","Chevrole1937","SixthCha1949","HabitPat1954","1955Chev1955","DetroitC1965","InMyMerr1932","HowtoBeW1949","FromtheG1954","Careofth1949","DuPontIMpulsePayOff_202307","18894allthedifferenceintheworldvwr","ClassicT1948","ClassicT1948_2","ClassicT1948_3","ClassicT1948_5","CheckAnd1962","GoodEati1951","GoodTabl1951","ThisisCo1961","Foundati1951","ItsEvery1954","MakeMine1948","Revoluti1958","ArrangingThe","xd-10404b-vintage-pharmacy-drug-film-vwr","Designfo1956","Americas1955","Achievem1955"}
+           "american_fashion_dept_1","CityTheP1939","DynamicA1956_2","TownThe1945","BigDeliv1951","0545_City_The","WhosBoss1950","Usingthe1947","OnceUpon1956","YoungMan1952","YoungMan1952_2","Wordtoth1955","RelaxedW1957","Chevrole1937","SixthCha1949","HabitPat1954","1955Chev1955","DetroitC1965","InMyMerr1932","HowtoBeW1949","FromtheG1954","Careofth1949","DuPontIMpulsePayOff_202307","18894allthedifferenceintheworldvwr","ClassicT1948","ClassicT1948_2","ClassicT1948_3","ClassicT1948_5","CheckAnd1962","GoodEati1951","GoodTabl1951","ThisisCo1961","Foundati1951","ItsEvery1954","MakeMine1948","Revoluti1958","ArrangingThe","xd-10404b-vintage-pharmacy-drug-film-vwr","Designfo1956","Americas1955","Achievem1955","Bookedfo1960","American1958_2"}
     # window bans: factory/smoke/grave segment windows only, rest of asset usable.
     # 60s window indices over usable range [10%,88%] of duration, from loop10
     # vision evidence (factory frames); vision loop also bans such windows live.
-    WINDOW_BAN46={"Shopping1957":{5,9,11},"FromDawn1937_2":{0,3,4,7},"CityTheP1939_2":set(),"201472_Royal_Collection_011062":{5},"Houseint1954":{5},"CheckAnd1962":{1},"YourFami1948":{6},"American1953":{5},"American1962_2":{5},"OntheRun1956":{5},"DayCalle1955_2":{5}}
+    WINDOW_BAN46={"Shopping1957":{5,9,11},"FromDawn1937_2":{0,3,4,7},"CityTheP1939_2":set(),"201472_Royal_Collection_011062":{5},"Houseint1954":{5},"CheckAnd1962":{1},"YourFami1948":{6},"American1953":{5},"OntheRun1956":{5},"DayCalle1955_2":{5},"FromDawn1937_3":{2},"xd-35284-food-and-drugs-vwr":{0},"PatheNew1950":{0},"StoryofS1930":{0},"StoryWit1950":{11},"American1962_2":{3,5},"SpotNews1937":{3},"Challeng1944":{5,7,8}}
     pool=[x for x in pool if x["id"] not in BAN46]
     _badbrand=("blockbuster","circuit city","best buy","geek squad","rainbow foods","united science",
                "walgreens","rite aid","walmart","kmart","sears","revco","eckerd","phar-mor","gravestone","cemetery")
@@ -410,6 +410,7 @@ def chapter_topic(t):
         if t>=ct: cur=topic
     return cur
 TOPIC_KW={"pharmacy":{"pharmacy","prescription","medicine","drugstore","bottle","counter"},"medicine":{"medicine","pharmacy","bottle"},"shelf":{"shelf","store","goods","aisle"},"store":{"store","shopping","customer","sign","price","goods"},"counter":{"counter","diner","soda","fountain","customer"},"street":{"street","town","neighborhood","corner","car","suburbs"},"suburbs":{"suburbs","street","neighborhood","car","family"},"office":{"office","building","worker","bank","sign"},"boardroom":{"office","building","worker"},"sign":{"sign","name","store","closing"},"customer":{"customer","family","store","counter"},"closing":{"closing","sign","empty","store","name"}}
+ASSET_PRIOR46={"StoryWit1950":18,"American1962_2":10,"xd-35284-food-and-drugs-vwr":12,"YourThri1948":8,"FromDawn1937_3":14,"PatheNew1950":16,"StoryofS1930":14,"Challeng1944":12,"SpotNews1937":14,"YourFami1948":10,"Houseint1954":12,"GoodTabl1951":10}  # loop14 bad-rate priors
 assign = []; asset_uses = {}
 cap = 15 if EP=="46" else max(16, int(len(split_cues)/max(1,len(pool))*1.05)+1)
 print("use cap",cap,flush=True)
@@ -424,7 +425,7 @@ for ci,c in enumerate(split_cues):
         overlap = len(ck & p["kw"])
         topic_hit = bool(p.get("topic") and (p["topic"] in ck or TOPIC_KW.get(p["topic"],set()) & ck))
         is_fit = overlap >= 1 or topic_hit or p.get("topic")==ct
-        score = overlap*5 + (25 if topic_hit else 0) + (35 if p.get("topic")==ct else 0) - p["uses"]*2.2 - asset_uses.get(p["id"],0)*0.7 + p.get("clip",0)*220
+        score = overlap*9 + (30 if topic_hit else 0) + (35 if p.get("topic")==ct and (topic_hit or overlap) else 12 if p.get("topic")==ct else 0) - (28 if ct in ("office","closing","counter") and p.get("topic")==ct and not topic_hit and not overlap else 0) - p["uses"]*2.2 - asset_uses.get(p["id"],0)*0.7 + p.get("clip",0)*220 - ASSET_PRIOR46.get(p["id"],0)
         if not is_fit: score -= 60
         if ci - p["last"] < 14: score -= 18
         if best is None or score > best[0]: best = (score, p, overlap, topic_hit)
@@ -604,9 +605,10 @@ if os.environ.get("VISION_CHECK") == "1":
             print("vision grid", g//25, "fit", sum(1 for ci in items if str(verdicts.get(ci,{}).get("v","")).lower()=="fit"),
                   "/", len(items), "unchecked", sum(1 for ci in items if verdicts.get(ci,{}).get("v")=="unchecked"), flush=True)
         return verdicts
-    banned = {ci:set() for ci in range(len(assign))}; banned_windows = set()
+    banned = {ci:set() for ci in range(len(assign))}; banned_windows = set(); asset_strikes={}; banned_assets=set()
+    BADCLASS46=re.compile(r"talking|interview|cartoon|animated|animation|title card|text overlay|blank|black screen|dark frame|kitchen|cooking|dining|living room|bedroom|eating|factory|machinery|industrial|grave|cemetery|map graphic|document|certificate|form graphic|abstract|classroom|chalkboard",re.I)
     pending = list(range(len(assign)))
-    for rnd in range(8):
+    for rnd in range(12):  # loop14fix >=10 rounds
         VISION["rounds"] = rnd+1
         verdicts = vision_round(pending)
         bad = []; requeue = []; frame_invalid = set()
@@ -625,16 +627,18 @@ if os.environ.get("VISION_CHECK") == "1":
                 requeue.append(ci)  # api/missing verdict: requeue as-is, never ban/reassign on no evidence
             elif v in ("mismatch","bad"):
                 bad.append(ci)
-                if re.search(r"factory|assembly|industrial smoke|smoke|grave|cemetery|tombstone|graveyard|circuit city|blockbuster|best buy|geek squad|walgreens|rite aid|revco|eckerd|phar-mor|walmart|kmart|sears|rainbow|united science", _seen.lower()):
-                    banned_windows.add(assign[ci]["window_id"])  # window-ban: never reuse this segment window
+                if BADCLASS46.search(_seen) or re.search(r"smoke|tombstone|graveyard|circuit city|blockbuster|best buy|geek squad|walgreens|rite aid|revco|eckerd|phar-mor|walmart|kmart|sears|rainbow|united science", _seen.lower()):
+                    banned_windows.add(assign[ci]["window_id"])  # window-ban bad-class segment
+                    _a=assign[ci]["asset"]; asset_strikes[_a]=asset_strikes.get(_a,0)+1
+                    if asset_strikes[_a]>=2: banned_assets.add(_a)  # repeat bad-class asset: ban whole asset
         print(f"vision round {rnd+1}: checked {len(pending)} bad {len(bad)} requeue_unchecked {len(requeue)} frame_invalid {len(frame_invalid)}", flush=True)
-        if (not bad and not requeue) or rnd == 3: break
+        if (not bad and not requeue) or rnd == 11: break
         # reassign bad cues: next-best metadata fit, not banned, not adjacent-equal, cap-aware
         reassigned = []
         for ci in bad:
             if assign[ci].get("forced_opening"): continue  # loop12: gate t=2 decides, fail-closed
             _old = pool_by_window(assign[ci])
-            if rnd < 2 and (assign[ci]["window_id"] not in banned_windows or ci in frame_invalid):
+            if rnd < 2 and assign[ci]["asset"] not in banned_assets and not BADCLASS46.search(str(assign[ci].get("vision_seen",""))) and (assign[ci]["window_id"] not in banned_windows or ci in frame_invalid):
                 # segment-window deepen: same asset, different distinct window, cap-aware
                 _alt = [p for p in pool if p["id"]==assign[ci]["asset"] and p["window_id"]!=assign[ci]["window_id"]
                         and p["window_id"] not in banned_windows and p["uses"] < cap]
@@ -647,7 +651,7 @@ if os.environ.get("VISION_CHECK") == "1":
             _old["uses"] -= 1; asset_uses[assign[ci]["asset"]] = asset_uses.get(assign[ci]["asset"],1)-1
             ck = keywords(assign[ci]["text"]); ct = assign[ci]["chapter_topic"]; best=None
             for p in pool:
-                if p["id"] in banned[ci] or p["window_id"] in banned_windows: continue
+                if p["id"] in banned[ci] or p["id"] in banned_assets or p["window_id"] in banned_windows: continue
                 if EP=="46" and asset_uses.get(p["id"],0) >= 30: continue
                 if ci>0 and assign[ci-1]["asset"]==p["id"]: continue
                 if ci+1<len(assign) and assign[ci+1]["asset"]==p["id"]: continue
@@ -655,7 +659,7 @@ if os.environ.get("VISION_CHECK") == "1":
                 if EP=="46" and ci < 15 and p.get("topic") not in ("pharmacy","store","closing","shelf"): continue
                 overlap = len(ck & p["kw"])
                 topic_hit = bool(p.get("topic") and (p["topic"] in ck or TOPIC_KW.get(p["topic"],set()) & ck))
-                score = overlap*5 + (25 if topic_hit else 0) + (35 if p.get("topic")==ct else 0) - p["uses"]*2.2 - asset_uses.get(p["id"],0)*0.7 + p.get("clip",0)*220
+                score = overlap*9 + (30 if topic_hit else 0) + (35 if p.get("topic")==ct and (topic_hit or overlap) else 12 if p.get("topic")==ct else 0) - (28 if ct in ("office","closing","counter") and p.get("topic")==ct and not topic_hit and not overlap else 0) - p["uses"]*2.2 - asset_uses.get(p["id"],0)*0.7 + p.get("clip",0)*220 - ASSET_PRIOR46.get(p["id"],0)
                 if best is None or score>best[0]: best=(score,p,overlap,topic_hit)
             assert EP!="46" or best, f"vision reassign exhausted at cue {ci} (cap/ban fail-closed)"
             if best:
