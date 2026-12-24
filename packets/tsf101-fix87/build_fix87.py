@@ -149,7 +149,7 @@ open(f"{OUT}/captions.ass","w").write("\n".join(ass))
 
 # ---------- curated exact-FIT pools ----------
 UA = {"User-Agent":"TSF-Day101-fix87/1.0 (educational video; contact via github)"}
-GLOBAL_REJECT = re.compile(r"rajshahi|mackinac|mount of olives|cappadocia|yangshuo|tirupati|sanshan|le journal|journal des|escarmouche|loupiote|recherche cafe|two journals|portrait grav|cornaline|efes|casa de pilatos|pag \(|town of pag|guatemala|selfridges|stray dogs|fort wayne|kiffin|hitech|vijayawada|wangerooge|durgam|newspaper|gazette|spooner|longfellow|lamy|noodler|forest trail|endless summer|world trade center|vizianagaram|monteregie|valabu|dpla|diary of|edward bates|schneiderhahn|probstfield|duniway|zhang diary|fersen|morning landscape|three lamps|brastad|brofjorden|dz6|eastmont|cape town|olympic stadium|sattahip|baghdad|louisiana|mantis|piazza navona|wroclaw|spiekeroog|cartouche|nature journal|perno|equestrian|horse|mbarara|kabale|george town|corfu|brussels|anne frank|jerusalem|temple mount|rome, n|rome, georgia|obama|alexander i|fruit platter|archaeologist|barricade|juist|skiathos|seria|muir|lighthouse|dog walk|hunting area|misty|laptop|airplane window|airport|dublin|petersdom|6214039253|camera|cityhall|city hall|castle|judith|holofernes|presentation in the temple|markeaton|hunt \(|grumman|milestone|world map|satellite|landsat|diagram|chart|logo|icon|stamp|coin|medal|poster|book cover|plaque|museum label|barcode|packaging|product|pda|staples|appointment|construction log|security|surveillance|tablet|smartphone|foot|feet|torso|fragment|sign\b", re.I)
+GLOBAL_REJECT = re.compile(r"tennyson|deserted house|string lights|parking|satwiwa|hackathon|morocco|feather pen|mongolia|sunrises of rome|sunrise of rome|madonna|tagzania|panteon|walking the park|rajshahi|mackinac|mount of olives|cappadocia|yangshuo|tirupati|sanshan|le journal|journal des|escarmouche|loupiote|recherche cafe|two journals|portrait grav|cornaline|efes|casa de pilatos|pag \(|town of pag|guatemala|selfridges|stray dogs|fort wayne|kiffin|hitech|vijayawada|wangerooge|durgam|newspaper|gazette|spooner|longfellow|lamy|noodler|forest trail|endless summer|world trade center|vizianagaram|monteregie|valabu|dpla|diary of|edward bates|schneiderhahn|probstfield|duniway|zhang diary|fersen|morning landscape|three lamps|brastad|brofjorden|dz6|eastmont|cape town|olympic stadium|sattahip|baghdad|louisiana|mantis|piazza navona|wroclaw|spiekeroog|cartouche|nature journal|perno|equestrian|horse|mbarara|kabale|george town|corfu|brussels|anne frank|jerusalem|temple mount|rome, n|rome, georgia|obama|alexander i|fruit platter|archaeologist|barricade|juist|skiathos|seria|muir|lighthouse|dog walk|hunting area|misty|laptop|airplane window|airport|dublin|petersdom|6214039253|camera|cityhall|city hall|castle|judith|holofernes|presentation in the temple|markeaton|hunt \(|grumman|milestone|world map|satellite|landsat|diagram|chart|logo|icon|stamp|coin|medal|poster|book cover|plaque|museum label|barcode|packaging|product|pda|staples|appointment|construction log|security|surveillance|tablet|smartphone|foot|feet|torso|fragment|sign\b", re.I)
 # pool: (queries, title must-match, min YAVG)
 POOLS = {
  "marcus": (["Category:Marcus Aurelius","Marcus Aurelius statue Rome","Marcus Aurelius bust"], r"marcus|aurelius", 52),
@@ -304,8 +304,16 @@ print(f"distinct {len(seen_sha)}/88 minYAVG={min(c['yavg'] for c in credits)}", 
 # ---------- render: exact frame budget, no truncation ----------
 fps = 30
 total_frames = int(np.ceil(edit_dur * fps))
-base, rem = divmod(total_frames, N)
-frames_per = [base + (1 if i < rem else 0) for i in range(N)]
+sent_ends=[w["e"] for w in words if w["w"].endswith((".","?","!"))]
+bounds=[0.0]; target=edit_dur/N
+for t in sent_ends:
+    if len(bounds)<N and t-bounds[-1]>=target*0.72 and edit_dur-t>=(N-len(bounds))*2.8:
+        bounds.append(t)
+while len(bounds)<N: bounds.append(bounds[-1]+target)
+bounds=bounds[:N]+[edit_dur]
+frames_per=[max(75,int(round((bounds[i+1]-bounds[i])*fps))) for i in range(N)]
+frames_per[-1]+=total_frames-sum(frames_per)
+print("cue_durs",[round(f/fps,2) for f in frames_per],flush=True)
 print(f"total_frames={total_frames} dur={total_frames/fps:.3f} seg~{seg_dur:.3f}", flush=True)
 os.makedirs("segs", exist_ok=True)
 cue_start_frame = 0
@@ -358,7 +366,7 @@ run(["ffmpeg","-y","-v","error","-i",shrunk,"-vf","scale=3840:2160:flags=lanczos
 # ---------- QC evidence: per-cue frame YAVG, contact sheets, chapters, description ----------
 cue_yavg = []
 for i in range(N):
-    t = credits[i]["t_start"] + seg_dur/2
+    t = credits[i]["t_start"] + frames_per[i]/fps/2
     r = subprocess.run(["ffmpeg","-ss",f"{t:.2f}","-i",master,"-frames:v","1",
                         "-vf","signalstats,metadata=print:key=lavfi.signalstats.YAVG","-f","null","-"],
                        capture_output=True,text=True)
@@ -368,7 +376,7 @@ print("cue frame YAVG min", min(x for x in cue_yavg if x), cue_yavg, flush=True)
 run(["ffmpeg","-y","-v","error","-i",master,"-vf",f"fps=36/{mdur:.0f},scale=320:180,tile=6x6",
      "-frames:v","1",f"{OUT}/contact36.jpg"])
 # 88-cue contact: 8x11 tiles at cue mids via select
-sel = "+".join(f"eq(n\\,{int((credits[i]['t_start']+seg_dur/2)*fps)})" for i in range(N))
+sel = "+".join(f"eq(n\\,{int((credits[i]['t_start']+frames_per[i]/fps/2)*fps)})" for i in range(N))
 run(["ffmpeg","-y","-v","error","-i",master,"-vf",
      f"select='{sel}',scale=240:135,tile=8x11:margin=2:padding=2","-vsync","vfr","-frames:v","1",
      f"{OUT}/contact88.jpg"])
