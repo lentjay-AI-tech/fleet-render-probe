@@ -1,0 +1,30 @@
+{
+ "intent_id": "astra-six-20261224-teccore-ads",
+ "slug": "teccore-ads",
+ "title": "Turn Astra Panic Into a Digital Product People Pay For",
+ "hook": "(SELL THE CHECKLIST)",
+ "description_first_line": "Subscribe \u2014 teccore-ads breaks down what Astra really did, claim vs tested, no hype.",
+ "chapters": [
+  "00:00 Seventy five million people just watched an AI rebuild shred",
+  "00:00 First, the honest ground, because products built on hype die",
+  "00:00 That gap, between scared and actually protected, is exactly ",
+  "00:00 Here is how you build it without lying to anybody",
+  "00:00 Price it like a tool, not a dream",
+  "00:00 And the mechanics matter as much as the idea",
+  "00:00 That is the whole play"
+ ],
+ "tags": [
+  "GPT-6.3 Astra",
+  "Astra tested",
+  "claim vs tested",
+  "teccore-ads"
+ ],
+ "sources": [
+  "VERIFIED-BRIEF.md",
+  "CNN reel DhTYd44zYde",
+  "Verge replication (PIN)"
+ ],
+ "claim_tested_labelled": true,
+ "affiliate_disclosed": false,
+ "stripe_live_before_publish": true
+}
