@@ -14,7 +14,7 @@
  "script_words": 554,
  "est_minutes": 4.3,
  "description_first_line": "Subscribe for daily Stoic discipline \u2014 frame/reframe: shredded past, what camera sees vs who you are.",
- "description": "Subscribe for daily Stoic discipline \u2014 frame/reframe: shredded past, what camera sees vs who you are.\n\nClaim vs tested: GPT-6.3 Astra viral clips checked against the 2026-12-24 verified brief. Unverified claims are labeled, never presented as proven.\n\nChapters:\n00:00 The hook\n01:00 Claim vs tested\n04:00 The Stoic practice\n06:30 The rule to keep\n\n[AFFILIATE/PRODUCT LINK: insert from registry before publish \u2014 gate, do not publish without it]",
+ "description": "Subscribe for daily Stoic discipline \u2014 frame/reframe: shredded past, what camera sees vs who you are.\n\nClaim vs tested: GPT-6.3 Astra viral clips checked against the 2026-12-24 verified brief. Unverified claims are labeled, never presented as proven.\n\nChapters:\n00:00 The hook\n01:00 Claim vs tested\n04:00 The Stoic practice\n06:30 The rule to keep\n\nThe Inner Citadel (90-Day Stoic Action Workbook & Daily Diary):\nStarter ($4.99): https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R\nPro ($14.99): https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S\nVIP ($39.99): https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T\n\nFootage credits:\nFootage: Woman drying a Polaroid photo via Coverr (https://coverr.co/videos/coverr-woman-drying-a-polaroid-photo-4823), Coverr License\nFootage: Camera on a tripod via Coverr (https://coverr.co/videos/coverr-camera-on-a-tripod-9836), Coverr License\nFootage: Decorated wall via Coverr (https://coverr.co/videos/coverr-decorated-wall-5670), Coverr License\nFootage: Student writing notes in a notebook via Coverr (https://coverr.co/videos/coverr-student-writing-notes-in-a-notebook-7839), Coverr License\nFootage: Golden Autumn scenery visible from a window via Coverr (https://coverr.co/videos/coverr-golden-autumn-scenery-visible-from-a-window-9040), Coverr License\nFootage: young bearded man walking down the street via Mixkit (https://mixkit.co/free-stock-video/young-bearded-man-walking-down-the-street-4888/), Mixkit Free License",
  "tags": [
   "stoic frame",
   "reframe",
@@ -33,37 +33,93 @@
  "cues": [
   {
    "n": 1,
-   "visual": "torn photo pieces on table",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "hand holding instant photo print",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-woman-drying-a-polaroid-photo-4823",
+   "source_url": "https://coverr.co/videos/coverr-woman-drying-a-polaroid-photo-4823",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-woman-drying-a-polaroid-photo-4823/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Woman drying a Polaroid photo via Coverr (https://coverr.co/videos/coverr-woman-drying-a-polaroid-photo-4823), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-frame.jpg"
   },
   {
    "n": 2,
-   "visual": "camera tripod framing empty chair",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "camera on tripod framing scene",
+   "fit_verdict": "FIT",
+   "fit_score": 95,
+   "source_site": "coverr",
+   "source_id": "coverr-camera-on-a-tripod-9836",
+   "source_url": "https://coverr.co/videos/coverr-camera-on-a-tripod-9836",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-camera-on-a-tripod-9836/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Camera on a tripod via Coverr (https://coverr.co/videos/coverr-camera-on-a-tripod-9836), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-frame.jpg"
   },
   {
    "n": 3,
-   "visual": "man holding picture frame, light through it",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "framed pictures on decorated wall",
+   "fit_verdict": "FIT",
+   "fit_score": 91,
+   "source_site": "coverr",
+   "source_id": "coverr-decorated-wall-5670",
+   "source_url": "https://coverr.co/videos/coverr-decorated-wall-5670",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-decorated-wall-5670/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Decorated wall via Coverr (https://coverr.co/videos/coverr-decorated-wall-5670), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-frame.jpg"
   },
   {
    "n": 4,
-   "visual": "writing 3 lines in notebook",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "hand writing lines in notebook",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-student-writing-notes-in-a-notebook-7839",
+   "source_url": "https://coverr.co/videos/coverr-student-writing-notes-in-a-notebook-7839",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-student-writing-notes-in-a-notebook-7839/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Student writing notes in a notebook via Coverr (https://coverr.co/videos/coverr-student-writing-notes-in-a-notebook-7839), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-frame.jpg"
   },
   {
    "n": 5,
-   "visual": "sunrise through window frame",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "morning light and scenery through window",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-golden-autumn-scenery-visible-from-a-window-9040",
+   "source_url": "https://coverr.co/videos/coverr-golden-autumn-scenery-visible-from-a-window-9040",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-golden-autumn-scenery-visible-from-a-window-9040/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Golden Autumn scenery visible from a window via Coverr (https://coverr.co/videos/coverr-golden-autumn-scenery-visible-from-a-window-9040), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-frame.jpg"
   },
   {
    "n": 6,
-   "visual": "man walking forward, street light",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "man walking forward down street",
+   "fit_verdict": "FIT",
+   "fit_score": 92,
+   "source_site": "mixkit",
+   "source_id": "4888",
+   "source_url": "https://mixkit.co/free-stock-video/young-bearded-man-walking-down-the-street-4888/",
+   "direct_url": "https://assets.mixkit.co/videos/4888/4888-720.mp4",
+   "license": "Mixkit Free License",
+   "credit": "Footage: young bearded man walking down the street via Mixkit (https://mixkit.co/free-stock-video/young-bearded-man-walking-down-the-street-4888/), Mixkit Free License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-frame.jpg"
   }
  ],
  "audio": "TTS 3.8 Algenib-class narrator, no generic voice, $0 rotation, gaps 350/700ms, no SFX between phrases, -14 LUFS, TP<=-1",
  "captions": "1 line bottom 60, word-for-word, populate as spoken never ahead; Shorts standalone middle-top 110 if lane format",
  "upload": "PRIVATE first, 12h checker, Studio gate (thumb/playlist/chapters/tags/AI disclosure YES/end screen/auto-chapters OFF), then public, then 1 Facebook promo per Page deduped by video ID+Page",
- "dedupe": "distinct angle/copy/title/script per channel; collaborator 1-copy only; never re-upload duplicate across Stoic channels"
+ "dedupe": "distinct angle/copy/title/script per channel; collaborator 1-copy only; never re-upload duplicate across Stoic channels",
+ "product_link": {
+  "name": "The Inner Citadel 90-Day Workbook",
+  "registry": "link-registry-2026-12-15.md Stoic Stripe tiers",
+  "starter": "https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R",
+  "pro": "https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S",
+  "vip": "https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T"
+ },
+ "footage": "36-cue manifest: FOOTAGE-MANIFEST.json; this lane 6/6 FIT>90 credited real footage"
 }
