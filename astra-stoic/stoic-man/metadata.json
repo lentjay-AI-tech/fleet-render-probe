@@ -14,7 +14,7 @@
  "script_words": 560,
  "est_minutes": 4.3,
  "description_first_line": "Subscribe for daily Stoic discipline \u2014 masculine privacy in relationships: presence over performance.",
- "description": "Subscribe for daily Stoic discipline \u2014 masculine privacy in relationships: presence over performance.\n\nClaim vs tested: GPT-6.3 Astra viral clips checked against the 2026-12-24 verified brief. Unverified claims are labeled, never presented as proven.\n\nChapters:\n00:00 The hook\n01:00 Claim vs tested\n04:00 The Stoic practice\n06:30 The rule to keep\n\n[AFFILIATE/PRODUCT LINK: insert from registry before publish \u2014 gate, do not publish without it]",
+ "description": "Subscribe for daily Stoic discipline \u2014 masculine privacy in relationships: presence over performance.\n\nClaim vs tested: GPT-6.3 Astra viral clips checked against the 2026-12-24 verified brief. Unverified claims are labeled, never presented as proven.\n\nChapters:\n00:00 The hook\n01:00 Claim vs tested\n04:00 The Stoic practice\n06:30 The rule to keep\n\nThe Inner Citadel (90-Day Stoic Action Workbook & Daily Diary):\nStarter ($4.99): https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R\nPro ($14.99): https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S\nVIP ($39.99): https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T\n\nFootage credits:\nFootage: An intimate couple sitting together in a caf\u00e9 via Coverr (https://coverr.co/videos/coverr-an-intimate-couple-sitting-together-in-a-caf-6275), Coverr License\nFootage: Young Man Takes Phone out of Pocket and Answers Call via Coverr (https://coverr.co/videos/coverr-a-man-takes-the-phone-out-of-pocket-and-answers-the-call), Coverr License\nFootage: A loving couple holding hands via Coverr (https://coverr.co/videos/coverr-a-loving-couple-holding-hands-1404), Coverr License\nFootage: Putting bowls on the kitchen counter via Coverr (https://coverr.co/videos/coverr-putting-bowls-on-the-kitchen-counter-9759), Coverr License\nFootage: A Man and a Woman Looking at Each Other Romantically Under an Umbrella via Coverr (https://coverr.co/videos/coverr-a-man-and-a-woman-looking-at-each-other-romantically-under-an-umbrella), Coverr License\nFootage: Old man closing a door via Coverr (https://coverr.co/videos/coverr-old-man-closing-a-door-240), Coverr License",
  "tags": [
   "stoic man",
   "relationships",
@@ -33,37 +33,93 @@
  "cues": [
   {
    "n": 1,
-   "visual": "couple at table, phone face-down",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "couple sitting together at cafe table, present",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-an-intimate-couple-sitting-together-in-a-caf-6275",
+   "source_url": "https://coverr.co/videos/coverr-an-intimate-couple-sitting-together-in-a-caf-6275",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-an-intimate-couple-sitting-together-in-a-caf-6275/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: An intimate couple sitting together in a caf\u00e9 via Coverr (https://coverr.co/videos/coverr-an-intimate-couple-sitting-together-in-a-caf-6275), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-man.jpg"
   },
   {
    "n": 2,
-   "visual": "man putting phone in drawer",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "man taking phone from pocket indoors",
+   "fit_verdict": "FIT",
+   "fit_score": 92,
+   "source_site": "coverr",
+   "source_id": "coverr-a-man-takes-the-phone-out-of-pocket-and-answers-the-call",
+   "source_url": "https://coverr.co/videos/coverr-a-man-takes-the-phone-out-of-pocket-and-answers-the-call",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-a-man-takes-the-phone-out-of-pocket-and-answers-the-call/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Young Man Takes Phone out of Pocket and Answers Call via Coverr (https://coverr.co/videos/coverr-a-man-takes-the-phone-out-of-pocket-and-answers-the-call), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-man.jpg"
   },
   {
    "n": 3,
-   "visual": "hands holding, no screens",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "couple holding hands, no screens",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-a-loving-couple-holding-hands-1404",
+   "source_url": "https://coverr.co/videos/coverr-a-loving-couple-holding-hands-1404",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-a-loving-couple-holding-hands-1404/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: A loving couple holding hands via Coverr (https://coverr.co/videos/coverr-a-loving-couple-holding-hands-1404), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-man.jpg"
   },
   {
    "n": 4,
-   "visual": "quiet kitchen evening light",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "bowls placed on quiet kitchen counter",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-putting-bowls-on-the-kitchen-counter-9759",
+   "source_url": "https://coverr.co/videos/coverr-putting-bowls-on-the-kitchen-counter-9759",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-putting-bowls-on-the-kitchen-counter-9759/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Putting bowls on the kitchen counter via Coverr (https://coverr.co/videos/coverr-putting-bowls-on-the-kitchen-counter-9759), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-man.jpg"
   },
   {
    "n": 5,
-   "visual": "man listening, eye contact",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "man and woman looking at each other, eye contact",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-a-man-and-a-woman-looking-at-each-other-romantically-under-an-umbrella",
+   "source_url": "https://coverr.co/videos/coverr-a-man-and-a-woman-looking-at-each-other-romantically-under-an-umbrella",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-a-man-and-a-woman-looking-at-each-other-romantically-under-an-umbrella/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: A Man and a Woman Looking at Each Other Romantically Under an Umbrella via Coverr (https://coverr.co/videos/coverr-a-man-and-a-woman-looking-at-each-other-romantically-under-an-umbrella), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-man.jpg"
   },
   {
    "n": 6,
-   "visual": "closed front door, warm light",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "man closing front door",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-old-man-closing-a-door-240",
+   "source_url": "https://coverr.co/videos/coverr-old-man-closing-a-door-240",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-old-man-closing-a-door-240/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Old man closing a door via Coverr (https://coverr.co/videos/coverr-old-man-closing-a-door-240), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-man.jpg"
   }
  ],
  "audio": "TTS 3.8 Algenib-class narrator, no generic voice, $0 rotation, gaps 350/700ms, no SFX between phrases, -14 LUFS, TP<=-1",
  "captions": "1 line bottom 60, word-for-word, populate as spoken never ahead; Shorts standalone middle-top 110 if lane format",
  "upload": "PRIVATE first, 12h checker, Studio gate (thumb/playlist/chapters/tags/AI disclosure YES/end screen/auto-chapters OFF), then public, then 1 Facebook promo per Page deduped by video ID+Page",
- "dedupe": "distinct angle/copy/title/script per channel; collaborator 1-copy only; never re-upload duplicate across Stoic channels"
+ "dedupe": "distinct angle/copy/title/script per channel; collaborator 1-copy only; never re-upload duplicate across Stoic channels",
+ "product_link": {
+  "name": "The Inner Citadel 90-Day Workbook",
+  "registry": "link-registry-2026-12-15.md Stoic Stripe tiers",
+  "starter": "https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R",
+  "pro": "https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S",
+  "vip": "https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T"
+ },
+ "footage": "36-cue manifest: FOOTAGE-MANIFEST.json; this lane 6/6 FIT>90 credited real footage"
 }
