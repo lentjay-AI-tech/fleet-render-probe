@@ -28,5 +28,11 @@
  ],
  "claim_tested_labelled": true,
  "affiliate_disclosed": false,
- "stripe_live_before_publish": false
+ "stripe_live_before_publish": false,
+ "footage_credits": [
+  "Credit: contributor named at pull, on-screen + description",
+  "Footage: Thijs Simonian, 'I Reconstructed Shredded Documents with AI' (YouTube)",
+  "Footage: Tokenwright coding-model cost test (YouTube)",
+  "Source: OpenAI GPT-6.3 Astra launch table via Papers With Code"
+ ]
 }
