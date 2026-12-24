@@ -66,7 +66,8 @@ print("key pool slots", len(KEYS), "(least-used first)", flush=True)
 slot = [0]; dead = set()
 
 
-DEADLINE = time.time() + 300 * 60
+DEADLINE = time.time() + 200 * 60  # leave ~150m of 350m job for ASR/visual/encode/QC/upload; cache preserves TTS progress (run 51530831860: 148/168 cached, 300m TTS deadline starved render)
+_retry_hint = [300]
 def tts(text, out_wav):
     """Algenib, 3.8 models only. 429 = quota: wait cycles, never give up
     early (run 51527592328 exhausted in 14m); cache preserves progress."""
@@ -74,7 +75,7 @@ def tts(text, out_wav):
     while True:
      cycle += 1
      for model in MODELS:
-         for attempt in range(len(KEYS) * 2):
+         for attempt in range(len(KEYS)):  # 1 pass/slot/model/cycle: no hammering quota (was 2x)
              s = (slot[0] + attempt) % len(KEYS)
              if s in dead: continue
              body = {"contents": [{"parts": [{"text": text}]}],
@@ -104,7 +105,17 @@ def tts(text, out_wav):
                  slot[0] = (s + 1) % len(KEYS)
                  return model, s
              except urllib.error.HTTPError as e:
-                 print("TTS rotate", model, "slot", s, e.code, flush=True)
+                 hint = ""
+                 if e.code == 429:
+                     try:
+                         body = e.read().decode("utf-8", "ignore")
+                         m = re.search(r'"retryDelay":\s*"([\d.]+)s"', body)
+                         q = re.search(r'"quotaId":\s*"([^"]+)"', body)
+                         if m: _retry_hint[0] = max(300, min(900, int(float(m.group(1))) + 5))
+                         hint = f" retryDelay={m.group(1) if m else '?'}s quota={q.group(1) if q else '?'}"
+                     except Exception:
+                         pass
+                 print("TTS rotate", model, "slot", s, e.code, hint, flush=True)
                  if e.code in (401, 402, 403): dead.add(s)  # $0: never billing
                  elif e.code == 429: time.sleep(2)
                  elif e.code in (400, 404, 422): break  # bad model -> next
@@ -114,8 +125,9 @@ def tts(text, out_wav):
                  time.sleep(3)
      if time.time() > DEADLINE:
          raise SystemExit(f"TTS exhausted after quota-wait (3.8 only, Algenib): {text[:60]}")
-     print(f"TTS quota-wait cycle {cycle}: all slots 429/402, sleep 900s", flush=True)
-     time.sleep(900)
+     wait = _retry_hint[0]
+     print(f"TTS quota-wait cycle {cycle}: all slots 429/402, sleep {wait}s", flush=True)
+     time.sleep(wait)
 
 
 def wav_dur(p):
