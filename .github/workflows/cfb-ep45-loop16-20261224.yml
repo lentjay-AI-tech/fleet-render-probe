@@ -45,8 +45,10 @@ jobs:
           curl -sL --retry 2 --max-time 60 --connect-timeout 15 -o stills/murphy-pittsburgh.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/G._C._Murphy_buildings%2C_Pittsburgh%2C_2023-02-20.jpg?width=1600" &
           curl -sL --retry 2 --max-time 60 --connect-timeout 15 -o stills/mckeesport.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Broadway_at_US_30%2C_East_McKeesport.jpg?width=1600" &
           wait
-          for f in stills/*.jpg; do ffprobe -v error -show_entries stream=width,height -of csv=p=0 "$f" || echo "BAD $f"; done
-          for f in stills/*.jpg; do timeout 90 ffmpeg -v error -y -loop 1 -framerate 30 -i "$f" -t 8 -an -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p" -c:v libx264 -preset ultrafast -crf 21 "${f%.jpg}.mp4" && echo "PREENC $f ok" || echo "PREENC_FAIL $f"; done
+          ls -lh stills
+          for f in stills/*.jpg; do echo -n "$f "; ffprobe -v error -show_entries stream=width,height -of csv=p=0 "$f" || echo "BAD $f"; done
+          for f in stills/*.jpg; do timeout 60 ffmpeg -v error -y -i "$f" -vf "scale='min(1920,iw)':-2" -frames:v 1 "$f.norm.jpg" && mv "$f.norm.jpg" "$f" && echo "NORM $f ok" || echo "NORM_FAIL $f"; done
+          ls stills/*.jpg | xargs -P 4 -I{} sh -c 'f="{}"; timeout 120 ffmpeg -v error -y -loop 1 -framerate 30 -i "$f" -t 6 -an -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p" -c:v libx264 -preset ultrafast -crf 21 "${f%.jpg}.mp4" && echo "PREENC $f ok" || echo "PREENC_FAIL $f"'
           ls -lh stills
       - name: Build loop16 (re-script + re-voice + render)
         env:
