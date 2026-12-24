@@ -313,8 +313,9 @@ for t in sent_ends:
             bounds.append(t)
 while len(bounds)<N: bounds.append(bounds[-1]+target)
 bounds=bounds[:N]+[edit_dur]
-frames_per=[max(75,int(round((bounds[i+1]-bounds[i])*fps))) for i in range(N)]
-frames_per[-1]+=total_frames-sum(frames_per)
+_durs=[max(2.5,min(9.0,bounds[i+1]-bounds[i])) for i in range(N)]
+frames_per=[int(round(d/sum(_durs)*total_frames)) for d in _durs]
+frames_per[frames_per.index(max(frames_per))]+=total_frames-sum(frames_per)
 print("cue_durs",[round(f/fps,2) for f in frames_per],flush=True)
 print(f"total_frames={total_frames} dur={total_frames/fps:.3f} seg~{seg_dur:.3f}", flush=True)
 os.makedirs("segs", exist_ok=True)
