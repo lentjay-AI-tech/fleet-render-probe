@@ -265,7 +265,7 @@ run(["ffmpeg","-y","-v","error","-i",video,"-i",narr,"-stream_loop","-1","-i",be
      "-map","0:v","-map","[a]","-t",str(nd),
      "-c:v","libx264","-preset","veryfast","-crf","23",
      "-c:a","aac","-b:a","160k","-movflags","+faststart",final])
-# loudness fix pass: measure, gain to -14, limiter TP<=-1.5, audio-only
+# loudness fix: two-pass loudnorm linear TP=-1.5
 def measure(p):
     r = subprocess.run(["ffmpeg","-i",p,"-af","loudnorm=print_format=json","-f","null","-"],
                        capture_output=True, text=True)
@@ -275,10 +275,12 @@ for _pass in range(3):
     lm = measure(final); li = float(lm.get("input_i", -14)); tp = float(lm.get("input_tp", -2))
     print(f"LOUD pass{_pass} I={li} TP={tp}", flush=True)
     if -14.5 <= li <= -13.5 and tp <= -1.0: break
-    gain = -14.0 - li
+    af = (f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={lm['input_i']}:"
+          f"measured_TP={lm['input_tp']}:measured_LRA={lm['input_lra']}:"
+          f"measured_thresh={lm['input_thresh']}:offset={lm['target_offset']}:linear=true,"
+          f"aresample=44100,alimiter=limit=0.70:level=false")
     tmpf = final + ".fix.mp4"
-    run(["ffmpeg","-y","-v","error","-i",final,"-c:v","copy",
-         "-af", f"volume={gain:.2f}dB,alimiter=limit=0.84:level=false",
+    run(["ffmpeg","-y","-v","error","-i",final,"-c:v","copy","-af",af,
          "-c:a","aac","-b:a","160k","-movflags","+faststart",tmpf])
     os.replace(tmpf, final)
 fd = dur(final)
