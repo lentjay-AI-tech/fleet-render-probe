@@ -13,9 +13,9 @@ from concurrent.futures import ThreadPoolExecutor
 B = "work/bundle"; OUT = "out-ep51"; os.makedirs(OUT, exist_ok=True)
 os.makedirs("work/tts", exist_ok=True); os.makedirs("work/img", exist_ok=True)
 os.makedirs("work/shots", exist_ok=True)
-MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts",
-          "gemini-2.5-pro-preview-tts", "gemini-3.8-flash-tts",
-          "gemini-3.8-flash-lite-tts"]
+MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts",
+          "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts",
+          "gemini-2.5-pro-preview-tts"]
 CH = [("Cold Open",1),("The Rink",3),("The Discount Idea",5),
       ("A Store Ohio Built",8),("Gray Drug Buys In",12),
       ("The Other Bargain City",13),("The Peak",15),("The Squeeze",19),
@@ -67,7 +67,7 @@ for pi, p in enumerate(spoken):
     for ci, c in enumerate(chunks_of(p)): jobs.append((pi, ci, c))
 print(f"paras 39 spoken, tts chunks {len(jobs)}", flush=True)
 
-working = [None]; lock = threading.Lock()
+working = [None]; lock = threading.Lock(); DEAD=set()
 import time
 def tts_one(job, attempt=0):
     pi, ci, text = job
@@ -82,14 +82,16 @@ def tts_one(job, attempt=0):
             "generationConfig":{"responseModalities":["AUDIO"],
             "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":
             {"voiceName":"Orus"}}}}}
-    for rnd in range(8):
-        models = MODELS[:1] if rnd < 3 else MODELS
+    for rnd in range(10):
+        models = MODELS[:2] if rnd < 2 else MODELS
         for model in models:
             for ki in range(len(KEYS)):
+                kk=(ki+attempt+rnd) % len(KEYS)
+                if (model,kk) in DEAD: continue
                 req = urllib.request.Request(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                     data=json.dumps(body).encode(),
-                    headers={"Content-Type":"application/json","x-goog-api-key":KEYS[(ki+attempt+rnd) % len(KEYS)]})
+                    headers={"Content-Type":"application/json","x-goog-api-key":KEYS[kk]})
                 try:
                     r = json.load(urllib.request.urlopen(req, timeout=240))
                     raw = base64.b64decode(r["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
@@ -103,14 +105,17 @@ def tts_one(job, attempt=0):
                     print(f"tts p{pi+1:02d}c{ci} ok {model} slot{ki} {dur(out):.1f}s", flush=True)
                     return out
                 except Exception as e:
-                    print(f"tts p{pi+1:02d}c{ci} fail r{rnd} {model}/{ki}:{getattr(e,'code',type(e).__name__)}", flush=True)
-        wait = 45 * (rnd + 1)
+                    code=getattr(e,'code',0)
+                    if code in (400,401,402,403): DEAD.add((model,kk))
+                    print(f"tts p{pi+1:02d}c{ci} fail r{rnd} {model}/{kk}:{code or type(e).__name__}", flush=True)
+                    time.sleep(6 if code==429 else 1)
+        wait = 90 * (rnd + 1)
         print(f"tts p{pi+1:02d}c{ci} cooldown {wait}s", flush=True); time.sleep(wait)
     return None
 
 first = tts_one(jobs[0])
 assert first, "SEND_BACK tts first chunk all models/keys failed"
-with ThreadPoolExecutor(max_workers=3) as ex:
+with ThreadPoolExecutor(max_workers=2) as ex:
     results = list(ex.map(tts_one, jobs[1:]))
 assert all(results), f"SEND_BACK tts {sum(bool(r) for r in results)+1}/{len(jobs)}"
 print(f"TTS DONE {len(jobs)}/{len(jobs)} model={working[0][0]}", flush=True)
@@ -149,6 +154,8 @@ for rnd in range(2):
     if not bad: break
     print(f"re-voice round{rnd+1} bad {len(bad)}", flush=True)
     for job in bad:
+        p=f"work/tts/p{job[0]+1:02d}c{job[1]}.wav"
+        if os.path.exists(p): os.remove(p)
         if tts_one(job, attempt=rnd+1):
             r = whisper_chunk(job)
             if r["pct"] > qc[(job[0],job[1])]["pct"]: qc[(job[0],job[1])] = r
@@ -289,6 +296,8 @@ cues = [(l[0]["s"],l[-1]["e"]," ".join(x["w"] for x in l),l) for l in group(pre_
 cues += [(s,e,txt,None) for s,e,txt in inf_cues]
 cues += [(l[0]["s"],l[-1]["e"]," ".join(x["w"] for x in l),l) for l in group(post_t)]
 cues.sort(key=lambda c:c[0])
+cues=[(s,min(e,cues[i+1][0]) if i+1<len(cues) else e,t,toks) for i,(s,e,t,toks) in enumerate(cues)]
+cues=[c for c in cues if c[1]>c[0]]
 def srt_t(x):
     ms = int(round(x*1000))
     return f"{ms//3600000:02d}:{ms//60000%60:02d}:{ms//1000%60:02d},{ms%1000:03d}"
@@ -436,6 +445,8 @@ pkg["description"] = pkg["description"].replace(old_ch, new_ch)
 pkg["chapters"] = chap_str; pkg["publishAt"] = "2026-12-30T01:00:00Z"
 pkg["blockers"] = []
 json.dump(pkg, open(f"{OUT}/ep51-upload-package-with-infomercial.json","w"), indent=1)
+shutil.copy("work/captions.ass", f"{OUT}/ep51-captions.ass")
+json.dump(vis, open(f"{OUT}/visuals-used.json","w"), indent=1)
 shutil.copy(f"{B}/ep51-thumbnail-final.jpg",
                            f"{OUT}/ep51-thumbnail-final.jpg")
 qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
