@@ -121,17 +121,19 @@ for w in words:
     if w["w"].endswith((".", "?", "!")) and len(cur) >= 2:
         groups.append(cur); cur = []
 if cur: groups.append(cur)
-events = []  # (start,end,text)
+raw_events = []
 for gi, g in enumerate(groups):
     for k, w in enumerate(g):
-        start = w["s"]
-        if k + 1 < len(g):
-            end = g[k+1]["s"]
-        else:
-            nxt = groups[gi+1][0]["s"] if gi + 1 < len(groups) else edit_dur
-            end = min(w["e"] + 0.25, nxt - 0.02)
-        end = max(end, start + 0.04)
-        events.append((start, end, " ".join(x["w"] for x in g[:k+1])))
+        raw_events.append([w["s"], w["e"], " ".join(x["w"] for x in g[:k+1]), k + 1 == len(g)])
+# monotonic starts (ASR word timings can overlap); end = next start exactly
+for i in range(1, len(raw_events)):
+    raw_events[i][0] = max(raw_events[i][0], raw_events[i-1][0] + 0.04)
+events = []
+for i, (start, we, text, group_end) in enumerate(raw_events):
+    nxt = raw_events[i+1][0] if i + 1 < len(raw_events) else edit_dur - 0.05
+    end = min(we + 0.25, nxt - 0.02) if group_end else nxt
+    end = min(max(end, start + 0.02), nxt)
+    events.append((start, end, text))
 overlaps = sum(1 for i in range(len(events)-1) if events[i][1] > events[i+1][0] + 0.001)
 maxchars = max(len(e[2]) for e in events)
 print(f"caption groups={len(groups)} events={len(events)} overlaps={overlaps} maxchars={maxchars}", flush=True)
