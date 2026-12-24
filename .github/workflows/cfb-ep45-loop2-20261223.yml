@@ -1,0 +1,68 @@
+name: cfb-ep45-loop2-20261223
+on: {workflow_dispatch: {}}
+permissions: {contents: read, actions: read}
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core && pip install -q faster-whisper
+      - name: Fetch master + packet + pool
+        env:
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+          CFB_EP45_LOOP2_KEY: "${{ secrets.CFB_EP45_LOOP2_KEY }}"
+          GH_TOKEN: "${{ github.token }}"
+        run: |
+          set -euo pipefail
+          mkdir -p work pool out
+          gh run download 50683510033 -R "${{ github.repository }}" -p "*captionfix-finals-*" -D work/prev
+          ENC=$(find work/prev -name "final-ep45-captionfix.mp4.enc" | head -1)
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in "$ENC" -out work/master.mp4
+          rm -rf work/prev
+          gh release download cfb-ep45-loop2-20261223 -R "${{ github.repository }}" -p "packet-ep45-loop2.tar.enc" -O work/packet.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_EP45_LOOP2_KEY -in work/packet.tar.enc -out work/packet.tar
+          mkdir -p packet && tar -xf work/packet.tar -C packet && rm work/packet.tar*
+          for id in Shopping1957 american_fashion_dept_1 Consumer1960_2 TraderTh1956 Pharmaci1946 American1962_2 Wordtoth1955 VisittoS1963 IntheSub1957 birth_of_a_city making_ends_meet; do
+            curl -sL --retry 3 -o "pool/${id}_512kb.mp4" "https://archive.org/download/${id}/${id}_512kb.mp4" &
+          done; wait; ls -lh pool work/master.mp4 packet
+          ffprobe -v error -show_entries format=duration -of csv=p=0 work/master.mp4
+      - name: Render loop2
+        run: python3 packet/render_rebuild.py && ls -lh out
+      - name: QC frames + loudness + holes
+        run: |
+          set -x
+          F=out/final-ep45-rebuild.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 $F > out/qc.txt
+          ffmpeg -i $F -af loudnorm=print_format=json -f null - 2>&1 | tail -15 >> out/qc.txt
+          echo -n "silence_holes_ge2s=" >> out/qc.txt
+          ffmpeg -i $F -af silencedetect=noise=-50dB:d=2 -f null - 2>&1 | grep -c silence_start >> out/qc.txt || true
+          ffmpeg -v error -y -i $F -vf "fps=1/30,scale=256:144,tile=10x9:margin=4:padding=4" -frames:v 1 out/frames-30s.jpg
+          ffmpeg -v error -y -t 12 -i $F -vf "fps=1,scale=426:240,tile=4x3:margin=4:padding=4" -frames:v 1 out/frames-hook.jpg
+          D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 $F)
+          ffmpeg -v error -y -ss $(python3 -c "print(float('$D')-15)") -i $F -vf "fps=1,scale=426:240,tile=5x3:margin=4:padding=4" -frames:v 1 out/frames-outro.jpg
+          ffmpeg -v error -y -ss 70 -t 15 -i $F -vf "fps=1,scale=426:240,tile=5x3:margin=4:padding=4" -frames:v 1 out/frames-splice.jpg
+          sha256sum $F | tee out/final.sha256
+          cat out/qc.txt
+      - name: ASR WER deletions gate
+        run: python3 packet/asr_qc.py || echo "ASR_FAILED" > out/asr.txt; cat out/asr.txt
+      - name: Encrypt final (old key, upload workflow compatible)
+        if: always()
+        env: {CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"}
+        run: |
+          mkdir -p finals evidence
+          if [ -f out/final-ep45-rebuild.mp4 ]; then
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in out/final-ep45-rebuild.mp4 -out finals/final-ep45-rebuild.mp4.enc
+            rm out/final-ep45-rebuild.mp4
+          fi
+          cp out/qc.txt out/final.sha256 out/frames-*.jpg out/asr.txt evidence/ 2>/dev/null || true
+          cp packet/thumbnail.jpg packet/ep45-captions.srt packet/upload-package-rebuild.json finals/ 2>/dev/null || true
+          cp out/final.sha256 finals/ 2>/dev/null || true
+          ls -lh finals evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "cfb-ep45-loop2-evidence-${{ github.run_id }}", path: evidence/, retention-days: 14}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "cfb-ep45-loop2-finals-${{ github.run_id }}", path: finals/, retention-days: 14}
