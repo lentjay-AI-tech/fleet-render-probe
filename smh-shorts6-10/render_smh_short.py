@@ -54,11 +54,11 @@ def coverr(query, used):
 
 def coverr_api(query, used, must=None):
     import time as _t
-    SYN={"breathing":["breath","meditating","meditation"],"rowing":["canoe","pulling","lifting","deadlift"],"sleeping":["sleep","waking","nap","bed"],"carrying":["carry","carries"],"carry":["carrying","carries","lifting","weights"],"gripping":["grip","gripping","holding"],"hanging":["hang","hanging","pull"],"showering":["shower"],"preparing":["preparing","cooking","meal"],"stretching":["stretching","stretch"],"sunlight":["sunlight","sunrise","sun"],"cloudy":["cloudy","clouds","overcast"],"water":["shower","showering"],"deadlift":["lifting","weights","barbell"],"eating":["eating","meal"]}
+    SYN={"breathing":["breath","meditating","meditation"],"rowing":["rows","row"],"sleeping":["sleep","waking","nap","bed"],"carrying":["carry","carries"],"carry":["carrying","carries"],"gripping":["grip","gripping"],"hanging":["hang","hanging","pull"],"showering":["shower"],"preparing":["preparing","cooking","meal"],"stretching":["stretching","stretch"],"sunlight":["sunlight","sunrise","sun"],"cloudy":["cloudy","clouds","overcast"],"water":["shower","showering"],"deadlift":["lifting","weights","barbell"],"eating":["eating","meal"]}
     if must:
         must=list(must)+[x for m in list(must) for x in SYN.get(m,[])]
     words=query.split(); variants=[query," ".join(words[:3])," ".join(words[-3:])]+([must[0],"man "+must[0],must[0]+" man"," ".join(words[:2]),words[-1]]+must[1:] if must else [])
-    seen=set()
+    seen=set(); best=None
     for variant in variants:
         if variant in seen or not variant: continue
         seen.add(variant); data=None
@@ -77,19 +77,21 @@ def coverr_api(query, used, must=None):
             slug=h.get("base_filename") or ""
             if not slug or f"coverr-{slug}" in used or "premium" in slug or "-ai-" in slug or "temp-" in slug or "watermark" in slug: continue
             blob=(h.get("title","")+" "+" ".join(h.get("tags") or [])).lower()
-            if re.search(r"\b(woman|girl|female|baby|child|shirtless|topless|shirt off|takes his shirt|mom|mother|daughter|cat|dog|hammock|snow|snowy|coat|camera|breakfast|glasses|pouring|pours|buffalo|rooftop|panda|costume|pride|rainbow|kite|girlfriend|skateboard|skateboarder|airport|hourglass|delivery rider|goat|goats|pigeon|pigeons|painter|paint|hosepipe|watering|shrubs|bird|birds|animal|putting on a shirt|cow|cows|cattle|horse|sheep|pig|pigs)\b",(h.get("title","")+" "+" ".join(h.get("tags") or [])).lower()): continue
+            if re.search(r"\b(woman|girl|female|baby|child|shirtless|topless|shirt off|takes his shirt|mom|mother|daughter|cat|dog|hammock|snow|snowy|coat|camera|glasses|pouring|pours|buffalo|rooftop|panda|costume|pride|rainbow|kite|girlfriend|skateboard|skateboarder|airport|hourglass|delivery rider|goat|goats|pigeon|pigeons|painter|paint|hosepipe|watering|shrubs|bird|birds|animal|putting on a shirt|cow|cows|cattle|horse|sheep|pig|pigs|toilet|surfboard|surfboards|surfer|surfers|laundry|vinyl|euro|couple|loving|exercise bike|canoe|turkey|gnocchi|pasta|thanksgiving|street food|beach|bucket list)\b",(h.get("title","")+" "+" ".join(h.get("tags") or [])).lower()): continue
             if must and not any(__import__("re").search(r"\b"+__import__("re").escape(m)+r"\b",h.get("title","").lower()) for m in must): continue  # must_title gate word-boundary
             score=len(qt & set(re.findall(r"[a-z]+",blob)))
-            if score>=(0 if must else 2): cands.append((score,bool(h.get("is_vertical")),h.get("max_height") or 0,h))
+            if score>=2: cands.append((score,bool(h.get("is_vertical")),h.get("max_height") or 0,h))
         print("coverr_api",variant,"cands",len(cands),flush=True)
         if not cands: continue
         cands.sort(key=lambda x:(x[0],x[1],x[2]),reverse=True)
-        score,vert,mh,h=cands[0]; slug=h["base_filename"]
-        print("coverr_api pick",slug,score,h.get("title"),flush=True)
-        return {"id":f"coverr-{slug}","url":f"https://cdn.coverr.co/videos/{slug}/720p.mp4",
-                "page":f"https://coverr.co/videos/{slug}","w":720 if vert else 1280,"h":1280 if vert else 720,
-                "title":h.get("title"),"match_score":score}
-    return None
+        if best is None or cands[0][0]>best[0]: best=cands[0]
+        if best[0]>=3: break
+    if best is None: return None
+    score,vert,mh,h=best; slug=h["base_filename"]
+    print("coverr_api pick",slug,score,h.get("title"),flush=True)
+    return {"id":f"coverr-{slug}","url":f"https://cdn.coverr.co/videos/{slug}/720p.mp4",
+            "page":f"https://coverr.co/videos/{slug}","w":720 if vert else 1280,"h":1280 if vert else 720,
+            "title":h.get("title"),"match_score":score}
 
 
 def wikimedia(query, used):
