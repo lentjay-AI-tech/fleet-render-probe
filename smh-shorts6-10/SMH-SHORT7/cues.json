@@ -14,12 +14,12 @@
  {
   "cue": 2,
   "line": "Weak hands make every hard job feel harder than it is.",
-  "query": "man hands gripping barbell gym",
+  "query": "man gripping barbell gym hands",
   "kind": "real_video_required",
   "must_title_any": [
-   "hands",
    "gripping",
-   "grip"
+   "grip",
+   "barbell"
   ],
   "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
  },
@@ -72,10 +72,12 @@
  {
   "cue": 7,
   "line": "You do not need fancy gear. Buckets, bags, and a bar work.",
-  "query": "man lifting kettlebell gym",
+  "query": "man lifting dumbbells barbell gym",
   "kind": "real_video_required",
   "must_title_any": [
    "lifting",
+   "dumbbells",
+   "barbell",
    "kettlebell",
    "weights"
   ],
