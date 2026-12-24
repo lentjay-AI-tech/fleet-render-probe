@@ -57,25 +57,25 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-liberation
           pip install -q "faster-whisper>=1.1" "av>=14" pillow
           cd srw-shorts6-10-20261223
-          set +e; python3 -u render_srw6_10.py; rc=$?; set -e
+          set +e; python3 -u render_srw6_10.py SRW-SHORT8 SRW-SHORT9 SRW-SHORT10; rc=$?; set -e
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           done=0
           if [ -f outputs6-10/render-results.json ]; then
             done=$(python3 -c "import json;print(json.load(open('outputs6-10/render-results.json'))['done'])")
           fi
           echo "done=$done" >> "$GITHUB_OUTPUT"
-          echo "render rc=$rc done=$done/5"
+          echo "render rc=$rc done=$done/3 (8-10; 6/7 already uploaded)"
       - name: release bundle (final if 5/5, else partial checkpoint)
         if: always() && steps.guard.outputs.skip == '0'
         run: |
           cd srw-shorts6-10-20261223
           if [ ! -f outputs6-10/result.zip.enc ]; then echo "no bundle produced"; exit 0; fi
           done="${{ steps.render.outputs.done }}"
-          if [ "$done" = "5" ]; then
+          if [ "$done" = "3" ]; then
             gh release create srw-shorts6-10-20261223 outputs6-10/result.zip.enc \
               -R lentjay-AI-tech/fleet-render-probe \
-              --title "SRW Shorts 6-10 render 20261223" \
-              --notes "SRW-SHORT6..10 standalone, Algenib gemini-3.8-flash-tts/lite only, FS110, -14 LUFS TP<=-1, 400ms gaps, NO SFX. Private 12h Studio upload packet."
+              --title "SRW Shorts 8-10 render 20261223 (6/7 already uploaded)" \
+              --notes "SRW-SHORT8..10 standalone (SHORT6/7 already uploaded private, deduped), Algenib gemini-3.8-flash-tts/lite only, FS110, -14 LUFS TP<=-1, 400ms gaps, NO SFX. Private 12h Studio upload packet."
           else
             if gh release view srw-shorts6-10-20261223-partial -R lentjay-AI-tech/fleet-render-probe >/dev/null 2>&1; then
               gh release upload srw-shorts6-10-20261223-partial outputs6-10/result.zip.enc -R lentjay-AI-tech/fleet-render-probe --clobber
