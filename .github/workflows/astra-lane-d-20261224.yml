@@ -1,0 +1,43 @@
+name: astra-lane-d-20261224
+run-name: packet-astra-d-${{ inputs.lane }}-20261224-fix1
+on:
+  workflow_dispatch:
+    inputs:
+      lane: {description: "Lane D slug", required: true, type: string}
+concurrency:
+  group: packet-astra-d-${{ inputs.lane }}-20261224
+  cancel-in-progress: false
+permissions: {contents: read}
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lane D bundle gate (fail-closed, never fake render)
+        run: |
+          python3 - <<'PY'
+          import json,pathlib
+          lane="${{ inputs.lane }}"
+          d=pathlib.Path("astra-lane-d")/lane
+          meta=json.loads((d/"metadata.json").read_text())
+          packet=(d/"packet.md").read_text()
+          thumb=d/"thumbnail.jpg"
+          checks={
+           "bundle_assets_present": all((d/f).exists() for f in ["metadata.json","packet.md","thumbnail.jpg"]),
+           "title_present": bool(meta["title"]),
+           "hook_present": bool(meta["hook"]),
+           "thumb_jpg_under_2mb": thumb.exists() and 0 < thumb.stat().st_size < 2000000 and thumb.read_bytes()[:2]==b"\xff\xd8",
+           "thumb_concept_prescore_gt90": meta["thumb_concept_prescore"]>90,
+           "claim_vs_tested_labelled": ("Claim" in packet and "Tested" in packet) or ("claim vs tested" in packet.lower()),
+           "private12h_studio_fb_spec": all(k in meta["upload"] for k in ["PRIVATE","12h","Studio","Facebook"]),
+           "dedupe_intent": meta["intent_id"]==f"astra-d-{lane}-20261224",
+          }
+          out={"lane":lane,"intent_id":meta["intent_id"],"title":meta["title"],"hook":meta["hook"],"thumb_concept_prescore":meta["thumb_concept_prescore"],"thumb_bytes":thumb.stat().st_size,"checks":checks,"verdict":"SEND_BACK","blockers":meta["blockers"],"render":"NOT RENDERED - bundle gate dispatch only, no fake final"}
+          pathlib.Path("gate-result.json").write_text(json.dumps(out,indent=1))
+          print(json.dumps(out,indent=1))
+          assert all(checks.values()), checks
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "astra-lane-d-${{ inputs.lane }}-gate", path: gate-result.json}
