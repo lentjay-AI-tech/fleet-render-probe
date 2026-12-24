@@ -1,0 +1,2 @@
+# Revelation cue sheet — FLOW BROWSER SEAT REQUIRED
+Flow generation <=14:00, cast-bible locked 7: Mara, Elias, Jonah, Ruth, Caleb, Silas, Noa. No owner/real likeness. Cabin night, Caleb vintage radio, Noa claim-vs-tested notebook, Elias refuses false-prophecy on screen, group decision verify/share nothing private, continuity ledger update, no deaths, antagonist rumor/fear. Credits rotate $0 across Flow accounts. Generic subagent cannot operate Flow browser/account seat — parent must route to browser seat. Thumb visual 92 is NOT a Flow cast frame.
