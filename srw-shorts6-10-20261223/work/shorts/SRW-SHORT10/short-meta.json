@@ -1,0 +1,67 @@
+{
+ "eid": "SRW-SHORT10",
+ "channel": "Stoic Relationships for Women",
+ "channel_id": "UCVXuU5mO9YPKQzpahGEapVA",
+ "title": "Peace Is the Prize",
+ "thumb_hook": "PROTECT / YOUR PEACE",
+ "description": "Daily Stoic relationship wisdom for women who choose peace over chasing - subscribe to Stoic Relationships for Women for 1 Short every day.\n\nPeace is the prize. Not his reply. Not his return.\n\nNext: \"4 Powerful Habits to Stay Untouchable (Stoic Peace)\" on this channel.\nChannel: https://www.youtube.com/channel/UCVXuU5mO9YPKQzpahGEapVA\nPlaylist: https://www.youtube.com/playlist?list=PLETItTyr2qic\n\nRead the Stoics free for 30 days with Kindle Unlimited (affiliate link - I may earn a commission at no cost to you): https://www.amazon.com/kindleunlimited?tag=sovereignco05-20\n\nAI disclosure: synthetic narration voice and edited stock footage.\n#Shorts #Stoic #SelfRespect #Boundaries #StoicWoman",
+ "tags": [
+  "peace is the prize",
+  "stoic woman",
+  "inner peace",
+  "self respect",
+  "boundaries",
+  "dating advice for women",
+  "feminine energy",
+  "stoic relationships",
+  "protect your peace",
+  "emotional steadiness",
+  "relationship advice",
+  "shorts"
+ ],
+ "lines": [
+  "Peace is the prize. Not his reply. Not his return.",
+  "Every woman who chased chaos knows the cost in her body.",
+  "1. Protect your sleep before you protect his feelings.",
+  "2. Choose calm plans over dramatic almosts, every time.",
+  "3. Let silence answer what effort never did.",
+  "The Stoics called it tranquility: a mind nothing can rent.",
+  "A peaceful life will bore the wrong man. Good. Let it.",
+  "The right one will guard your peace like his own.",
+  "Watch 4 Powerful Habits to Stay Untouchable next, and follow for daily Stoic self-respect.",
+  "Because peace is the prize. Guard it with your life."
+ ],
+ "script": "Peace is the prize. Not his reply. Not his return. Every woman who chased chaos knows the cost in her body. 1. Protect your sleep before you protect his feelings. 2. Choose calm plans over dramatic almosts, every time. 3. Let silence answer what effort never did. The Stoics called it tranquility: a mind nothing can rent. A peaceful life will bore the wrong man. Good. Let it. The right one will guard your peace like his own. Watch 4 Powerful Habits to Stay Untouchable next, and follow for daily Stoic self-respect. Because peace is the prize. Guard it with your life.",
+ "word_count": 102,
+ "voice": "Algenib",
+ "tts_models_only": [
+  "gemini-3.8-flash-tts",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "captions": "FS110 middle-top MarginV300, word-by-word populate-as-spoken, whisper-timed",
+ "audio": "per-line TTS, 400ms silence gaps >=350ms, NO SFX, bed -22dB, loudnorm -14 LUFS TP<=-1",
+ "playlist": "PLETItTyr2qic",
+ "related_video": {
+  "title": "4 Powerful Habits to Stay Untouchable (Stoic Peace)",
+  "video_id": null,
+  "note": "set related link in Studio finish; episode video_id unverified (quota) - do not invent"
+ },
+ "affiliate": {
+  "name": "Kindle Unlimited free trial",
+  "url": "https://www.amazon.com/kindleunlimited?tag=sovereignco05-20",
+  "verified": "2026-12-23 (SRW-SHORT5 meta, HTTP 200)"
+ },
+ "ai_disclosure": "YES - synthetic narration, in description; set altered-content YES at upload",
+ "pinned_comment": "What is one thing you will stop trading your peace for?",
+ "privacy": "private",
+ "publish_law": "PRIVATE first, 12h checker hold, then public",
+ "seats": {
+  "script": "Dan Koe",
+  "packaging": "Paddy Galloway",
+  "footage": "Ken Burns",
+  "captions": "Agnes Varda",
+  "audio": "Ben Burtt",
+  "judge": "Thelma Schoonmaker",
+  "studio_upload": "Nick Nimmin"
+ }
+}
