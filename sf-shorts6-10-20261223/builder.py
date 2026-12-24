@@ -89,14 +89,17 @@ for c in man:
         used.add(sha(target)); continue
     words=c["query"].split()
     variants=[" ".join(words), " ".join(words[-3:]), " ".join(words[:3]), " ".join(words[-2:])]
+    if c.get("alt_query"):
+        aw=c["alt_query"].split(); variants=[c["alt_query"], " ".join(aw[-2:])]+variants
     variants=list(dict.fromkeys(v for v in variants if len(v.split())>=2))
-    want=stoks(c["query"]); cands=[]
+    want=stoks(c["query"]+" "+c.get("alt_query","")); cands=[]
     for v in variants:
         for fn in (coverr_cands, mixkit_cands):
             try: found=fn(v)
             except Exception as e: print(fn.__name__,"fail",str(e)[:80],flush=True); found=[]
             for cand in found:
-                if BAD.search(cand["title"]): continue
+                if BAD.search(cand["title"]) or "premium" in cand["title"].lower(): continue
+                if ("smartphone" in cand["title"].lower() or " phone" in cand["title"].lower()) and "phone" not in (c["query"]+c.get("alt_query","")): continue
                 kw=sorted(stoks(cand["title"])&want)
                 cand=dict(cand); cand["kw"]=kw; cand["score"]=len(kw)
                 if cand["score"]>=2: cands.append(cand)
