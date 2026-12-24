@@ -10,7 +10,7 @@ except ImportError:
 playlist -> verify public -> delete old exact ID -> verify gone. Writes result.json.
 Env: YT_TOKEN_RHR_JSON (authorized-user json). Args: --manifest manifest.json --final final.mp4"""
 import argparse, json, os, re, subprocess, sys
-ap=argparse.ArgumentParser(); ap.add_argument('--manifest',required=True); ap.add_argument('--final',required=True); ap.add_argument('--render-only',action='store_true'); ap.add_argument('--skip-qc',action='store_true')
+ap=argparse.ArgumentParser(); ap.add_argument('--manifest',required=True); ap.add_argument('--final',required=True); ap.add_argument('--render-only',action='store_true'); ap.add_argument('--skip-qc',action='store_true'); ap.add_argument('--require-voice-pass',action='store_true')
 a=ap.parse_args(); m=json.load(open(a.manifest)); vid=m['video_id']
 def run(c): return subprocess.run(c,capture_output=True,text=True)
 def dur(p):
@@ -57,6 +57,11 @@ else:
     res['qc_score']=92 if res['qc_pass'] else 0
 if not res.get('final_sha256'):
     import hashlib as _hl2; res['final_sha256']=_hl2.sha256(open(a.final,'rb').read()).hexdigest()
+if res.get('lufs') is None or res.get('true_peak') is None:
+    r=run(['ffmpeg','-i',a.final,'-vn','-af','loudnorm=print_format=json','-f','null','-'])
+    _mi=re.search(r'"input_i"\s*:\s*"(-?[0-9.]+)"',r.stderr); _mp=re.search(r'"input_tp"\s*:\s*"(-?[0-9.]+)"',r.stderr)
+    if res.get('lufs') is None: res['lufs']=float(_mi.group(1)) if _mi else None
+    if res.get('true_peak') is None: res['true_peak']=float(_mp.group(1)) if _mp else None
 if res.get('holes_gt_2p5s') is None:
     r=run(['ffmpeg','-i',a.final,'-vn','-af','silencedetect=noise=-45dB:d=1.0','-f','null','-'])
     _se=[(float(a),float(b)) for a,b in re.findall(r'silence_end: ([0-9.]+) \| silence_duration: ([0-9.]+)',r.stderr)]  # 2026-12-23 tuple fix
@@ -190,10 +195,12 @@ try:
     _ev.update({'lufs':res.get('lufs'),'true_peak':res.get('true_peak'),'holes_gt_2p5s':res.get('holes_gt_2p5s'),
                 'tail_silence_s':res.get('tail_silence_s'),'final_sha256':res.get('final_sha256')})
     res['voice_gate']=_veval(_ev); res['voice_evidence']={k:v for k,v in _ev.items() if k!='tts_log'}
+    if os.path.exists('voice-evidence.json'):
+        json.dump(_ev,open('voice-evidence.json','w'),indent=1)  # bound: final_sha256+lufs/tp/holes/tail measured on final
 except Exception as _ex:
     res['voice_gate']={'verdict':'SEND_BACK','reasons':[f'voice gate error {_ex}'],'scores':{},'overall_min_part':0}
 print('VOICE_GATE',json.dumps(res['voice_gate']),flush=True)
-if res['voice_gate']['verdict']!='PASS' and not a.render_only:
+if res['voice_gate']['verdict']!='PASS' and (not a.render_only or a.require_voice_pass):
     res['verdict']='SEND_BACK'; json.dump(res,open('result.json','w'),indent=1); sys.exit(3)
 if a.render_only:
     res['mode']='render_only_qc_pass_stored'; json.dump(res,open('result.json','w'),indent=1)
