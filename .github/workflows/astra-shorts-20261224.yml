@@ -73,7 +73,7 @@ jobs:
           m2=json.loads(re.findall(r'\{[^{}]*"input_i"[^{}]*\}',r.stderr,re.S)[-1]); print("fixed",m2["input_i"],m2["input_tp"])
           assert -15.0<=float(m2["input_i"])<=-13.0 and float(m2["input_tp"])<=-0.5, m2
           PYEOF
-          mkdir -p ~/workspace/pipeline-core && cp pipeline-core/upload_4k_guard.py pipeline-core/resolution_4k_gate.py ~/workspace/pipeline-core/ && python3 packet-workspace/aiauto4/upload.py /tmp/fixed.mp4 "$THUMB"
+          mkdir -p ~/workspace/pipeline-core && cp pipeline-core/*.py ~/workspace/pipeline-core/ && python3 packet-workspace/aiauto4/upload.py /tmp/fixed.mp4 "$THUMB"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
