@@ -1,0 +1,102 @@
+[
+ {
+  "cue": 1,
+  "line": "Grip strength is life strength. Your hands tell the truth.",
+  "query": "man farmer carry gym weights",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "carry"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 2,
+  "line": "Weak hands make every hard job feel harder than it is.",
+  "query": "man working hands tools",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "hands"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 3,
+  "line": "One. Carry heavy things. Farmer carries, two times a week.",
+  "query": "man carrying weights gym",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "carrying"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 4,
+  "line": "Two. Hang from a bar. Start with twenty seconds. Build up slow.",
+  "query": "man hanging pull up bar",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "hanging"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 5,
+  "line": "Three. Squeeze, pull, and hold. Dead hangs and rows count.",
+  "query": "man rowing weights gym",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "rowing"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 6,
+  "line": "Strong grip helps you lift, work, and stay independent longer.",
+  "query": "man lifting barbell gym",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "lifting"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 7,
+  "line": "You do not need fancy gear. Buckets, bags, and a bar work.",
+  "query": "man carrying bucket outdoors",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "carrying"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 8,
+  "line": "Train it like a man who plans to use his hands at eighty.",
+  "query": "old man working hands",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "hands"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 9,
+  "line": "Comment GRIP after your first hang, and watch the full episode linked below.",
+  "query": "man gripping barbell hands",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "gripping"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 10,
+  "line": "So build grip strength. Because grip strength is life strength.",
+  "query": "man deadlift gym barbell",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "deadlift"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ }
+]
