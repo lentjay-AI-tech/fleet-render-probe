@@ -14,7 +14,7 @@
  "script_words": 550,
  "est_minutes": 4.2,
  "description_first_line": "Subscribe for daily Stoic discipline \u2014 dignity, boundaries, not over-explaining; journal/pen privacy.",
- "description": "Subscribe for daily Stoic discipline \u2014 dignity, boundaries, not over-explaining; journal/pen privacy.\n\nClaim vs tested: GPT-6.3 Astra viral clips checked against the 2026-12-24 verified brief. Unverified claims are labeled, never presented as proven.\n\nChapters:\n00:00 The hook\n01:00 Claim vs tested\n04:00 The Stoic practice\n06:30 The rule to keep\n\n[AFFILIATE/PRODUCT LINK: insert from registry before publish \u2014 gate, do not publish without it]",
+ "description": "Subscribe for daily Stoic discipline \u2014 dignity, boundaries, not over-explaining; journal/pen privacy.\n\nClaim vs tested: GPT-6.3 Astra viral clips checked against the 2026-12-24 verified brief. Unverified claims are labeled, never presented as proven.\n\nChapters:\n00:00 The hook\n01:00 Claim vs tested\n04:00 The Stoic practice\n06:30 The rule to keep\n\nThe Inner Citadel (90-Day Stoic Action Workbook & Daily Diary):\nStarter ($4.99): https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R\nPro ($14.99): https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S\nVIP ($39.99): https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T\n\nFootage credits:\nFootage: Young Woman Writing in Journal at Outdoor Forest Desk via Coverr (https://coverr.co/videos/coverr-natures-desk-outdoor-writing-session), Coverr License\nFootage: Woman holding a notebook and pen via Coverr (https://coverr.co/videos/coverr-woman-holding-a-notebook-and-pen-9054), Coverr License\nFootage: Woman Crossing the Street During a Contemplative Evening Stroll via Coverr (https://coverr.co/videos/coverr-contemplative-evening-stroll), Coverr License\nFootage: Woman soaking a tea bag in a cup via Coverr (https://coverr.co/videos/coverr-woman-soaking-a-tea-bag-in-a-cup-5275), Coverr License\nFootage: A woman ties her hair into a bun via Coverr (https://coverr.co/videos/coverr-a-woman-ties-her-hair-into-a-bun-1770), Coverr License\nFootage: A woman quietly reading a book near a lamp at home via Coverr (https://coverr.co/videos/coverr-a-woman-quietly-reading-a-book-near-a-lamp-at-home-8499), Coverr License",
  "tags": [
   "stoic woman",
   "boundaries",
@@ -33,37 +33,93 @@
  "cues": [
   {
    "n": 1,
-   "visual": "woman closing journal by window",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "woman writing in journal at desk",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-natures-desk-outdoor-writing-session",
+   "source_url": "https://coverr.co/videos/coverr-natures-desk-outdoor-writing-session",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-natures-desk-outdoor-writing-session/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Young Woman Writing in Journal at Outdoor Forest Desk via Coverr (https://coverr.co/videos/coverr-natures-desk-outdoor-writing-session), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-woman.jpg"
   },
   {
    "n": 2,
-   "visual": "pen resting on closed notebook",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "woman holding closed notebook outdoors",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-woman-holding-a-notebook-and-pen-9054",
+   "source_url": "https://coverr.co/videos/coverr-woman-holding-a-notebook-and-pen-9054",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-woman-holding-a-notebook-and-pen-9054/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Woman holding a notebook and pen via Coverr (https://coverr.co/videos/coverr-woman-holding-a-notebook-and-pen-9054), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-woman.jpg"
   },
   {
    "n": 3,
-   "visual": "woman walking alone, calm street",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "woman walking alone crossing calm street, evening",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-contemplative-evening-stroll",
+   "source_url": "https://coverr.co/videos/coverr-contemplative-evening-stroll",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-contemplative-evening-stroll/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Woman Crossing the Street During a Contemplative Evening Stroll via Coverr (https://coverr.co/videos/coverr-contemplative-evening-stroll), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-woman.jpg"
   },
   {
    "n": 4,
-   "visual": "tea steam, phone off",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "tea bag steeping in cup, steam",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-woman-soaking-a-tea-bag-in-a-cup-5275",
+   "source_url": "https://coverr.co/videos/coverr-woman-soaking-a-tea-bag-in-a-cup-5275",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-woman-soaking-a-tea-bag-in-a-cup-5275/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: Woman soaking a tea bag in a cup via Coverr (https://coverr.co/videos/coverr-woman-soaking-a-tea-bag-in-a-cup-5275), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-woman.jpg"
   },
   {
    "n": 5,
-   "visual": "woman tying hair, morning light",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "woman tying hair into bun, morning",
+   "fit_verdict": "FIT",
+   "fit_score": 95,
+   "source_site": "coverr",
+   "source_id": "coverr-a-woman-ties-her-hair-into-a-bun-1770",
+   "source_url": "https://coverr.co/videos/coverr-a-woman-ties-her-hair-into-a-bun-1770",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-a-woman-ties-her-hair-into-a-bun-1770/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: A woman ties her hair into a bun via Coverr (https://coverr.co/videos/coverr-a-woman-ties-her-hair-into-a-bun-1770), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-woman.jpg"
   },
   {
    "n": 6,
-   "visual": "closed journal on bedside table",
-   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+   "visual": "woman reading book by lamp at home, evening",
+   "fit_verdict": "FIT",
+   "fit_score": 93,
+   "source_site": "coverr",
+   "source_id": "coverr-a-woman-quietly-reading-a-book-near-a-lamp-at-home-8499",
+   "source_url": "https://coverr.co/videos/coverr-a-woman-quietly-reading-a-book-near-a-lamp-at-home-8499",
+   "direct_url": "https://cdn.coverr.co/videos/coverr-a-woman-quietly-reading-a-book-near-a-lamp-at-home-8499/720p.mp4",
+   "license": "Coverr License",
+   "credit": "Footage: A woman quietly reading a book near a lamp at home via Coverr (https://coverr.co/videos/coverr-a-woman-quietly-reading-a-book-near-a-lamp-at-home-8499), Coverr License",
+   "contact_sheet_ref": "footage-frames/contact-stoic-woman.jpg"
   }
  ],
  "audio": "TTS 3.8 Algenib-class narrator, no generic voice, $0 rotation, gaps 350/700ms, no SFX between phrases, -14 LUFS, TP<=-1",
  "captions": "1 line bottom 60, word-for-word, populate as spoken never ahead; Shorts standalone middle-top 110 if lane format",
  "upload": "PRIVATE first, 12h checker, Studio gate (thumb/playlist/chapters/tags/AI disclosure YES/end screen/auto-chapters OFF), then public, then 1 Facebook promo per Page deduped by video ID+Page",
- "dedupe": "distinct angle/copy/title/script per channel; collaborator 1-copy only; never re-upload duplicate across Stoic channels"
+ "dedupe": "distinct angle/copy/title/script per channel; collaborator 1-copy only; never re-upload duplicate across Stoic channels",
+ "product_link": {
+  "name": "The Inner Citadel 90-Day Workbook",
+  "registry": "link-registry-2026-12-15.md Stoic Stripe tiers",
+  "starter": "https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R",
+  "pro": "https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S",
+  "vip": "https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T"
+ },
+ "footage": "36-cue manifest: FOOTAGE-MANIFEST.json; this lane 6/6 FIT>90 credited real footage"
 }
