@@ -32,7 +32,7 @@ jobs:
         with: {python-version: "3.12"}
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq unzip openssl ffmpeg fonts-dejavu-core
-          pip install -q "faster-whisper>=1.1" "av<14" pillow
+          pip install -q "faster-whisper>=1.1" "av<14" pillow && pip install -q --index-url https://download.pytorch.org/whl/cpu torch && pip install -q open-clip-torch
           df -h . | tail -1
       - name: Pool probe (probe)
         if: inputs.mode == 'probe'

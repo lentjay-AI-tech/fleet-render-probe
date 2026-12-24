@@ -351,6 +351,57 @@ if EP=="46":
     assert 15*len(pool) >= len(split_cues), f"cap15 capacity {15*len(pool)} < cues {len(split_cues)}"
     print(f"EP46 WINDOWS available={len(pool)} assets={len(set(p['id'] for p in pool))} cues={len(split_cues)} cap=15 capacity={15*len(pool)}", flush=True)
 
+
+# ---------- loop15: local CLIP frame scoring (Burns, $0, non-Gemini) ----------
+# Score 1 mid-window frame per pool window vs good/bad scene prompts; assignment
+# prefers windows whose actual frame looks like retail/pharmacy/street/office and
+# avoids talking-head/cartoon/title-card/kitchen/factory frames. Fail-open.
+if EP == "46":
+    try:
+        import torch, open_clip
+        from PIL import Image as _PILImage
+        _model, _, _pre = open_clip.create_model_and_transforms("ViT-B-32", pretrained="laion2b_s34b_b79k")
+        _model.eval(); _tok = open_clip.get_tokenizer("ViT-B-32")
+        _good = ["a drugstore or pharmacy interior with shelves and counter","a retail store interior with customers shopping",
+                 "a storefront on a city street","a vintage American main street with shops","an office with people working at desks",
+                 "a soda fountain or diner counter","store shelves with products","a closed store with a sign"]
+        _bad = ["a talking head interview closeup","a cartoon or animation","a title card with text","a kitchen or cooking scene",
+                "factory machinery","a person sick in bed","an empty field or landscape","a gravestone or cemetery",
+                "a living room or bedroom interior","a boat on water","an abstract graphic or map"]
+        with torch.no_grad():
+            _tg = _model.encode_text(_tok(_good)); _tg /= _tg.norm(dim=-1, keepdim=True)
+            _tb = _model.encode_text(_tok(_bad)); _tb /= _tb.norm(dim=-1, keepdim=True)
+        os.makedirs(f"{W}/clipframes", exist_ok=True)
+        def _win_frame(p):
+            fp = f"{W}/clipframes/{p['window_id'].replace('/','_').replace('#','_')}.jpg"
+            if os.path.exists(fp) and os.path.getsize(fp) > 0: return fp
+            lo = p["win_start"] if p.get("win_start") is not None else p["dur"]*0.12
+            hi = p["win_end"] if p.get("win_end") is not None else p["dur"]*0.85
+            r = subprocess.run(["ffmpeg","-y","-v","error","-ss",str((lo+hi)/2),"-i",p["path"],"-an",
+                                "-vf","scale=384:216","-frames:v","1","-q:v","5",fp], capture_output=True)
+            return fp if (r.returncode == 0 and os.path.exists(fp) and os.path.getsize(fp) > 0) else None
+        from concurrent.futures import ThreadPoolExecutor as _TPE
+        with _TPE(max_workers=8) as _ex: _fps = list(_ex.map(_win_frame, pool))
+        _imgs, _idx = [], []
+        for _i, _fp in enumerate(_fps):
+            if _fp:
+                try: _imgs.append(_pre(_PILImage.open(_fp).convert("RGB"))); _idx.append(_i)
+                except Exception: pass
+        with torch.no_grad():
+            for _b in range(0, len(_imgs), 64):
+                _batch = torch.stack(_imgs[_b:_b+64])
+                _f = _model.encode_image(_batch); _f /= _f.norm(dim=-1, keepdim=True)
+                _g = (_f @ _tg.T).max(dim=1).values.tolist(); _bd = (_f @ _tb.T).max(dim=1).values.tolist()
+                for _k, _i in enumerate(_idx[_b:_b+64]):
+                    pool[_i]["clip"] = round(float(_g[_k] - _bd[_k]), 4)
+        _scored = [p for p in pool if "clip" in p]
+        _keep = [p for p in pool if p.get("clip", 0) > -0.02]
+        print(f"CLIP scored {len(_scored)}/{len(pool)} keep {len(_keep)}", flush=True)
+        if len(_keep) >= 120: pool = _keep
+        json.dump({p["window_id"]: p.get("clip") for p in pool}, open(f"{EV}/clip-scores.json","w"))
+    except Exception as _ex:
+        print("CLIP unavailable, fail-open:", str(_ex)[:200], flush=True)
+
 BLOCK = ["bodycam","police","sweet potato","pumpkin","jackhammer","hotel","military","war combat","prison","drug addiction","narcotics","overdose"]
 CHAPTER_TOPICS = [(0,"store"),(87,"customer"),(120,"pharmacy"),(247,"street"),(300,"counter"),(451,"street"),(552,"store"),(680,"counter"),(793,"office"),(901,"store"),(1051,"office"),(1191,"store"),(1413,"office"),(1703,"store"),(1913,"closing"),(2158,"customer"),(2209,"store")]
 def chapter_topic(t):
@@ -373,7 +424,7 @@ for ci,c in enumerate(split_cues):
         overlap = len(ck & p["kw"])
         topic_hit = bool(p.get("topic") and (p["topic"] in ck or TOPIC_KW.get(p["topic"],set()) & ck))
         is_fit = overlap >= 1 or topic_hit or p.get("topic")==ct
-        score = overlap*5 + (25 if topic_hit else 0) + (35 if p.get("topic")==ct else 0) - p["uses"]*2.2 - asset_uses.get(p["id"],0)*0.7
+        score = overlap*5 + (25 if topic_hit else 0) + (35 if p.get("topic")==ct else 0) - p["uses"]*2.2 - asset_uses.get(p["id"],0)*0.7 + p.get("clip",0)*220
         if not is_fit: score -= 60
         if ci - p["last"] < 14: score -= 18
         if best is None or score > best[0]: best = (score, p, overlap, topic_hit)
@@ -604,7 +655,7 @@ if os.environ.get("VISION_CHECK") == "1":
                 if EP=="46" and ci < 15 and p.get("topic") not in ("pharmacy","store","closing","shelf"): continue
                 overlap = len(ck & p["kw"])
                 topic_hit = bool(p.get("topic") and (p["topic"] in ck or TOPIC_KW.get(p["topic"],set()) & ck))
-                score = overlap*5 + (25 if topic_hit else 0) + (35 if p.get("topic")==ct else 0) - p["uses"]*2.2 - asset_uses.get(p["id"],0)*0.7
+                score = overlap*5 + (25 if topic_hit else 0) + (35 if p.get("topic")==ct else 0) - p["uses"]*2.2 - asset_uses.get(p["id"],0)*0.7 + p.get("clip",0)*220
                 if best is None or score>best[0]: best=(score,p,overlap,topic_hit)
             assert EP!="46" or best, f"vision reassign exhausted at cue {ci} (cap/ban fail-closed)"
             if best:
@@ -758,7 +809,7 @@ for s,e,t in inf_cues:  # loop14: scale packet inf cues into actual INF_DUR, no 
 # loop12: subdivide multi-chunk cues proportionally (old code stamped every
 # chunk with the same start = 48 overlaps), then sequential clamp, 0 overlaps
 _srt=[]
-for s0,e0,t0,_tag in sorted(srt_out):
+for s0,e0,t0,_tag in sorted(srt_out, key=lambda x: x[0]):  # loop15: stable sort, tuple tie-break scrambled same-start cues (caption WER 1.43%)
     _cs=_chunks(t0); _tot=sum(len(c.split()) for c in _cs); _cur=s0
     for _k,c in enumerate(_cs):
         _end=e0 if _k==len(_cs)-1 else _cur+(e0-s0)*len(c.split())/_tot
