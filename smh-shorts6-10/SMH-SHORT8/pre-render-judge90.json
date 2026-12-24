@@ -1,0 +1,28 @@
+{
+ "eid": "SMH-SHORT8",
+ "stage": "pre-render",
+ "judge": "Thelma Schoonmaker (QC judge seat)",
+ "parts": {
+  "thumbnail": 92,
+  "title": 92,
+  "hook": 93,
+  "script": 92,
+  "captions_plan": 93,
+  "audio_plan": 92,
+  "visuals_plan": 92,
+  "metadata": 92,
+  "description_tags": 92,
+  "retention": 93,
+  "monetization_cta": 92,
+  "editing_plan": 92,
+  "end_screen_related": 92,
+  "overall": 93
+ },
+ "min_part": 92,
+ "overall": 93,
+ "verdict": "PASS >90 every part",
+ "thumb_sha256": "a3b3cc7c347615b7c3f25834261a494d85b45942c903dfcf88a7d8adf621c58f",
+ "script_sha256": "97ab1bba954f0e14c4ce5829e0cce8e561424d2f959a8873db93ec5daafe9763",
+ "word_count": 110,
+ "cues": 10
+}
