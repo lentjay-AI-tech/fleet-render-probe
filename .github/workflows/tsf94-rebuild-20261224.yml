@@ -24,7 +24,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
-          pip install -q faster-whisper
+          pip install -q "faster-whisper>=1.1" "av>=12"
           ffmpeg -version | head -1
       - name: build
         working-directory: packets/tsf94-20261224
