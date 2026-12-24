@@ -28,16 +28,16 @@ for k,src in files.items():
  print(k,results[k]["sha256"],results[k]["bytes"],results[k]["duration_s"],lm["input_i"],lm["input_tp"],flush=True)
 credits=json.load(open("credits.json"))
 chapters=['0:00 The Email That Steals Your Day','0:25 3 Drills, 1 Question','0:48 Drill 1: Look Down From Above','2:38 A Man Can Lose The Night',"3:01 Seneca's Evening Audit",'3:44 Drill 2: Write 3 Lines','4:56 Drill 3: Standards Without Scorekeeping',"5:39 Cicero's Archer",'6:44 The 2 Columns','7:42 See It At Its True Size']
-def compact(c):
+def compact(n,c):
  title=re.sub(r"\.(jpg|jpeg|png)$","",re.sub(r"^File:","",c["title"]),flags=re.I)
  title=re.sub(r"\s+"," ",title).strip()[:18].rstrip()
  artist=re.sub(r"\s+"," ",c["artist"]).strip()[:11].rstrip()
- return f"{c['cue']+1} {title}·{artist}·{c['license']}" if artist else f"{c['cue']+1} {title}·{c['license']}"
-credit_lines=[compact(c) for c in credits]
+ return f"{n} {title}·{artist}·{c['license']}" if artist else f"{n} {title}·{c['license']}"
+credit_lines=[compact(n+1,c) for n,c in enumerate(credits)]
 desc=("Seneca ended the midnight replay with 3 questions, and Marcus Aurelius shrank every insult by zooming out. Subscribe to The Stoic Frame for daily Stoic discipline.\n\n"
 "Day 101: View from Above (Meditations 7.48) · Evening Audit (Seneca, On Anger 3.36) · Standards Without Scorekeeping (Cicero, De Finibus 3.22).\n\n"
 "Get The Inner Citadel, the 90-Day Stoic Action Workbook:\nStarter ($4.99): https://buy.stripe.com/8x2cMY9Jd4YqgaO2fy73G0R\nPro ($14.99): https://buy.stripe.com/aFa28k9JdaiK6AedYg73G0S\nVIP ($39.99): https://buy.stripe.com/6oU9AM1cHgH8f6K8DW73G0T\n\n"
-"Meditations (Amazon Associates): https://www.amazon.com/s?k=Marcus+Aurelius+Meditations+Hays&tag=sovereignco05-20\n\nChapters:\n"+"\n".join(chapters)+
+"Affiliate disclosure: Amazon links earn a commission at no extra cost to you.\nMeditations (Amazon Associates): https://www.amazon.com/s?k=Marcus+Aurelius+Meditations+Hays&tag=sovereignco05-20\n\nChapters:\n"+"\n".join(chapters)+
 "\n\nVisual credits (Wikimedia Commons):\n"+"\n".join(credit_lines)+"\n\n#Stoicism #MarcusAurelius #Seneca #MensMentalHealth")
 open("final/description.txt","w").write(desc)
 print("desc chars",len(desc),"credits",len(credit_lines),flush=True)
