@@ -1,0 +1,131 @@
+{
+ "intent_id": "astra-six-20261224-closed-for-business",
+ "slug": "closed-for-business",
+ "cues": [
+  {
+   "para": 1,
+   "line_opening": "You closed the shop. You shredded the papers. You thought that was the end of it. Then a video shows up online, seventy ",
+   "visual_exact": "owner packing/clearing shelves, closing store",
+   "source": "https://www.youtube.com/watch?v=M4BA8qI8VM0",
+   "credit_on_screen": "Footage: House of Imela closed-store vlog (YouTube)",
+   "rights": "fair-use, muted, clipped, credit on-screen",
+   "fit_subject_score": 94,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 2,
+   "line_opening": "Let me separate the claim from the test, because that is the whole game here. The claim, the viral one, is that GPT-6.3 ",
+   "visual_exact": "hands arranging shred pieces flat + scanning both sides (90-min prep catch)",
+   "source": "https://www.youtube.com/watch?v=jwnXNwg9_oU",
+   "credit_on_screen": "Footage: Thijs Simonian (YouTube)",
+   "rights": "fair-use, muted, clipped to cue, credit on-screen",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 3,
+   "line_opening": "And then CNN ran its own test on December twenty third, and the rebuild failed. It made up a Social Security number, the",
+   "visual_exact": "CNN Dec23 shred rebuild test failing, fake SSN/dog photo",
+   "source": "https://www.cnn.com/2026/12/23/business/video/chatgpt-astra-test-digvid?cid=external-feeds_iluminar_meta",
+   "credit_on_screen": "Footage: CNN, Dec 23 2026 Astra test; reel DhTYd44zYde",
+   "rights": "fair-use news, muted, clipped to cue, credit on-screen",
+   "fit_subject_score": 96,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 4,
+   "line_opening": "Think about what went through a shop shredder over the years. Old invoices with customer names. Payroll sheets. Bank let",
+   "visual_exact": "invoices/payroll/bank letters/lease in shop drawer, strip-cut ribbons in trash bag",
+   "source": "stock-pull:Pexels/Pixabay query='old invoices payroll documents drawer'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 5,
+   "line_opening": "Here is what Astra actually is, plain. It came out December eleventh. It is the first one that takes in audio and video ",
+   "visual_exact": "Astra privacy explainer: PIN/shred/handwriting tested summary",
+   "source": "https://www.techjuice.pk/gpt-6-3-astra-privacy-shredded-documents-pin/",
+   "credit_on_screen": "Source: TechJuice, Dec 2026",
+   "rights": "fair-use data card, credited",
+   "fit_subject_score": 92,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 6,
+   "line_opening": "Now, mid episode, let me tell you what we do here, because this is Closed for Business and I am not going to dance aroun",
+   "visual_exact": "closed-shop paperwork sweep + free Scorecard checklist on phone (owner CTA card, our graphic)",
+   "source": "stock-pull:Pexels/Pixabay query='business documents checklist phone'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 7,
+   "line_opening": "Back to the shredder. What should you actually do? One, cross cut, not strip cut. Small pieces, mixed up, not one neat b",
+   "visual_exact": "P-4 cross-cut shredder demo shredding stack, confetti bin",
+   "source": "https://www.youtube.com/watch?v=KQRbMDO5AXo",
+   "credit_on_screen": "Footage: QUIETLEMON OL18 cross-cut shredder demo (YouTube)",
+   "rights": "fair-use product demo, muted, clipped, credit on-screen",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 8,
+   "line_opening": "And be honest about the limit here. The policy compliance number on Astra's own system card is seventy nine point two pe",
+   "visual_exact": "system-card policy compliance 79.2% vs 82.4% personal-data drop",
+   "source": "https://beingguru.com/gpt-6-3-astra-can-rebuild-shredded-documents/",
+   "credit_on_screen": "Source: BeingGuru summary of Astra system card, Dec 2026",
+   "rights": "fair-use data card, credited",
+   "fit_subject_score": 93,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 9,
+   "line_opening": "Here is my bottom line, and I will say it plain. Your shredder did not lie. You just asked it to do a job it was never b",
+   "visual_exact": "P-4 cross-cut shredder demo shredding stack, confetti bin",
+   "source": "https://www.youtube.com/watch?v=KQRbMDO5AXo",
+   "credit_on_screen": "Footage: QUIETLEMON OL18 cross-cut shredder demo (YouTube)",
+   "rights": "fair-use product demo, muted, clipped, credit on-screen",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 10,
+   "line_opening": "One more thing nobody tells you when a shop closes. The paper is not the only leak. Old phones in a drawer still logged ",
+   "visual_exact": "old phones/laptop/POS tablet in drawer still logged in",
+   "source": "stock-pull:Pexels/Pixabay query='old smartphones laptop drawer'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 11,
+   "line_opening": "And talk to your people. Former employees still have photos of schedules, customer names in their texts, keys nobody col",
+   "visual_exact": "former employee schedule photos/texts + uncollected keys",
+   "source": "stock-pull:Pexels/Pixabay query='keys smartphone schedule text messages'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  }
+ ],
+ "cues_total": 11,
+ "primary_credited": 7,
+ "stock_or_own_pull_owed": 4,
+ "law": "real footage FIT>90 per cue, credited, muted fair-use their video only + our audio/script, no watermark crop, no generic/AI, frame-FIT verified at render fail-closed"
+}
