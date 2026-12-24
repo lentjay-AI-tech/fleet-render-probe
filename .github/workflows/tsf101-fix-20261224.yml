@@ -43,7 +43,7 @@ jobs:
           meas=loud("narration.wav"); print("narration meas",meas,flush=True)
           run(["ffmpeg","-y","-v","error","-i","narration.wav","-af","volume=2.47dB,aresample=48000","-c:a","pcm_s16le","narr_fixed.wav"])
           print("narr_fixed wav loud",loud("narr_fixed.wav"),flush=True)
-          run(["ffmpeg","-y","-v","error","-i","narr_fixed.wav","-c:a","aac","-b:a","192k","narr_fixed.m4a"])
+          run(["ffmpeg","-y","-v","error","-i","narr_fixed.wav","-ac","1","-c:a","aac","-b:a","128k","narr_fixed.m4a"])
           print("narr_fixed aac loud",loud("narr_fixed.m4a"),flush=True)
           AF="anull"
           for key in ("master","shrunk","out4k"):
@@ -52,7 +52,7 @@ jobs:
               # dynamic loudnorm, TP ceiling -1.5, then alimiter safety
               run(["ffmpeg","-y","-v","error","-i",src,"-i","narr_fixed.wav","-map","0:v","-map","1:a","-c:v","copy",
                    "-af",AF,
-                   "-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart",dst])
+                   "-ac","1","-c:a","aac","-b:a","128k","-shortest","-movflags","+faststart",dst])
               lm=loud(dst)
               for trim_round in range(3):
                   tp=float(lm["input_tp"]); ii=float(lm["input_i"])
@@ -62,7 +62,7 @@ jobs:
                   tmp=dst+".tmp.mp4"
                   run(["ffmpeg","-y","-v","error","-i",dst,"-map","0:v","-map","0:a","-c:v","copy",
                        "-af",f"volume={gain:.2f}dB",
-                       "-c:a","aac","-b:a","192k","-movflags","+faststart",tmp])
+                       "-ac","1","-c:a","aac","-b:a","128k","-movflags","+faststart",tmp])
                   os.replace(tmp,dst); lm=loud(dst)
               pr=probe(dst)
               results[key]={"path":dst,"sha256":sha(dst),"bytes":os.path.getsize(dst),
