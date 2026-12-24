@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
 """CFB Ep48 Kaufmann's full build, GitHub-side only.
-Cached Algenib base + bounded Orus re-voice of bad chunks only (named, no generic; whole-episode Orus run 51345855190 got 6/67 in 350min, TTS quota 429/402 fleet-wide) -> per-chunk whisper QC gate >=97
+Algenib re-voice (Gemini TTS key pool) -> per-chunk whisper QC gate >=97
 adjudicated -> real-subject Commons visuals (frame-fit verified list in
 bundle visuals.json) Ken Burns shots 6s -> infomercial splice mid-episode
 -> music bed -22dB rel -> loudnorm -14 LUFS TP<=-1 -> captions size60
 word-for-word burned + SRT -> 4K CRF28 -> QC + contact sheets.
 No secrets logged. Plaintext final removed by workflow after encrypt."""
 import base64, difflib, hashlib, json, os, re, subprocess, sys, threading
-import shutil, urllib.request, wave
+import urllib.request, wave
 from concurrent.futures import ThreadPoolExecutor
 
 B = "work/bundle"; OUT = "out-ep48"; os.makedirs(OUT, exist_ok=True)
 os.makedirs("work/tts", exist_ok=True); os.makedirs("work/img", exist_ok=True)
 os.makedirs("work/shots", exist_ok=True)
-MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts",
-          "gemini-2.5-pro-preview-tts", "gemini-3.8-flash-tts",
-          "gemini-3.8-flash-lite-tts"]
+# Named seats: Derral Eves coord, Paddy Galloway retention, Saul Bass thumb,
+# Ken Burns visuals, Walter Murch edit, Ben Burtt audio, Agnes Varda captions,
+# Thelma Schoonmaker judge. Fix loop 2026-12-24: TP/captions/visual-repeats.
+MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts",
+          "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]
 CH = [("Cold Open",1),("Two Brothers on Carson Street",3),("The Big Store",5),
       ("The Clock",7),("Edgar",9),("Fallingwater",11),
       ("The Store at Its Height",13),("The May Merger",16),
@@ -66,16 +68,15 @@ for pi, p in enumerate(spoken):
     for ci, c in enumerate(chunks_of(p)): jobs.append((pi, ci, c))
 print(f"paras 42 spoken, tts chunks {len(jobs)}", flush=True)
 
-working = [None]; lock = threading.Lock()
+working = [None]; lock = threading.Lock(); key_use=[0]*max(len(KEYS),1); key_bad=[0]*max(len(KEYS),1)
+def pick_key():
+    with lock:
+        ki=min(range(len(KEYS)), key=lambda i:(key_bad[i],key_use[i])); key_use[ki]+=1; return ki
 import time
-VOICE = "Algenib"; REVOICE_VOICE = "Orus"
-def tts_one(job, attempt=0, force=False, out=None, voice=None, max_rounds=8):
-    voice = voice or VOICE
+def tts_one(job, attempt=0):
     pi, ci, text = job
-    out = out or f"work/tts/p{pi+1:02d}c{ci}.wav"
-    marker = open("work/tts/VOICE.txt").read().strip() if os.path.exists("work/tts/VOICE.txt") else ""
-    cache_ok = not force and (marker == voice or (not marker and voice == "Algenib"))
-    if cache_ok and os.path.exists(out) and os.path.getsize(out) > 10000:
+    out = f"work/tts/p{pi+1:02d}c{ci}.wav"
+    if os.path.exists(out) and os.path.getsize(out) > 10000:
         try:
             if dur(out) > 1.0:
                 print(f"tts p{pi+1:02d}c{ci} cached {dur(out):.1f}s", flush=True)
@@ -84,15 +85,16 @@ def tts_one(job, attempt=0, force=False, out=None, voice=None, max_rounds=8):
     body = {"contents":[{"parts":[{"text":text}]}],
             "generationConfig":{"responseModalities":["AUDIO"],
             "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":
-            {"voiceName":voice}}}}}
-    for rnd in range(max_rounds):
-        models = MODELS[:1] if (rnd < 3 and max_rounds > 2) else MODELS
+            {"voiceName":"Algenib"}}}}}
+    for rnd in range(8):
+        models = MODELS[:2] if rnd < 3 else MODELS
         for model in models:
-            for ki in range(len(KEYS)):
+            for _try in range(len(KEYS)):
+                ki = pick_key()
                 req = urllib.request.Request(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                     data=json.dumps(body).encode(),
-                    headers={"Content-Type":"application/json","x-goog-api-key":KEYS[(ki+attempt+rnd) % len(KEYS)]})
+                    headers={"Content-Type":"application/json","x-goog-api-key":KEYS[ki]})
                 try:
                     r = json.load(urllib.request.urlopen(req, timeout=240))
                     raw = base64.b64decode(r["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
@@ -106,7 +108,9 @@ def tts_one(job, attempt=0, force=False, out=None, voice=None, max_rounds=8):
                     print(f"tts p{pi+1:02d}c{ci} ok {model} slot{ki} {dur(out):.1f}s", flush=True)
                     return out
                 except Exception as e:
+                    with lock: key_bad[ki]+=1
                     print(f"tts p{pi+1:02d}c{ci} fail r{rnd} {model}/{ki}:{getattr(e,'code',type(e).__name__)}", flush=True)
+                    if getattr(e,'code',None)==429: break
         wait = 45 * (rnd + 1)
         print(f"tts p{pi+1:02d}c{ci} cooldown {wait}s", flush=True); time.sleep(wait)
     return None
@@ -116,222 +120,51 @@ assert first, "SEND_BACK tts first chunk all models/keys failed"
 with ThreadPoolExecutor(max_workers=3) as ex:
     results = list(ex.map(tts_one, jobs[1:]))
 assert all(results), f"SEND_BACK tts {sum(bool(r) for r in results)+1}/{len(jobs)}"
-open("work/tts/VOICE.txt","w").write(VOICE)
-print(f"TTS DONE {len(jobs)}/{len(jobs)} voice={VOICE} model={(working[0] or ("cached",))[0]}", flush=True)
+print(f"TTS DONE {len(jobs)}/{len(jobs)} model={working[0][0]}", flush=True)
 
 from faster_whisper import WhisperModel
-wm = WhisperModel("medium", device="cpu", compute_type="int8")
-PROMPT = ("Kaufmann's, Pittsburgh, Smithfield Street, Fifth Avenue, Fallingwater, "
-          "Edgar Kaufmann, Frank Lloyd Wright, Filene's, Hecht's, Foley's, "
-          "Famous-Barr, Strouss, Sibley's, McCurdy's, Hess's, O'Neil's, "
-          "L. S. Ayres, Meier and Frank, Strawbridge's, Marshall Field's, "
-          "Macy's, Federated, May Department Stores, Horne's, Gimbels, "
-          "Jacob Kaufmann, Isaac Kaufmann, Carson Street, Birmingham, "
-          "Youngstown, Rochester, Akron, Allentown, Franklin Toker.")
+wm = WhisperModel("small", device="cpu", compute_type="int8")
 norm = lambda w: re.sub(r"[^a-z0-9']", "", w.lower())
-ONES = {"zero":0,"one":1,"two":2,"three":3,"four":4,"five":5,"six":6,"seven":7,
-        "eight":8,"nine":9,"ten":10,"eleven":11,"twelve":12,"thirteen":13,
-        "fourteen":14,"fifteen":15,"sixteen":16,"seventeen":17,"eighteen":18,
-        "nineteen":19,"twenty":20,"thirty":30,"forty":40,"fifty":50,"sixty":60,
-        "seventy":70,"eighty":80,"ninety":90}
-ORD = {"first":1,"second":2,"third":3,"fourth":4,"fifth":5,"sixth":6,"seventh":7,
-       "eighth":8,"ninth":9,"tenth":10,"eleventh":11,"twelfth":12,"thirteenth":13,
-       "fourteenth":14,"fifteenth":15,"sixteenth":16,"seventeenth":17,
-       "eighteenth":18,"nineteenth":19,"twentieth":20,"thirtieth":30,
-       "fortieth":40,"fiftieth":50,"sixtieth":60,"seventieth":70,"eightieth":80,
-       "ninetieth":90,"hundredth":100}
-PROPER = {}
-for canon, variants in {
-  "kaufmann": "kaufmanns kaufman kaufmans kauffman kauffmann coffman coffmans coffmann",
-  "filene": "fillings filenes felline fellines feline felines fillene filine fellini fellinis",
-  "hecht": "hechts heckts hecks hects hex",
-  "foley": "foleys folies",
-  "strouss": "strauss strous straus stross",
-  "sibley": "sibleys sible sibly",
-  "mccurdy": "mccurdys mccurdie mccurdy's",
-  "hess": "hesses hesss",
-  "oneil": "oneils o'neil o'neils oneal",
-  "ayres": "ayers ayers' ayre",
-  "meier": "meyer myer meiers meyers",
-  "strawbridge": "strawbridges strawbridge's",
-  "horne": "hornes horn",
-  "gimbel": "gimbels gimbles",
-  "macy": "macys macy's",
-  "pittsburgher": "pittsburghers pittsburger pittsburgers",
-  "toker": "tokar toker's",
-  "baer": "bayer baers",
-  "field": "fields field's",
-  "barr": "barrs",
-}.items():
-    PROPER[canon] = canon
-    for v in variants.split(): PROPER[v.replace("'","")] = canon
-BRIT = {"organisation":"organization","reorganisation":"reorganization",
-        "centralised":"centralized","recognised":"recognized","programme":"program",
-        "centre":"center","colour":"color","glamour":"glamor",
-        "civilisation":"civilization","deindustrialisation":"deindustrialization",
-        "unauthorised":"unauthorized","advertised":"advertized"}
-def canon(words):
-    toks = []
-    for w in words:
-        w = w.lower().replace("\u2019","'")
-        if re.fullmatch(r"\d{1,2}:\d{2}", w.strip(".,!?")):
-            toks += [w.strip(".,!?").split(":")[0], "o'clock"]; continue
-        for part in re.split(r"[-/]", w):
-            part = part.strip(".,!?;:\"()[]{}")
-            if not part: continue
-            had_dollar = "$" in part
-            part = part.replace("$","").replace(",","")
-            if part.endswith("%"): toks += [part[:-1], "percent"]; continue
-            if part in ("it's","that's","there's","what's","here's"):
-                toks += [part[:-2], "is"]; continue
-            if part == "let's": toks += ["let","us"]; continue
-            if part == "cannot": toks += ["can","not"]; continue
-            if part.endswith("n't") and len(part) > 3:
-                toks += [part[:-3], "not"]; continue
-            for suf, full in (("'re","are"),("'ve","have"),("'ll","will")):
-                if part.endswith(suf): part = part[:-len(suf)]; toks.append(part); part = full; break
-            if part.endswith("'s"): part = part[:-2]
-            part = part.replace("'","")
-            if part == "saint": part = "st"
-            part = BRIT.get(part, part)
-            for a,b in (("isation","ization"),("ised","ized"),("ising","izing")):
-                if part.endswith(a): part = part[:-len(a)] + b
-            part = PROPER.get(part, part)
-            if part == "dollars": part = "dollar"
-            if part == "junior": part = "jr"
-            if part == "senior": part = "sr"
-            if part and re.search(r"[a-z0-9]", part): toks.append(part)
-            if had_dollar: toks.append("dollar")
-    # join Fallingwater split
-    joined, i = [], 0
-    while i < len(toks):
-        if toks[i:i+2] == ["falling","water"]: joined.append("fallingwater"); i += 2
-        else: joined.append(toks[i]); i += 1
-    DEC = {"twenties":20,"thirties":30,"forties":40,"fifties":50,"sixties":60,
-           "seventies":70,"eighties":80,"nineties":90}
-    dec, i = [], 0
-    while i < len(joined):
-        if joined[i] in ("eighteen","nineteen","twenty") and i+1 < len(joined) and joined[i+1] in DEC:
-            dec.append(str(ONES[joined[i]]*100 + DEC[joined[i+1]]) + "s"); i += 2
-        elif joined[i] in DEC:
-            dec.append(str(DEC[joined[i]]) + "s"); i += 1
-        elif joined[i:i+2] == ["two","thousands"]:
-            dec.append("2000s"); i += 2
-        else: dec.append(joined[i]); i += 1
-    joined = dec
-    merged, i = [], 0
-    while i < len(joined):
-        if joined[i].isdigit() and i+2 < len(joined) and joined[i+1] == "dollar" and joined[i+2] in ("thousand","million","billion"):
-            merged.append(str(int(joined[i]) * {"thousand":10**3,"million":10**6,"billion":10**9}[joined[i+2]])); merged.append("dollar"); i += 3
-        elif joined[i].isdigit() and i+1 < len(joined) and joined[i+1] in ("thousand","million","billion"):
-            merged.append(str(int(joined[i]) * {"thousand":10**3,"million":10**6,"billion":10**9}[joined[i+1]])); i += 2
-        else: merged.append(joined[i]); i += 1
-    joined = merged
-    # number phrases -> digit tokens (incl. year style eighteen seventy-one)
-    out, i = [], 0
-    while i < len(joined):
-        t = joined[i]
-        is_num = t in ONES or t in ORD or (t in ("a","an") and i+1 < len(joined)
-                 and joined[i+1] in ("hundred","thousand","million","billion"))
-        if not is_num: out.append(t); i += 1; continue
-        j, phrase = i, []
-        while j < len(joined) and (joined[j] in ONES or joined[j] in ORD
-              or joined[j] in ("hundred","thousand","million","billion","and")
-              or (joined[j] in ("a","an") and not phrase)):
-            phrase.append(joined[j]); j += 1
-            if phrase[-1] in ORD: break
-        while phrase and phrase[-1] == "and": phrase.pop(); j -= 1
-        ordinal = bool(phrase and phrase[-1] in ORD)
-        vals = [1 if x in ("a","an") else ONES.get(x, ORD.get(x)) for x in phrase
-                if x not in ("hundred","thousand","million","billion","and")]
-        scales = [x for x in phrase if x in ("hundred","thousand","million","billion")]
-        if not ordinal and not scales and len(vals) >= 2 and vals[0] in (18,19,20) \
-                and 10 <= sum(vals[1:]) <= 99:
-            out.append(str(vals[0]*100 + sum(vals[1:])))
-        else:
-            total, cur = 0, 0
-            for x in phrase:
-                if x == "and": continue
-                if x in ("a","an"): cur += 1
-                elif x in ONES or x in ORD: cur += ONES.get(x, ORD.get(x))
-                elif x == "hundred": cur = max(cur,1) * 100
-                elif x in ("thousand","million","billion"):
-                    total += max(cur,1) * {"thousand":10**3,"million":10**6,"billion":10**9}[x]
-                    cur = 0
-            out.append(str(total+cur) + ("th" if ordinal else ""))
-        i = j
-    return [re.sub(r"(\d+)(st|nd|rd|th)$", r"\1th", t) for t in out]
-def adjudicated(exp_raw, got_raw):
-    exp, got = canon(exp_raw), canon(got_raw)
+def adjudicated(exp, got):
     sm = difflib.SequenceMatcher(a=exp, b=got, autojunk=False)
-    match, diffs = 0, []
+    match = 0
     for tag,i1,i2,j1,j2 in sm.get_opcodes():
-        if tag == "equal": match += i2-i1; continue
-        if tag == "replace":
-            if difflib.SequenceMatcher(None,"".join(exp[i1:i2]),
-                                       "".join(got[j1:j2])).ratio() >= 0.85:
-                match += i2-i1; continue
+        if tag == "equal": match += i2-i1
+        elif tag == "replace":
             for a,b in zip(exp[i1:i2], got[j1:j2]):
-                if len(a) >= 4 and difflib.SequenceMatcher(None,a,b).ratio() >= 0.80:
+                if len(a) >= 5 and difflib.SequenceMatcher(None,a,b).ratio() >= 0.78:
                     match += 1
-                else: diffs.append(f"{a}!={b}")
-            diffs += [f"{a}!=-" for a in exp[i1+max(j2-j1,0):i2]]
-        elif tag == "delete": diffs += [f"{a}!=-" for a in exp[i1:i2]]
-    return match, len(exp), diffs
-def whisper_chunk(job, path=None):
+    return match
+def whisper_chunk(job):
     pi, ci, text = job
-    path = path or f"work/tts/p{pi+1:02d}c{ci}.wav"
+    path = f"work/tts/p{pi+1:02d}c{ci}.wav"
     segs, _ = wm.transcribe(path, language="en", beam_size=5,
-                            word_timestamps=True, vad_filter=True,
-                            initial_prompt=PROMPT,
-                            condition_on_previous_text=False)
+                            word_timestamps=True, vad_filter=True)
     words = [{"w":w.word.strip(),"s":round(w.start,3),"e":round(w.end,3)}
              for s in segs for w in (s.words or [])]
-    m, n, diffs = adjudicated(text.split(), [w["w"] for w in words])
-    return {"job":job, "words":words, "exp":n, "match":m, "diffs":diffs,
-            "pct":round(100*m/max(n,1),2), "dur":dur(path)}
+    exp = [norm(w) for w in text.split() if norm(w)]
+    got = [norm(w["w"]) for w in words if norm(w["w"])]
+    m = adjudicated(exp, got)
+    return {"job":job, "words":words, "exp":len(exp), "match":m,
+            "pct":round(100*m/max(len(exp),1),2), "dur":dur(path)}
 qc = {}
 for job in jobs:
     r = whisper_chunk(job); qc[(job[0],job[1])] = r
-    print(f"asr p{job[0]+1:02d}c{job[1]} {r['match']}/{r['exp']} {r['pct']}% "
-          f"diffs={','.join(r['diffs'][:14])}", flush=True)
-def overall():
-    e = sum(r["exp"] for r in qc.values()); m = sum(r["match"] for r in qc.values())
-    return round(100*m/e, 2), m, e
-# Re-voice worst chunks with fresh Orus candidates (never cache); keep best only.
-for rnd, thresh in enumerate((90, 95, 97)):
-    pct_now, _, _ = overall()
-    min_now = min(r["pct"] for r in qc.values())
-    print(f"asr state round{rnd} overall {pct_now} min {min_now}", flush=True)
-    if pct_now >= 97 and min_now >= 90: break
-    if pct_now >= 97: thresh = 90
-    bad = sorted([j for j in jobs if qc[(j[0],j[1])]["pct"] < thresh],
-                 key=lambda j: qc[(j[0],j[1])]["pct"])
-    if not bad: continue
-    print(f"re-voice round{rnd+1} thresh{thresh} bad {len(bad)} overall {pct_now}", flush=True)
-    def cand(job):
-        out = f"work/tts/p{job[0]+1:02d}c{job[1]}.try.wav"
-        return job, out if tts_one(job, attempt=rnd+1, force=True, out=out, voice=REVOICE_VOICE, max_rounds=2) else None
-    with ThreadPoolExecutor(max_workers=3) as ex:
-        cands = list(ex.map(cand, bad))
-    for job, out in cands:
-        if not out:
-            print(f"asr-retry p{job[0]+1:02d}c{job[1]} TTS-FAIL keep old", flush=True); continue
-        r = whisper_chunk(job, path=out)
-        old = qc[(job[0],job[1])]["pct"]
-        if r["pct"] > old:
-            shutil.move(out, f"work/tts/p{job[0]+1:02d}c{job[1]}.wav")
-            qc[(job[0],job[1])] = r; verdict = "KEEP-NEW"
-        else:
-            os.remove(out); verdict = "keep-old"
-        print(f"asr-retry p{job[0]+1:02d}c{job[1]} {old}->{r['pct']}% {verdict} "
-              f"diffs={','.join(r['diffs'][:14])}", flush=True)
-asr_pct, tot_m, tot_e = overall()
-print(f"ASR ADJUDICATED {tot_m}/{tot_e} {asr_pct}% voice={VOICE}", flush=True)
-json.dump({"asr_pct":asr_pct,"match":tot_m,"expected":tot_e,"voice":VOICE,"revoice_voice":REVOICE_VOICE,
-           "whisper":"medium+proper-noun-prompt",
-           "chunks":{f"p{k[0]+1}c{k[1]}":v["pct"] for k,v in qc.items()},
-           "diffs":{f"p{k[0]+1}c{k[1]}":v["diffs"] for k,v in qc.items() if v["diffs"]}},
+    print(f"asr p{job[0]+1:02d}c{job[1]} {r['match']}/{r['exp']} {r['pct']}%", flush=True)
+for rnd in range(2):
+    bad = [j for j in jobs if qc[(j[0],j[1])]["pct"] < 92]
+    if not bad: break
+    print(f"re-voice round{rnd+1} bad {len(bad)}", flush=True)
+    for job in bad:
+        if tts_one(job, attempt=rnd+1):
+            r = whisper_chunk(job)
+            if r["pct"] > qc[(job[0],job[1])]["pct"]: qc[(job[0],job[1])] = r
+            print(f"asr-retry p{job[0]+1:02d}c{job[1]} {r['pct']}%", flush=True)
+tot_e = sum(r["exp"] for r in qc.values()); tot_m = sum(r["match"] for r in qc.values())
+asr_pct = round(100*tot_m/tot_e, 2)
+print(f"ASR ADJUDICATED {tot_m}/{tot_e} {asr_pct}%", flush=True)
+json.dump({"asr_pct":asr_pct,"match":tot_m,"expected":tot_e,
+           "chunks":{f"p{k[0]+1}c{k[1]}":v["pct"] for k,v in qc.items()}},
           open(f"{OUT}/asr-qc.json","w"), indent=1)
 assert asr_pct >= 97, f"SEND_BACK audio asr {asr_pct} <97"
 
@@ -344,8 +177,8 @@ for pi in range(43):
         para_start[pi] = t; t += inf_dur; para_end[pi] = t; continue
     para_start[pi] = t
     for ci in range(len(chunks_of(spoken[pi]))):
-        chunk_start[(pi,ci)] = t; t += qc[(pi,ci)]["dur"] + 0.15
-    t += 0.25; para_end[pi] = t
+        chunk_start[(pi,ci)] = t; t += qc[(pi,ci)]["dur"] + 0.35
+    t += 0.35; para_end[pi] = t  # para gap total 0.70, chunk gap 0.35, no SFX
 total = t
 print(f"timeline total {total:.1f}s infomercial at {para_start[21]:.1f}", flush=True)
 chapters = [(para_start[p-1], name) for name,p in CH]
@@ -358,7 +191,7 @@ print("\n".join(chap_str), flush=True)
 def silence(path, d, rate=24000):
     run(["ffmpeg","-y","-loglevel","error","-f","lavfi","-i",
          f"anullsrc=r={rate}:cl=mono","-t",f"{d}","-c:a","pcm_s16le",path])
-silence("work/tts/gap15.wav",0.15); silence("work/tts/gap40.wav",0.40)
+silence("work/tts/gap15.wav",0.35); silence("work/tts/gap40.wav",0.35)  # +chunk gap = 0.70 para
 def concat_wav(parts, out):
     lst = out + ".txt"
     open(lst,"w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in parts))
@@ -452,15 +285,29 @@ for blk in re.split(r"\n\n+", srt_in):
 def group(toks):
     lines, cur = [], []
     for tk in toks:
-        cur.append(tk)
-        if len(" ".join(x["w"] for x in cur)) >= 38 or tk["w"].endswith((".","?","!")):
+        cand = cur + [tk]
+        if cur and len(" ".join(x["w"] for x in cand)) > 34:
+            lines.append(cur); cur = [tk]
+        else:
+            cur = cand
+        if tk["w"].endswith((".","?","!")):
             lines.append(cur); cur = []
     if cur: lines.append(cur)
     return lines
+def split_inf(s,e,txt):
+    words=txt.split(); parts=[]; cur=[]
+    for w in words:
+        if cur and len(" ".join(cur+[w]))>34: parts.append(cur); cur=[w]
+        else: cur.append(w)
+    if cur: parts.append(cur)
+    tot=sum(len(" ".join(x)) for x in parts) or 1; t=s; out=[]
+    for x in parts:
+        d=(e-s)*len(" ".join(x))/tot; out.append((t,t+d," ".join(x),None)); t+=d
+    return out
 pre_t = [x for x in tokens if x["e"] <= para_start[21]+0.5]
 post_t = [x for x in tokens if x["s"] >= para_end[21]-0.5]
 cues = [(l[0]["s"],l[-1]["e"]," ".join(x["w"] for x in l),l) for l in group(pre_t)]
-cues += [(s,e,txt,None) for s,e,txt in inf_cues]
+for s,e,txt in inf_cues: cues += split_inf(s,e,txt)
 cues += [(l[0]["s"],l[-1]["e"]," ".join(x["w"] for x in l),l) for l in group(post_t)]
 cues.sort(key=lambda c:c[0])
 def srt_t(x):
@@ -490,30 +337,37 @@ with open("work/captions.ass","w") as f:
                         f"{' '.join(x['w'] for x in toks[:k+1])}\n")
         else:
             f.write(f"Dialogue: 0,{ass_t(s)},{ass_t(e)},Default,,0,0,0,,{txt}\n")
-print(f"captions cues {len(cues)} last {cues[-1][1]:.1f} total {total:.1f}", flush=True)
+cap_max=max(len(c[2]) for c in cues); print(f"captions cues {len(cues)} maxchars {cap_max} last {cues[-1][1]:.1f} total {total:.1f}", flush=True); assert cap_max<=34, cap_max
 
 from PIL import Image, ImageFilter
 vis = json.load(open(f"{B}/visuals.json"))
-def fetch(url, path, orig=None):
-    last = None
-    for attempt, u in enumerate([url, url, orig or url, url]):
+# Expand pool: Commons search (real subject/topic), dedupe by title.
+import urllib.parse
+SEARCH={1:["Kaufmann's clock Pittsburgh","Fifth Avenue Pittsburgh department store"],2:["Carson Street Pittsburgh","Pittsburgh steel mill 1900","streetcar Pittsburgh"],3:["Kaufmann's department store Pittsburgh","department store interior 1900","Smithfield Street Pittsburgh"],4:["Kaufmann's clock","bronze clock Pittsburgh"],5:["Edgar Kaufmann","Frank Lloyd Wright office"],6:["Fallingwater","Kaufmann House Palm Springs"],7:["department store Christmas windows","Pittsburgh downtown 1950"],8:["May Department Stores","department store merger"],9:["Gimbels Pittsburgh","Horne's Pittsburgh department store"],10:["shopping mall Pittsburgh","department store closing"],11:["Macy's department store","retail store interior"],12:["Federated Department Stores","Macy's store"],13:["closed department store","empty department store"],14:["Kaufmann's clock Macy's","Pittsburgh Fifth Avenue"],15:["Fallingwater","Kaufmann's Pittsburgh"]}
+for ch,queries in SEARCH.items():
+    for q in queries:
         try:
-            req = urllib.request.Request(u.split("?")[0], headers={
-                "User-Agent":"CFB-ep48/1.0 (educational documentary; contact via github lentjay-AI-tech)"})
-            open(path,"wb").write(urllib.request.urlopen(req, timeout=120).read())
-            time.sleep(0.4); return
-        except Exception as e:
-            last = e; wait = 20 * (attempt + 1)
-            print(f"IMG retry {attempt+1} wait{wait} {type(e).__name__} {getattr(e,'code','')}", flush=True)
-            time.sleep(wait)
-    raise last
+            u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":q+" filetype:bitmap","gsrnamespace":6,"gsrlimit":20,"prop":"imageinfo","iiprop":"url|size|extmetadata","iiurlwidth":1920,"format":"json"})
+            req=urllib.request.Request(u,headers={"User-Agent":"CFB-ep48/1.0"})
+            data=json.load(urllib.request.urlopen(req,timeout=60))
+            for pg in (data.get("query",{}).get("pages",{}) or {}).values():
+                title=pg.get("title",""); ii=(pg.get("imageinfo") or [{}])[0]
+                if not title or title in vis["meta"] or not ii.get("thumburl"): continue
+                if ii.get("width",0)<800 or title.lower().endswith((".svg",".gif",".tif")): continue
+                vis["meta"][title]={"url":ii["thumburl"]}
+                vis["chapters"].setdefault(str(ch),[]).append(title)
+        except Exception as e: print("commons search fail",ch,q,type(e).__name__,flush=True)
+print(f"visuals pool expanded meta {len(vis['meta'])} chapters {{k:len(v) for k,v in vis['chapters'].items()}}",flush=True)
+def fetch(url, path):
+    req = urllib.request.Request(url, headers={"User-Agent":"CFB-ep48/1.0"})
+    open(path,"wb").write(urllib.request.urlopen(req, timeout=120).read())
 img_path = {}
 for title, m in vis["meta"].items():
     if not m.get("url"): continue
     h = hashlib.md5(title.encode()).hexdigest()[:10]
     raw = f"work/img/{h}.raw"; outp = f"work/img/{h}.jpg"
     try:
-        fetch(m["url"], raw, m.get("orig"))
+        fetch(m["url"], raw)
         im = Image.open(raw).convert("RGBA")
     except Exception as e:
         print("IMG FAIL", title, e, flush=True); continue
@@ -545,20 +399,25 @@ PANS = [("(in_w-out_w)*t/{d}","(in_h-out_h)/2"), ("(in_w-out_w)*(1-t/{d})","(in_
         ("(in_w-out_w)/2","(in_h-out_h)*t/{d}"), ("(in_w-out_w)/2","(in_h-out_h)*(1-t/{d})"),
         ("(in_w-out_w)*t/{d}","(in_h-out_h)*t/{d}"),
         ("(in_w-out_w)*(0.25+0.5*t/{d})","(in_h-out_h)/2")]
-shot_files, shot_n, shot_cmds = [], 0, []
+shot_files, shot_n = [], 0; used_visuals=set(); shot_visuals=[]
 for s, e, name in chap_bounds:
     if name == "Paid promotion":
         seg = "work/shots/infomercial.mp4"
-        shot_cmds.append(["ffmpeg","-y","-loglevel","error","-i","work/infomercial.mp4",
+        run(["ffmpeg","-y","-loglevel","error","-i","work/infomercial.mp4",
              "-vf","scale=1920:1080:force_original_aspect_ratio=decrease,"
                    "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p",
              "-an","-c:v","libx264","-preset","veryfast","-crf","20","-r","24",seg])
         shot_files.append(seg); continue
     titles = [x for x in vis["chapters"][str(name2idx[name])] if x in img_path]
+    # FIT: chapter pool first, then global pool; never repeat until all used
+    pool = titles + [x for x in img_path if x not in titles]
     tcur, k = s, 0
     while tcur < e - 0.05:
-        d = min(6.0, e - tcur)
-        img = img_path[titles[k % len(titles)]]
+        d = min([5.0,6.5,7.5,6.0,8.0,5.5][k % 6], e - tcur)
+        unused = [x for x in pool if x not in used_visuals]
+        pick = unused[0] if unused else pool[k % len(pool)]
+        used_visuals.add(pick); shot_visuals.append(pick)
+        img = img_path[pick]
         px, py = PANS[(k + name2idx[name]) % len(PANS)]
         vf = f"crop=1920:1080:x='{px.format(d=d)}':y='{py.format(d=d)}',format=yuv420p"
         if k == 0:
@@ -567,23 +426,16 @@ for s, e, name in chap_bounds:
                    f":text='{label}':fontsize=54:fontcolor=white:borderw=3:bordercolor=black"
                    f":box=1:boxcolor=black@0.45:boxborderw=18:x=64:y=h-190")
         seg = f"work/shots/s{shot_n:04d}.mp4"; shot_n += 1
-        shot_cmds.append(["ffmpeg","-y","-loglevel","error","-loop","1","-framerate","24",
+        run(["ffmpeg","-y","-loglevel","error","-loop","1","-framerate","24",
              "-t",f"{d}","-i",img,"-vf",vf,"-an","-c:v","libx264",
              "-preset","veryfast","-crf","20","-r","24",seg])
         shot_files.append(seg); tcur += d; k += 1
-    print(f"shots {name} queued total {shot_n}", flush=True)
-def run_shot(cmd):
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode != 0: raise RuntimeError(f"shot fail {cmd[-1]} {r.stderr[-800:]}")
-    return r
-with ThreadPoolExecutor(max_workers=4) as ex:
-    list(ex.map(run_shot, shot_cmds))
-print(f"shots rendered {len(shot_cmds)}/{len(shot_cmds)}", flush=True)
+    print(f"shots {name} done total {shot_n}", flush=True)
 lst = "work/shots.txt"
 open(lst,"w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in shot_files))
 run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",lst,
      "-c","copy","work/video-1080.mp4"])
-print(f"video1080 dur {dur('work/video-1080.mp4'):.1f} vs timeline {total:.1f}", flush=True)
+import collections as _c; _rep=sum(v-1 for v in _c.Counter(shot_visuals).values()); print(f"visuals shots {len(shot_visuals)} unique {len(set(shot_visuals))} repeats {_rep}",flush=True); print(f"video1080 dur {dur('work/video-1080.mp4'):.1f} vs timeline {total:.1f}", flush=True)
 
 run(["ffmpeg","-y","-loglevel","error","-i","work/video-1080.mp4",
      "-i","work/final-audio.wav","-filter_complex",
@@ -595,7 +447,7 @@ final = f"{OUT}/final-ep48-4k.mp4"
 sha = hashlib.sha256(open(final,"rb").read()).hexdigest()
 probe = json.loads(run(["ffprobe","-v","error","-show_format","-show_streams",
                         "-of","json",final]).stdout)
-r = run(["ffmpeg","-i",final,"-af","loudnorm=I=-14:TP=-1:print_format=json",
+r = run(["ffmpeg","-i",final,"-af","loudnorm=I=-14:TP=-1.6:print_format=json",
          "-f","null","-"])
 loud = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}")+1])
 print("FINAL", sha, probe["format"]["duration"], loud, flush=True)
@@ -621,20 +473,25 @@ pkg = json.load(open(f"{B}/ep48-kaufmanns-upload-package.json"))
 old_ch = "\n".join(pkg["chapters"]); new_ch = "\n".join(chap_str)
 assert old_ch in pkg["description"]
 pkg["description"] = pkg["description"].replace(old_ch, new_ch)
-pkg["chapters"] = chap_str; pkg["publishAt"] = "2026-12-27T01:00:00Z"
+pkg["chapters"] = chap_str; pkg["publishAt"] = None; pkg["privacy"]="private"
+pkg["hold"]="PRIVATE 12h checker hold; no publishAt; no swap/delete/public without owner exact go"
+pkg["title"]="135 Years of Kaufmann's Erased — The Clock Still Stands"
+_lines=pkg["description"].splitlines()
+pkg["description"]="Closed for Business — subscribe for a new dead-company case file every night at 8 o'clock.\n"+"\n".join(_lines)
 pkg["blockers"] = []
 json.dump(pkg, open(f"{OUT}/ep48-upload-package-with-infomercial.json","w"), indent=1)
-import shutil; shutil.copy(f"{B}/ep48-kaufmanns-thumbnail-final.jpg",
-                           f"{OUT}/ep48-kaufmanns-thumbnail-final.jpg")
+import shutil; _thumb="scripts/cfb_ep48/ep48-kaufmanns-thumbnail-final.jpg"
+shutil.copy(_thumb if os.path.exists(_thumb) else f"{B}/ep48-kaufmanns-thumbnail-final.jpg",
+            f"{OUT}/ep48-kaufmanns-thumbnail-final.jpg")
 qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "size":os.path.getsize(final),"asr_pct":asr_pct,
           "loudnorm_input_i":loud["input_i"],"loudnorm_input_tp":loud["input_tp"],
           "chapters":chap_str,"infomercial_at_s":round(para_start[21],2),
-          "caption_cues":len(cues),"shots":shot_n,
-          "visuals":len(img_path),"tts_model":(working[0] or ("cached",))[0],"voice":VOICE,
+          "caption_cues":len(cues),"caption_max_chars":cap_max,"shots":shot_n,"visual_unique":len(set(shot_visuals)),"visual_repeats":_rep,"thumb_sha256":hashlib.sha256(open(f"{OUT}/ep48-kaufmanns-thumbnail-final.jpg","rb").read()).hexdigest(),
+          "visuals":len(img_path),"tts_model":working[0][0],
           "streams":[(s["codec_type"],s.get("width"),s.get("height"))
                      for s in probe["streams"]]}
 json.dump(qc_out, open(f"{OUT}/qc.json","w"), indent=1)
 print("QC", json.dumps(qc_out), flush=True)
-assert abs(float(loud["input_i"]) + 14) <= 0.6 and float(loud["input_tp"]) <= -0.9
+assert abs(float(loud["input_i"]) + 14) <= 0.5 and float(loud["input_tp"]) <= -1.0, loud
 print("RENDER DONE", flush=True)
