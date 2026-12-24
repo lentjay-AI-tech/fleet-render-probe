@@ -363,6 +363,11 @@ if EP == "46":
         from transformers import CLIPModel, CLIPProcessor
         _model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32"); _model.eval()
         _proc = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
+        def _clip_feat(_o,_attr):  # loop17b: transformers returns BaseModelOutputWithPooling, pooler_output may be None
+            for _a in (_attr,"pooler_output","text_embeds","image_embeds"):
+                _v=getattr(_o,_a,None)
+                if _v is not None: return _v
+            return _o
         _good = ["a drugstore or pharmacy interior with shelves and counter","a retail store interior with customers shopping",
                  "a storefront on a city street","a vintage American main street with shops","an office with people working at desks",
                  "a soda fountain or diner counter","store shelves with products","a closed store with a sign"]
@@ -370,8 +375,8 @@ if EP == "46":
                 "factory machinery","a person sick in bed","an empty field or landscape","a gravestone or cemetery",
                 "a living room or bedroom interior","a boat on water","an abstract graphic or map"]
         with torch.no_grad():
-            _tg = _model.get_text_features(**_proc(text=_good, return_tensors="pt", padding=True)); _tg = getattr(_tg,"pooler_output",getattr(_tg,"text_embeds",_tg)); _tg = _tg/_tg.norm(dim=-1, keepdim=True)
-            _tb = _model.get_text_features(**_proc(text=_bad, return_tensors="pt", padding=True)); _tb = getattr(_tb,"pooler_output",getattr(_tb,"text_embeds",_tb)); _tb = _tb/_tb.norm(dim=-1, keepdim=True)
+            _tg = _model.get_text_features(**_proc(text=_good, return_tensors="pt", padding=True)); _tg = _clip_feat(_tg,"text_embeds"); _tg = _tg/_tg.norm(dim=-1, keepdim=True)
+            _tb = _model.get_text_features(**_proc(text=_bad, return_tensors="pt", padding=True)); _tb = _clip_feat(_tb,"text_embeds"); _tb = _tb/_tb.norm(dim=-1, keepdim=True)
         os.makedirs(f"{W}/clipframes", exist_ok=True)
         def _win_frame(p):
             fp = f"{W}/clipframes/{p['window_id'].replace('/','_').replace('#','_')}.jpg"
@@ -390,7 +395,7 @@ if EP == "46":
                 except Exception: pass
         with torch.no_grad():
             for _b in range(0, len(_imgs), 64):
-                _f = _model.get_image_features(**_proc(images=_imgs[_b:_b+64], return_tensors="pt")); _f = getattr(_f,"pooler_output",getattr(_f,"image_embeds",_f)); _f = _f/_f.norm(dim=-1, keepdim=True)
+                _f = _model.get_image_features(**_proc(images=_imgs[_b:_b+64], return_tensors="pt")); _f = _clip_feat(_f,"image_embeds"); _f = _f/_f.norm(dim=-1, keepdim=True)
                 _g = (_f @ _tg.T).max(dim=1).values.tolist(); _bd = (_f @ _tb.T).max(dim=1).values.tolist()
                 for _k, _i in enumerate(_idx[_b:_b+64]):
                     pool[_i]["clip"] = round(float(_g[_k] - _bd[_k]), 4)
@@ -605,7 +610,7 @@ if os.environ.get("VISION_CHECK") == "1":
             print("vision grid", g//25, "fit", sum(1 for ci in items if str(verdicts.get(ci,{}).get("v","")).lower()=="fit"),
                   "/", len(items), "unchecked", sum(1 for ci in items if verdicts.get(ci,{}).get("v")=="unchecked"), flush=True)
         return verdicts
-    banned = {ci:set() for ci in range(len(assign))}; banned_windows = set(); asset_strikes={}; banned_assets=set()
+    banned = {ci:set() for ci in range(len(assign))}; banned_cue_windows = {ci:set() for ci in range(len(assign))}; banned_windows = set(); asset_strikes={}; banned_assets=set()  # loop17b
     BADCLASS46=re.compile(r"talking|interview|cartoon|animated|animation|title card|text overlay|blank|black screen|dark frame|kitchen|cooking|dining|living room|bedroom|eating|factory|machinery|industrial|grave|cemetery|map graphic|document|certificate|form graphic|abstract|classroom|chalkboard",re.I)
     pending = list(range(len(assign)))
     for rnd in range(12):  # loop14fix >=10 rounds
@@ -632,6 +637,12 @@ if os.environ.get("VISION_CHECK") == "1":
                     _a=assign[ci]["asset"]; asset_strikes[_a]=asset_strikes.get(_a,0)+1
                     if asset_strikes[_a]>=3: banned_assets.add(_a)  # loop17 pool preservation  # repeat bad-class asset: ban whole asset
         print(f"vision round {rnd+1}: checked {len(pending)} bad {len(bad)} requeue_unchecked {len(requeue)} frame_invalid {len(frame_invalid)}", flush=True)
+        VISION.update({"checked":sum(1 for a in assign if a.get("vision") in ("fit","mismatch","bad")),
+                       "fit":sum(1 for a in assign if a.get("vision")=="fit"),"rounds":rnd+1,
+                       "bad_round":len(bad),"requeue_unchecked":len(requeue),"frame_invalid":len(frame_invalid),
+                       "banned_windows":len(banned_windows),"banned_assets":sorted(banned_assets)})
+        json.dump(VISION, open(f"{EV}/vision-check.json","w"), indent=1)  # loop17b interim evidence
+        json.dump(assign, open(f"{EV}/cue-assignments.json","w"), indent=1)
         if (not bad and not requeue) or rnd == 11: break
         # reassign bad cues: next-best metadata fit, not banned, not adjacent-equal, cap-aware
         reassigned = []
@@ -641,32 +652,35 @@ if os.environ.get("VISION_CHECK") == "1":
             if rnd < 2 and assign[ci]["asset"] not in banned_assets and not BADCLASS46.search(str(assign[ci].get("vision_seen",""))) and (assign[ci]["window_id"] not in banned_windows or ci in frame_invalid):
                 # segment-window deepen: same asset, different distinct window, cap-aware
                 _alt = [p for p in pool if p["id"]==assign[ci]["asset"] and p["window_id"]!=assign[ci]["window_id"]
-                        and p["window_id"] not in banned_windows and p["uses"] < cap]
+                        and p["window_id"] not in banned_windows and p["window_id"] not in banned_cue_windows[ci] and p["uses"] < cap]
                 if _alt:
-                    _new = min(_alt, key=lambda x:x["uses"]); _old["uses"] -= 1; _new["uses"] += 1
+                    _new = min(_alt, key=lambda x:x["uses"]); banned_cue_windows[ci].add(assign[ci]["window_id"]); _old["uses"] -= 1; _new["uses"] += 1
                     assign[ci].update({"win":_new["win"],"window_id":_new["window_id"],
                                        "win_start":_new["win_start"],"win_end":_new["win_end"]})
                     reassigned.append(ci); continue
-            banned[ci].add(assign[ci]["asset"]); banned_windows.add(assign[ci]["window_id"])
+            banned[ci].add(assign[ci]["asset"]); banned_cue_windows[ci].add(assign[ci]["window_id"])  # loop17b: global ban only bad-class/frame_invalid above
             _old["uses"] -= 1; asset_uses[assign[ci]["asset"]] = asset_uses.get(assign[ci]["asset"],1)-1
-            ck = keywords(assign[ci]["text"]); ct = assign[ci]["chapter_topic"]; best=None
-            for p in pool:
-                if p["id"] in banned[ci] or p["id"] in banned_assets or p["window_id"] in banned_windows: continue
-                if EP=="46" and asset_uses.get(p["id"],0) >= 45: continue  # loop17 reassign headroom
-                if ci>0 and assign[ci-1]["asset"]==p["id"]: continue
-                if ci+1<len(assign) and assign[ci+1]["asset"]==p["id"]: continue
-                if p["uses"] >= cap: continue
-                if EP=="46" and ci < 15 and p.get("topic") not in ("pharmacy","store","closing","shelf"): continue
-                overlap = len(ck & p["kw"])
-                topic_hit = bool(p.get("topic") and (p["topic"] in ck or TOPIC_KW.get(p["topic"],set()) & ck))
-                score = overlap*9 + (30 if topic_hit else 0) + (35 if p.get("topic")==ct and (topic_hit or overlap) else 12 if p.get("topic")==ct else 0) - (28 if ct in ("office","closing","counter") and p.get("topic")==ct and not topic_hit and not overlap else 0) - p["uses"]*2.2 - asset_uses.get(p["id"],0)*0.7 + p.get("clip",0)*220 - ASSET_PRIOR46.get(p["id"],0)
-                if best is None or score>best[0]: best=(score,p,overlap,topic_hit)
-            if EP=="46" and not best:  # loop17 fallback: least-used window, cap logged not fatal
-                _fb=[p for p in pool if p["id"] not in banned_assets and p["window_id"] not in banned_windows]
-                if _fb:
-                    p=min(_fb,key=lambda x:(x["uses"],asset_uses.get(x["id"],0)))
-                    print("vision reassign fallback cue",ci,p["window_id"],"uses",p["uses"],flush=True)
-                    best=(0,p,0,False)
+            # loop17b tiered search: relax soft prefs only; cap15 + bad-class window bans hard in all tiers
+            def _reassign_best(_asset_cap,_allow_adjacent,_allow_banned_assets,_allow_cue_asset,_topic_filter):
+                _ck = keywords(assign[ci]["text"]); _ct = assign[ci]["chapter_topic"]; _best=None
+                for p in pool:
+                    if p["window_id"] in banned_windows or p["window_id"] in banned_cue_windows[ci]: continue
+                    if not _allow_cue_asset and p["id"] in banned[ci]: continue
+                    if not _allow_banned_assets and p["id"] in banned_assets: continue
+                    if EP=="46" and asset_uses.get(p["id"],0) >= _asset_cap: continue
+                    if not _allow_adjacent and ci>0 and assign[ci-1]["asset"]==p["id"]: continue
+                    if not _allow_adjacent and ci+1<len(assign) and assign[ci+1]["asset"]==p["id"]: continue
+                    if p["uses"] >= cap: continue
+                    if _topic_filter and EP=="46" and ci < 15 and p.get("topic") not in ("pharmacy","store","closing","shelf"): continue
+                    overlap = len(_ck & p["kw"])
+                    topic_hit = bool(p.get("topic") and (p["topic"] in _ck or TOPIC_KW.get(p["topic"],set()) & _ck))
+                    score = overlap*9 + (30 if topic_hit else 0) + (35 if p.get("topic")==_ct and (topic_hit or overlap) else 12 if p.get("topic")==_ct else 0) - (28 if _ct in ("office","closing","counter") and p.get("topic")==_ct and not topic_hit and not overlap else 0) - p["uses"]*2.2 - asset_uses.get(p["id"],0)*0.7 + p.get("clip",0)*220 - ASSET_PRIOR46.get(p["id"],0)
+                    if _best is None or score>_best[0]: _best=(score,p,overlap,topic_hit)
+                return _best
+            best = _reassign_best(45,False,False,False,True)
+            if EP=="46" and not best: best = _reassign_best(10**9,True,False,False,False); print("vision reassign tier2 cue",ci,flush=True) if best else None
+            if EP=="46" and not best: best = _reassign_best(10**9,True,True,False,False); print("vision reassign tier3 cue",ci,flush=True) if best else None
+            if EP=="46" and not best: best = _reassign_best(10**9,True,True,True,False); print("vision reassign tier4 cue",ci,flush=True) if best else None
             assert EP!="46" or best, f"vision reassign exhausted at cue {ci} (cap/ban fail-closed)"
             if best:
                 _,p,overlap,topic_hit = best; p["uses"]+=1; asset_uses[p["id"]] = asset_uses.get(p["id"],0)+1
