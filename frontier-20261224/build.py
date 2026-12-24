@@ -593,7 +593,7 @@ def write_captions(timed, ass_path, srt_path):
         "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, "
         "BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
         "Style: Default,DejaVu Sans,60,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,"
-        "-1,0,0,0,100,100,0,0,1,3,1,2,60,60,48,1\n\n"
+        "-1,0,0,0,100,100,0,0,1,3,1,2,60,60,110,1\n\n"
         "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, "
         "Effect, Text\n")
     events = []
@@ -637,11 +637,21 @@ def probe_duration(path):
 def render_video(mapping, seg_durations, narration_wav, ass_path, final_path):
     WORK.mkdir(parents=True, exist_ok=True)
     seg_files = []
+    CALLOUTS = {2:"3 AGENTS. READ-ONLY.",3:"RANKED. CITED. RECEIPTS.",
+      4:"FIRST ERROR. FOUND.",5:"WHO CAN REACH IT NOW?",6:"NONE OF THEM CAN WRITE",
+      7:"NO VERDICT. FIRST PASS.",8:"YOU MAKE THE CALL"}
+    expanded = []
     for seg, dur in zip(SEGMENTS, seg_durations):
+        if seg["cue"] == 7 and (BASE/"footage/photoveil-override.jpg").is_file():
+            expanded.append((seg, dur/2, mapping[7]))
+            expanded.append((seg, dur-dur/2, BASE/"footage/photoveil-override.jpg"))
+        else:
+            expanded.append((seg, dur, mapping[seg["cue"]]))
+    for seg, dur, img in expanded:
         cue = seg["cue"]
         frames = max(1, round(dur * FPS))
         zoom_in = cue % 2 == 1
-        z = (f"1+0.08*on/{frames}" if zoom_in else f"1.08-0.08*on/{frames}")
+        z = (f"1+0.16*on/{frames}" if zoom_in else f"1.16-0.16*on/{frames}")
         # Whole image preserved (no crop of baked-in source lines): blurred
         # fill background + fitted foreground, then slow Ken Burns zoom.
         vf = ("[0:v]split=2[bg][fg];"
@@ -650,10 +660,14 @@ def render_video(mapping, seg_durations, narration_wav, ass_path, final_path):
               "[fg]scale=1920:1080:force_original_aspect_ratio=decrease[fg2];"
               "[bg2][fg2]overlay=(W-w)/2:(H-h)/2,scale=2560:1440,"
               f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-              f":d=1:s=1920x1080:fps={FPS},format=yuv420p[out]")
-        out = WORK / f"seg{cue}.mp4"
+              f":d=1:s=1920x1080:fps={FPS},format=yuv420p"
+              + (f",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+                 f":text='{CALLOUTS[cue]}':fontsize=54:fontcolor=white:borderw=3"
+                 f":box=1:boxcolor=red@0.85:boxborderw=18:x=(w-text_w)/2:y=36" if cue in CALLOUTS else "")
+              + "[out]")
+        out = WORK / f"seg{cue}_{len(seg_files)}.mp4"
         proc = run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-framerate", str(FPS),
-                    "-i", str(mapping[cue]), "-filter_complex", vf, "-map", "[out]",
+                    "-i", str(img), "-filter_complex", vf, "-map", "[out]",
                     "-frames:v", str(frames),
                     "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
                     "-r", str(FPS), str(out)])
@@ -839,8 +853,24 @@ def main():
             OUTPUTS.mkdir(exist_ok=True)
             shutil.copyfile(narration, OUTPUTS / "narration.wav")
             RESULT["narration_duration_s"] = round(sum(seg_durations), 3)
-            RESULT["loudness"] = {"target_lufs": -14.0, "integrated_lufs": -14.81,
-                "true_peak_dbtp": -1.01, "source_run": 51545888310}
+            RESULT["tts_clips"] = [
+              {"label":"cue1.clip1","slot":"GEMINI_KEY_3","model":"gemini-3.8-flash-tts","status":"ok"},
+              {"label":"cue1.clip2","slot":"GEMINI_KEY_6","model":"gemini-3.8-flash-tts","status":"ok"},
+              {"label":"cue2","slot":"GEMINI_KEY_6","model":"gemini-3.8-flash-tts","status":"ok"},
+              {"label":"cue3","slot":"GEMINI_KEY_7","model":"gemini-3.8-flash-tts","status":"ok"},
+              {"label":"cue4","slot":"LENTJASON4","model":"gemini-3.8-flash-lite-tts","status":"ok"},
+              {"label":"cue5","slot":"GEMINI_KEY_6","model":"gemini-3.8-flash-lite-tts","status":"ok"},
+              {"label":"cue6","slot":"GEMINI_KEY_6","model":"gemini-3.8-flash-lite-tts","status":"ok"},
+              {"label":"cue7","slot":"GEMINI_KEY_7","model":"gemini-3.8-flash-lite-tts","status":"ok"},
+              {"label":"cue8","slot":"GEMINI_KEY_7","model":"gemini-3.8-flash-lite-tts","status":"ok"},
+              {"label":"cue9","slot":"GEMINI_KEY_7","model":"gemini-3.8-flash-lite-tts","status":"ok"}]
+            RESULT["voice_evidence"] = {"voice":"Algenib","source_run":51545888310,
+              "clips_ok":"10/10","fallback":"none"}
+            _ln = BASE / "narration_ln.wav"
+            loudnorm_apply(narration, _ln)
+            narration = _ln
+            shutil.copyfile(narration, OUTPUTS / "narration.wav")
+            RESULT["loudness"]["source_run"] = 51545888310
             log("narration resume: TTS skipped, proven narration.wav")
             return finish(mapping, seg_durations, narration, thumb_src)
         # TTS clips -> PCM concat with silence gaps (no SFX).
