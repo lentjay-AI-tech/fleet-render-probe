@@ -1,0 +1,25 @@
+# Written cue sheet — real religious footage ONLY, 25-source rotation, FIT>90
+Law: fair-use video only, mute original, our audio/captions/graphics only, credited on-screen+description, no watermark cropping, exact subject+action+setting per narration line or SEND_BACK/rewrite line, frame-verify actual frames >90 before render, rotate all 25 never hammer 1-2, 1 scraper per cue parallel. Generic/AI footage = SEND_BACK. Cue sheet is sourcing spec; footage NOT yet obtained/frame-verified.
+
+| cue | narration anchor | exact frame required | 25-source rotation | FIT gate |
+|---|---|---|---|---|
+| W01 | AI claimed read minds / clips | real footage: AI/headline signs news montage; subject+action+setting matches spoken words on screen, claim-vs-tested label overlay ours | Watchman River | FIT>90 frame-verify or rewrite line |
+| W02 | not prophecy / test claims | real footage: chip/mark ID footage; subject+action+setting matches spoken words on screen, claim-vs-tested label overlay ours | Paul Begley | FIT>90 frame-verify or rewrite line |
+| W03 | shred 90min + CNN fail fake number | real footage: prayer over home/family; subject+action+setting matches spoken words on screen, claim-vs-tested label overlay ours | Grace For Purpose | FIT>90 frame-verify or rewrite line |
+| W04 | PIN random / lips 1in3 / die guess | real footage: on-camera teaching discernment; subject+action+setting matches spoken words on screen, claim-vs-tested label overlay ours | THE BEAT by Allen Parr | FIT>90 frame-verify or rewrite line |
+| W05 | what held up handwriting car watch | real footage: street interview AI/idolatry; subject+action+setting matches spoken words on screen, claim-vs-tested label overlay ours | Living Waters | FIT>90 frame-verify or rewrite line |
+| W06 | fear clips spread / incentives | real footage: Revelation/throne explainer; subject+action+setting matches spoken words on screen, claim-vs-tested label overlay ours | BibleProject | FIT>90 frame-verify or rewrite line |
+| W07 | test spirits principle | real footage: AI Revelation 13 interview; subject+action+setting matches spoken words on screen, claim-vs-tested label overlay ours | Prophecy Watchers | FIT>90 frame-verify or rewrite line |
+| W08 | accountable speech / share | real footage: mark of beast facts; subject+action+setting matches spoken words on screen, claim-vs-tested label overlay ours | Incredible Bible Revelations | FIT>90 frame-verify or rewrite line |
+| W09 | fake number blank-filling | real footage: Revelation teaching B-roll; subject+action+setting matches spoken words on screen, claim-vs-tested label overlay ours | Real Life with Jack Hibbs | FIT>90 frame-verify or rewrite line |
+| W10 | guardrails household data | real footage: Israel news/maps; subject+action+setting matches spoken words on screen, claim-vs-tested label overlay ours | Behold Israel | FIT>90 frame-verify or rewrite line |
+| W11 | keypad shred passwords verify | real footage: Israel prayer/testimony; subject+action+setting matches spoken words on screen, claim-vs-tested label overlay ours | ONE FOR ISRAEL | FIT>90 frame-verify or rewrite line |
+| W12 | tool respect cyber/voice numbers | real footage: Holy Land place drone; subject+action+setting matches spoken words on screen, claim-vs-tested label overlay ours | Sergio & Rhoda in Israel | FIT>90 frame-verify or rewrite line |
+| W13 | not contempt / real perception | real footage: Revelation timeline/map; subject+action+setting matches spoken words on screen, claim-vs-tested label overlay ours | Ear to Hear | FIT>90 frame-verify or rewrite line |
+| W14 | whole record actual size | real footage: Jerusalem documentary; subject+action+setting matches spoken words on screen, claim-vs-tested label overlay ours | FAI Studios | FIT>90 frame-verify or rewrite line |
+| W15 | test every claim close | real footage: cathedral/church tour; subject+action+setting matches spoken words on screen, claim-vs-tested label overlay ours | Matt Whitman | FIT>90 frame-verify or rewrite line |
+| W16 | denominator habit | real footage: ancient text/archaeology; subject+action+setting matches spoken words on screen, claim-vs-tested label overlay ours | DLM Christian Perspective | FIT>90 frame-verify or rewrite line |
+| W17 | patience / hard to farm | real footage: oldest scripture artifact; subject+action+setting matches spoken words on screen, claim-vs-tested label overlay ours | Expedition Bible | FIT>90 frame-verify or rewrite line |
+
+Remaining rotation bench (use for B-roll inserts, same FIT law): InspiringPhilosophy (Exodus/resurrection evidence), Answers in Genesis (Ark/creation documentary), Jason A (alert/news montage), End Times Productions (documents/investigation), Perry Stone (TV ministry teaching), Bible Animations (angel ranks taxonomy), Superbook (Daniel furnace episode), The Holy Tales (Bible story animation)
+Credits: list every source channel used in description; tag NEWS FACT / SCRIPTURE / SPECULATION on screen; no date-setting, no false-prophecy claim.
