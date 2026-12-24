@@ -149,7 +149,7 @@ open(f"{OUT}/captions.ass","w").write("\n".join(ass))
 
 # ---------- curated exact-FIT pools ----------
 UA = {"User-Agent":"TSF-Day101-fix87/1.0 (educational video; contact via github)"}
-GLOBAL_REJECT = re.compile(r"jerusalem|temple mount|rome, n|rome, georgia|obama|alexander i|fruit platter|archaeologist|barricade|juist|skiathos|seria|muir|lighthouse|dog walk|hunting area|misty|laptop|airplane window|airport|dublin|petersdom|6214039253|camera|cityhall|city hall|castle|judith|holofernes|presentation in the temple|markeaton|hunt \(|grumman|milestone|world map|satellite|landsat|diagram|chart|logo|icon|stamp|coin|medal|poster|book cover|plaque|museum label|barcode|packaging|product|pda|staples|appointment|construction log|security|surveillance|tablet|smartphone|foot|feet|torso|fragment|sign\b", re.I)
+GLOBAL_REJECT = re.compile(r"mbarara|kabale|george town|corfu|brussels|anne frank|jerusalem|temple mount|rome, n|rome, georgia|obama|alexander i|fruit platter|archaeologist|barricade|juist|skiathos|seria|muir|lighthouse|dog walk|hunting area|misty|laptop|airplane window|airport|dublin|petersdom|6214039253|camera|cityhall|city hall|castle|judith|holofernes|presentation in the temple|markeaton|hunt \(|grumman|milestone|world map|satellite|landsat|diagram|chart|logo|icon|stamp|coin|medal|poster|book cover|plaque|museum label|barcode|packaging|product|pda|staples|appointment|construction log|security|surveillance|tablet|smartphone|foot|feet|torso|fragment|sign\b", re.I)
 # pool: (queries, title must-match, min YAVG)
 POOLS = {
  "marcus": (["Category:Marcus Aurelius","Marcus Aurelius statue Rome","Marcus Aurelius bust"], r"marcus|aurelius", 52),
@@ -227,6 +227,9 @@ def commons(q, limit=200):
     return out
 
 pool = {}
+seed = []
+try: seed = json.load(open("credits_seed.json"))
+except Exception: pass
 for name,(queries,must,miny) in POOLS.items():
     cands, seen = [], set()
     for q in queries:
@@ -241,6 +244,9 @@ for name,(queries,must,miny) in POOLS.items():
             if c["title"] not in seen: seen.add(c["title"]); cands.append(c)
     # deterministic varied order
     cands.sort(key=lambda c: hashlib.sha256(c["title"].encode()).hexdigest())
+    for c in seed:
+        if c.get("pool") == name and c["title"] not in seen and not GLOBAL_REJECT.search(c["title"]):
+            seen.add(c["title"]); cands.append(c)
     pool[name] = cands
     need = CUE_POOL.count(name)
     print(f"pool {name}: {len(cands)} need {need}", flush=True)
