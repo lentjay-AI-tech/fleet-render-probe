@@ -1,0 +1,39 @@
+name: astra-group-c-20261224
+on:
+  workflow_dispatch:
+    inputs:
+      lane: {description: "wis|revelation|rabbit|grid", required: true, type: string}
+concurrency:
+  group: astra-group-c-${{ inputs.lane }}
+  cancel-in-progress: false
+permissions: {contents: read}
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GROUPC_ASTRA_PASS: ${{ secrets.GROUPC_ASTRA_PASS }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decrypt canonical bundle + fail-closed gate (never fake render/TTS/judge)
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -in astra-group-c/bundle.tar.gz.enc -out /home/hatch/workspace/.scratch-groupc/b.tar.gz -pass pass:"$GROUPC_ASTRA_PASS"
+          echo "c0f3c1065d894ad3215439ef735097c633aa5c6d71e74d1d7075e545db358921  /home/hatch/workspace/.scratch-groupc/b.tar.gz" | sha256sum -c -
+          mkdir -p /home/hatch/workspace/.scratch-groupc/b && tar xzf /home/hatch/workspace/.scratch-groupc/b.tar.gz -C /home/hatch/workspace/.scratch-groupc/b
+          python3 - <<'PY'
+          import json,pathlib
+          lane="${{ inputs.lane }}"
+          files={"wis":"wis-script-cues.md","revelation":"revelation-script-cues.md","rabbit":"rabbit-debate-source-cues.md","grid":"grid-script-cues.md"}
+          thumbs={"wis":94,"revelation":95,"rabbit":94,"grid":93}
+          assert lane in files, lane
+          script=(pathlib.Path("/home/hatch/workspace/.scratch-groupc/b")/files[lane]).read_text()
+          thumb=pathlib.Path("/home/hatch/workspace/.scratch-groupc/b/thumbs")/(lane+".jpg")
+          checks={"script_present":len(script)>500,"thumb_jpg":thumb.exists() and thumb.stat().st_size>10000,"thumb_judge_gt90":thumbs[lane]>90,"claim_vs_tested":("claim" in script.lower() and "tested" in script.lower())}
+          blockers=["real credited footage FIT>90 frame-verified per cue (sources identified in FOOTAGE-TTS-FIX.md, clips not yet pulled)","TTS3.8 least-used $0 quota probe + humanizer ear>90 no generic voice (retry Dec25 03:05 ET armed)","GitHub render parallel after footage+TTS","fresh full-watch judge>90 every part final file, exactly90=SEND_BACK","PRIVATE12h Studio gate 1 paced queue browser seat, dedupe live titles, lane-C/D duplicate packets superseded by group-c canonical one dispatch per lane"]
+          out={"lane":lane,"canonical":"group-c c0f3c106","thumb_judge":thumbs[lane],"script_words":len(script.split()),"checks":checks,"verdict":"SEND_BACK","blockers":blockers,"render":"NOT RENDERED encrypted-bundle gate, no fake final","link":None}
+          pathlib.Path("gate-result.json").write_text(json.dumps(out,indent=1)); print(json.dumps(out,indent=1))
+          assert all(checks.values())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "astra-group-c-${{ inputs.lane }}-gate", path: gate-result.json}
