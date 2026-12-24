@@ -12,9 +12,7 @@ jobs:
       GH_TOKEN: "${{ github.token }}"
       GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
       GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
-      GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
       GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
-      GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
       GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
       GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
       GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
@@ -31,16 +29,18 @@ jobs:
         if: steps.guard.outputs.skip == '0'
         with: {python-version: "3.12"}
       - name: render
+        id: render
         if: steps.guard.outputs.skip == '0'
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-liberation
           pip install -q "faster-whisper>=1.1" "av>=14" pillow
           cd srw-shorts6-10-20261223
           set +e; python3 -u render_srw6_10.py; rc=$?; set -e
-          if [ "$rc" = "42" ]; then echo "429 all keys - cron retry 2026-12-24 03:05 ET"; exit 0; fi
+          if [ "$rc" = "42" ]; then echo "429 all keys - cron retry 2026-12-24 03:05 ET"; echo "rendered=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "rendered=1" >> "$GITHUB_OUTPUT"
           exit $rc
       - name: release
-        if: steps.guard.outputs.skip == '0'
+        if: steps.guard.outputs.skip == '0' && steps.render.outputs.rendered == '1'
         run: |
           cd srw-shorts6-10-20261223
           test -f outputs6-10/result.zip.enc
