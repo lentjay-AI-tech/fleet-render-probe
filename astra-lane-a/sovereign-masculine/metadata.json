@@ -26,5 +26,12 @@
  ],
  "claim_tested_labelled": true,
  "affiliate_disclosed": false,
- "stripe_live_before_publish": true
+ "stripe_live_before_publish": true,
+ "footage_credits": [
+  "Credit: contributor named at pull, on-screen + description",
+  "Footage: Intelligence/DesignArena PIN demo via aiacumen (claim, labelled)",
+  "Footage: QUIETLEMON OL18 cross-cut shredder demo (YouTube)",
+  "Footage: neoxum privacy screen protector demo (YouTube)",
+  "Source: Robert Hart, The Verge, Dec 17 2026"
+ ]
 }
