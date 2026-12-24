@@ -1,0 +1,58 @@
+name: astra-groupd-20261224
+run-name: astra-groupd-${{ inputs.lane }}-20261224
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url: {required: true, type: string}
+      lane: {required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core
+          pip install -q pillow
+      - name: fetch encrypted bundle
+        env:
+          BUNDLE_URL: ${{ inputs.bundle_url }}
+          PASS: ${{ secrets.ASTRA_GROUPD_PACKET_PASS }}
+        run: |
+          mkdir -p packet-workspace
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o bundle.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PASS -in bundle.enc -out bundle.zip
+          unzip -q -o bundle.zip -d packet-workspace
+          test -f packet-workspace/build.py
+      - name: render lane TTS3.8 rotation
+        env:
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          BUNDLE_KEY: ${{ secrets.ASTRA_GROUPD_PACKET_PASS }}
+        run: cd packet-workspace && python3 build.py "${{ inputs.lane }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: astra-groupd-${{ inputs.lane }}-${{ github.run_id }}
+          path: |
+            packet-workspace/**/final.mp4.enc
+            packet-workspace/**/result.json
+            packet-workspace/**/metadata.json
+            packet-workspace/**/thumbnail.jpg
+            packet-workspace/**/captions.srt
+          if-no-files-found: warn
