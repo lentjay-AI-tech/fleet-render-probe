@@ -350,16 +350,18 @@ if os.environ.get("VISION_CHECK") == "1":
             {"inlineData":{"mimeType":"image/jpeg","data":base64.b64encode(open(grid_path,"rb").read()).decode()}}]}],
             "generationConfig":{"temperature":0,"responseMimeType":"application/json"}}).encode()
         for attempt in range(3):
-            for k in keys:
+            for k in list(keys):
                 try:
                     req = urllib.request.Request(
-                      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="+k,
+                      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key="+k,
                       data=body, headers={"Content-Type":"application/json"})
                     r = json.load(urllib.request.urlopen(req, timeout=180))
                     txt = r["candidates"][0]["content"]["parts"][0]["text"]
                     return {int(x["i"]): x for x in json.loads(txt)}
                 except Exception as ex:
-                    print("vision key fail", str(ex)[:120], flush=True); time.sleep(2)
+                    print("vision key fail", str(ex)[:120], flush=True)
+                    if "402" in str(ex) and k in keys: keys.remove(k)
+                    time.sleep(2)
             time.sleep(10*(attempt+1))
         return None
     def vision_round(cue_ids):
