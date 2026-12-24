@@ -50,11 +50,7 @@ jobs:
           curl -sL --retry 3 -o stills/mckeesport.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Broadway_at_US_30%2C_East_McKeesport.jpg?width=1600" &
           curl -sL --retry 3 -o stills/blairsville.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Blairsville_Pennsylvania_Market_Street_2010.jpg?width=1600" &
           wait
-          python3 -c "
-          from PIL import Image; import glob
-          for f in glob.glob('stills/*.jpg'):
-              im=Image.open(f).convert('RGB'); im.thumbnail((1920,1080)); im.save(f,quality=88); print(f,im.size)
-          "
+          for f in stills/*.jpg; do ffmpeg -v error -y -i "$f" -vf "scale=1920:1080:force_original_aspect_ratio=decrease" -frames:v 1 "$f.tmp.jpg" && mv "$f.tmp.jpg" "$f"; done
           ls -lh stills; for f in stills/*.jpg; do ffprobe -v error -show_entries stream=width,height -of csv=p=0 "$f" || echo "BAD $f"; done
       - name: Loop10 overlay (clamp + stills + ASR)
         run: |
