@@ -29,8 +29,7 @@ jobs:
           rm -rf art
           sha256sum plain.mp4 | tee out/plain.sha256
           stat -c %s plain.mp4 > out/plain.size
-          cat > pub.pem <<'PEM'
-[ARMOR_BLOCK_PLACEHOLDER_1]          PEM
+          echo LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUFvVDAybm40RVlVcGV5VTQvU1ZXcQpRS2gzQjdac1RKbjI2R3lmSC91TVlVUHZrOFpYdGpqUVNvQlVZdXlodmVHaVg4d3BDbjFMTUFSNkRxMkdxOFg5CklSOFpIcGMvcGh5dVhXcFBMemV2anlMVHVza09vaEZnTVE5L1QvSTZkVkk4dkk2MDhlTU8wQVNhOWVTVFFZczEKdTJhL3haU3NmM2VIZElueklBN0FkWE04d1lkdS9kNjd3Z0ZNcC9FYXpZenVOR2VOSW9yeVE0bTUyaG5GVDU4YwpSV0I4clhGU3NqdXZ3Vk95MldLendOdzFaTWtzWXJMaUwvOWZLVEhWanV2bEVLZ2l6M1hqYm1pRitPSlVqYk90CnN5SS9rclRJYVhrT3oxTmZtZnpZaUdRVlE0MEsrMjRacHk1aC9lQlJYZUFyMmFobE1EMXpXRXB4ajh6NGNmQUUKNUNnUDRZTmhlRUMrM043cDhvQlZvamk0N2lqWXBSOXBvZnF4UHpLNy9hZnZlYmh0dWVvOFZuVnNvWHdlV2JmVQpwdHM2ZlJzOVpVaGpDUTYrOTQzb0tjTDhFalIxeWNIZzZFbG40VTZmQmI4OVRPTHRucHB6UVczY2Y5OG1QNTlzCnVLTHVIcHk4d0hNcDY3TStyb1NPeTRFNTNQYk9OcjZnajI0T2hMbHRmVHpiQWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg== | base64 -d > pub.pem
           PASS=$(openssl rand -hex 32)
           printf %s "$PASS" > pass.txt
           openssl pkeyutl -encrypt -pubin -inkey pub.pem -pkeyopt rsa_padding_mode:oaep -in pass.txt -out out/pass.wrapped
