@@ -1,0 +1,42 @@
+name: astra-group-a-20261224
+on:
+  workflow_dispatch:
+    inputs:
+      lane: {description: "cfb|chronos|money|truths|atlas", required: true, type: string}
+concurrency:
+  group: astra-group-a-${{ inputs.lane }}
+  cancel-in-progress: false
+permissions: {contents: read}
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GROUPA_ASTRA_PASS: ${{ secrets.GROUPA_ASTRA_PASS }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decrypt bundle + fail-closed gate (never fake render/TTS/judge)
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -in astra-group-a/bundle.tar.gz.enc -out /tmp/b.tar.gz -pass pass:"$GROUPA_ASTRA_PASS"
+          mkdir -p /tmp/b && tar xzf /tmp/b.tar.gz -C /tmp/b
+          python3 - <<'PY'
+          import json,pathlib
+          lane="${{ inputs.lane }}"
+          d=pathlib.Path("/tmp/b")/lane
+          meta=json.loads((d/"metadata.json").read_text()); script=(d/"script.txt").read_text()
+          checks={"title":bool(meta["title"]),"claim_tested":("claim" in script.lower()),
+           "primary_verified":("andonlabs.com" in meta["verified_primary"]["vending_bench"] and "29.3" in meta["verified_primary"]["system_card"]),
+           "private12h_studio":all(k in meta["upload"] for k in ["PRIVATE","12h","Studio"])}
+          blockers=[]
+          if not meta["thumb"]: blockers.append("thumbnail build+judge>90 owed")
+          if lane=="chronos": blockers.append("60min ~8000w script owed, do not render partial")
+          else: blockers.append("script expand to lane runtime words="+str(meta["script_words"]))
+          blockers+=["real footage FIT>90 per cue","TTS3.8 least-used $0 quota+humanizer ear no-generic, reset Dec25 03:00 ET arm retry if exhausted","render GitHub parallel","fresh full-watch judge>90 every part final 90=SEND_BACK","PRIVATE12h Studio gate browser seat"]
+          if lane=="money": blockers.append("Money<10 collaborator 1-copy to Truths never re-upload")
+          out={"lane":lane,"title":meta["title"],"hook":meta["hook"],"thumb_judge":meta["thumb_judge"],"words":meta["script_words"],"checks":checks,"verdict":"SEND_BACK","blockers":blockers,"render":"NOT RENDERED encrypted-bundle gate, no fake final","link":None}
+          pathlib.Path("gate-result.json").write_text(json.dumps(out,indent=1)); print(json.dumps(out,indent=1))
+          assert all(checks.values())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "astra-group-a-${{ inputs.lane }}-gate", path: gate-result.json}
