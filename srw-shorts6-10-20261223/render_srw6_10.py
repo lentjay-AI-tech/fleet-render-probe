@@ -3,7 +3,7 @@
 gemini-3.8-flash-tts / gemini-3.8-flash-lite-tts, 400ms gaps, NO SFX,
 FS110 captions, -14 LUFS. Bench 402/403 keys, 429 bench+exit42 if all.
 1 probe/key/pass, least-used keys first (8..1)."""
-import base64,hashlib,json,os,re,subprocess,sys,urllib.request,urllib.error,wave,zipfile
+import base64,hashlib,json,os,re,subprocess,sys,time,urllib.request,urllib.error,wave,zipfile
 PKG=os.path.dirname(os.path.abspath(__file__))
 SHORTS=sys.argv[1:] or [f"SRW-SHORT{i}" for i in range(6,11)]
 MODELS=("gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts")
@@ -16,8 +16,19 @@ def run(cmd):
     return r
 def dur(p): return float(run(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",p]).stdout.strip())
 def tts_line(text,out):
+    # 429 backoff prevention (2026-12-24): sibling lanes hammer same pool;
+    # first-429 bench-forever drained run. Wait+clear RATE, least-used first.
+    for attempt,wait in enumerate((0,65,130,260,520)):
+        if wait:
+            print(f"TTS 429 backoff {wait}s attempt {attempt}",flush=True); time.sleep(wait); RATE.clear()
+        r=_tts_try(text,out)
+        if r: return r
+    print("ALL KEYS 429/BENCHED after backoff -> exit42 retry after reset",flush=True)
+    raise SystemExit(42)
+def _tts_try(text,out):
     keys=[(n,os.environ[n]) for n in KEYNAMES if os.environ.get(n) and n not in BENCHED and n not in RATE]
-    if not keys: raise SystemExit(42)
+    keys.sort(key=lambda kv: USED.get(kv[0],0))  # least-used first
+    if not keys: return None
     last=""
     for model in MODELS:  # pass1 flash all keys, pass2 lite; 1 probe/key/pass
         for name,key in keys:
@@ -41,9 +52,8 @@ def tts_line(text,out):
                 elif e.code==429: RATE.add(name)
             except Exception as e:
                 last=f"{name} {model} {e}"; print("TTS",last,flush=True)
-    if RATE and len(RATE)+len(BENCHED)>=len([n for n in KEYNAMES if os.environ.get(n)]):
-        print("ALL KEYS 429/BENCHED -> exit42 retry after reset",flush=True); raise SystemExit(42)
-    raise SystemExit(f"SEND_BACK TTS exhausted: {last} benched={sorted(BENCHED)} rate={sorted(RATE)}")
+    print(f"TTS pass exhausted: {last} benched={sorted(BENCHED)} rate={sorted(RATE)}",flush=True)
+    return None
 def ass_t(s): return f"{int(s//3600)}:{int(s%3600//60):02d}:{s%60:05.2f}"
 def captions(words,out):
     head=("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n[V4+ Styles]\n"
