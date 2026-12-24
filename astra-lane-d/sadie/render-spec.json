@@ -1,0 +1,23 @@
+{
+ "lane": "sadie",
+ "intent_id": "astra-d-sadie-20261224-render2",
+ "thumb_final_score": 92,
+ "thumb_note": "final Sadie-only in-scene, empty wallet+phone, hook clear of face/body",
+ "script_spoken_words": 518,
+ "script_target": [
+  840,
+  1120
+ ],
+ "captions": "word-for-word 1-line bottom 60 populate-as-spoken",
+ "audio": "-14 LUFS gaps 350/700ms no SFX between phrases",
+ "voice": "TTS3.8 Algenib Chronos / no generic voice others",
+ "judge": "fresh full-watch >90 every part final file, exactly 90 SEND_BACK",
+ "upload": "PRIVATE first +12h checker, Studio gate JPG<2MB playlist own chapters tags AI YES end screen auto-chapters OFF, Facebook promo only after public",
+ "blockers": [
+  "TTS3.8 quota exhausted retry 2026-12-25 03:00 ET (Group A verified)",
+  "footage FIT>90 cue-per-line sourcing not supplied in bundle",
+  "script runtime expansion to target",
+  "thumb ok",
+  "render seat after TTS"
+ ]
+}
