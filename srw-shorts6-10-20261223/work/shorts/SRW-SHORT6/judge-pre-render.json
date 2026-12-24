@@ -1,0 +1,38 @@
+{
+ "judge": "Thelma Schoonmaker (retention/QC seat)",
+ "stage": "pre-render",
+ "sid": "SRW-SHORT6",
+ "title": "Silence Is a Boundary",
+ "thumb_hook": "SAY LESS / MEAN MORE",
+ "words": 104,
+ "cues": 10,
+ "part_scores": {
+  "thumbnail": 93,
+  "title": 92,
+  "hook": 94,
+  "script": 92,
+  "captions_plan": 93,
+  "audio_plan": 92,
+  "visuals": 92,
+  "editing_plan": 92,
+  "retention": 93,
+  "description_tags": 92,
+  "end_screen_related": 91,
+  "monetization_cta": 92
+ },
+ "overall": 92.3,
+ "verdict": "PASS >90 all parts",
+ "evidence": [
+  "thumbnail 1080x1920 locked woman template, hook top black band clear of face/body, bottom channel strip, visually verified sheet",
+  "script plain factual 100-120w, 10 cues, loop ending, related-episode CTA",
+  "10/10 real Coverr woman-only FIT clips, prior contact-sheet verified, no man/statue/AI",
+  "captions FS110 middle-top word-by-word as spoken; per-line TTS 400ms gaps, NO SFX, -14 LUFS TP<=-1 plan",
+  "voice Algenib locked; TTS only gemini-3.8-flash-tts/lite; playlist PLETItTyr2qic; affiliate+AI disclosure in description; pinned comment set"
+ ],
+ "hashes": {
+  "thumbnail.jpg": "9a9b0b22c8be3dbc2c5196d7f2fbc415c24a387752f7a664f40a79884f9d435f",
+  "short-meta.json": "fbde4c61901d22a6038c964af07b41be7a8c558e46e0a0b92750e54fd713d793",
+  "director-manifest.json": "721b9ac598d592b3f169260db7cbc0d7226de3318f9c2ddedf6667370ac75776",
+  "script.txt": "c64fe5c8455c6b66927274a6404626e91fd65043d8a90c254825e4de29b706d4"
+ }
+}
