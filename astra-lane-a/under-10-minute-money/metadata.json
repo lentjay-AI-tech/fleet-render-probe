@@ -1,0 +1,32 @@
+{
+ "intent_id": "astra-six-20261224-under-10-minute-money",
+ "slug": "under-10-minute-money",
+ "title": "11x Cheaper Than Claude? Astra's $4.40 Task, Tested",
+ "hook": "(CHECK THE MATH)",
+ "description_first_line": "Subscribe \u2014 under-10-minute-money breaks down what Astra really did, claim vs tested, no hype.",
+ "chapters": [
+  "00:00 Eleven times cheaper",
+  "00:00 Here is the tested number",
+  "00:00 But here is the catch, and there is always a catch",
+  "00:00 Now the API prices, plain",
+  "00:00 Let me give you a real example",
+  "00:00 But, and I mean this, test your own tasks first",
+  "00:00 Also watch the viral stuff with your wallet closed",
+  "00:00 So here is the move",
+  "00:00 And now, as always, Reginald has the last word"
+ ],
+ "tags": [
+  "GPT-6.3 Astra",
+  "Astra tested",
+  "claim vs tested",
+  "under-10-minute-money"
+ ],
+ "sources": [
+  "VERIFIED-BRIEF.md",
+  "CNN reel DhTYd44zYde",
+  "Verge replication (PIN)"
+ ],
+ "claim_tested_labelled": true,
+ "affiliate_disclosed": false,
+ "stripe_live_before_publish": false
+}
