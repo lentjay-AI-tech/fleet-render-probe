@@ -1,0 +1,69 @@
+{
+ "lane": "stoic-man",
+ "channel": "Stoic Relationships With Women / Sovereign Masculine",
+ "title": "5 Private Things a Strong Man Stops Showing Everyone",
+ "hook": "(STOP SHOWING IT)",
+ "angle": "masculine privacy in relationships: presence over performance",
+ "thumbnail_spec": {
+  "template": "Stoic GTA owner in-scene (Woman=Stoic Woman only, no owner)",
+  "person": "owner in-scene GTA, facing in, phone in pocket, present with partner silhouette out of focus",
+  "text": "SHE SEES EVERYTHING (STOP SHOWING IT)",
+  "rules": "red parenthesized hook, nothing over face/head/body, title not repeated, JPG <2MB, shrink writing never move person",
+  "mock": "thumbnail-mock.jpg (layout proof only; final GTA generation pending >90 gate)"
+ },
+ "script_words": 560,
+ "est_minutes": 4.3,
+ "description_first_line": "Subscribe for daily Stoic discipline \u2014 masculine privacy in relationships: presence over performance.",
+ "description": "Subscribe for daily Stoic discipline \u2014 masculine privacy in relationships: presence over performance.\n\nClaim vs tested: GPT-6.3 Astra viral clips checked against the 2026-12-24 verified brief. Unverified claims are labeled, never presented as proven.\n\nChapters:\n00:00 The hook\n01:00 Claim vs tested\n04:00 The Stoic practice\n06:30 The rule to keep\n\n[AFFILIATE/PRODUCT LINK: insert from registry before publish \u2014 gate, do not publish without it]",
+ "tags": [
+  "stoic man",
+  "relationships",
+  "masculine discipline",
+  "privacy",
+  "gpt-6.3 astra",
+  "presence",
+  "strong man habits"
+ ],
+ "chapters": [
+  "00:00 The hook",
+  "01:00 Claim vs tested",
+  "04:00 The Stoic practice",
+  "06:30 The rule to keep"
+ ],
+ "cues": [
+  {
+   "n": 1,
+   "visual": "couple at table, phone face-down",
+   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+  },
+  {
+   "n": 2,
+   "visual": "man putting phone in drawer",
+   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+  },
+  {
+   "n": 3,
+   "visual": "hands holding, no screens",
+   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+  },
+  {
+   "n": 4,
+   "visual": "quiet kitchen evening light",
+   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+  },
+  {
+   "n": 5,
+   "visual": "man listening, eye contact",
+   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+  },
+  {
+   "n": 6,
+   "visual": "closed front door, warm light",
+   "fit_gate": "real footage FIT>90 required, word-for-word match, no generic/B-roll mismatch, credit source"
+  }
+ ],
+ "audio": "TTS 3.8 Algenib-class narrator, no generic voice, $0 rotation, gaps 350/700ms, no SFX between phrases, -14 LUFS, TP<=-1",
+ "captions": "1 line bottom 60, word-for-word, populate as spoken never ahead; Shorts standalone middle-top 110 if lane format",
+ "upload": "PRIVATE first, 12h checker, Studio gate (thumb/playlist/chapters/tags/AI disclosure YES/end screen/auto-chapters OFF), then public, then 1 Facebook promo per Page deduped by video ID+Page",
+ "dedupe": "distinct angle/copy/title/script per channel; collaborator 1-copy only; never re-upload duplicate across Stoic channels"
+}
