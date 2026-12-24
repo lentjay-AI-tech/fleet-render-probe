@@ -48,6 +48,7 @@ jobs:
         run: python3 packet/asr_qc.py || echo "ASR_FAILED" > out/asr.txt; cat out/asr.txt
       - name: Encrypt final (old key, upload workflow compatible)
         if: always()
+        env: {CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"}
         run: |
           mkdir -p finals evidence
           if [ -f out/final-ep45-rebuild.mp4 ]; then
