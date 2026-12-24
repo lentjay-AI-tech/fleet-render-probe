@@ -7,8 +7,7 @@ import base64,hashlib,json,os,re,subprocess,sys,urllib.request,urllib.error,wave
 PKG=os.path.dirname(os.path.abspath(__file__))
 SHORTS=sys.argv[1:] or [f"SRW-SHORT{i}" for i in range(6,11)]
 MODELS=("gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts")
-# Landed rotation first (2026-12-24: KEY_1/KEY_5/API_KEY refreshed), then older pool; 402 keys 2/4 benched+absent from env
-KEYNAMES=["GEMINI_KEY_1","GEMINI_KEY_5","GEMINI_API_KEY","GEMINI_KEY_8","GEMINI_KEY_7","GEMINI_KEY_6","GEMINI_KEY_3"]
+KEYNAMES=[f"GEMINI_KEY_{i}" for i in range(8,0,-1)]+["GEMINI_API_KEY"]
 BENCHED=set(); RATE=set(); USED={}
 def run(cmd):
     r=subprocess.run(cmd,capture_output=True,text=True)
@@ -17,7 +16,7 @@ def run(cmd):
     return r
 def dur(p): return float(run(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",p]).stdout.strip())
 def tts_line(text,out):
-    keys=sorted([(n,os.environ[n]) for n in KEYNAMES if os.environ.get(n) and n not in BENCHED and n not in RATE],key=lambda kv:USED.get(kv[0],0))
+    keys=[(n,os.environ[n]) for n in KEYNAMES if os.environ.get(n) and n not in BENCHED and n not in RATE]
     if not keys: raise SystemExit(42)
     last=""
     for model in MODELS:  # pass1 flash all keys, pass2 lite; 1 probe/key/pass
@@ -56,15 +55,91 @@ def captions(words,out):
         txt=re.sub(r"[^A-Za-z0-9'.]","",w["w"]).upper()
         if txt: ev.append(f"Dialogue: 0,{ass_t(w['s'])},{ass_t(max(w['e'],w['s']+0.18))},Default,,0,0,0,,{{\\fad(30,60)}}{txt}")
     open(out,"w").write(head+"\n".join(ev)+"\n"); return len(ev)
+
+RESULTS={}
+def short_status(sid):
+    sdir=os.path.join(PKG,"work","shorts",sid); work=os.path.join(sdir,"render")
+    try: total=len(json.load(open(os.path.join(sdir,"short-meta.json")))["lines"])
+    except Exception: total=10
+    lines=sum(1 for i in range(1,total+1)
+              if os.path.exists(os.path.join(work,f"line{i:02d}.wav"))
+              and os.path.getsize(os.path.join(work,f"line{i:02d}.wav"))>5000)
+    if sid in RESULTS and os.path.exists(os.path.join(sdir,"final-candidate.mp4")):
+        return {"status":"DONE","lines":f"{total}/{total}"}
+    if lines>0: return {"status":"PARTIAL","lines":f"{lines}/{total}"}
+    return {"status":"PENDING","lines":f"0/{total}"}
+def write_bundle():
+    """Checkpoint: completed shorts + partial line WAVs/cues, even on exit42.
+    Prevention gate for DEFECT1 (partial work discarded on 429)."""
+    outdir=os.path.join(PKG,"outputs6-10"); os.makedirs(outdir,exist_ok=True)
+    status={sid:short_status(sid) for sid in SHORTS}
+    doc={"status":status,"done":sum(1 for v in status.values() if v["status"]=="DONE"),
+         "total":len(SHORTS),"results":RESULTS,
+         "keys_used":USED,"benched_402_403":sorted(BENCHED),"rate_429":sorted(RATE)}
+    json.dump(doc,open(os.path.join(outdir,"render-results.json"),"w"),indent=1)
+    zpath=os.path.join(outdir,"result.zip.enc"); tmp=zpath+".tmp"
+    with zipfile.ZipFile(tmp,"w",zipfile.ZIP_DEFLATED) as z:
+        z.writestr("render-results.json",json.dumps(doc,indent=1))
+        for sid in SHORTS:
+            sdir=os.path.join(PKG,"work","shorts",sid); work=os.path.join(sdir,"render")
+            for f in ("final-candidate.mp4","narration.wav","captions.ass","captions.words.json",
+                      "loudness-gate.json","visual-qc.json","audio-qc.json","contact-sheet.jpg",
+                      "thumbnail.jpg","short-meta.json","director-manifest.json","judge-pre-render.json"):
+                fp=os.path.join(sdir,f)
+                if os.path.exists(fp): z.write(fp,f"{sid}/{f}")
+            if os.path.isdir(work):
+                for f in sorted(os.listdir(work)):
+                    if (f.startswith("line") and f.endswith(".wav")) or (f.startswith("cue") and f.endswith(".mp4")):
+                        fp=os.path.join(work,f)
+                        if os.path.getsize(fp)>5000: z.write(fp,f"{sid}/render/{f}")
+    os.replace(tmp,zpath)
+    print("CHECKPOINT",json.dumps(status),"done",doc["done"],"/",doc["total"],zpath,os.path.getsize(zpath),flush=True)
+    return doc
+def measure_loud(path):
+    m=run(["ffmpeg","-i",path,"-vn","-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"])
+    meas=json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}",m.stderr,re.S).group(0))
+    return float(meas["input_i"]),float(meas["input_tp"])
+def fix_loudness(sid,final,work):
+    """DEFECT2 fix: measure-then-attenuate only. Gain capped by TP headroom
+    (target TP<=-1.2); never volume+alimiter (raised TP past gate)."""
+    li,tp=measure_loud(final)
+    for attempt in range(6):
+        print(sid,"loudcheck",attempt,li,tp,flush=True)
+        if -14.7<=li<=-13.3 and tp<=-1.05: break
+        gain=min(-14.0-li,-1.2-tp)
+        if abs(gain)<0.05: break
+        tmpf=os.path.join(work,"final-fix.mp4")
+        run(["ffmpeg","-v","error","-y","-i",final,"-c:v","copy","-af",
+             f"volume={gain:.2f}dB","-c:a","aac","-b:a","160k",tmpf])
+        os.replace(tmpf,final); li,tp=measure_loud(final)
+    print(sid,"loudcheck final",li,tp,flush=True)
+    loud={"gate":"PASS" if -14.7<=li<=-13.3 and tp<=-1.05 else "FAIL",
+          "integrated_lufs":li,"true_peak_dbtp":tp,"target":"-14 +/-0.7 LUFS, TP <= -1.05"}
+    return loud
+
 def main():
     if os.environ.get("GITHUB_ACTIONS"):
         subprocess.run([sys.executable,"-m","pip","install","-q","--upgrade","av>=14","faster-whisper>=1.1"],check=False)
     from faster_whisper import WhisperModel
     import numpy as np
     model=WhisperModel("base",device="cpu",compute_type="int8")
-    bed=os.path.join(PKG,"bed.mp3"); results={}
+    bed=os.path.join(PKG,"bed.mp3"); results=RESULTS
     for sid in SHORTS:
         sdir=os.path.join(PKG,"work","shorts",sid); work=os.path.join(sdir,"render"); os.makedirs(work,exist_ok=True)
+        _fin=os.path.join(sdir,"final-candidate.mp4")
+        if os.path.exists(_fin) and os.path.getsize(_fin)>100000 and os.path.exists(os.path.join(sdir,"loudness-gate.json")):
+            _loud=json.load(open(os.path.join(sdir,"loudness-gate.json")))
+            if _loud.get("gate")!="PASS":
+                _loud=fix_loudness(sid,_fin,work)
+                json.dump(_loud,open(os.path.join(sdir,"loudness-gate.json"),"w"),indent=1)
+            _vqc=json.load(open(os.path.join(sdir,"visual-qc.json"))) if os.path.exists(os.path.join(sdir,"visual-qc.json")) else {}
+            _vqc["sha256"]=hashlib.sha256(open(_fin,"rb").read()).hexdigest()
+            json.dump(_vqc,open(os.path.join(sdir,"visual-qc.json"),"w"),indent=1)
+            _aqc=json.load(open(os.path.join(sdir,"audio-qc.json"))) if os.path.exists(os.path.join(sdir,"audio-qc.json")) else {}
+            RESULTS[sid]={"duration_s":round(dur(_fin),2),"loudness":_loud,"visual_qc":_vqc,
+                          "audio_qc":_aqc,"restored_from_partial":True}
+            print(sid,"RESTORED DONE, skip TTS/render",json.dumps(_loud),flush=True)
+            write_bundle(); continue
         meta=json.load(open(os.path.join(sdir,"short-meta.json")))
         manifest=json.load(open(os.path.join(sdir,"director-manifest.json")))
         # per-line TTS + 400ms silence gaps
@@ -109,23 +184,14 @@ def main():
              f"[2:a]volume=0.08,atrim=0:{total:.3f}[bed];[1:a][bed]amix=inputs=2:duration=first:normalize=0[a];"
              f"[0:v]ass={os.path.join(sdir,'captions.ass')}[v]","-map","[v]","-map","[a]","-t",f"{total:.3f}",
              "-c:v","libx264","-preset","veryfast","-crf","20","-c:a","aac","-b:a","160k",pre])
-        m=run(["ffmpeg","-i",pre,"-vn","-af","loudnorm=I=-14:TP=-1:LRA=11:print_format=json","-f","null","-"])
+        m=run(["ffmpeg","-i",pre,"-vn","-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"])
         meas=json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}",m.stderr,re.S).group(0))
         final=os.path.join(sdir,"final-candidate.mp4")
         run(["ffmpeg","-v","error","-y","-i",pre,"-c:v","copy","-af",
-             f"loudnorm=I=-14:TP=-1:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:measured_LRA={meas['input_lra']}:measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=true",
+             f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:measured_LRA={meas['input_lra']}:measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=true",
              "-c:a","aac","-b:a","160k",final])
-        for attempt in range(6):
-            m2=run(["ffmpeg","-i",final,"-vn","-af","loudnorm=I=-14:TP=-1:LRA=11:print_format=json","-f","null","-"])
-            meas2=json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}",m2.stderr,re.S).group(0))
-            li,tp0=float(meas2["input_i"]),float(meas2["input_tp"]); print(sid,"loudcheck",attempt,li,tp0,flush=True)
-            if -14.7<=li<=-13.3 and tp0<=-1.05: break
-            tmpf=os.path.join(work,"final-fix.mp4")
-            run(["ffmpeg","-v","error","-y","-i",final,"-c:v","copy","-af",
-                 f"volume={-14.0-li:.2f}dB,alimiter=limit=0.85:level=false","-c:a","aac","-b:a","160k",tmpf])
-            os.replace(tmpf,final)
-        lufs,tp=float(meas2["input_i"]),float(meas2["input_tp"])
-        loud={"gate":"PASS" if -15<=lufs<=-13 and tp<=-1 else "FAIL","integrated_lufs":lufs,"true_peak_dbtp":tp,"target":"-14 +/-1 LUFS, TP <= -1"}
+        loud=fix_loudness(sid,final,work)
+        lufs,tp=loud["integrated_lufs"],loud["true_peak_dbtp"]
         json.dump(loud,open(os.path.join(sdir,"loudness-gate.json"),"w"),indent=1)
         bd=subprocess.run(["ffmpeg","-i",final,"-vf","blackdetect=d=0.5:pix_th=0.10","-an","-f","null","-"],capture_output=True,text=True)
         blacks=re.findall(r"black_start:([\d.]+) black_end:([\d.]+)",bd.stderr)
@@ -148,16 +214,12 @@ def main():
         results[sid]={"duration_s":round(fdur,2),"loudness":loud,"visual_qc":vqc,"audio_qc":aqc,
                       "cue_bounds_s":[round(b,2) for b in bounds]}
         print(sid,json.dumps(results[sid]),flush=True)
-    outdir=os.path.join(PKG,"outputs6-10"); os.makedirs(outdir,exist_ok=True)
-    zpath=os.path.join(outdir,"result.zip.enc")
-    with zipfile.ZipFile(zpath,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("render-results.json",json.dumps(results,indent=1))
-        for sid in SHORTS:
-            sdir=os.path.join(PKG,"work","shorts",sid)
-            for f in ("final-candidate.mp4","narration.wav","captions.ass","captions.words.json",
-                      "loudness-gate.json","visual-qc.json","audio-qc.json","contact-sheet.jpg",
-                      "thumbnail.jpg","short-meta.json","director-manifest.json","judge-pre-render.json"):
-                p=os.path.join(sdir,f)
-                if os.path.exists(p): z.write(p,f"{sid}/{f}")
-    print("OUTPUT",zpath,os.path.getsize(zpath),flush=True)
-if __name__=="__main__": main()
+        write_bundle()
+    write_bundle()
+if __name__=="__main__":
+    try: main()
+    except SystemExit as e:
+        if e.code==42:
+            try: write_bundle()
+            except Exception as be: print("checkpoint bundle failed",be,flush=True)
+        raise
