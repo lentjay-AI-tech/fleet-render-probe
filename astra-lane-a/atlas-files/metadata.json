@@ -1,0 +1,30 @@
+{
+ "intent_id": "astra-six-20261224-atlas-files",
+ "slug": "atlas-files",
+ "title": "How Astra Actually Sees: Audio + Video, No Transcript",
+ "hook": "(IT WATCHES RAW)",
+ "description_first_line": "Subscribe \u2014 atlas-files breaks down what Astra really did, claim vs tested, no hype.",
+ "chapters": [
+  "00:00 Every AI you have used so far was reading about the world",
+  "00:00 Start with what native audio and video actually means",
+  "00:00 That is why the car fault test worked",
+  "00:00 It is also why the failures fail the way they do",
+  "00:00 The PIN clip sits right on that line",
+  "00:00 Now the scores, for the record",
+  "00:00 So file it like this"
+ ],
+ "tags": [
+  "GPT-6.3 Astra",
+  "Astra tested",
+  "claim vs tested",
+  "atlas-files"
+ ],
+ "sources": [
+  "VERIFIED-BRIEF.md",
+  "CNN reel DhTYd44zYde",
+  "Verge replication (PIN)"
+ ],
+ "claim_tested_labelled": true,
+ "affiliate_disclosed": false,
+ "stripe_live_before_publish": false
+}
