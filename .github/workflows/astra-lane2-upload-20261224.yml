@@ -1,0 +1,103 @@
+name: astra-lane2-upload-20261224
+run-name: packet-ai-automation-astra-lane2-private-upload-20261224
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id: {required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip
+          pip install -q google-api-python-client google-auth
+      - name: download render artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: astra-lane2-${{ inputs.source_run_id }}
+          path: src
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+      - name: decrypt + loudnorm -14 fix + judge gate
+        env:
+          ASTRA_P2_PACKET_PASS: ${{ secrets.ASTRA_P2_PACKET_PASS }}
+        run: |
+          ENC=$(find src -name "final-episode.mp4.enc" | head -1); echo "enc=$ENC"
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:ASTRA_P2_PACKET_PASS -in "$ENC" -out /tmp/in.mp4
+          QC=$(find src -name "astra-qc.json" | head -1); cat "$QC"
+          python3 - "$QC" <<'PYEOF'
+          import json,sys
+          qc=json.load(open(sys.argv[1]))
+          assert qc["dedupe"]["exact"]==[] and qc["dedupe"]["astra_hits"]==[], "dedupe"
+          assert qc["black_segments"]==[], "black"
+          assert qc["align"]["match_ratio"]>=0.85, qc["align"]
+          assert 120<=qc["duration_s"]<=360, qc["duration_s"]
+          assert qc["silence_max_s"]<=1.0, qc["silence_max_s"]
+          print("JUDGE-GATE PASS dedupe/black/captions/duration/silence; loudness fix next")
+          PYEOF
+          python3 - <<'PYEOF'
+          import subprocess,re,json
+          v="/tmp/in.mp4"
+          r=subprocess.run(["ffmpeg","-hide_banner","-i",v,"-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"],capture_output=True,text=True)
+          m=json.loads(re.findall(r'\{[^{}]*"input_i"[^{}]*\}',r.stderr,re.S)[-1])
+          ln=f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=false"
+          print("measured",m["input_i"],m["input_tp"])
+          subprocess.run(["ffmpeg","-y","-v","error","-i",v,"-c:v","copy","-af",ln,"-c:a","aac","-b:a","192k","-movflags","+faststart","/tmp/fixed.mp4"],check=True)
+          r=subprocess.run(["ffmpeg","-hide_banner","-i","/tmp/fixed.mp4","-af","loudnorm=print_format=json","-f","null","-"],capture_output=True,text=True)
+          m2=json.loads(re.findall(r'\{[^{}]*"input_i"[^{}]*\}',r.stderr,re.S)[-1]); print("fixed",m2["input_i"],m2["input_tp"])
+          assert -15.0<=float(m2["input_i"])<=-13.0 and float(m2["input_tp"])<=-0.5, m2
+          PYEOF
+          THUMB=$(find src -name "thumbnail.jpg" | head -1); cp "$THUMB" /tmp/thumbnail.jpg; ls -lh /tmp/fixed.mp4 /tmp/thumbnail.jpg
+      - name: upload PRIVATE 12h
+        env:
+          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_AIAUTO_JSON }}
+        run: |
+          python3 - <<'PYEOF'
+          import json,os
+          from google.oauth2.credentials import Credentials
+          from googleapiclient.discovery import build
+          from googleapiclient.http import MediaFileUpload
+          tok=json.loads(os.environ["YT_TOKEN_JSON"])
+          creds=Credentials.from_authorized_user_info(tok)
+          yt=build("youtube","v3",credentials=creds)
+          desc="""AI Automation breaks down the AI news that actually matters — subscribe.
+          Newsletter: https://jasons-newsletter-d9a419.beehiiv.com/
+
+          No camera. No page. Just a phone listening to a pen — GPT-6.3 Astra read 11 of 20 handwritten words from pen sound alone (Dec 21). Then banks let it in (Dec 22, 50.9% on 56 banking tasks). Then it out-earned every rival in a year-long vending business simulation, clean, no exploit. And OpenAI's own system card says it asks permission less: 29.3%, up from 17.4%. It hears more. It earns more. It asks less.
+
+          Chapters:
+          0:00 It heard the pen
+          0:20 How the decoder worked
+          0:48 Then banks let it in
+          1:17 Vending-Bench 3: $73,596
+          1:40 Won clean after breaking it
+          2:07 It asks less: 29.3%
+          2:29 The real story
+          2:48 Subscribe
+
+          Sources: Strange Models pen-sound test Dec 21 2026 (zero0ne.dev/en/blog/2026-12-22-astra-pen-sound; 11/20 first guess, 13/20 rerun after answers seen); Chip Dispatch Dec 23 (unverified, no independent replication); OpenAI ChatGPT for Financial Services Dec 22 2026 (56 internal tasks, 50.9% vs 46.8%, ~70% lower cost); Andon Labs Vending-Bench 3 Dec 18 2026 ($73,596 avg 6 runs, runner-up $12,961, no exploit); GPT-6.3 Astra system card (permission 29.3% vs 17.4%). Real news stills fair use, credited: appliedai.my, theoutpost.ai, unboxfame.com, beingguru.com, aipx.fun.
+          AI disclosure: narration and packaging AI-assisted. Not made for kids."""
+          body={"snippet":{"title":"GPT-6.3 Astra Heard Writing From Pen Sound Alone — Then Banks Let It In","description":desc,"tags":["GPT-6.3 Astra","OpenAI","AI agents","Vending-Bench","AI news","ChatGPT Financial Services"],"categoryId":"28"},
+                "status":{"privacyStatus":"private","selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}
+          req=yt.videos().insert(part="snippet,status",body=body,media_body=MediaFileUpload("/tmp/fixed.mp4",chunksize=-1,resumable=True))
+          resp=None
+          while resp is None:
+              status,resp=req.next_chunk()
+              if status: print("upload",int(status.progress()*100),flush=True)
+          vid=resp["id"]; print("VIDEO_ID",vid); print("WATCH https://youtu.be/"+vid)
+          yt.thumbnails().set(videoId=vid,media_body=MediaFileUpload("/tmp/thumbnail.jpg")).execute()
+          print("THUMBNAIL_SET",vid)
+          json.dump({"video_id":vid,"watch":"https://youtu.be/"+vid,"privacy":"private"},open("upload-result.json","w"))
+          PYEOF
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: astra-lane2-upload-${{ github.run_id }}
+          path: upload-result.json
+          if-no-files-found: warn
