@@ -310,7 +310,7 @@ cue_start_frame = 0
 for i in range(N):
     fr = frames_per[i]; sd = fr / fps
     zoom = "min(zoom+0.0006,1.10)" if i % 2 == 0 else "max(1.10-0.0006*on,1.0)"
-    pan = "(iw/zoom/2)+(on/fr-0.5)*60" if i % 3 == 0 else "(iw/zoom/2)-(on/fr-0.5)*60" if i % 3 == 1 else "(iw/zoom/2)"
+    pan = f"(iw/zoom/2)+(on/{fr}-0.5)*60" if i % 3 == 0 else f"(iw/zoom/2)-(on/{fr}-0.5)*60" if i % 3 == 1 else "(iw/zoom/2)"
     vf = (f"split[a][b];[a]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,"
           f"gblur=sigma=26,eq=brightness=-0.10:saturation=0.85[bg];"
           f"[b]scale=1920:1080:force_original_aspect_ratio=decrease[fg];"
