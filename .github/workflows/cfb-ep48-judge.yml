@@ -1,0 +1,29 @@
+name: cfb-ep48-judge
+on:
+  workflow_dispatch:
+    inputs:
+      render_run_id: {required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cfb-ep48-render-${{ inputs.render_run_id }}
+          run-id: ${{ inputs.render_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: work/a
+      - run: |
+          ls -lh work/a
+          cat work/a/qc.json; echo; cat work/a/asr-qc.json | head -c 600; echo
+          head -n 12 work/a/ep48-captions-with-infomercial.srt
+          mkdir -p judge-out
+          cp work/a/contact-*.jpg work/a/qc.json work/a/asr-qc.json judge-out/ 2>/dev/null || true
+          ls -lh judge-out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep48-judge-${{ github.run_id }}
+          path: judge-out/
+          retention-days: 7
