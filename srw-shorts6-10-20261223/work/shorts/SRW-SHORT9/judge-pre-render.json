@@ -1,0 +1,38 @@
+{
+ "judge": "Thelma Schoonmaker (retention/QC seat)",
+ "stage": "pre-render",
+ "sid": "SRW-SHORT9",
+ "title": "Stop Auditioning for Love",
+ "thumb_hook": "YOU ARE / NOT ON TRIAL",
+ "words": 103,
+ "cues": 10,
+ "part_scores": {
+  "thumbnail": 93,
+  "title": 92,
+  "hook": 94,
+  "script": 92,
+  "captions_plan": 93,
+  "audio_plan": 92,
+  "visuals": 92,
+  "editing_plan": 92,
+  "retention": 93,
+  "description_tags": 92,
+  "end_screen_related": 91,
+  "monetization_cta": 92
+ },
+ "overall": 92.3,
+ "verdict": "PASS >90 all parts",
+ "evidence": [
+  "thumbnail 1080x1920 locked woman template, hook top black band clear of face/body, bottom channel strip, visually verified sheet",
+  "script plain factual 100-120w, 10 cues, loop ending, related-episode CTA",
+  "10/10 real Coverr woman-only FIT clips, prior contact-sheet verified, no man/statue/AI",
+  "captions FS110 middle-top word-by-word as spoken; per-line TTS 400ms gaps, NO SFX, -14 LUFS TP<=-1 plan",
+  "voice Algenib locked; TTS only gemini-3.8-flash-tts/lite; playlist PLETItTyr2qic; affiliate+AI disclosure in description; pinned comment set"
+ ],
+ "hashes": {
+  "thumbnail.jpg": "965e017ca689d8893e3fbccf7762dd48f5c79e9ee28344006194fc6e64eab666",
+  "short-meta.json": "4238af19da32e90512b2373d788916b13580d70a984a4f66148d7203b60a9742",
+  "director-manifest.json": "ec3a11ad21f0c18411892b20f6cce7ab220c5189f56073c7beba2b0e634dd08b",
+  "script.txt": "c0339e297058870d904840f8ccd99a1f72e1d0d08db2d557e570d75c9a27cbfb"
+ }
+}
