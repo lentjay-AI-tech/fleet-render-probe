@@ -271,7 +271,7 @@ def measure(p):
                        capture_output=True, text=True)
     m = re.search(r"\{\s*\"input_i\".*?\}", r.stderr, re.S)
     return json.loads(m.group(0)) if m else {}
-for _pass in range(3):
+for _pass in range(6):
     lm = measure(final); li = float(lm.get("input_i", -14)); tp = float(lm.get("input_tp", -2))
     print(f"LOUD pass{_pass} I={li} TP={tp}", flush=True)
     if -14.5 <= li <= -13.5 and tp <= -1.0: break
