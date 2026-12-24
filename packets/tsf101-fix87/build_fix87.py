@@ -272,7 +272,7 @@ for i in range(N):
     got = None
     for relax in (0, 14, 26):
      if got: break
-     trial = cands if relax == 0 else [c for fb in FALLBACK.get(name, []) for c in pool[fb] if c["title"] not in used_titles] + cands
+     trial = cands if relax == 0 else [c for fb in FALLBACK.get(name, []) for c in pool[fb] if c["title"] not in used_titles] + cands + ([c for pn in pool for c in pool[pn] if c["title"] not in used_titles] if relax == 26 else [])
      for c in trial:
          try:
              req = urllib.request.Request(c["url"], headers=UA)
