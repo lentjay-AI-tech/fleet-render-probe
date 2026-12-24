@@ -12,7 +12,7 @@ def run(cmd, **kw):
     return subprocess.run(cmd, check=True, **kw)
 def dur(p):
     return float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",p]))
-def norm(s): return re.sub(r"[^a-z0-9 ]","",s.lower()).split()
+def norm(s): return re.sub(r"[^a-z0-9]+"," ",s.lower()).split()  # loop16: newline/punct must separate, not join words (caption WER 1.43% root)
 
 # ---------- parse packet srt: infomercial window + CTA start ----------
 srt = open(f"{W}/packet/ep{EP}-captions-FIXED2-with-infomercial.srt").read()
@@ -358,10 +358,11 @@ if EP=="46":
 # avoids talking-head/cartoon/title-card/kitchen/factory frames. Fail-open.
 if EP == "46":
     try:
-        import torch, open_clip
+        import torch
         from PIL import Image as _PILImage
-        _model, _, _pre = open_clip.create_model_and_transforms("ViT-B-32", pretrained="laion2b_s34b_b79k")
-        _model.eval(); _tok = open_clip.get_tokenizer("ViT-B-32")
+        from transformers import CLIPModel, CLIPProcessor
+        _model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32"); _model.eval()
+        _proc = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
         _good = ["a drugstore or pharmacy interior with shelves and counter","a retail store interior with customers shopping",
                  "a storefront on a city street","a vintage American main street with shops","an office with people working at desks",
                  "a soda fountain or diner counter","store shelves with products","a closed store with a sign"]
@@ -369,8 +370,8 @@ if EP == "46":
                 "factory machinery","a person sick in bed","an empty field or landscape","a gravestone or cemetery",
                 "a living room or bedroom interior","a boat on water","an abstract graphic or map"]
         with torch.no_grad():
-            _tg = _model.encode_text(_tok(_good)); _tg /= _tg.norm(dim=-1, keepdim=True)
-            _tb = _model.encode_text(_tok(_bad)); _tb /= _tb.norm(dim=-1, keepdim=True)
+            _tg = _model.get_text_features(**_proc(text=_good, return_tensors="pt", padding=True)); _tg /= _tg.norm(dim=-1, keepdim=True)
+            _tb = _model.get_text_features(**_proc(text=_bad, return_tensors="pt", padding=True)); _tb /= _tb.norm(dim=-1, keepdim=True)
         os.makedirs(f"{W}/clipframes", exist_ok=True)
         def _win_frame(p):
             fp = f"{W}/clipframes/{p['window_id'].replace('/','_').replace('#','_')}.jpg"
@@ -385,12 +386,11 @@ if EP == "46":
         _imgs, _idx = [], []
         for _i, _fp in enumerate(_fps):
             if _fp:
-                try: _imgs.append(_pre(_PILImage.open(_fp).convert("RGB"))); _idx.append(_i)
+                try: _imgs.append(_PILImage.open(_fp).convert("RGB")); _idx.append(_i)
                 except Exception: pass
         with torch.no_grad():
             for _b in range(0, len(_imgs), 64):
-                _batch = torch.stack(_imgs[_b:_b+64])
-                _f = _model.encode_image(_batch); _f /= _f.norm(dim=-1, keepdim=True)
+                _f = _model.get_image_features(**_proc(images=_imgs[_b:_b+64], return_tensors="pt")); _f /= _f.norm(dim=-1, keepdim=True)
                 _g = (_f @ _tg.T).max(dim=1).values.tolist(); _bd = (_f @ _tb.T).max(dim=1).values.tolist()
                 for _k, _i in enumerate(_idx[_b:_b+64]):
                     pool[_i]["clip"] = round(float(_g[_k] - _bd[_k]), 4)
