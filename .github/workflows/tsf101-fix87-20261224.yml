@@ -16,11 +16,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p work && cp packets/tsf101-fix87/build_fix87.py packets/tsf101-fix87/spoken.txt packets/tsf101-fix87/words.json work/
+          mkdir -p work && cp packets/tsf101-fix87/build_fix87.py packets/tsf101-fix87/spoken.txt packets/tsf101-fix87/words.json packets/tsf101-fix87/credits_seed.json work/
           cd work
           gh api repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/17754902857/zip > art.zip
           unzip -o -q art.zip
-          find . -name narration.wav
           cp $(find . -name narration.wav | head -1) narration_in.wav
           ffprobe -v error -show_entries format=duration -of csv=p=0 narration_in.wav
       - name: build fix87
