@@ -31,6 +31,16 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -in ../packets/tsf101-20261224.tgz.enc -out packet.tgz -pass env:PASS
           tar xzf packet.tgz
           ls -la
+      - name: fetch narration artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd work
+          gh api repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/17740656695/zip > art.zip
+          unzip -o art.zip
+          find . -name narration.wav
+          cp $(find . -name narration.wav | head -1) narration_in.wav
+          ls -la narration_in.wav
       - name: build
         working-directory: work
         run: python3 build.py
