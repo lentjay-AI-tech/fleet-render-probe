@@ -1,0 +1,85 @@
+name: tsf101-fix-20261224
+on:
+  workflow_dispatch:
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+      - name: fetch render artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work && cd work
+          gh api repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/17745288827/zip > art.zip
+          unzip -o -q art.zip
+          find . -type f | head -30
+      - name: loudnorm TP fix remux
+        working-directory: work
+        run: |
+          cat > fix.py <<'PYEOF'
+          import hashlib, json, os, re, subprocess
+          def run(cmd):
+              print("+"," ".join(cmd)[:140],flush=True)
+              return subprocess.run(cmd,check=True,capture_output=True,text=True)
+          def sha(p):
+              h=hashlib.sha256()
+              with open(p,"rb") as f:
+                  for b in iter(lambda:f.read(1<<20),b""): h.update(b)
+              return h.hexdigest()
+          def loud(p):
+              r=subprocess.run(["ffmpeg","-i",p,"-af","loudnorm=print_format=json","-f","null","-"],capture_output=True,text=True)
+              return json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}",r.stderr,re.S).group(0))
+          def probe(p):
+              r=run(["ffprobe","-v","quiet","-print_format","json","-show_format","-show_streams",p])
+              return json.loads(r.stdout)
+          os.makedirs("final",exist_ok=True)
+          qc=json.load(open("qc.json"))
+          results={}
+          for key in ("master","shrunk","out4k"):
+              src=qc[key]["path"]
+              dst="final/"+os.path.basename(src)
+              # dynamic loudnorm, TP ceiling -1.5, then alimiter safety
+              run(["ffmpeg","-y","-v","error","-i",src,"-map","0:v","-map","0:a","-c:v","copy",
+                   "-af","loudnorm=I=-14:TP=-1.5:LRA=11,alimiter=limit=0.84",
+                   "-c:a","aac","-b:a","192k","-movflags","+faststart",dst])
+              lm=loud(dst); pr=probe(dst)
+              results[key]={"path":dst,"sha256":sha(dst),"bytes":os.path.getsize(dst),
+                            "duration_s":float(pr["format"]["duration"]),"loudnorm":lm,
+                            "streams":[{k:s.get(k) for k in ("codec_type","codec_name","width","height","r_frame_rate")} for s in pr["streams"]]}
+              print(key,results[key]["sha256"],results[key]["bytes"],"I",lm["input_i"],"TP",lm["input_tp"],flush=True)
+          master=results["master"]["path"]; mdur=results["master"]["duration_s"]
+          run(["ffmpeg","-y","-v","error","-i",master,"-vf",f"fps=12/{mdur:.0f},scale=480:270,tile=4x3","-frames:v","1","final/contact.jpg"])
+          run(["ffmpeg","-y","-v","error","-i",master,"-vf",f"fps=36/{mdur:.0f},scale=320:180,tile=6x6","-frames:v","1","final/contact36.jpg"])
+          for i,t in enumerate([5,60,180,300,420,520]):
+              run(["ffmpeg","-y","-v","error","-ss",str(t),"-i",master,"-frames:v","1",f"final/frame_{t}.jpg"])
+          for f in ("qc.json","credits.json","asr.json","captions.ass","words.json"):
+              if os.path.exists(f):
+                  subprocess.run(["cp",f,"final/"+f])
+          json.dump(results,open("final/fix_qc.json","w"),indent=1)
+          print("FIX_DONE")
+          PYEOF
+          python3 fix.py
+      - name: upload final
+        uses: actions/upload-artifact@v4
+        with:
+          name: tsf101-final-20261224
+          path: work/final/
+          retention-days: 7
+      - name: upload qc small
+        uses: actions/upload-artifact@v4
+        with:
+          name: tsf101-qc-small
+          path: |
+            work/final/contact.jpg
+            work/final/contact36.jpg
+            work/final/frame_*.jpg
+            work/final/fix_qc.json
+            work/final/qc.json
+            work/final/credits.json
+            work/final/asr.json
+          retention-days: 7
