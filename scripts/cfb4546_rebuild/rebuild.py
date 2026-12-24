@@ -284,6 +284,10 @@ def fetch_clip(ident, query, title=""):
             urllib.request.urlretrieve(f"https://archive.org/download/{ident}/{urllib.parse.quote(f0['name'])}", out)
         dd = dur(out)
         _vs = subprocess.run(["ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=codec_type","-of","csv=p=0",out],capture_output=True,text=True).stdout.strip()
+        try:
+            _vd = float(subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=duration","-of","csv=p=0",out],text=True).strip())
+            if _vd > 0: dd = min(dd, _vd)
+        except Exception: pass
         if dd < 15 or _vs != "video": os.remove(out); print("no video stream", ident); return None
         m = meta.get("metadata",{})
         text = f"{m.get('title','')} {m.get('description','')} {m.get('subject','')} {query} {title}"
@@ -413,12 +417,15 @@ print(f"FIT {fit_n}/{len(assign)}", flush=True)
 
 
 def seg_offset(asset_id, ci, pdur, seg_len, win=0, win_start=None, win_end=None):
+    pdur = max(0.1, float(pdur or 0.1)); seg_len = max(0.1, min(float(seg_len or 0.1), pdur))
+    bound = max(0.0, pdur - seg_len)  # hard clamp: offset+segment never past asset EOF
     if win_start is not None and win_end is not None:
-        lo = win_start; hi = max(lo, win_end - seg_len)
+        lo = float(win_start); hi = float(win_end) - seg_len
     else:
-        lo = pdur*0.12; hi = max(lo+1, pdur*0.85 - seg_len)
+        lo = pdur*0.12; hi = pdur*0.85 - seg_len
+    lo = min(max(lo, 0.0), bound); hi = min(max(hi, lo), bound)
     h = int(hashlib.md5(f"{asset_id}:{ci}:{win}".encode()).hexdigest()[:8],16)
-    return lo + (h % 10000)/10000.0 * max(0.0, hi-lo)
+    return min(bound, lo + (h % 10000)/10000.0 * max(0.0, hi-lo))
 # ---------- vision frame-check per cue (Burns footage seat, Ep46 loop6) ----------
 # Sample the actual frame that will render for each cue, grid 5x5, Gemini vision
 # verdict vs narration text. Reject/reassign mismatches + bad types (cartoon,
@@ -430,14 +437,33 @@ if os.environ.get("VISION_CHECK") == "1":
     def pool_by_window(a): return next(x for x in pool if x["window_id"]==a.get("window_id",a["asset"]))
     def cue_frame(ci):
         a = assign[ci]; p = pool_by_window(a); seg = max(0.8, a["e"]-a["s"])
-        off = seg_offset(p["id"], ci, p["dur"], seg, a.get("win",0), a.get("win_start"), a.get("win_end")) + seg/2
+        pdur = max(0.1, float(p.get("dur") or 0.1))
+        off = seg_offset(p["id"], ci, pdur, seg, a.get("win",0), a.get("win_start"), a.get("win_end")) + seg/2
         fp = f"{W}/vframes/{ci:04d}.jpg"; os.makedirs(f"{W}/vframes", exist_ok=True)
-        subprocess.run(["ffmpeg","-y","-v","error","-ss",str(off),"-i",p["path"],
-                        "-vf","scale=384:216","-frames:v","1","-q:v","5",fp], check=False)
-        return fp if os.path.exists(fp) else None
+        # clamped candidates only (< video EOF); stale frame from a prior
+        # assignment/round must never be judged as this cue's frame
+        cands = []
+        for _o in (off, pdur*0.5, pdur*0.3, pdur*0.15, 0.5):
+            _o = round(min(max(_o, 0.0), max(0.0, pdur-0.1)), 3)
+            if _o not in cands: cands.append(_o)
+        for _o in cands:
+            try: os.remove(fp)
+            except OSError: pass
+            r = subprocess.run(["ffmpeg","-y","-v","error","-ss",str(_o),"-i",p["path"],
+                            "-an","-vf","scale=384:216","-frames:v","1","-q:v","5",fp],
+                           check=False, capture_output=True, text=True)
+            if r.returncode == 0 and os.path.exists(fp) and os.path.getsize(fp) > 0:
+                return fp
+        try: os.remove(fp)
+        except OSError: pass
+        print("vframe invalid cue", ci, p["id"], "dur", round(pdur,2), "tried", cands, flush=True)
+        return None
+    _vision_dead_keys = set(); _vision_key_cooldown = {}
     def gemini_grid(grid_path, items):
         keys = [os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)] + [os.environ.get("GEMINI_API_KEY","")]
-        keys = [k for k in keys if k]
+        keys = [k for k in dict.fromkeys(keys) if k and k not in _vision_dead_keys]
+        if not keys:
+            print("vision: no live keys (all dead/402-skipped)", flush=True); return None
         listing = "\n".join(f"{n}. cue {ci}: \"{assign[ci]['text']}\" (chapter topic: {assign[ci]['chapter_topic']})"
                             for n,ci in enumerate(items))
         prompt = ("You are a strict footage QC judge for a documentary about a Pittsburgh drugstore chain. "
@@ -453,66 +479,111 @@ if os.environ.get("VISION_CHECK") == "1":
         body = json.dumps({"contents":[{"parts":[{"text":prompt},
             {"inlineData":{"mimeType":"image/jpeg","data":base64.b64encode(open(grid_path,"rb").read()).decode()}}]}],
             "generationConfig":{"temperature":0,"responseMimeType":"application/json"}}).encode()
-        for attempt in range(5):
+        for attempt in range(6):
+            retryable = False
             for k in list(keys):
+                if k in _vision_dead_keys: continue
+                _cool = _vision_key_cooldown.get(k, 0) - time.time()
+                if _cool > 0 and any(x not in _vision_dead_keys and _vision_key_cooldown.get(x,0) <= time.time() for x in keys):
+                    continue  # rotate to a ready key instead of hammering a 429/503 key
+                if _cool > 0: time.sleep(min(_cool, 30))
                 try:
                     req = urllib.request.Request(
                       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key="+k,
                       data=body, headers={"Content-Type":"application/json"})
                     r = json.load(urllib.request.urlopen(req, timeout=180))
                     txt = r["candidates"][0]["content"]["parts"][0]["text"]
-                    return {int(x["i"]): x for x in json.loads(txt)}
+                    parsed = json.loads(txt)
+                    if isinstance(parsed, dict):
+                        parsed = next((v for v in parsed.values() if isinstance(v, list)), [parsed])
+                    out = {}
+                    for x in parsed if isinstance(parsed, list) else []:
+                        if not isinstance(x, dict): continue
+                        try: _i = int(x.get("i"))
+                        except (TypeError, ValueError): continue
+                        if 0 <= _i < len(items) and x.get("v") is not None:
+                            out[_i] = {"v": x.get("v"), "seen": str(x.get("seen",""))}
+                    if out: return out  # partial verdicts OK: caller requeues missing/unchecked
+                    print("vision empty/malformed verdicts, retrying", flush=True); retryable = True
                 except Exception as ex:
-                    print("vision key fail", str(ex)[:120], flush=True)
-                    if ("402" in str(ex) or "429" in str(ex)) and k in keys and len(keys)>1: keys.remove(k)
-                    time.sleep(2)
-            time.sleep(20*(attempt+1))
+                    code = getattr(ex, "code", None)
+                    if code is None:
+                        _m = re.search(r"\b(400|401|402|403|429|500|502|503|504)\b", str(ex)); code = int(_m.group(1)) if _m else None
+                    print("vision key fail", code, str(ex)[:100], flush=True)
+                    if code in (400, 401, 402, 403):
+                        _vision_dead_keys.add(k)  # 402/no-credit or bad key: skip for rest of run, rotate
+                        if k in keys: keys.remove(k)
+                    elif code in (429, 500, 502, 503, 504) or code is None:
+                        retryable = True  # transient: cooldown this key, rotate, retry with backoff
+                        _vision_key_cooldown[k] = time.time() + min(90, 5*(2**attempt)) + attempt
+                    else:
+                        retryable = True
+            if not keys: break
+            if retryable and attempt < 5:
+                _wait = min(60, 5*(2**attempt)); print("vision backoff", _wait, "attempt", attempt+1, flush=True); time.sleep(_wait)
         return None
     def vision_round(cue_ids):
         from PIL import Image, ImageDraw
-        with ThreadPoolExecutor(max_workers=8) as ex: list(ex.map(cue_frame, cue_ids))
+        with ThreadPoolExecutor(max_workers=8) as ex: frames = list(ex.map(cue_frame, cue_ids))
+        invalid = {ci for ci,fp in zip(cue_ids, frames) if not fp}
         verdicts = {}
         for g in range(0, len(cue_ids), 25):
             items = cue_ids[g:g+25]
             grid = Image.new("RGB",(1920,1080),(0,0,0)); dr = ImageDraw.Draw(grid)
             for n,ci in enumerate(items):
                 fp = f"{W}/vframes/{ci:04d}.jpg"
-                if os.path.exists(fp):
-                    grid.paste(Image.open(fp).resize((384,216)), ((n%5)*384,(n//5)*216))
+                if ci not in invalid and os.path.exists(fp) and os.path.getsize(fp) > 0:
+                    try:
+                        with Image.open(fp) as _im: grid.paste(_im.convert("RGB").resize((384,216)), ((n%5)*384,(n//5)*216))
+                    except Exception:
+                        invalid.add(ci); print("vframe corrupt cue", ci, flush=True)
                 dr.rectangle([(n%5)*384,(n//5)*216,(n%5)*384+44,(n//5)*216+26], fill=(255,0,0))
                 dr.text(((n%5)*384+6,(n//5)*216+6), str(n), fill=(255,255,255))
             gp = f"{EV}/vision-grid-{g//25:03d}.jpg"; grid.save(gp, quality=82)
-            res = gemini_grid(gp, items)
-            if res is None:
-                VISION["incomplete"] = True
-                for ci in items: verdicts[ci] = {"v":"unchecked","seen":"api fail"}
-                continue
+            res = gemini_grid(gp, items) if len(invalid.intersection(items)) < len(items) else None
             for n,ci in enumerate(items):
-                verdicts[ci] = res.get(n, {"v":"unchecked","seen":"missing"})
-            print("vision grid", g//25, "fit", sum(1 for ci in items if verdicts.get(ci,{}).get("v")=="fit"), "/", len(items), flush=True)
+                if ci in invalid:
+                    verdicts[ci] = {"v":"unchecked","seen":"frame_invalid"}; VISION["incomplete"] = True; continue
+                raw = res.get(n) if isinstance(res, dict) else None
+                if not isinstance(raw, dict) or raw.get("v") is None:
+                    verdicts[ci] = {"v":"unchecked","seen":"api fail" if res is None else "missing verdict"}
+                    VISION["incomplete"] = True
+                else:
+                    verdicts[ci] = {"v":raw.get("v"), "seen":str(raw.get("seen",""))}
+            print("vision grid", g//25, "fit", sum(1 for ci in items if str(verdicts.get(ci,{}).get("v","")).lower()=="fit"),
+                  "/", len(items), "unchecked", sum(1 for ci in items if verdicts.get(ci,{}).get("v")=="unchecked"), flush=True)
         return verdicts
     banned = {ci:set() for ci in range(len(assign))}; banned_windows = set()
     pending = list(range(len(assign)))
     for rnd in range(6):
         VISION["rounds"] = rnd+1
         verdicts = vision_round(pending)
-        bad = []
+        bad = []; requeue = []; frame_invalid = set()
         for ci in pending:
-            v = str(verdicts.get(ci,{}).get("v","unchecked")).strip().lower()
+            raw = verdicts.get(ci)
+            if not isinstance(raw, dict): raw = {"v":"unchecked","seen":"malformed verdict"}
+            v = str(raw.get("v") or "unchecked").strip().lower()
             v = {"fits":"fit","fitting":"fit","ok":"fit","good":"fit","mismatched":"mismatch","badfit":"bad"}.get(v,v)
             if v not in ("fit","mismatch","bad","unchecked"): v="unchecked"
-            verdicts.setdefault(ci,{})["v"]=v; assign[ci]["vision"] = v; assign[ci]["vision_seen"] = verdicts[ci].get("seen","")
-            if v in ("mismatch","bad","unchecked"): bad.append(ci)
-            _seen = str(verdicts[ci].get("seen","")).lower()
-            if re.search(r"factory|assembly|industrial smoke|smoke|grave|cemetery|tombstone|graveyard|circuit city|blockbuster|best buy|geek squad|walgreens|rite aid|revco|eckerd|phar-mor|walmart|kmart|sears|rainbow|united science", _seen):
-                banned_windows.add(assign[ci]["window_id"])  # window-ban: never reuse this segment window
-        print(f"vision round {rnd+1}: checked {len(pending)} bad {len(bad)}", flush=True)
-        if not bad or rnd == 5: break
+            _seen = str(raw.get("seen",""))
+            verdicts[ci] = {"v":v,"seen":_seen}; assign[ci]["vision"] = v; assign[ci]["vision_seen"] = _seen
+            if v == "unchecked" and _seen == "frame_invalid":
+                frame_invalid.add(ci); bad.append(ci)  # skip/reassign: this window yields no valid frame
+                banned_windows.add(assign[ci]["window_id"])
+            elif v == "unchecked":
+                requeue.append(ci)  # api/missing verdict: requeue as-is, never ban/reassign on no evidence
+            elif v in ("mismatch","bad"):
+                bad.append(ci)
+                if re.search(r"factory|assembly|industrial smoke|smoke|grave|cemetery|tombstone|graveyard|circuit city|blockbuster|best buy|geek squad|walgreens|rite aid|revco|eckerd|phar-mor|walmart|kmart|sears|rainbow|united science", _seen.lower()):
+                    banned_windows.add(assign[ci]["window_id"])  # window-ban: never reuse this segment window
+        print(f"vision round {rnd+1}: checked {len(pending)} bad {len(bad)} requeue_unchecked {len(requeue)} frame_invalid {len(frame_invalid)}", flush=True)
+        if (not bad and not requeue) or rnd == 5: break
         # reassign bad cues: next-best metadata fit, not banned, not adjacent-equal, cap-aware
+        reassigned = []
         for ci in bad:
             if assign[ci].get("forced_opening"): continue  # loop12: gate t=2 decides, fail-closed
             _old = pool_by_window(assign[ci])
-            if rnd < 2 and assign[ci]["window_id"] not in banned_windows:
+            if rnd < 2 and (assign[ci]["window_id"] not in banned_windows or ci in frame_invalid):
                 # segment-window deepen: same asset, different distinct window, cap-aware
                 _alt = [p for p in pool if p["id"]==assign[ci]["asset"] and p["window_id"]!=assign[ci]["window_id"]
                         and p["window_id"] not in banned_windows and p["uses"] < cap]
@@ -520,7 +591,7 @@ if os.environ.get("VISION_CHECK") == "1":
                     _new = min(_alt, key=lambda x:x["uses"]); _old["uses"] -= 1; _new["uses"] += 1
                     assign[ci].update({"win":_new["win"],"window_id":_new["window_id"],
                                        "win_start":_new["win_start"],"win_end":_new["win_end"]})
-                    continue
+                    reassigned.append(ci); continue
             banned[ci].add(assign[ci]["asset"]); banned_windows.add(assign[ci]["window_id"])
             _old["uses"] -= 1; asset_uses[assign[ci]["asset"]] = asset_uses.get(assign[ci]["asset"],1)-1
             ck = keywords(assign[ci]["text"]); ct = assign[ci]["chapter_topic"]; best=None
@@ -542,15 +613,24 @@ if os.environ.get("VISION_CHECK") == "1":
                                    "win_start":p["win_start"],"win_end":p["win_end"],
                                    "title":p["title"],"query":p["query"],"overlap":overlap,
                                    "asset_topic":p.get("topic"),"fit":overlap>=1 or topic_hit or p.get("topic")==ct})
-        pending = bad
+                reassigned.append(ci)
+        # only reassigned cues + unchecked requeues go to next round; unreassigned
+        # bad (forced opening / exhausted) stays as its verdict for the gate below
+        pending = list(dict.fromkeys(reassigned + requeue))
+        if not pending: break
     VISION["checked"] = sum(1 for a in assign if a.get("vision") in ("fit","mismatch","bad"))
     VISION["fit"] = sum(1 for a in assign if a.get("vision")=="fit")
     VISION["mismatches"] = [{"cue":a["cue"],"t":a["s"],"text":a["text"][:80],"asset":a["asset"],
                              "v":a.get("vision"),"seen":a.get("vision_seen","")}
                             for a in assign if a.get("vision") in ("mismatch","bad")][:80]
+    _unchecked = [a["cue"] for a in assign if a.get("vision") not in ("fit","mismatch","bad")]
+    VISION["unchecked"] = len(_unchecked); VISION["incomplete"] = bool(_unchecked)
     json.dump(VISION, open(f"{EV}/vision-check.json","w"), indent=1)
     json.dump(assign, open(f"{EV}/cue-assignments.json","w"), indent=1)
-    print(f"VISION FIT {VISION['fit']}/{len(assign)} checked {VISION['checked']} incomplete {VISION['incomplete']}", flush=True)
+    print(f"VISION FIT {VISION['fit']}/{len(assign)} checked {VISION['checked']} unchecked {len(_unchecked)} incomplete {VISION['incomplete']}", flush=True)
+    if _unchecked:
+        raise SystemExit(f"VISION GATE FAIL incomplete: unchecked {len(_unchecked)}/{len(assign)} cues {_unchecked[:20]} "
+                         f"(api/missing/frame_invalid after {VISION['rounds']} rounds) - fail-closed, no render")
 
 # ---------- render visual segments in cue order + infomercial mid-episode ----------
 _inf_dur0 = dur(f"{W}/infomercial.mp4"); _own = min(38.0, max(10.0,_inf_dur0-20))
@@ -569,12 +649,15 @@ if EP=="46":
 os.makedirs(f"{W}/segs", exist_ok=True)
 seg_files = []; use_count = {}
 def seg_offset(asset_id, ci, pdur, seg_len, win=0, win_start=None, win_end=None):
+    pdur = max(0.1, float(pdur or 0.1)); seg_len = max(0.1, min(float(seg_len or 0.1), pdur))
+    bound = max(0.0, pdur - seg_len)  # hard clamp: offset+segment never past asset EOF
     if win_start is not None and win_end is not None:
-        lo = win_start; hi = max(lo, win_end - seg_len)
+        lo = float(win_start); hi = float(win_end) - seg_len
     else:
-        lo = pdur*0.12; hi = max(lo+1, pdur*0.85 - seg_len)
+        lo = pdur*0.12; hi = pdur*0.85 - seg_len
+    lo = min(max(lo, 0.0), bound); hi = min(max(hi, lo), bound)
     h = int(hashlib.md5(f"{asset_id}:{ci}:{win}".encode()).hexdigest()[:8],16)
-    return lo + (h % 10000)/10000.0 * max(0.0, hi-lo)
+    return min(bound, lo + (h % 10000)/10000.0 * max(0.0, hi-lo))
 # timeline pieces: cues split at insert_at
 pieces = []
 for ci,c in enumerate(split_cues):
@@ -613,11 +696,18 @@ for i,(s,e,ci) in enumerate(tl):
         p = next(x for x in pool if x["window_id"] == assign[ci].get("window_id",assign[ci]["asset"]))
         use_count[p["window_id"]] = use_count.get(p["window_id"],0) + 1
         off = seg_offset(p["id"], ci, p["dur"], e-s, assign[ci].get("win",0), assign[ci].get("win_start"), assign[ci].get("win_end"))
-        for _off in (off, p["dur"]*0.3, p["dur"]*0.15, 1.0):
+        _bound = max(0.0, float(p["dur"]) - (e-s)); _cands = []
+        for _o in (off, p["dur"]*0.3, p["dur"]*0.15, 1.0, 0.0):
+            _o = round(min(max(_o, 0.0), _bound), 3)
+            if _o not in _cands: _cands.append(_o)
+        for _off in _cands:
             try:
-                run(["ffmpeg","-y","-v","error","-ss",str(_off),"-t",str(e-s),"-i",p["path"],
-                     "-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,eq=brightness=0.07:contrast=0.96,format=yuv420p",
-                     "-an","-c:v","libx264","-preset","veryfast","-crf","19",out]); break
+                run(["ffmpeg","-y","-v","error","-ss",str(_off),"-i",p["path"],"-t",str(e-s),
+                     "-vf",f"scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,eq=brightness=0.07:contrast=0.96,tpad=stop_mode=clone:stop_duration={e-s:.3f},format=yuv420p",
+                     "-an","-c:v","libx264","-preset","veryfast","-crf","19",out])
+                if not (os.path.exists(out) and os.path.getsize(out) > 0 and dur(out) >= max(0.3, (e-s)*0.8)):
+                    raise RuntimeError("seg output missing/short/no stream")
+                break
             except Exception:
                 print("seg retry", ci, p["id"], _off, flush=True)
         else: raise SystemExit(f"seg fail cue {ci} {p['id']}")
