@@ -13,7 +13,7 @@ thumb = glob.glob(f'{WORK}/*-thumbnail-final.jpg')[0]
 srt = glob.glob(f'{WORK}/ep{EP}-captions-with-infomercial.srt')[0]
 assert pkg['privacy'] == 'private' and pkg['paid_promotion'] is True
 assert pkg['ai_disclosure'] is True and pkg['made_for_kids'] is False
-print('title:', pkg['title'], '| publishAt:', pkg['publishAt'], '| playlist:', pkg['playlist_id'], '| size:', os.path.getsize(video), flush=True)
+print('title:', pkg['title'], '| publishAt:', pkg.get('publishAt'), '| playlist:', pkg['playlist_id'], '| size:', os.path.getsize(video), flush=True)
 
 tok = json.loads(os.environ['YT_TOKEN_CFB_JSON'])
 s = AuthorizedSession(Credentials.from_authorized_user_info(tok))
@@ -27,16 +27,20 @@ while True:
     if page: kw['pageToken'] = page
     d = s.get('https://www.googleapis.com/youtube/v3/playlistItems', params=kw).json()
     for it in d.get('items', []):
+        if 'kaufmann' in it['snippet']['title'].lower():
+            print('dedupe same-company existing (held, untouched):', it['snippet']['resourceId']['videoId'], it['snippet']['title'], flush=True)
         assert it['snippet']['title'] != pkg['title'], f"DUPLICATE exact title: {it['snippet']['resourceId']['videoId']}"
     page = d.get('nextPageToken')
     if not page: break
 print('dedupe clean, channel ok', flush=True)
 
 size = os.path.getsize(video)
+status = {'privacyStatus': 'private', 'selfDeclaredMadeForKids': False,
+          'containsSyntheticMedia': True}
+if pkg.get('publishAt'): status['publishAt'] = pkg['publishAt']  # else PRIVATE 12h hold, unscheduled
 meta = {'snippet': {'title': pkg['title'], 'description': pkg['description'], 'tags': pkg['tags'],
                     'categoryId': pkg['category_id'], 'defaultLanguage': 'en'},
-        'status': {'privacyStatus': 'private', 'publishAt': pkg['publishAt'],
-                   'selfDeclaredMadeForKids': False, 'containsSyntheticMedia': True}}
+        'status': status}
 r = s.post('https://www.googleapis.com/upload/youtube/v3/videos',
            params={'uploadType': 'resumable', 'part': 'snippet,status'},
            headers={'Content-Type': 'application/json; charset=UTF-8',
@@ -60,7 +64,7 @@ with open(video, 'rb') as f:
         if off % (160 * 1024 * 1024) < 16 * 1024 * 1024: print(f'{off/size*100:.0f}%', flush=True)
 assert vid
 print('UPLOAD_COMPLETE', vid, 'https://www.youtube.com/watch?v=' + vid, flush=True)
-json.dump({'episode': EP, 'video_id': vid, 'title': pkg['title'], 'publishAt': pkg['publishAt']},
+json.dump({'episode': EP, 'video_id': vid, 'title': pkg['title'], 'publishAt': pkg.get('publishAt')},
           open(f'result-ep{EP}.json', 'w'))
 
 def retry(label, fn):
