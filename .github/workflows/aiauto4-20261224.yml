@@ -51,8 +51,18 @@ jobs:
         run: |
           VIDEO=$(find src -name "final-short.mp4" | head -1)
           THUMB=$(find src -name "thumbnail-short.jpg" | head -1)
-          echo "video=$VIDEO thumb=$THUMB"
-          python3 packet-workspace/aiauto4/upload.py "$VIDEO" "$THUMB"
+          python3 - "$VIDEO" <<'PYEOF'
+          import subprocess,sys,re,json
+          v=sys.argv[1]
+          r=subprocess.run(["ffmpeg","-hide_banner","-i",v,"-af","loudnorm=print_format=json","-f","null","-"],capture_output=True,text=True)
+          m=json.loads(re.findall(r'\{[^{}]*"input_i"[^{}]*\}',r.stderr,re.S)[-1]); gain=-14.0-float(m["input_i"])
+          print("measured",m["input_i"],"gain",round(gain,2))
+          subprocess.run(["ffmpeg","-y","-v","error","-i",v,"-c:v","copy","-af",f"volume={gain:.2f}dB,alimiter=limit=0.708","-c:a","aac","-b:a","192k","-movflags","+faststart","/tmp/fixed.mp4"],check=True)
+          r=subprocess.run(["ffmpeg","-hide_banner","-i","/tmp/fixed.mp4","-af","loudnorm=print_format=json","-f","null","-"],capture_output=True,text=True)
+          m2=json.loads(re.findall(r'\{[^{}]*"input_i"[^{}]*\}',r.stderr,re.S)[-1]); print("fixed",m2["input_i"],m2["input_tp"])
+          assert -15.0<=float(m2["input_i"])<=-13.0 and float(m2["input_tp"])<=-0.5, m2
+          PYEOF
+          python3 packet-workspace/aiauto4/upload.py /tmp/fixed.mp4 "$THUMB"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
