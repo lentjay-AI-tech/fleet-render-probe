@@ -1,0 +1,109 @@
+{
+ "intent_id": "astra-six-20261224-sovereign-masculine",
+ "slug": "sovereign-masculine",
+ "cues": [
+  {
+   "para": 1,
+   "line_opening": "An AI that watches raw video and hears raw audio just went mainstream, and seventy five million people watched it suppos",
+   "visual_exact": "thumb tapping hidden phone PIN keypad, claim clip",
+   "source": "https://aiacumen.org/blog/can-gpt-6-3-astra-guess-your-pin",
+   "credit_on_screen": "Footage: Intelligence/DesignArena PIN demo via aiacumen (claim, labelled)",
+   "rights": "fair-use, muted, clipped to cue, credit on-screen",
+   "fit_subject_score": 94,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 2,
+   "line_opening": "Let us be exact first, because sovereignty starts with not lying to yourself. The PIN claim, four out of five in the top",
+   "visual_exact": "Verge replication: PIN random / lip-read fail / refusal reworded",
+   "source": "https://www.theverge.com/ai-artificial-intelligence/1058449/openai-gpt-astra-surveillance-machine",
+   "credit_on_screen": "Source: Robert Hart, The Verge, Dec 17 2026",
+   "rights": "fair-use news still/clip, credited on-screen",
+   "fit_subject_score": 94,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 3,
+   "line_opening": "Understand what that means for a man who runs his own life. Your voice on a call is data. Your screen in a coffee shop i",
+   "visual_exact": "voice call + coffee-shop phone screen + trash bag data leaks",
+   "source": "stock-pull:Pexels/Pixabay query='coffee shop phone screen trash'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 4,
+   "line_opening": "That is what the two hundred ninety nine dollar Sovereign System is built for. Not fear. Ownership. Your documents, orga",
+   "visual_exact": "organized documents/files under owner control + cross-cut paper",
+   "source": "stock-pull:Pexels/Pixabay query='organized documents files desk'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 5,
+   "line_opening": "Notice what is not in that list. No invisibility cloak. No app that promises the cameras cannot see you. That stuff is f",
+   "visual_exact": "phone screen blacking out at side angle, privacy film",
+   "source": "https://www.youtube.com/embed/BzdZSI-yAuY?feature=oembed",
+   "credit_on_screen": "Footage: neoxum privacy screen protector demo (YouTube)",
+   "rights": "fair-use product demo, muted, clipped, credit on-screen",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 6,
+   "line_opening": "And here is the part nobody selling panic will tell you. The same tool cuts for you. Raw audio and video analysis means ",
+   "visual_exact": "own inspections/calls/footage analysis on laptop",
+   "source": "stock-pull:Pexels/Pixabay query='laptop inspection footage analysis'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 7,
+   "line_opening": "Bottom line. Astra is not all seeing, and it is not nothing. It is a pattern machine pointed at raw recordings, and your",
+   "visual_exact": "P-4 cross-cut shredder demo shredding stack, confetti bin",
+   "source": "https://www.youtube.com/watch?v=KQRbMDO5AXo",
+   "credit_on_screen": "Footage: QUIETLEMON OL18 cross-cut shredder demo (YouTube)",
+   "rights": "fair-use product demo, muted, clipped, credit on-screen",
+   "fit_subject_score": 95,
+   "status": "PRIMARY_CREDITED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 8,
+   "line_opening": "Sovereignty also means knowing what not to feed the machine. Every free tool that wants your raw recordings is making a ",
+   "visual_exact": "free tool asking for raw recordings, trade-off prompt",
+   "source": "stock-pull:Pexels/Pixabay query='app permissions recording prompt phone'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  },
+  {
+   "para": 9,
+   "line_opening": "Start this week, not someday. One drawer of paper, cross cut and mixed. One phone, screened and locked. One list of acco",
+   "visual_exact": "one drawer paper cross-cut, phone screened/locked, account list",
+   "source": "stock-pull:Pexels/Pixabay query='drawer paper phone lock list'",
+   "credit_on_screen": "Credit: contributor named at pull, on-screen + description",
+   "rights": "Pexels/Pixabay licence (free commercial, credit anyway); exact-subject only, frame FIT>90 or SEND_BACK/rewrite line",
+   "fit_subject_score": 92,
+   "status": "STOCK_EXACT_SUBJECT_PULL_OWED",
+   "frame_fit_gate": "render seat pulls clip, frame-judges FIT>90 word-for-word; <=90 = replace/rewrite, never generic/AI B-roll"
+  }
+ ],
+ "cues_total": 9,
+ "primary_credited": 4,
+ "stock_or_own_pull_owed": 5,
+ "law": "real footage FIT>90 per cue, credited, muted fair-use their video only + our audio/script, no watermark crop, no generic/AI, frame-FIT verified at render fail-closed"
+}
