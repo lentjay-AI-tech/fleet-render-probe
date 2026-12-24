@@ -1,0 +1,44 @@
+name: tsf101-rebuild-20261224
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+      GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+      GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+      GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+      GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+      GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+      GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          pip install -q faster-whisper
+          ffmpeg -version | head -1
+      - name: decrypt packet
+        env:
+          PASS: ${{ secrets.TSF101_PACKET_PASS }}
+        run: |
+          mkdir -p work && cd work
+          openssl enc -d -aes-256-cbc -pbkdf2 -in ../packets/tsf101-20261224.tgz.enc -out packet.tgz -pass env:PASS
+          tar xzf packet.tgz
+          ls -la
+      - name: build
+        working-directory: work
+        run: python3 build.py
+      - name: upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tsf101-rebuild-20261224
+          path: |
+            work/out/
+          retention-days: 7
