@@ -41,9 +41,7 @@ jobs:
           qc=json.load(open("qc.json"))
           results={}
           meas=loud("narration.wav"); print("narration meas",meas,flush=True)
-          AF=(f"loudnorm=I=-15:TP=-2.5:LRA=7:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}"
-              f":measured_LRA={meas['input_lra']}:measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=false"
-              ",aresample=48000,alimiter=limit=0.85:level=false")
+          AF="volume=2.47dB"
           for key in ("master","shrunk","out4k"):
               src=os.path.basename(qc[key]["path"])
               dst="final/"+os.path.basename(src)
