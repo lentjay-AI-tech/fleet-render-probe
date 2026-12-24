@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""SF Shorts 6-10 GitHub render. Per SID: fetch real clip/cue (Openverse->Commons,
+keyword FIT gate, license recorded), Gemini TTS Algenib ONLY
+gemini-3.8-flash-tts / gemini-3.8-flash-lite-tts, key bench on 402/403,
+429 = max 1 probe/key/pass (no second model on same key), whisper word timing,
+>=350ms silence gaps at cue boundaries, NO SFX, FS110 middle-top captions,
+loudnorm -14 LUFS, QC evidence + contact sheet. Exit 3 = quota, retry cron."""
+import base64, json, os, re, subprocess, sys, urllib.request, urllib.parse, urllib.error, wave, hashlib, zipfile
+SID = sys.argv[1]
+ROOT = os.path.dirname(os.path.abspath(__file__))
+D = os.path.join(ROOT, "packages", SID)
+meta = json.load(open(os.path.join(D, "short-meta.json")))
+man = json.load(open(os.path.join(D, "director-manifest.json")))
+UA = {"User-Agent": "MusePipeline/1.0 (video production asset fetch)"}
+def run(cmd):
+    print("+", " ".join(str(c) for c in cmd)[:260], flush=True)
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        print(r.stdout[-1500:], r.stderr[-2500:], flush=True)
+        raise SystemExit(f"SEND_BACK rc={r.returncode} {cmd[0]}")
+    return r
+def dur(p):
+    return float(run(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",p]).stdout.strip())
+def sha(p): return hashlib.sha256(open(p,'rb').read()).hexdigest()
+def getj(url):
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=60) as r: return json.load(r)
+STOP=set("the a an and or of to in on for with at by from your when that are you not".split())
+def toks(s): return set(w for w in re.findall(r"[a-z]{3,}", (s or "").lower()) if w not in STOP)
+BAD=re.compile(r"map|diagram|chart|logo|screenshot|flag|poster|illustration|drawing|icon|cigarette|anime|cartoon",re.I)
+# ---------- fetch real clips ----------
+clipdir=os.path.join(D,"clips"); os.makedirs(clipdir,exist_ok=True)
+used=set()
+for c in man:
+    target=os.path.join(clipdir,f"cue{c['cue']:02d}.mp4")
+    if os.path.exists(target) and os.path.getsize(target)>50000:
+        used.add(sha(target)); continue
+    want=toks(c["query"]); cands=[]
+    # Openverse videos
+    try:
+        q=urllib.parse.urlencode({"q":c["query"],"license_type":"all","size":"medium","page_size":20})
+        d=getj(f"https://api.openverse.org/v1/videos/?{q}")
+        for r in d.get("results",[]):
+            url=r.get("url") or ""
+            if not re.search(r"\.(mp4|webm|mov)(\?|$)",url,re.I): continue
+            title=(r.get("title") or "")+" "+" ".join(r.get("tags",[]) if isinstance(r.get("tags"),list) else [])
+            if BAD.search(title): continue
+            kw=sorted(toks(title)&want)
+            cands.append({"score":len(kw),"kw":kw,"url":url,"title":r.get("title") or "","src":r.get("foreign_landing_url") or url,"license":r.get("license") or "see source","provider":"openverse"})
+    except Exception as e: print("openverse fail",c["cue"],str(e)[:100],flush=True)
+    # Wikimedia Commons videos
+    try:
+        p={"action":"query","generator":"search","gsrnamespace":6,"gsrsearch":c["query"]+" filetype:video","gsrlimit":20,"prop":"imageinfo","iiprop":"url|size|mime|extmetadata","format":"json"}
+        d=getj("https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode(p))
+        for page in (d.get("query",{}).get("pages",{}) or {}).values():
+            for info in page.get("imageinfo",[]) or []:
+                title=page.get("title","")
+                if BAD.search(title) or not (info.get("mime","").startswith("video/")): continue
+                if not (50000<info.get("size",0)<30000000): continue
+                kw=sorted(toks(title)&want)
+                lic=""
+                try: lic=info["extmetadata"]["LicenseShortName"]["value"]
+                except Exception: pass
+                cands.append({"score":len(kw),"kw":kw,"url":info["url"],"title":title,"src":info.get("descriptionurl") or info["url"],"license":lic or "see source","provider":"wikimedia-commons"})
+    except Exception as e: print("commons fail",c["cue"],str(e)[:100],flush=True)
+    cands=[x for x in cands if x["score"]>=2]
+    cands.sort(key=lambda x:-x["score"])
+    print(f"CUE {c['cue']} query={c['query']!r} FIT cands={len(cands)}",flush=True)
+    done=False
+    for cand in cands[:8]:
+        tmp=target+".dl"
+        try:
+            req=urllib.request.Request(cand["url"],headers=UA)
+            n=0
+            with urllib.request.urlopen(req,timeout=120) as r,open(tmp,"wb") as f:
+                while True:
+                    chunk=r.read(65536)
+                    if not chunk: break
+                    n+=len(chunk)
+                    if n>40000000: raise ValueError("too big")
+                    f.write(chunk)
+            if n<50000: raise ValueError("too small")
+            run(["ffmpeg","-v","error","-y","-i",tmp,"-an","-c:v","libx264","-preset","veryfast","-crf","24",target])
+            s=sha(target)
+            if s in used: os.remove(target); continue
+            used.add(s)
+            c.update(asset_path=f"clips/cue{c['cue']:02d}.mp4",sha256=s,source_url=cand["src"],license=cand["license"],
+                     match_verdict="FIT",match_keywords=cand["kw"],source_title=cand["title"],provider=cand["provider"],
+                     status="fetched_render_frame_on_contact_sheet")
+            print(f"CUE {c['cue']} FIT {cand['kw']} {cand['provider']} {cand['title'][:80]}",flush=True)
+            done=True; break
+        except SystemExit: raise
+        except Exception as e:
+            print(f"CUE {c['cue']} cand fail {str(e)[:100]}",flush=True)
+            for p in (tmp,target):
+                if os.path.exists(p): os.remove(p)
+        finally:
+            if os.path.exists(tmp): os.remove(tmp)
+    if not done:
+        json.dump(man,open(os.path.join(D,"director-manifest.render.json"),"w"),indent=1)
+        raise SystemExit(f"SEND_BACK NO_FIT_CLIP cue{c['cue']} query={c['query']}")
+json.dump(man,open(os.path.join(D,"director-manifest.render.json"),"w"),indent=1)
+# ---------- TTS ----------
+os.makedirs(os.path.join(D,"audio"),exist_ok=True)
+wav=os.path.join(D,"audio",f"{SID}-01.wav")
+if not (os.path.exists(wav) and os.path.getsize(wav)>5000):
+    keys=[]
+    for ln in os.environ.get("GEMINI_KEYS_ENV","").splitlines():
+        if "=" in ln and not ln.strip().startswith("#"):
+            keys.append(ln.split("=",1)[1].strip().strip('"').strip("'"))
+    keys += [os.environ[k] for k in sorted(os.environ) if (k.startswith("GEMINI_API_KEY") or k.startswith("GEMINI_KEY_")) and os.environ[k]]
+    keys=[k for k in dict.fromkeys(keys) if k]
+    print(f"TTS keys available: {len(keys)} models=gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts voice=Algenib",flush=True)
+    models=("gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts")
+    benched=set(); quota=0; done=False
+    for ki,key in enumerate(keys):
+        if ki in benched: continue
+        for model in models:
+            body={"contents":[{"parts":[{"text":meta["script"]}]}],
+                  "generationConfig":{"responseModalities":["AUDIO"],
+                  "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Algenib"}}}}}
+            req=urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                data=json.dumps(body).encode(),headers={"Content-Type":"application/json","x-goog-api-key":key})
+            try:
+                with urllib.request.urlopen(req,timeout=300) as r: data=json.load(r)
+                parts=[base64.b64decode((p.get("inlineData") or p.get("inline_data") or {})["data"])
+                       for cand in (data.get("candidates") or []) for p in ((cand.get("content") or {}).get("parts") or [])
+                       if (p.get("inlineData") or p.get("inline_data") or {}).get("data")]
+                if not parts: raise ValueError("no audio part")
+                with wave.open(wav,"wb") as w:
+                    w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(b"".join(parts))
+                print(f"TTS_OK key#{ki} {model} bytes={os.path.getsize(wav)}",flush=True); done=True; break
+            except urllib.error.HTTPError as e:
+                print(f"TTS key#{ki} {model} HTTP {e.code}",flush=True)
+                if e.code in (402,403): benched.add(ki); break
+                if e.code==429: quota+=1; break  # max 1 probe/key/pass
+            except Exception as e:
+                print(f"TTS key#{ki} {model} ERR {str(e)[:120]}",flush=True); break
+        if done: break
+    if not done:
+        print(f"TTS_QUOTA_OR_BENCH quota429={quota} benched402_403={len(benched)} keys={len(keys)} retry_cron=2026-12-24T03:05ET",flush=True)
+        sys.exit(3)
+ndur=dur(wav); print(f"NARRATION {ndur:.2f}s words={meta['word_count']}",flush=True)
+# ---------- whisper ----------
+from faster_whisper import WhisperModel
+import numpy as np
+model=WhisperModel("base",device="cpu",compute_type="int8")
+with wave.open(wav) as w:
+    pcm=np.frombuffer(w.readframes(w.getnframes()),dtype=np.int16).astype(np.float32)/32768.0; sr=w.getframerate()
+if sr!=16000:
+    pcm=np.interp(np.linspace(0,len(pcm),int(len(pcm)*16000/sr)),np.arange(len(pcm)),pcm).astype(np.float32)
+segments,_=model.transcribe(pcm,word_timestamps=True,language="en")
+wwords=[{"w":w.word.strip(),"s":round(w.start,3),"e":round(w.end,3)} for seg in segments for w in (seg.words or [])]
+spoken=meta["script"].split()
+def norm(w): return re.sub(r"[^a-z0-9]","",w.lower())
+matched=sum(1 for a,b in zip(spoken,wwords) if norm(a)==norm(b["w"]))
+ratio=matched/max(len(spoken),1)
+print(f"WHISPER words={len(wwords)} spoken={len(spoken)} ratio={ratio:.3f}",flush=True)
+if ratio<0.85: raise SystemExit(f"SEND_BACK ASR ratio {ratio:.3f} <0.85")
+timings=[]
+for i,tok in enumerate(spoken):
+    s,e=(wwords[i]["s"],wwords[i]["e"]) if i<len(wwords) else (ndur*i/len(spoken),ndur*(i+1)/len(spoken))
+    timings.append([tok,s,max(e,s+0.16)])
+# cue boundaries + insert >=350ms gaps by splitting narration
+bounds=[0.0]; idx=0
+for c in man[:-1]:
+    idx+=len(c["line"].split()); bounds.append(timings[min(idx,len(timings)-1)][1])
+bounds.append(ndur)
+GAP=0.35
+segdir=os.path.join(D,"segments"); os.makedirs(segdir,exist_ok=True)
+# shifted caption timings
+shifted=[]; wi=0
+for ci,c in enumerate(man):
+    off=ci*GAP
+    for _ in c["line"].split():
+        tok,s,e=timings[wi]; shifted.append((tok,s+off,e+off)); wi+=1
+total=ndur+GAP*(len(man)-1)
+def ass_t(s): return f"{int(s//3600)}:{int(s%3600//60):02d}:{s%60:05.2f}"
+ass=os.path.join(D,"captions110.ass")
+with open(ass,"w") as f:
+    f.write("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n[V4+ Styles]\n"
+      "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
+      "Style: Default,Arial,110,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,4,0,5,20,20,0,1\n\n"
+      "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+    for tok,s,e in shifted:
+        txt=re.sub(r"[^A-Za-z0-9'%.]","",tok).upper()
+        if txt: f.write(f"Dialogue: 0,{ass_t(s)},{ass_t(e)},Default,,0,0,0,,{{\\pos(540,820)\\fad(30,60)}}{txt}\n")
+json.dump({"words":[{"w":t,"s":round(s,3),"e":round(e,3)} for t,s,e in shifted],"ratio":ratio,"gap_ms":350,"sfx":False},
+          open(os.path.join(D,"captions.words.json"),"w"),indent=1)
+# audio segments with silence gaps, video segments matching
+aud_parts=[]; segfiles=[]
+for ci,c in enumerate(man):
+    s,e=bounds[ci],bounds[ci+1]; d=max(e-s,0.8)+(GAP if ci<len(man)-1 else 0)
+    ap=os.path.join(segdir,f"aud{ci+1:02d}.wav")
+    if ci<len(man)-1:
+        run(["ffmpeg","-v","error","-y","-ss",str(s),"-t",str(max(e-s,0.1)),"-i",wav,
+             "-f","lavfi","-t",str(GAP),"-i","anullsrc=r=24000:cl=mono",
+             "-filter_complex","[0:a][1:a]concat=n=2:v=0:a=1[a]","-map","[a]","-ar","24000",ap])
+    else:
+        run(["ffmpeg","-v","error","-y","-ss",str(s),"-t",str(max(e-s,0.1)),"-i",wav,"-ar","24000",ap])
+    aud_parts.append(ap)
+    clip=os.path.join(clipdir,f"cue{c['cue']:02d}.mp4"); cd=dur(clip)
+    start=1.0 if cd>d+2 else 0.0
+    seg=os.path.join(segdir,f"seg{c['cue']:02d}.mp4")
+    run(["ffmpeg","-v","error","-y","-stream_loop","-1","-ss",str(start),"-i",clip,"-t",str(round(d,3)),
+         "-vf","scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p",
+         "-an","-c:v","libx264","-preset","fast","-crf","23",seg])
+    segfiles.append(seg); print(f"CUE {c['cue']} {s:.2f}-{e:.2f} +gap350ms {c.get('source_title','')[:60]}",flush=True)
+lst=os.path.join(segdir,"list.txt"); open(lst,"w").write("".join(f"file '{p}'\n" for p in segfiles))
+silent=os.path.join(D,"silent.mp4")
+run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",lst,"-c","copy",silent])
+alst=os.path.join(segdir,"alist.txt"); open(alst,"w").write("".join(f"file '{p}'\n" for p in aud_parts))
+gapped=os.path.join(D,"narration-gapped.wav")
+run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",alst,"-ar","48000",gapped])
+gdur=dur(gapped)
+bed=os.path.join(ROOT,"event-departure.mp3"); mixed=os.path.join(D,"mixed.wav")
+if os.path.exists(bed):
+    run(["ffmpeg","-v","error","-y","-i",gapped,"-stream_loop","-1","-i",bed,"-filter_complex",
+         f"[1:a]atrim=0:{gdur:.3f},volume=0.10[bed];[0:a][bed]amix=inputs=2:duration=first:dropout_transition=0[a]",
+         "-map","[a]","-ar","48000",mixed])
+else:
+    run(["ffmpeg","-v","error","-y","-i",gapped,"-ar","48000",mixed])
+r=subprocess.run(["ffmpeg","-i",mixed,"-af","loudnorm=I=-14:TP=-2:LRA=11:print_format=json","-f","null","-"],capture_output=True,text=True)
+m=re.search(r"\{\s*\"input_i\".*?\}",r.stderr,re.S); meas=json.loads(m.group(0)) if m else {}
+ln=(f"loudnorm=I=-14:TP=-2:LRA=11:measured_I={meas.get('input_i',-14)}:measured_TP={meas.get('input_tp',-1)}"
+    f":measured_LRA={meas.get('input_lra',11)}:measured_thresh={meas.get('input_thresh',-24)}:offset={meas.get('target_offset',0)}:linear=true")
+final=os.path.join(D,"final-candidate.mp4")
+run(["ffmpeg","-v","error","-y","-i",silent,"-i",mixed,"-vf",f"ass={ass}","-af",ln,
+     "-map","0:v","-map","1:a","-t",str(round(gdur,3)),"-c:v","libx264","-preset","fast","-crf","23",
+     "-c:a","aac","-b:a","192k","-movflags","+faststart",final])
+for attempt in range(6):
+    r0=subprocess.run(["ffmpeg","-i",final,"-af","loudnorm=I=-14:TP=-2:LRA=11:print_format=json","-f","null","-"],capture_output=True,text=True)
+    m0=json.loads(re.search(r"\{\s*\"input_i\".*?\}",r0.stderr,re.S).group(0))
+    li,tp0=float(m0["input_i"]),float(m0["input_tp"]); print("loudcheck",attempt,li,tp0,flush=True)
+    if -14.7<=li<=-13.3 and tp0<=-1.05: break
+    tmpf=os.path.join(D,"final-fix.mp4")
+    run(["ffmpeg","-v","error","-y","-i",final,"-c:v","copy","-af",f"volume={-14.0-li:.2f}dB,alimiter=limit=0.85:level=false","-c:a","aac","-b:a","192k",tmpf])
+    os.replace(tmpf,final)
+fdur=dur(final)
+r=subprocess.run(["ffmpeg","-i",final,"-af","loudnorm=I=-14:TP=-2:LRA=11:print_format=json","-f","null","-"],capture_output=True,text=True)
+fm=json.loads(re.search(r"\{\s*\"input_i\".*?\}",r.stderr,re.S).group(0))
+loud={"integrated_lufs":float(fm["input_i"]),"true_peak_dbtp":float(fm["input_tp"]),"target_lufs":-14,"tolerance":1,"tp_max":-1}
+loud["pass"]=abs(loud["integrated_lufs"]+14)<=1 and loud["true_peak_dbtp"]<=-1
+loud["verdict"]="PASS" if loud["pass"] else "SEND_BACK"
+json.dump(loud,open(os.path.join(D,"loudness-gate.json"),"w"),indent=1)
+frames=[]
+for i in range(10):
+    fr=os.path.join(D,f"qcframe{i}.jpg"); t=fdur*(i+0.5)/10
+    run(["ffmpeg","-v","error","-y","-ss",str(round(t,2)),"-i",final,"-frames:v","1","-vf","scale=270:480,format=yuvj420p",fr])
+    frames.append(fr)
+run(["ffmpeg","-v","error","-y","-i","|".join(frames),"-filter_complex","hstack=inputs=10","-frames:v","1",os.path.join(D,"contact-sheet.jpg")]) if False else None
+# contact sheet via PIL-free ffmpeg tile
+inputs=[]; 
+for fr in frames: inputs+=["-i",fr]
+run(["ffmpeg","-v","error","-y"]+inputs+["-filter_complex","hstack=inputs=10","-frames:v","1",os.path.join(D,"contact-sheet.jpg")])
+dec=subprocess.run(["ffmpeg","-v","error","-i",final,"-f","null","-"],capture_output=True,text=True)
+visual={"pass":dec.returncode==0 and 20<fdur<60,"duration":fdur,"decode_errors":0 if dec.returncode==0 else 1,
+ "width":1080,"height":1920,"frames":10,"whisper_ratio":ratio,"gap_ms":350,"sfx_between_transitions":False,
+ "sha256":sha(final),"bytes":os.path.getsize(final)}
+json.dump(visual,open(os.path.join(D,"visual-qc.json"),"w"),indent=1)
+print("FINAL",json.dumps({"duration":fdur,"loudness":loud,"visual_pass":visual["pass"],"sha256":visual["sha256"]}),flush=True)
+outdir=os.path.join(ROOT,"outputs"); os.makedirs(outdir,exist_ok=True)
+zp=os.path.join(outdir,f"{SID}-outputs.zip")
+with zipfile.ZipFile(zp,"w",zipfile.ZIP_DEFLATED) as z:
+    for p in [final,ass,os.path.join(D,"captions.words.json"),os.path.join(D,"loudness-gate.json"),
+              os.path.join(D,"visual-qc.json"),os.path.join(D,"contact-sheet.jpg"),
+              os.path.join(D,"director-manifest.render.json"),wav]+frames:
+        if os.path.exists(p): z.write(p,os.path.basename(p))
+print(f"OUTPUTS_ZIP {zp} {os.path.getsize(zp)}",flush=True)
+if not (loud["pass"] and visual["pass"]): raise SystemExit("SEND_BACK QC gate fail (outputs kept)")
+print("SF_RENDER_DONE",SID,flush=True)

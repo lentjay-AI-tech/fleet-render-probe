@@ -1,0 +1,29 @@
+{
+ "seat": "Derral Eves (Studio)",
+ "privacy": "private",
+ "hold_hours": 12,
+ "api_upload": false,
+ "title": "Boredom Builds Focus",
+ "description": "Boredom is not the enemy. It is the training.\n\n5 minutes. No phone, no music, just the room. When your mind begs to escape and you stay, focus gets built.\n\nFull episode (related video): 5 Epictetus Rules Crushed Distraction (Own Your Attention) \u2014 Stoic Focus.\n\nAI disclosure: AI narration; real stock footage, edited.\n\n#Boredom #Epictetus #StoicFocus #FocusTraining #Shorts",
+ "tags": [
+  "boredom builds focus",
+  "epictetus attention",
+  "focus training",
+  "no phone challenge",
+  "sit in silence",
+  "dopamine reset",
+  "stoic focus",
+  "deep work",
+  "shorts"
+ ],
+ "pinned_comment": "How long did you last \u2014 honest minutes only. Full episode: 5 Epictetus Rules Crushed Distraction (Own Your Attention).",
+ "related_video": {
+  "episode": "ep02",
+  "title": "5 Epictetus Rules Crushed Distraction (Own Your Attention)",
+  "set_via": "Studio related-video link after upload; ledger owed if no session"
+ },
+ "thumbnail": "thumbnail.jpg",
+ "video": "final-candidate.mp4 (from GitHub render outputs)",
+ "ai_disclosure": "AI narration; real stock footage, edited",
+ "dedupe_check": "upload-results-shorts.json has SF-SHORT1..5 only"
+}

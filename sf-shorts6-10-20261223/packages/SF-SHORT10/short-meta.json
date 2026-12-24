@@ -1,0 +1,72 @@
+{
+ "eid": "SF-SHORT10",
+ "channel": "Stoic Focus",
+ "channel_id": "UCv8-sR86fLhWYrRxxBFG7-w",
+ "pos": 10,
+ "title": "Start Ugly, Finish Clean",
+ "thumb_hook": "START UGLY (FINISH CLEAN)",
+ "description": "Start ugly. Finish clean.\n\nPerfectionism delays everything it touches. Write the bad version first, then edit something real.\n\nFull episode (related video): 47 Emails Killed Your Focus (7 Drills Fix It) \u2014 Stoic Focus.\n\nAI disclosure: AI narration; real stock footage, edited.\n\n#StartUgly #StoicFocus #Perfectionism #DeepWork #Shorts",
+ "tags": [
+  "start ugly finish clean",
+  "perfectionism procrastination",
+  "first draft",
+  "stoic productivity",
+  "marcus aurelius",
+  "deep work",
+  "just start",
+  "stoic focus",
+  "shorts"
+ ],
+ "lines": [
+  "Your first draft is supposed to be ugly. Start anyway.",
+  "Perfectionism is procrastination wearing a clean shirt. It delays everything.",
+  "You do not need the perfect plan. You need a visible start.",
+  "Write the bad version. Build the rough version. Say it badly first.",
+  "Momentum fixes what motivation never will. Movement creates clarity.",
+  "Marcus Aurelius wrote reminders to himself, not masterpieces for applause.",
+  "Edit after. Polish after. Judge after there is something real.",
+  "Clean finishes come from ugly starts that refused to quit.",
+  "Today, give the work 25 messy minutes before you judge it.",
+  "Comment what you are starting ugly today, save this, and open the related episode before perfection talks you out of it."
+ ],
+ "script": "Your first draft is supposed to be ugly. Start anyway. Perfectionism is procrastination wearing a clean shirt. It delays everything. You do not need the perfect plan. You need a visible start. Write the bad version. Build the rough version. Say it badly first. Momentum fixes what motivation never will. Movement creates clarity. Marcus Aurelius wrote reminders to himself, not masterpieces for applause. Edit after. Polish after. Judge after there is something real. Clean finishes come from ugly starts that refused to quit. Today, give the work 25 messy minutes before you judge it. Comment what you are starting ugly today, save this, and open the related episode before perfection talks you out of it.",
+ "word_count": 115,
+ "wps": 2.5,
+ "est_seconds_at_2.5wps": 46.0,
+ "outfile": "SF_SHORT10.mp4",
+ "pinned_comment": "What are you starting ugly today \u2014 name it. Full episode: 47 Emails Killed Your Focus (7 Drills Fix It).",
+ "voice": "Algenib",
+ "tts_models_only": [
+  "gemini-3.8-flash-tts",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "captions": "FS110 middle-top pos(540,820) 1080x1920, 1 word/cue, whisper word timestamps word-for-word, never ahead",
+ "audio": "-14 LUFS \u00b11, true peak <=-1 dBTP, bed under voice, NO SFX between transitions/phrases, cue gaps >=350ms silence inserted at line boundaries",
+ "thumb_plan": "9:16 owner in-scene clothed muscular facing in interacting gaze not camera; hook text clear of face/head/body; nothing cut off",
+ "assets_plan": "real moving clip per cue fetched at render (Openverse/Wikimedia Commons, license recorded), distinct, keyword FIT gate + frame contact sheet; stills/PARTIAL forbidden, SEND_BACK if no FIT",
+ "related_video": {
+  "episode": "ep01",
+  "title": "47 Emails Killed Your Focus (7 Drills Fix It)",
+  "set_via": "Studio related-video link after upload; ledger owed if no session"
+ },
+ "cta": "comment + save + related episode (not follow-only)",
+ "loop_back": true,
+ "upload": "PRIVATE first, 12h checker hold, then public; Studio seat Derral Eves only, no API upload",
+ "gates": {
+  "thumbnail": ">90 required",
+  "title": ">90 required",
+  "hook": ">90 required",
+  "script": ">90 required",
+  "metadata": ">90 required",
+  "description_tags": ">90 required",
+  "visuals": ">90 required",
+  "editing": ">90 required",
+  "captions": ">90 required",
+  "audio": ">90 required",
+  "retention": ">90 required",
+  "end_screen": ">90 required",
+  "monetization_cta": ">90 required",
+  "overall": ">90 required"
+ },
+ "state": "package built 2026-12-23; thumbnail first judged; pre-render judge >90; GitHub render dispatch"
+}

@@ -1,0 +1,30 @@
+{
+ "seat": "Derral Eves (Studio)",
+ "privacy": "private",
+ "hold_hours": 12,
+ "api_upload": false,
+ "title": "Phone in Another Room",
+ "description": "Silent is not gone. A phone 1 foot away still runs the room.\n\nPut it in another room, close the door, and let the first itch pass. That is where deep work starts.\n\nFull episode (related video): 47 Notifications Buried Your Morning (6 Habits Exposed) \u2014 Stoic Focus.\n\nAI disclosure: AI narration; real stock footage, edited.\n\n#PhoneDiscipline #StoicFocus #DeepWork #DigitalMinimalism #Shorts",
+ "tags": [
+  "phone in another room",
+  "phone discipline",
+  "digital minimalism",
+  "stoic attention",
+  "deep work",
+  "no phone",
+  "focus habits",
+  "marcus aurelius",
+  "distraction free",
+  "shorts"
+ ],
+ "pinned_comment": "Where does your phone sleep tonight \u2014 name the room. Full episode: 47 Notifications Buried Your Morning (6 Habits Exposed).",
+ "related_video": {
+  "episode": "ep04",
+  "title": "47 Notifications Buried Your Morning (6 Habits Exposed)",
+  "set_via": "Studio related-video link after upload; ledger owed if no session"
+ },
+ "thumbnail": "thumbnail.jpg",
+ "video": "final-candidate.mp4 (from GitHub render outputs)",
+ "ai_disclosure": "AI narration; real stock footage, edited",
+ "dedupe_check": "upload-results-shorts.json has SF-SHORT1..5 only"
+}

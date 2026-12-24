@@ -1,0 +1,72 @@
+{
+ "eid": "SF-SHORT8",
+ "channel": "Stoic Focus",
+ "channel_id": "UCv8-sR86fLhWYrRxxBFG7-w",
+ "pos": 8,
+ "title": "The Evening Audit",
+ "thumb_hook": "TONIGHT (NO LIES)",
+ "description": "Seneca reviewed his day every night. 3 questions. Paper, not memory.\n\nWhat did you finish? Where did attention leak? What 1 task decides tomorrow? Answer honestly, then sleep clean.\n\nFull episode (related video): 4 Seneca Audits Killed a Lost Day (Tonight Decides It) \u2014 Stoic Focus.\n\nAI disclosure: AI narration; real stock footage, edited.\n\n#EveningAudit #Seneca #StoicFocus #Journaling #Shorts",
+ "tags": [
+  "evening audit",
+  "seneca evening review",
+  "stoic journaling",
+  "daily review",
+  "night routine stoic",
+  "plan tomorrow",
+  "attention leak",
+  "stoic focus",
+  "shorts"
+ ],
+ "lines": [
+  "Tonight, before sleep, audit the day like Seneca did. No lies.",
+  "Ask 3 questions. Write the answers on paper, not in your head.",
+  "1. What did I actually finish today? Name it plainly.",
+  "2. Where did my attention leak? Phone, people, or plain avoidance?",
+  "3. What 1 task decides tomorrow? Write it before bed.",
+  "Do not punish yourself. Just record the truth and adjust.",
+  "A day you refuse to review is a day you will repeat.",
+  "Five honest minutes tonight beat 5 guilty hours tomorrow morning.",
+  "Close the notebook. The day is judged. Sleep without carrying it.",
+  "Comment your 1 task for tomorrow, save this audit, and open the related episode before tonight slips away unexamined."
+ ],
+ "script": "Tonight, before sleep, audit the day like Seneca did. No lies. Ask 3 questions. Write the answers on paper, not in your head. 1. What did I actually finish today? Name it plainly. 2. Where did my attention leak? Phone, people, or plain avoidance? 3. What 1 task decides tomorrow? Write it before bed. Do not punish yourself. Just record the truth and adjust. A day you refuse to review is a day you will repeat. Five honest minutes tonight beat 5 guilty hours tomorrow morning. Close the notebook. The day is judged. Sleep without carrying it. Comment your 1 task for tomorrow, save this audit, and open the related episode before tonight slips away unexamined.",
+ "word_count": 116,
+ "wps": 2.5,
+ "est_seconds_at_2.5wps": 46.4,
+ "outfile": "SF_SHORT8.mp4",
+ "pinned_comment": "Write tomorrow's 1 task here before bed. Full episode: 4 Seneca Audits Killed a Lost Day (Tonight Decides It).",
+ "voice": "Algenib",
+ "tts_models_only": [
+  "gemini-3.8-flash-tts",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "captions": "FS110 middle-top pos(540,820) 1080x1920, 1 word/cue, whisper word timestamps word-for-word, never ahead",
+ "audio": "-14 LUFS \u00b11, true peak <=-1 dBTP, bed under voice, NO SFX between transitions/phrases, cue gaps >=350ms silence inserted at line boundaries",
+ "thumb_plan": "9:16 owner in-scene clothed muscular facing in interacting gaze not camera; hook text clear of face/head/body; nothing cut off",
+ "assets_plan": "real moving clip per cue fetched at render (Openverse/Wikimedia Commons, license recorded), distinct, keyword FIT gate + frame contact sheet; stills/PARTIAL forbidden, SEND_BACK if no FIT",
+ "related_video": {
+  "episode": "ep05",
+  "title": "4 Seneca Audits Killed a Lost Day (Tonight Decides It)",
+  "set_via": "Studio related-video link after upload; ledger owed if no session"
+ },
+ "cta": "comment + save + related episode (not follow-only)",
+ "loop_back": true,
+ "upload": "PRIVATE first, 12h checker hold, then public; Studio seat Derral Eves only, no API upload",
+ "gates": {
+  "thumbnail": ">90 required",
+  "title": ">90 required",
+  "hook": ">90 required",
+  "script": ">90 required",
+  "metadata": ">90 required",
+  "description_tags": ">90 required",
+  "visuals": ">90 required",
+  "editing": ">90 required",
+  "captions": ">90 required",
+  "audio": ">90 required",
+  "retention": ">90 required",
+  "end_screen": ">90 required",
+  "monetization_cta": ">90 required",
+  "overall": ">90 required"
+ },
+ "state": "package built 2026-12-23; thumbnail first judged; pre-render judge >90; GitHub render dispatch"
+}

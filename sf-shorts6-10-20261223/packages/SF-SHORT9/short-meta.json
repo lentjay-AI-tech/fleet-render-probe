@@ -1,0 +1,72 @@
+{
+ "eid": "SF-SHORT9",
+ "channel": "Stoic Focus",
+ "channel_id": "UCv8-sR86fLhWYrRxxBFG7-w",
+ "pos": 9,
+ "title": "Boredom Builds Focus",
+ "thumb_hook": "BOREDOM (IS TRAINING)",
+ "description": "Boredom is not the enemy. It is the training.\n\n5 minutes. No phone, no music, just the room. When your mind begs to escape and you stay, focus gets built.\n\nFull episode (related video): 5 Epictetus Rules Crushed Distraction (Own Your Attention) \u2014 Stoic Focus.\n\nAI disclosure: AI narration; real stock footage, edited.\n\n#Boredom #Epictetus #StoicFocus #FocusTraining #Shorts",
+ "tags": [
+  "boredom builds focus",
+  "epictetus attention",
+  "focus training",
+  "no phone challenge",
+  "sit in silence",
+  "dopamine reset",
+  "stoic focus",
+  "deep work",
+  "shorts"
+ ],
+ "lines": [
+  "You cannot focus because you never let yourself be bored.",
+  "Every empty minute gets filled. Phone, feed, noise, anything but silence.",
+  "Then real work feels unbearable. It is too slow for your trained brain.",
+  "Epictetus trained attention by enduring discomfort on purpose. Start small.",
+  "Sit for 5 minutes. No phone. No music. Just the room.",
+  "Your mind will beg, bargain, and invent emergencies. Let it. Stay seated.",
+  "That is not wasted time. That is the muscle being built.",
+  "After boredom, a book feels easy. Work feels possible again.",
+  "Do it daily and focus stops feeling like a fight.",
+  "Comment how long you lasted, save this drill, and open the related episode before you reach for the phone again."
+ ],
+ "script": "You cannot focus because you never let yourself be bored. Every empty minute gets filled. Phone, feed, noise, anything but silence. Then real work feels unbearable. It is too slow for your trained brain. Epictetus trained attention by enduring discomfort on purpose. Start small. Sit for 5 minutes. No phone. No music. Just the room. Your mind will beg, bargain, and invent emergencies. Let it. Stay seated. That is not wasted time. That is the muscle being built. After boredom, a book feels easy. Work feels possible again. Do it daily and focus stops feeling like a fight. Comment how long you lasted, save this drill, and open the related episode before you reach for the phone again.",
+ "word_count": 118,
+ "wps": 2.5,
+ "est_seconds_at_2.5wps": 47.2,
+ "outfile": "SF_SHORT9.mp4",
+ "pinned_comment": "How long did you last \u2014 honest minutes only. Full episode: 5 Epictetus Rules Crushed Distraction (Own Your Attention).",
+ "voice": "Algenib",
+ "tts_models_only": [
+  "gemini-3.8-flash-tts",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "captions": "FS110 middle-top pos(540,820) 1080x1920, 1 word/cue, whisper word timestamps word-for-word, never ahead",
+ "audio": "-14 LUFS \u00b11, true peak <=-1 dBTP, bed under voice, NO SFX between transitions/phrases, cue gaps >=350ms silence inserted at line boundaries",
+ "thumb_plan": "9:16 owner in-scene clothed muscular facing in interacting gaze not camera; hook text clear of face/head/body; nothing cut off",
+ "assets_plan": "real moving clip per cue fetched at render (Openverse/Wikimedia Commons, license recorded), distinct, keyword FIT gate + frame contact sheet; stills/PARTIAL forbidden, SEND_BACK if no FIT",
+ "related_video": {
+  "episode": "ep02",
+  "title": "5 Epictetus Rules Crushed Distraction (Own Your Attention)",
+  "set_via": "Studio related-video link after upload; ledger owed if no session"
+ },
+ "cta": "comment + save + related episode (not follow-only)",
+ "loop_back": true,
+ "upload": "PRIVATE first, 12h checker hold, then public; Studio seat Derral Eves only, no API upload",
+ "gates": {
+  "thumbnail": ">90 required",
+  "title": ">90 required",
+  "hook": ">90 required",
+  "script": ">90 required",
+  "metadata": ">90 required",
+  "description_tags": ">90 required",
+  "visuals": ">90 required",
+  "editing": ">90 required",
+  "captions": ">90 required",
+  "audio": ">90 required",
+  "retention": ">90 required",
+  "end_screen": ">90 required",
+  "monetization_cta": ">90 required",
+  "overall": ">90 required"
+ },
+ "state": "package built 2026-12-23; thumbnail first judged; pre-render judge >90; GitHub render dispatch"
+}

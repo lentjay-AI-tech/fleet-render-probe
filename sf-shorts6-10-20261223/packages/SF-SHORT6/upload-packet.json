@@ -1,0 +1,31 @@
+{
+ "seat": "Derral Eves (Studio)",
+ "privacy": "private",
+ "hold_hours": 12,
+ "api_upload": false,
+ "title": "1 Task, 25 Minutes",
+ "description": "25 minutes. 1 task. No escape hatch.\n\nMost days are not lost to laziness. They are lost to switching. Set the timer, write the 1 task down, and stay when your mind begs to leave.\n\nFull episode (related video): 3 Hours With Seneca Destroyed Multitasking (Finish 1 Task) \u2014 Stoic Focus.\n\nAI disclosure: AI narration; real stock footage, edited.\n\n#StoicFocus #DeepWork #Pomodoro #SingleTasking #Shorts",
+ "tags": [
+  "25 minute focus",
+  "one task",
+  "pomodoro stoic",
+  "deep work timer",
+  "single tasking",
+  "finish one task",
+  "stoic focus",
+  "timer discipline",
+  "no phone focus",
+  "marcus aurelius focus",
+  "shorts"
+ ],
+ "pinned_comment": "Name your 1 task for the next 25 minutes. Full episode: 3 Hours With Seneca Destroyed Multitasking (Finish 1 Task).",
+ "related_video": {
+  "episode": "ep03",
+  "title": "3 Hours With Seneca Destroyed Multitasking (Finish 1 Task)",
+  "set_via": "Studio related-video link after upload; ledger owed if no session"
+ },
+ "thumbnail": "thumbnail.jpg",
+ "video": "final-candidate.mp4 (from GitHub render outputs)",
+ "ai_disclosure": "AI narration; real stock footage, edited",
+ "dedupe_check": "upload-results-shorts.json has SF-SHORT1..5 only"
+}

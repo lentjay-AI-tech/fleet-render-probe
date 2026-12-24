@@ -1,0 +1,29 @@
+{
+ "seat": "Derral Eves (Studio)",
+ "privacy": "private",
+ "hold_hours": 12,
+ "api_upload": false,
+ "title": "The Evening Audit",
+ "description": "Seneca reviewed his day every night. 3 questions. Paper, not memory.\n\nWhat did you finish? Where did attention leak? What 1 task decides tomorrow? Answer honestly, then sleep clean.\n\nFull episode (related video): 4 Seneca Audits Killed a Lost Day (Tonight Decides It) \u2014 Stoic Focus.\n\nAI disclosure: AI narration; real stock footage, edited.\n\n#EveningAudit #Seneca #StoicFocus #Journaling #Shorts",
+ "tags": [
+  "evening audit",
+  "seneca evening review",
+  "stoic journaling",
+  "daily review",
+  "night routine stoic",
+  "plan tomorrow",
+  "attention leak",
+  "stoic focus",
+  "shorts"
+ ],
+ "pinned_comment": "Write tomorrow's 1 task here before bed. Full episode: 4 Seneca Audits Killed a Lost Day (Tonight Decides It).",
+ "related_video": {
+  "episode": "ep05",
+  "title": "4 Seneca Audits Killed a Lost Day (Tonight Decides It)",
+  "set_via": "Studio related-video link after upload; ledger owed if no session"
+ },
+ "thumbnail": "thumbnail.jpg",
+ "video": "final-candidate.mp4 (from GitHub render outputs)",
+ "ai_disclosure": "AI narration; real stock footage, edited",
+ "dedupe_check": "upload-results-shorts.json has SF-SHORT1..5 only"
+}

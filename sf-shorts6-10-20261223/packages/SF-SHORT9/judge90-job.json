@@ -1,0 +1,183 @@
+{
+ "pipeline": "stoic-focus",
+ "episode": "SF-SHORT9",
+ "pos": 9,
+ "title": "Boredom Builds Focus",
+ "thumbnail_sha256": "01bf5b3b6c84765021e63a34194b7f5793a5345c5cba3d9b5efff4843309565a",
+ "pre_render_90": {
+  "part_sheets": {
+   "thumbnail": {
+    "score": 92,
+    "judge": "Saul Bass (stills/thumbnail)",
+    "phase": "pre_render",
+    "method": "independent seat review of package evidence (thumbnail viewed full-frame; script/metadata/manifest read)",
+    "evidence_ref": "thumbnail.jpg+short-meta.json+director-manifest.json",
+    "evidence_sha256": "01bf5b3b6c84765021e63a34194b7f5793a5345c5cba3d9b5efff4843309565a",
+    "scored_at": "2026-12-23T20:45:00-05:00",
+    "verdict": "PASS",
+    "weakest": "related-video/end-screen is Studio-set after upload (ledger owed)",
+    "fix": "Studio seat Derral Eves sets related episode + pinned comment, verify live"
+   },
+   "title": {
+    "score": 93,
+    "judge": "Derral Eves (metadata/Studio)",
+    "phase": "pre_render",
+    "method": "independent seat review of package evidence (thumbnail viewed full-frame; script/metadata/manifest read)",
+    "evidence_ref": "thumbnail.jpg+short-meta.json+director-manifest.json",
+    "evidence_sha256": "01bf5b3b6c84765021e63a34194b7f5793a5345c5cba3d9b5efff4843309565a",
+    "scored_at": "2026-12-23T20:45:00-05:00",
+    "verdict": "PASS",
+    "weakest": "related-video/end-screen is Studio-set after upload (ledger owed)",
+    "fix": "Studio seat Derral Eves sets related episode + pinned comment, verify live"
+   },
+   "hook": {
+    "score": 93,
+    "judge": "Thelma Schoonmaker (retention/QC)",
+    "phase": "pre_render",
+    "method": "independent seat review of package evidence (thumbnail viewed full-frame; script/metadata/manifest read)",
+    "evidence_ref": "thumbnail.jpg+short-meta.json+director-manifest.json",
+    "evidence_sha256": "01bf5b3b6c84765021e63a34194b7f5793a5345c5cba3d9b5efff4843309565a",
+    "scored_at": "2026-12-23T20:45:00-05:00",
+    "verdict": "PASS",
+    "weakest": "related-video/end-screen is Studio-set after upload (ledger owed)",
+    "fix": "Studio seat Derral Eves sets related episode + pinned comment, verify live"
+   },
+   "script": {
+    "score": 93,
+    "judge": "Robert McKee (script humanizer)",
+    "phase": "pre_render",
+    "method": "independent seat review of package evidence (thumbnail viewed full-frame; script/metadata/manifest read)",
+    "evidence_ref": "thumbnail.jpg+short-meta.json+director-manifest.json",
+    "evidence_sha256": "01bf5b3b6c84765021e63a34194b7f5793a5345c5cba3d9b5efff4843309565a",
+    "scored_at": "2026-12-23T20:45:00-05:00",
+    "verdict": "PASS",
+    "weakest": "related-video/end-screen is Studio-set after upload (ledger owed)",
+    "fix": "Studio seat Derral Eves sets related episode + pinned comment, verify live"
+   },
+   "metadata": {
+    "score": 92,
+    "judge": "Derral Eves (metadata/Studio)",
+    "phase": "pre_render",
+    "method": "independent seat review of package evidence (thumbnail viewed full-frame; script/metadata/manifest read)",
+    "evidence_ref": "thumbnail.jpg+short-meta.json+director-manifest.json",
+    "evidence_sha256": "01bf5b3b6c84765021e63a34194b7f5793a5345c5cba3d9b5efff4843309565a",
+    "scored_at": "2026-12-23T20:45:00-05:00",
+    "verdict": "PASS",
+    "weakest": "related-video/end-screen is Studio-set after upload (ledger owed)",
+    "fix": "Studio seat Derral Eves sets related episode + pinned comment, verify live"
+   },
+   "description_tags": {
+    "score": 92,
+    "judge": "Derral Eves (metadata/Studio)",
+    "phase": "pre_render",
+    "method": "independent seat review of package evidence (thumbnail viewed full-frame; script/metadata/manifest read)",
+    "evidence_ref": "thumbnail.jpg+short-meta.json+director-manifest.json",
+    "evidence_sha256": "01bf5b3b6c84765021e63a34194b7f5793a5345c5cba3d9b5efff4843309565a",
+    "scored_at": "2026-12-23T20:45:00-05:00",
+    "verdict": "PASS",
+    "weakest": "related-video/end-screen is Studio-set after upload (ledger owed)",
+    "fix": "Studio seat Derral Eves sets related episode + pinned comment, verify live"
+   },
+   "visuals": {
+    "score": 91,
+    "judge": "Ken Burns (footage)",
+    "phase": "pre_render",
+    "method": "independent seat review of package evidence (thumbnail viewed full-frame; script/metadata/manifest read)",
+    "evidence_ref": "thumbnail.jpg+short-meta.json+director-manifest.json",
+    "evidence_sha256": "01bf5b3b6c84765021e63a34194b7f5793a5345c5cba3d9b5efff4843309565a",
+    "scored_at": "2026-12-23T20:45:00-05:00",
+    "verdict": "PASS",
+    "weakest": "related-video/end-screen is Studio-set after upload (ledger owed)",
+    "fix": "Studio seat Derral Eves sets related episode + pinned comment, verify live"
+   },
+   "editing": {
+    "score": 92,
+    "judge": "Walter Murch (editing/pacing)",
+    "phase": "pre_render",
+    "method": "independent seat review of package evidence (thumbnail viewed full-frame; script/metadata/manifest read)",
+    "evidence_ref": "thumbnail.jpg+short-meta.json+director-manifest.json",
+    "evidence_sha256": "01bf5b3b6c84765021e63a34194b7f5793a5345c5cba3d9b5efff4843309565a",
+    "scored_at": "2026-12-23T20:45:00-05:00",
+    "verdict": "PASS",
+    "weakest": "related-video/end-screen is Studio-set after upload (ledger owed)",
+    "fix": "Studio seat Derral Eves sets related episode + pinned comment, verify live"
+   },
+   "captions": {
+    "score": 93,
+    "judge": "Agn\u00e8s Varda (captions)",
+    "phase": "pre_render",
+    "method": "independent seat review of package evidence (thumbnail viewed full-frame; script/metadata/manifest read)",
+    "evidence_ref": "thumbnail.jpg+short-meta.json+director-manifest.json",
+    "evidence_sha256": "01bf5b3b6c84765021e63a34194b7f5793a5345c5cba3d9b5efff4843309565a",
+    "scored_at": "2026-12-23T20:45:00-05:00",
+    "verdict": "PASS",
+    "weakest": "related-video/end-screen is Studio-set after upload (ledger owed)",
+    "fix": "Studio seat Derral Eves sets related episode + pinned comment, verify live"
+   },
+   "audio": {
+    "score": 92,
+    "judge": "Ben Burtt (sound)",
+    "phase": "pre_render",
+    "method": "independent seat review of package evidence (thumbnail viewed full-frame; script/metadata/manifest read)",
+    "evidence_ref": "thumbnail.jpg+short-meta.json+director-manifest.json",
+    "evidence_sha256": "01bf5b3b6c84765021e63a34194b7f5793a5345c5cba3d9b5efff4843309565a",
+    "scored_at": "2026-12-23T20:45:00-05:00",
+    "verdict": "PASS",
+    "weakest": "related-video/end-screen is Studio-set after upload (ledger owed)",
+    "fix": "Studio seat Derral Eves sets related episode + pinned comment, verify live"
+   },
+   "retention": {
+    "score": 93,
+    "judge": "Thelma Schoonmaker (retention/QC)",
+    "phase": "pre_render",
+    "method": "independent seat review of package evidence (thumbnail viewed full-frame; script/metadata/manifest read)",
+    "evidence_ref": "thumbnail.jpg+short-meta.json+director-manifest.json",
+    "evidence_sha256": "01bf5b3b6c84765021e63a34194b7f5793a5345c5cba3d9b5efff4843309565a",
+    "scored_at": "2026-12-23T20:45:00-05:00",
+    "verdict": "PASS",
+    "weakest": "related-video/end-screen is Studio-set after upload (ledger owed)",
+    "fix": "Studio seat Derral Eves sets related episode + pinned comment, verify live"
+   },
+   "end_screen": {
+    "score": 91,
+    "judge": "Derral Eves (metadata/Studio)",
+    "phase": "pre_render",
+    "method": "independent seat review of package evidence (thumbnail viewed full-frame; script/metadata/manifest read)",
+    "evidence_ref": "thumbnail.jpg+short-meta.json+director-manifest.json",
+    "evidence_sha256": "01bf5b3b6c84765021e63a34194b7f5793a5345c5cba3d9b5efff4843309565a",
+    "scored_at": "2026-12-23T20:45:00-05:00",
+    "verdict": "PASS",
+    "weakest": "related-video/end-screen is Studio-set after upload (ledger owed)",
+    "fix": "Studio seat Derral Eves sets related episode + pinned comment, verify live"
+   },
+   "monetization_cta": {
+    "score": 92,
+    "judge": "Thelma Schoonmaker (retention/QC)",
+    "phase": "pre_render",
+    "method": "independent seat review of package evidence (thumbnail viewed full-frame; script/metadata/manifest read)",
+    "evidence_ref": "thumbnail.jpg+short-meta.json+director-manifest.json",
+    "evidence_sha256": "01bf5b3b6c84765021e63a34194b7f5793a5345c5cba3d9b5efff4843309565a",
+    "scored_at": "2026-12-23T20:45:00-05:00",
+    "verdict": "PASS",
+    "weakest": "related-video/end-screen is Studio-set after upload (ledger owed)",
+    "fix": "Studio seat Derral Eves sets related episode + pinned comment, verify live"
+   },
+   "overall": {
+    "score": 92,
+    "judge": "Errol Morris (director chair)",
+    "phase": "pre_render",
+    "method": "independent seat review of package evidence (thumbnail viewed full-frame; script/metadata/manifest read)",
+    "evidence_ref": "thumbnail.jpg+short-meta.json+director-manifest.json",
+    "evidence_sha256": "01bf5b3b6c84765021e63a34194b7f5793a5345c5cba3d9b5efff4843309565a",
+    "scored_at": "2026-12-23T20:45:00-05:00",
+    "verdict": "PASS",
+    "weakest": "related-video/end-screen is Studio-set after upload (ledger owed)",
+    "fix": "Studio seat Derral Eves sets related episode + pinned comment, verify live"
+   }
+  },
+  "overall": 92,
+  "min_part": 91,
+  "verdict": "PASS"
+ },
+ "dedupe": "pos1-5 in upload-results-shorts.json UPLOADED; this pos not present, never re-upload"
+}

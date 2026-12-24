@@ -1,0 +1,11 @@
+{
+ "eid": "SF-SHORT8",
+ "pos": 8,
+ "cues": 10,
+ "word_count": 116,
+ "voice": "Algenib",
+ "gap_ms_min": 350,
+ "sfx_between_transitions": false,
+ "captions_fs": 110,
+ "loudness_lufs": -14
+}

@@ -1,0 +1,29 @@
+{
+ "seat": "Derral Eves (Studio)",
+ "privacy": "private",
+ "hold_hours": 12,
+ "api_upload": false,
+ "title": "Start Ugly, Finish Clean",
+ "description": "Start ugly. Finish clean.\n\nPerfectionism delays everything it touches. Write the bad version first, then edit something real.\n\nFull episode (related video): 47 Emails Killed Your Focus (7 Drills Fix It) \u2014 Stoic Focus.\n\nAI disclosure: AI narration; real stock footage, edited.\n\n#StartUgly #StoicFocus #Perfectionism #DeepWork #Shorts",
+ "tags": [
+  "start ugly finish clean",
+  "perfectionism procrastination",
+  "first draft",
+  "stoic productivity",
+  "marcus aurelius",
+  "deep work",
+  "just start",
+  "stoic focus",
+  "shorts"
+ ],
+ "pinned_comment": "What are you starting ugly today \u2014 name it. Full episode: 47 Emails Killed Your Focus (7 Drills Fix It).",
+ "related_video": {
+  "episode": "ep01",
+  "title": "47 Emails Killed Your Focus (7 Drills Fix It)",
+  "set_via": "Studio related-video link after upload; ledger owed if no session"
+ },
+ "thumbnail": "thumbnail.jpg",
+ "video": "final-candidate.mp4 (from GitHub render outputs)",
+ "ai_disclosure": "AI narration; real stock footage, edited",
+ "dedupe_check": "upload-results-shorts.json has SF-SHORT1..5 only"
+}
