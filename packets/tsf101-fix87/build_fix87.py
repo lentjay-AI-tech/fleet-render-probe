@@ -149,7 +149,7 @@ open(f"{OUT}/captions.ass","w").write("\n".join(ass))
 
 # ---------- curated exact-FIT pools ----------
 UA = {"User-Agent":"TSF-Day101-fix87/1.0 (educational video; contact via github)"}
-GLOBAL_REJECT = re.compile(r"mbarara|kabale|george town|corfu|brussels|anne frank|jerusalem|temple mount|rome, n|rome, georgia|obama|alexander i|fruit platter|archaeologist|barricade|juist|skiathos|seria|muir|lighthouse|dog walk|hunting area|misty|laptop|airplane window|airport|dublin|petersdom|6214039253|camera|cityhall|city hall|castle|judith|holofernes|presentation in the temple|markeaton|hunt \(|grumman|milestone|world map|satellite|landsat|diagram|chart|logo|icon|stamp|coin|medal|poster|book cover|plaque|museum label|barcode|packaging|product|pda|staples|appointment|construction log|security|surveillance|tablet|smartphone|foot|feet|torso|fragment|sign\b", re.I)
+GLOBAL_REJECT = re.compile(r"eastmont|cape town|olympic stadium|sattahip|baghdad|louisiana|mantis|piazza navona|wroclaw|spiekeroog|cartouche|nature journal|perno|equestrian|horse|mbarara|kabale|george town|corfu|brussels|anne frank|jerusalem|temple mount|rome, n|rome, georgia|obama|alexander i|fruit platter|archaeologist|barricade|juist|skiathos|seria|muir|lighthouse|dog walk|hunting area|misty|laptop|airplane window|airport|dublin|petersdom|6214039253|camera|cityhall|city hall|castle|judith|holofernes|presentation in the temple|markeaton|hunt \(|grumman|milestone|world map|satellite|landsat|diagram|chart|logo|icon|stamp|coin|medal|poster|book cover|plaque|museum label|barcode|packaging|product|pda|staples|appointment|construction log|security|surveillance|tablet|smartphone|foot|feet|torso|fragment|sign\b", re.I)
 # pool: (queries, title must-match, min YAVG)
 POOLS = {
  "marcus": (["Category:Marcus Aurelius","Marcus Aurelius statue Rome","Marcus Aurelius bust"], r"marcus|aurelius", 52),
@@ -244,6 +244,8 @@ for name,(queries,must,miny) in POOLS.items():
             if c["title"] not in seen: seen.add(c["title"]); cands.append(c)
     # deterministic varied order
     cands.sort(key=lambda c: hashlib.sha256(c["title"].encode()).hexdigest())
+    if name in ("journal","candle_desk","manuscript"):
+        cands.sort(key=lambda c: 1 if re.search(r"diary of|diary,|page \d|dpla", c["title"], re.I) else 0)
     for c in seed:
         if c.get("pool") == name and c["title"] not in seen and not GLOBAL_REJECT.search(c["title"]):
             seen.add(c["title"]); cands.append(c)
@@ -327,7 +329,7 @@ with open("vconcat.txt","w") as f:
 run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i","vconcat.txt","-c","copy","video_only.mp4"])
 master = f"{OUT}/TSF_Day101_3DarkRules_1080p.mp4"
 run(["ffmpeg","-y","-v","error","-i","video_only.mp4","-i",f"{OUT}/narration.wav",
-     "-vf",f"ass={OUT}/captions.ass,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Subscribe - workbook link in description':fontsize=44:fontcolor=white:borderw=3:bordercolor=black:x=(w-text_w)/2:y=h-190:enable='gte(t,496)'","-map","0:v","-map","1:a",
+     "-vf",f"ass={OUT}/captions.ass,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Subscribe - workbook link in description':fontsize=44:fontcolor=white:borderw=3:bordercolor=black:x=(w-text_w)/2:y=90:enable='gte(t,496)'","-map","0:v","-map","1:a",
      "-c:v","libx264","-preset","veryfast","-crf","20","-c:a","aac","-b:a","192k",
      "-movflags","+faststart",master])
 # loudness trim loop on master (video copy)
