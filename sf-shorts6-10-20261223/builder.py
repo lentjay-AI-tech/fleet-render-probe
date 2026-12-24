@@ -27,7 +27,7 @@ def getj(url):
     with urllib.request.urlopen(req, timeout=60) as r: return json.load(r)
 STOP=set("the a an and or of to in on for with at by from your when that are you not".split())
 def toks(s): return set(w for w in re.findall(r"[a-z]{3,}", (s or "").lower()) if w not in STOP)
-BAD=re.compile(r"map|diagram|chart|logo|screenshot|flag|poster|illustration|drawing|icon|cigarette|anime|cartoon",re.I)
+BAD=re.compile(r"map|diagram|chart|logo|screenshot|flag|poster|illustration|drawing|icon|cigarette|anime|cartoon|animated|animation|pixar|cgi|3d render|rendered|character design|video game|gameplay",re.I)
 # ---------- fetch real clips: Coverr + Mixkit keyless (proven routes) ----------
 import time, gzip
 BROWSER_UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
