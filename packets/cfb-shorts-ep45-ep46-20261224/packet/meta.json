@@ -1,0 +1,33 @@
+{
+ "ep45": {
+  "title": "Ames Paid 48 Dollars A Share (Murphy's Erased)",
+  "company": "MURPHY'S",
+  "hook_top": "$48 A SHARE",
+  "hook_red": "(AMES PAID)",
+  "thumb_side": "right",
+  "images": [
+   "dept-bw.jpg",
+   "counter.jpg",
+   "old-counters.jpg",
+   "mckeesport.jpg",
+   "empty-shelves.jpg",
+   "strip-empty.jpg"
+  ]
+ },
+ "ep46": {
+  "title": "1996 Buying Spree Hit 926 Stores (Then Erasure)",
+  "company": "THRIFT DRUG",
+  "hook_top": "926 STORES",
+  "hook_red": "(BIGGEST EVER)",
+  "thumb_side": "left",
+  "images": [
+   "pittsburgh-skyline-w1.jpg",
+   "drugstore-modern-w3.jpg",
+   "pharmacist-portrait-w1.jpg",
+   "corner-store-w1.jpg",
+   "sign-crew-w1.jpg",
+   "suburban-strip-w3.jpg",
+   "jcpenney-store-w3.jpg"
+  ]
+ }
+}
