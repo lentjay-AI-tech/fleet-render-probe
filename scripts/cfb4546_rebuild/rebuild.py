@@ -273,6 +273,9 @@ else:
             if any(x["id"] == d["identifier"] for x in pool): continue
             c = fetch_clip(d["identifier"], q, str(d.get("title","")))
             if c: pool.append(c); got += 1
+if EP=="46":
+    BAN46={"prescription-for-percy-1954","YourName1960","EatforHe1954","Health_Check_-_Choosing_over-the-counter_medicines","VisittoS1963","AreYouPo1947","DateWith1950"}
+    pool=[x for x in pool if x["id"] not in BAN46]
 print("pool size", len(pool), flush=True)
 assert len(pool) >= 18, "footage pool too small"
 
@@ -389,15 +392,18 @@ if os.environ.get("VISION_CHECK") == "1":
         return verdicts
     banned = {ci:set() for ci in range(len(assign))}
     pending = list(range(len(assign)))
-    for rnd in range(4):
+    for rnd in range(6):
         VISION["rounds"] = rnd+1
         verdicts = vision_round(pending)
         bad = []
         for ci in pending:
-            v = verdicts[ci]["v"]; assign[ci]["vision"] = v; assign[ci]["vision_seen"] = verdicts[ci].get("seen","")
+            v = str(verdicts[ci]["v"]).strip().lower()
+            v = {"fits":"fit","fitting":"fit","ok":"fit","good":"fit","mismatched":"mismatch","badfit":"bad"}.get(v,v)
+            if v not in ("fit","mismatch","bad","unchecked"): v="unchecked"
+            verdicts[ci]["v"]=v; assign[ci]["vision"] = v; assign[ci]["vision_seen"] = verdicts[ci].get("seen","")
             if v in ("mismatch","bad"): bad.append(ci)
         print(f"vision round {rnd+1}: checked {len(pending)} bad {len(bad)}", flush=True)
-        if not bad or rnd == 3: break
+        if not bad or rnd == 5: break
         # reassign bad cues: next-best metadata fit, not banned, not adjacent-equal, cap-aware
         for ci in bad:
             banned[ci].add(assign[ci]["asset"])
