@@ -1,0 +1,38 @@
+{
+ "judge": "Thelma Schoonmaker (retention/QC seat)",
+ "stage": "pre-render",
+ "sid": "SRW-SHORT7",
+ "title": "Love Without Abandoning Yourself",
+ "thumb_hook": "STAY / YOURSELF",
+ "words": 108,
+ "cues": 10,
+ "part_scores": {
+  "thumbnail": 93,
+  "title": 92,
+  "hook": 94,
+  "script": 92,
+  "captions_plan": 93,
+  "audio_plan": 92,
+  "visuals": 92,
+  "editing_plan": 92,
+  "retention": 93,
+  "description_tags": 92,
+  "end_screen_related": 91,
+  "monetization_cta": 92
+ },
+ "overall": 92.3,
+ "verdict": "PASS >90 all parts",
+ "evidence": [
+  "thumbnail 1080x1920 locked woman template, hook top black band clear of face/body, bottom channel strip, visually verified sheet",
+  "script plain factual 100-120w, 10 cues, loop ending, related-episode CTA",
+  "10/10 real Coverr woman-only FIT clips, prior contact-sheet verified, no man/statue/AI",
+  "captions FS110 middle-top word-by-word as spoken; per-line TTS 400ms gaps, NO SFX, -14 LUFS TP<=-1 plan",
+  "voice Algenib locked; TTS only gemini-3.8-flash-tts/lite; playlist PLETItTyr2qic; affiliate+AI disclosure in description; pinned comment set"
+ ],
+ "hashes": {
+  "thumbnail.jpg": "3d93353bd8c20466fc4473ad8c9f58af22d9d1035a6513fbd6ee03b5421b0f8e",
+  "short-meta.json": "c8769c0fe88aa38635b7dd43f9cbcb60097a2a50408b3d256d6e1d743fd00197",
+  "director-manifest.json": "381c49691fa52f58f2241e4f9d6781632b51c515800d95e557b0932430c69bdf",
+  "script.txt": "da078abc31b89fcb2a572fe37895d8f31708620ea2c574b23809b427ee1f6e95"
+ }
+}
