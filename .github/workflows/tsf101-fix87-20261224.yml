@@ -1,0 +1,35 @@
+name: tsf101-fix87-20261224
+on:
+  workflow_dispatch:
+jobs:
+  fix87:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          pip install -q faster-whisper numpy
+      - name: packet + narration
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work && cp packets/tsf101-fix87/build_fix87.py packets/tsf101-fix87/spoken.txt packets/tsf101-fix87/words.json work/
+          cd work
+          gh api repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/17754902857/zip > art.zip
+          unzip -o -q art.zip
+          find . -name narration.wav
+          cp $(find . -name narration.wav | head -1) narration_in.wav
+          ffprobe -v error -show_entries format=duration -of csv=p=0 narration_in.wav
+      - name: build fix87
+        working-directory: work
+        run: python3 build_fix87.py
+      - name: upload final
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tsf101-fix87-final
+          path: work/out/
+          retention-days: 7
