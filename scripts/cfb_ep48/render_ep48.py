@@ -349,13 +349,26 @@ from PIL import Image, ImageFilter
 vis = json.load(open(f"{B}/visuals.json"))
 # Expand pool: Commons search (real subject/topic), dedupe by title.
 import urllib.parse
-SEARCH={1:["Kaufmann's clock Pittsburgh","Fifth Avenue Pittsburgh department store"],2:["Carson Street Pittsburgh","Pittsburgh steel mill 1900","streetcar Pittsburgh"],3:["Kaufmann's department store Pittsburgh","department store interior 1900","Smithfield Street Pittsburgh"],4:["Kaufmann's clock","bronze clock Pittsburgh"],5:["Edgar Kaufmann","Frank Lloyd Wright office"],6:["Fallingwater","Kaufmann House Palm Springs"],7:["department store Christmas windows","Pittsburgh downtown 1950"],8:["May Department Stores","department store merger"],9:["Gimbels Pittsburgh","Horne's Pittsburgh department store"],10:["shopping mall Pittsburgh","department store closing"],11:["Macy's department store","retail store interior"],12:["Federated Department Stores","Macy's store"],13:["closed department store","empty department store"],14:["Kaufmann's clock Macy's","Pittsburgh Fifth Avenue"],15:["Fallingwater","Kaufmann's Pittsburgh"]}
+SEARCH={1:["Kaufmann's clock Pittsburgh","Fifth Avenue Pittsburgh department store"],2:["Carson Street Pittsburgh","Pittsburgh steel mill 1900","streetcar Pittsburgh"],3:["Kaufmann's department store Pittsburgh","department store interior 1900","Smithfield Street Pittsburgh"],4:["Kaufmann's clock","bronze clock Pittsburgh","Kaufmann clock Fifth Avenue Smithfield","Pittsburgh street clock"],5:["Edgar Kaufmann","Frank Lloyd Wright office"],6:["Fallingwater","Kaufmann House Palm Springs"],7:["department store Christmas windows","Pittsburgh downtown 1950"],8:["May Department Stores","department store merger"],9:["Gimbels Pittsburgh","Horne's Pittsburgh department store"],10:["shopping mall Pittsburgh","department store closing","Pittsburgh shopping mall interior","retail decline department store"],11:["Macy's department store","retail store interior"],12:["Federated Department Stores","Macy's store"],13:["closed department store","empty department store"],14:["Kaufmann's clock Macy's","Pittsburgh Fifth Avenue","Kaufmann's Building Pittsburgh","Smithfield Street Pittsburgh","downtown Pittsburgh department store","Macy's Pittsburgh Kaufmann's"],15:["Fallingwater","Kaufmann's Pittsburgh"]}
+import time as _time, random as _random
+def _backoff(e, attempt):
+    ra = None
+    try: ra = float(e.headers.get("Retry-After"))
+    except Exception: pass
+    _time.sleep(min(ra if ra else 15*(2**attempt), 120) + _random.uniform(0, 3))
+def fetch_json(u):
+    for attempt in range(4):
+        try:
+            req=urllib.request.Request(u,headers={"User-Agent":"CFB-ep48/1.0 (fleet render; thumbnail URLs; paced)"})
+            data=json.load(urllib.request.urlopen(req,timeout=60)); _time.sleep(0.6); return data
+        except Exception as e:
+            if getattr(e,'code',None) in (429,503) and attempt<3: _backoff(e,attempt); continue
+            raise
 for ch,queries in SEARCH.items():
     for q in queries:
         try:
             u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":q+" filetype:bitmap","gsrnamespace":6,"gsrlimit":12,"prop":"imageinfo","iiprop":"url|size|extmetadata","iiurlwidth":1280,"format":"json"})
-            req=urllib.request.Request(u,headers={"User-Agent":"CFB-ep48/1.0"})
-            data=json.load(urllib.request.urlopen(req,timeout=60))
+            data=fetch_json(u)
             for pg in (data.get("query",{}).get("pages",{}) or {}).values():
                 title=pg.get("title",""); ii=(pg.get("imageinfo") or [{}])[0]
                 if not title or title in vis["meta"] or not ii.get("thumburl"): continue
@@ -364,20 +377,48 @@ for ch,queries in SEARCH.items():
                 vis["chapters"].setdefault(str(ch),[]).append(title)
         except Exception as e: print("commons search fail",ch,q,type(e).__name__,flush=True)
 print(f"visuals pool expanded meta {len(vis['meta'])} chapters {{k:len(v) for k,v in vis['chapters'].items()}}",flush=True)
+def thumb_variants(url):
+    out=[]
+    m=re.match(r'(https://upload\.wikimedia\.org/wikipedia/[^/]+)/([0-9a-f]/[0-9a-f]{2}/)([^/?#]+)$', url)
+    if m:
+        base,hashpath,name=m.groups()
+        suffix=name+".png" if name.lower().endswith(".svg") else name
+        for w in (1280,960,1920):
+            out.append(f"{base}/thumb/{hashpath}{name}/{w}px-{suffix}")
+    elif "/thumb/" in url:
+        for w in (960,1920):
+            out.append(re.sub(r"/\d+px-", f"/{w}px-", url))
+    out.append(url)  # original only as last resort
+    return list(dict.fromkeys(out))
 def fetch(url, path):
-    import time as _t
-    for attempt in range(5):
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent":"CFB-ep48/1.0 (contact: fleet)"})
-            open(path,"wb").write(urllib.request.urlopen(req, timeout=120).read()); _t.sleep(0.35); return
-        except Exception as e:
-            if getattr(e,'code',None)==429 and attempt<4: _t.sleep(20*(attempt+1)); continue
-            raise
+    last=None
+    for variant in thumb_variants(url):
+        for attempt in range(4):
+            try:
+                req=urllib.request.Request(variant,headers={"User-Agent":"CFB-ep48/1.0 (fleet render; thumbnail URLs; paced)"})
+                blob=urllib.request.urlopen(req,timeout=120).read()
+                if len(blob)<3000: raise ValueError(f"tiny {len(blob)}")
+                open(path,"wb").write(blob); _time.sleep(0.45); return
+            except Exception as e:
+                last=e
+                if getattr(e,'code',None) in (429,503) and attempt<3:
+                    print("IMG 429 backoff", variant.rsplit('/',1)[-1][:60], attempt, flush=True)
+                    _backoff(e,attempt); continue
+                break  # other errors: next variant (alternate source width/original)
+    raise last
 img_path = {}
-for title, m in vis["meta"].items():
+_chap_of={}
+for _ch,_ts in vis["chapters"].items():
+    for _t in _ts: _chap_of.setdefault(_t,[]).append(_ch)
+_items=sorted(vis["meta"].items(),
+    key=lambda kv: min((len(vis["chapters"][c]) for c in _chap_of.get(kv[0],[])), default=99))
+_cache_hits=0
+for title, m in _items:
     if not m.get("url"): continue
     h = hashlib.md5(title.encode()).hexdigest()[:10]
     raw = f"work/img/{h}.raw"; outp = f"work/img/{h}.jpg"
+    if os.path.exists(outp) and os.path.getsize(outp)>10000:
+        img_path[title]=outp; _cache_hits+=1; continue
     try:
         fetch(m["url"], raw)
         im = Image.open(raw).convert("RGBA")
@@ -401,11 +442,11 @@ for title, m in vis["meta"].items():
         bg.paste(fg, ((2560-fg.width)//2, 0)); canvas = bg
     canvas.save(outp, quality=88); img_path[title] = outp
     os.remove(raw)
-print(f"visuals ready {len(img_path)}/{len(vis['meta'])}", flush=True)
+print(f"visuals ready {len(img_path)}/{len(vis['meta'])} cache_hits {_cache_hits}", flush=True)
 for ch, titles in vis["chapters"].items():
     ok = [x for x in titles if x in img_path]
     print(f"chapter {ch} visuals {len(ok)}/{len(titles)}", flush=True)
-    assert len(ok) >= 2, f"SEND_BACK visuals chapter {ch}"  # global no-repeat pool fills rest
+    assert len(ok) >= 4, f"SEND_BACK visuals chapter {ch}"
 
 PANS = [("(in_w-out_w)*t/{d}","(in_h-out_h)/2"), ("(in_w-out_w)*(1-t/{d})","(in_h-out_h)/2"),
         ("(in_w-out_w)/2","(in_h-out_h)*t/{d}"), ("(in_w-out_w)/2","(in_h-out_h)*(1-t/{d})"),
