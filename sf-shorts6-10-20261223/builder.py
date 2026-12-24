@@ -142,8 +142,6 @@ for c in man:
         json.dump(man,open(os.path.join(D,"director-manifest.render.json"),"w"),indent=1)
         raise SystemExit(f"SEND_BACK NO_FIT_CLIP cue{c['cue']} query={c['query']}")
 json.dump(man,open(os.path.join(D,"director-manifest.render.json"),"w"),indent=1)
-        raise SystemExit(f"SEND_BACK NO_FIT_CLIP cue{c['cue']} query={c['query']}")
-json.dump(man,open(os.path.join(D,"director-manifest.render.json"),"w"),indent=1)
 # ---------- TTS ----------
 os.makedirs(os.path.join(D,"audio"),exist_ok=True)
 wav=os.path.join(D,"audio",f"{SID}-01.wav")
