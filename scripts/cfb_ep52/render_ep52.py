@@ -51,7 +51,7 @@ KEYS = pool(); print(f"tts pool keys={len(KEYS)} (values not logged)", flush=Tru
 script = open(f"{B}/ep52-script-fixed.md").read().strip()
 paras = [p.strip() for p in script.split("\n\n") if p.strip()]
 assert len(paras) == 41 and "Wednesdays" not in script
-assert "every night at 8 o'clock" in paras[1] and "every night at 8 o'clock" in paras[40]
+assert "every night at 8 o'clock" in paras[1] and "every night at 8 o'clock" in paras[39]
 spoken = [p.replace("8 o'clock", "eight o'clock") for p in paras]
 
 def chunks_of(text):
