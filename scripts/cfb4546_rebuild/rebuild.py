@@ -313,6 +313,10 @@ json.dump(assign, open(f"{EV}/cue-assignments.json","w"), indent=1)
 print(f"FIT {fit_n}/{len(assign)}", flush=True)
 
 
+def seg_offset(asset_id, ci, pdur, seg_len):
+    lo = pdur*0.18; hi = max(lo+1, pdur*0.78 - seg_len)
+    h = int(hashlib.md5(f"{asset_id}:{ci}".encode()).hexdigest()[:8],16)
+    return lo + (h % 10000)/10000.0 * max(0.0, hi-lo)
 # ---------- vision frame-check per cue (Burns footage seat, Ep46 loop6) ----------
 # Sample the actual frame that will render for each cue, grid 5x5, Gemini vision
 # verdict vs narration text. Reject/reassign mismatches + bad types (cartoon,
