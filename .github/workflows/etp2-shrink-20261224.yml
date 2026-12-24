@@ -1,0 +1,31 @@
+name: etp2-shrink-20261224
+on:
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  shrink:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download final artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/17749897584/zip > final.zip
+          unzip -o final.zip
+          ls -lh
+          sha256sum final-P2.mp4
+      - name: Transcode upload copy
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          ffmpeg -y -v error -i final-P2.mp4 -vf scale=1280:720 -c:v libx264 -preset medium -crf 26 -maxrate 720k -bufsize 1440k -c:a copy -movflags +faststart final-P2-upload720.mp4
+          ls -lh final-P2-upload720.mp4
+          sha256sum final-P2-upload720.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 final-P2-upload720.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: etp-final-P2-upload720
+          path: final-P2-upload720.mp4
+          retention-days: 7
