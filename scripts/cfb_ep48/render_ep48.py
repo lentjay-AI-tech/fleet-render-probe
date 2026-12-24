@@ -120,7 +120,7 @@ assert first, "SEND_BACK tts first chunk all models/keys failed"
 with ThreadPoolExecutor(max_workers=3) as ex:
     results = list(ex.map(tts_one, jobs[1:]))
 assert all(results), f"SEND_BACK tts {sum(bool(r) for r in results)+1}/{len(jobs)}"
-print(f"TTS DONE {len(jobs)}/{len(jobs)} model={working[0][0]}", flush=True)
+print(f"TTS DONE {len(jobs)}/{len(jobs)} model={(working[0][0] if working[0] else 'cached-algenib')}", flush=True)
 
 from faster_whisper import WhisperModel
 wm = WhisperModel("small", device="cpu", compute_type="int8")
@@ -488,7 +488,7 @@ qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "loudnorm_input_i":loud["input_i"],"loudnorm_input_tp":loud["input_tp"],
           "chapters":chap_str,"infomercial_at_s":round(para_start[21],2),
           "caption_cues":len(cues),"caption_max_chars":cap_max,"shots":shot_n,"visual_unique":len(set(shot_visuals)),"visual_repeats":_rep,"thumb_sha256":hashlib.sha256(open(f"{OUT}/ep48-kaufmanns-thumbnail-final.jpg","rb").read()).hexdigest(),
-          "visuals":len(img_path),"tts_model":working[0][0],
+          "visuals":len(img_path),"tts_model":(working[0][0] if working[0] else "cached-algenib"),
           "streams":[(s["codec_type"],s.get("width"),s.get("height"))
                      for s in probe["streams"]]}
 json.dump(qc_out, open(f"{OUT}/qc.json","w"), indent=1)
