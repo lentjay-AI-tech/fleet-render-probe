@@ -18,7 +18,7 @@ jobs:
           mkdir -p work && cp packets/tsf101-fix87/finalize.py work/ && cd work
           gh api repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/17772290389/zip > art.zip
           unzip -o -q art.zip
-          ls -la out/
+          ls -la
       - name: finalize
         working-directory: work
         run: python3 finalize.py
