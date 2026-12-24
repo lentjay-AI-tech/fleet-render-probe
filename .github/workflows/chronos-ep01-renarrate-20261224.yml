@@ -24,19 +24,10 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
           pip install -q "faster-whisper==1.1.1" "av==12.3.0" huggingface_hub tokenizers onnxruntime ctranslate2 requests google-auth
-      - name: fetch encrypted visual master (release parts)
-        env: {GH_TOKEN: "${{ github.token }}", PACKET_PASS: "${{ secrets.CHRONOS_EP01_PACKET_PASS }}"}
-        run: |
-          mkdir -p /tmp/visual
-          gh release download chronos-ep01-visual-20261224 -R "$GITHUB_REPOSITORY" -p 'visual.tar.enc.part-*' -D /tmp/visual --clobber
-          : > chronos-ep01/visual-master.mp4
-          for p in $(ls /tmp/visual/visual.tar.enc.part-* | sort); do openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in "$p" >> chronos-ep01/visual-master.mp4; done
-          ls -lh chronos-ep01/visual-master.mp4
-          ffprobe -v error -show_entries format=duration,size -of default=nw=1 chronos-ep01/visual-master.mp4
       - uses: actions/cache/restore@v4
         with:
           path: chronos-ep01/work/tts
-          key: chronos-ep01-tts-${{ hashFiles('chronos-ep01/narration.txt', 'chronos-ep01/blocks.json') }}
+          key: chronos-ep01-tts-${{ hashFiles('chronos-ep01/narration.txt', 'chronos-ep01/blocks.json', 'chronos-ep01/cuts.json') }}
           restore-keys: chronos-ep01-tts-
       - name: render (Algenib 3.8 TTS + retime + captions + loudnorm + judge + private upload)
         env:
@@ -57,7 +48,7 @@ jobs:
         if: always()
         with:
           path: chronos-ep01/work/tts
-          key: chronos-ep01-tts-${{ hashFiles('chronos-ep01/narration.txt', 'chronos-ep01/blocks.json') }}-${{ github.run_id }}
+          key: chronos-ep01-tts-${{ hashFiles('chronos-ep01/narration.txt', 'chronos-ep01/blocks.json', 'chronos-ep01/cuts.json') }}-${{ github.run_id }}
       - name: store final encrypted release asset
         if: always() && hashFiles('chronos-ep01/out/chronos-ep01-hook84-corrected.mp4') != ''
         env: {PACKET_PASS: "${{ secrets.CHRONOS_EP01_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
