@@ -7,7 +7,8 @@ import base64,hashlib,json,os,re,subprocess,sys,urllib.request,urllib.error,wave
 PKG=os.path.dirname(os.path.abspath(__file__))
 SHORTS=sys.argv[1:] or [f"SRW-SHORT{i}" for i in range(6,11)]
 MODELS=("gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts")
-KEYNAMES=[f"GEMINI_KEY_{i}" for i in range(8,0,-1)]+["GEMINI_API_KEY"]
+# Landed rotation first (2026-12-24: KEY_1/KEY_5/API_KEY refreshed), then older pool; 402 keys 2/4 benched+absent from env
+KEYNAMES=["GEMINI_KEY_1","GEMINI_KEY_5","GEMINI_API_KEY","GEMINI_KEY_8","GEMINI_KEY_7","GEMINI_KEY_6","GEMINI_KEY_3"]
 BENCHED=set(); RATE=set(); USED={}
 def run(cmd):
     r=subprocess.run(cmd,capture_output=True,text=True)
@@ -16,7 +17,7 @@ def run(cmd):
     return r
 def dur(p): return float(run(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",p]).stdout.strip())
 def tts_line(text,out):
-    keys=[(n,os.environ[n]) for n in KEYNAMES if os.environ.get(n) and n not in BENCHED and n not in RATE]
+    keys=sorted([(n,os.environ[n]) for n in KEYNAMES if os.environ.get(n) and n not in BENCHED and n not in RATE],key=lambda kv:USED.get(kv[0],0))
     if not keys: raise SystemExit(42)
     last=""
     for model in MODELS:  # pass1 flash all keys, pass2 lite; 1 probe/key/pass
