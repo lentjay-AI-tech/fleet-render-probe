@@ -111,7 +111,10 @@ def tts(text, out_wav):
                          body = e.read().decode("utf-8", "ignore")
                          m = re.search(r'"retryDelay":\s*"([\d.]+)s"', body)
                          q = re.search(r'"quotaId":\s*"([^"]+)"', body)
-                         if m: _retry_hint[0] = max(300, min(900, int(float(m.group(1))) + 5))
+                         if m:
+                             _retry_hint[0] = max(300, min(900, int(float(m.group(1))) + 5))
+                             if float(m.group(1)) > max(0, DEADLINE - time.time()):
+                                 raise SystemExit(f"TTS daily quota exhausted, retryDelay {m.group(1)}s exceeds job window; cache preserved, redispatch after reset (3.8 only, Algenib)")
                          hint = f" retryDelay={m.group(1) if m else '?'}s quota={q.group(1) if q else '?'}"
                      except Exception:
                          pass
