@@ -28,7 +28,9 @@ jobs:
             curl -sL --retry 2 --max-time 60 --connect-timeout 15 -o "pool/${id}_512kb.mp4" "https://archive.org/download/${id}/${id}_512kb.mp4" &
           done; wait; ls -lh pool work/master.mp4 packet
       - name: Fetch stills (real entity anchors, real Ames dept store)
+        timeout-minutes: 10
         run: |
+          set -x
           mkdir -p stills
           curl -sL --retry 2 --max-time 60 --connect-timeout 15 -o stills/murphy993.jpg "https://archive.org/download/img993/img993.jpg" &
           curl -sL --retry 2 --max-time 60 --connect-timeout 15 -o stills/murphy990.jpg "https://archive.org/download/img990/img990.jpg" &
@@ -47,8 +49,8 @@ jobs:
           wait
           ls -lh stills
           for f in stills/*.jpg; do echo -n "$f "; ffprobe -v error -show_entries stream=width,height -of csv=p=0 "$f" || echo "BAD $f"; done
-          for f in stills/*.jpg; do timeout 60 ffmpeg -v error -y -i "$f" -vf "scale='min(1920,iw)':-2" -frames:v 1 "$f.norm.jpg" && mv "$f.norm.jpg" "$f" && echo "NORM $f ok" || echo "NORM_FAIL $f"; done
-          ls stills/*.jpg | xargs -P 4 -I{} sh -c 'f="{}"; timeout 120 ffmpeg -v error -y -loop 1 -framerate 30 -i "$f" -t 6 -an -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p" -c:v libx264 -preset ultrafast -crf 21 "${f%.jpg}.mp4" && echo "PREENC $f ok" || echo "PREENC_FAIL $f"'
+          ls stills/*.jpg | xargs -P 4 -I{} sh -c 'f="{}"; timeout 45 ffmpeg -v error -y -i "$f" -vf "scale=1280:-2" -frames:v 1 "$f.norm.jpg" && mv "$f.norm.jpg" "$f" && echo "NORM $f ok" || echo "NORM_FAIL $f"'
+          ls stills/*.jpg | xargs -P 4 -I{} sh -c 'f="{}"; timeout 90 ffmpeg -v error -y -loop 1 -framerate 30 -i "$f" -t 6 -an -vf "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=30,format=yuv420p" -c:v libx264 -preset ultrafast -crf 21 "${f%.jpg}.mp4" && echo "PREENC $f ok" || echo "PREENC_FAIL $f"'
           ls -lh stills
       - name: Build loop16 (re-script + re-voice + render)
         env:
