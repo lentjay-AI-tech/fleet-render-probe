@@ -1,0 +1,103 @@
+name: astra-deep-upload-20261224
+run-name: packet-ai-automation-nlm-deep-astra-20261224-upload-private
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: pip install -q google-api-python-client google-auth
+      - name: download render7 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: astra-render1-51678051305
+          run-id: 51678051305
+          github-token: ${{ github.token }}
+          path: art
+      - name: decrypt final
+        env:
+          ASTRA_PACKET_PASS: ${{ secrets.ASTRA_DEEP_PACKET_PASS }}
+        run: |
+          ls -R art | head -n 30
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:ASTRA_PACKET_PASS -in art/astra/final-episode.mp4.enc -out art/astra/final-episode.mp4
+          test -s art/astra/final-episode.mp4
+      - name: write meta and upload private
+        env:
+          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_AIAUTO_JSON }}
+        run: |
+          cat > meta.json <<'META_EOF'
+{
+ "title": "The AI That Checks Its Own Work for 24 Hours Straight",
+ "description": "AI Automation breaks down the AI news that actually matters \u2014 subscribe.\n\nGPT-6.3 Astra (Dec 11) writes code, runs it, watches and hears the result, checks itself and fixes it \u2014 for hours. Inside the loop, the pen side-channel that held up, the PIN claim that fell apart, the real cost, and the warning label.\n\nNewsletter: https://jasons-newsletter-d9a419.beehiiv.com/\n\nChapters:\n0:00 It Watches Itself Fix It\n0:27 Motion and Sound, Directly\n0:58 Sound Becomes Tokens\n1:26 Motion, Not Screenshots\n1:56 Writes. Runs. Checks.\n2:31 It Made Its Own Launch Video\n3:04 It Writes Its Own Tests\n3:38 24 Hours on One Request\n4:16 Worlds From Nothing\n4:49 Reading a Pen, Not the Page\n5:28 The PIN Claim Fell Apart\n6:02 It Heard the Broken Car\n6:31 Same Price. Eleven Times Cheaper?\n7:12 It Ignores Warnings More\n7:46 The Honest Scorecard\n8:27 The Loop Is the Product\n8:56 We Read the Fine Print\n\nSources:\nOpenAI, Introducing GPT-6.3 Astra, Dec 11 2026: openai.com/index/introducing-gpt-6-3-astra\nGPT-6.3 Astra system card, Dec 11 2026 (Critical cyber; proceed-past-warning evaluations)\nThe Verge replication reporting, Dec 17 2026 (handwriting verbatim at high effort; PIN random / 5% confidence)\nCreator Magic persistent-mode test (2,700 frames watched; crashes at 61 min x2; 2h45 total)\nFlavio Copes deep dive (extra tests, linters, 15,042-input comparison script)\nOpenAI developer walkthrough, Romain Huet (launch film single Codex thread; docs bug + check script)\nArtificial Analysis Intelligence Index (Astra 64.0 vs Fable 5.2 64.8; cost per task)\n\nDemo footage, fair use, credited:\nGPT-6.3 Astra: Eleven Times Cheaper Than Claude, and It Can Hear Your Car \u2014 youtube.com/watch?v=QJZJyjY_x5Q\nGPT-6.3 Astra Just came Out! OpenAI Is So Back?! \u2014 youtube.com/watch?v=viJldJY9qZs\nGPT-6.3 Astra Explained: Everything OpenAI's New AI Can Do \u2014 youtube.com/watch?v=_nDz7R6vx14\nIt's Over - GPT-6.3 Astra Took Over 3D & Games (Stefan 3D AI) \u2014 youtube.com/watch?v=lsSZnc4SFS8\nNew Opus 5.6 vs Astra 6.3 Tested \u2014 youtube.com/watch?v=kvgxO-RFg7M\nOpenAI GPT-6.3 in 6 Minutes \u2014 youtube.com/watch?v=RKiZZzl6tYc\n",
+ "tags": [
+  "GPT-6.3 Astra",
+  "OpenAI",
+  "Codex",
+  "persistent mode",
+  "AI agents",
+  "side channel",
+  "AI news"
+ ],
+ "channel_id": "UCzACGYvZtMI0d1MMnUuBA0g",
+ "expect_sha256": "9b8ca5ce85fdc66bc802729296fc10e677afb6452331cf5c320ca8d28bae897e"
+}
+          META_EOF
+          cat > upload.py <<'PY_EOF'
+
+import json, os, pathlib, sys, hashlib
+video=pathlib.Path("art/astra/final-episode.mp4"); thumb=pathlib.Path("art/astra/thumbnail.jpg")
+meta=json.loads(pathlib.Path("meta.json").read_text())
+sha=hashlib.sha256(video.read_bytes()).hexdigest()
+print("uploading",video.stat().st_size,sha,meta["title"],flush=True)
+assert sha==meta["expect_sha256"], "sha mismatch"
+from google.oauth2.credentials import Credentials
+from googleapiclient.discovery import build
+from googleapiclient.http import MediaFileUpload
+tok=json.loads(os.environ["YT_TOKEN_JSON"])
+creds=Credentials(token=tok.get("token"),refresh_token=tok["refresh_token"],token_uri=tok["token_uri"],client_id=tok["client_id"],client_secret=tok["client_secret"],scopes=tok.get("scopes"))
+yt=build("youtube","v3",credentials=creds)
+ch=yt.channels().list(part="snippet",mine=True).execute()
+chan=ch["items"][0]["id"] if ch.get("items") else None
+print("channel",chan,flush=True)
+assert chan==meta["channel_id"], f"channel mismatch {chan}"
+sr=yt.search().list(part="snippet",channelId=chan,q=meta["title"],type="video",maxResults=10).execute()
+dup=[i["id"]["videoId"] for i in sr.get("items",[]) if i["snippet"]["title"].strip().lower()==meta["title"].strip().lower()]
+print("dedupe exact",dup,flush=True)
+if dup:
+    print("SEND_BACK duplicate",dup); sys.exit(42)
+body={"snippet":{"title":meta["title"],"description":meta["description"],"tags":meta["tags"],"categoryId":"28"},
+      "status":{"privacyStatus":"private","selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}
+req=yt.videos().insert(part="snippet,status",body=body,media_body=MediaFileUpload(str(video),chunksize=16*1024*1024,resumable=True))
+resp=None
+while resp is None:
+    st,resp=req.next_chunk(); print("progress",st.progress() if st else 1,flush=True)
+vid=resp["id"]; print("VIDEO_ID",vid,"https://youtu.be/"+vid,flush=True)
+out={"video_id":vid,"url":"https://youtu.be/"+vid,"sha256":sha,"title":meta["title"],"channel":chan,"privacy":"private"}
+try:
+    yt.thumbnails().set(videoId=vid,media_body=MediaFileUpload(str(thumb))).execute(); out["thumb"]="set"
+except Exception as e: out["thumb"]=f"FAIL {e}"[:300]
+try:
+    pls=yt.playlists().list(part="snippet",mine=True,maxResults=50).execute()
+    match=[p for p in pls.get("items",[]) if p["snippet"]["title"].strip().lower()=="ai automation deep"]
+    if match:
+        yt.playlistItems().insert(part="snippet",body={"snippet":{"playlistId":match[0]["id"],"resourceId":{"kind":"youtube#video","videoId":vid}}}).execute()
+        out["playlist"]="added "+match[0]["id"]
+    else: out["playlist"]="not found, skipped"
+except Exception as e: out["playlist"]=f"FAIL {e}"[:300]
+v=yt.videos().list(part="snippet,status,processingDetails",id=vid).execute()["items"][0]
+out["readback"]={"privacy":v["status"]["privacyStatus"],"title":v["snippet"]["title"],"madeForKids":v["status"].get("madeForKids"),"containsSyntheticMedia":v["status"].get("containsSyntheticMedia"),"uploadStatus":v["status"].get("uploadStatus")}
+pathlib.Path("upload-result.json").write_text(json.dumps(out,indent=1))
+print(json.dumps(out,indent=1),flush=True)
+
+          PY_EOF
+          python3 upload.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: astra-deep-upload-result-${{ github.run_id }}
+          path: upload-result.json
+          if-no-files-found: warn
