@@ -1,8 +1,9 @@
 name: srw-shorts6-10-20261223
 on:
   workflow_dispatch: {}
-  schedule:
-    - cron: "5 8 24 12 *"  # 2026-12-24 03:05 ET retry after 03:00 quota reset
+concurrency:
+  group: srw-shorts6-10
+  cancel-in-progress: false
 permissions: {contents: write}
 jobs:
   render:
@@ -12,22 +13,43 @@ jobs:
       GH_TOKEN: "${{ github.token }}"
       GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
       GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+      GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
       GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+      GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
       GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
       GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
       GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
       GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
     steps:
       - uses: actions/checkout@v4
-      - name: dedupe guard
+      - name: dedupe guard (final release only)
         id: guard
         run: |
           if gh release view srw-shorts6-10-20261223 -R lentjay-AI-tech/fleet-render-probe >/dev/null 2>&1; then
-            echo "already rendered, skip"; echo "skip=1" >> "$GITHUB_OUTPUT"
+            echo "final already rendered, skip"; echo "skip=1" >> "$GITHUB_OUTPUT"
           else echo "skip=0" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-python@v5
         if: steps.guard.outputs.skip == '0'
         with: {python-version: "3.12"}
+      - name: restore partial checkpoint
+        if: steps.guard.outputs.skip == '0'
+        run: |
+          cd srw-shorts6-10-20261223
+          if gh release view srw-shorts6-10-20261223-partial -R lentjay-AI-tech/fleet-render-probe >/dev/null 2>&1; then
+            mkdir -p /tmp/partial && gh release download srw-shorts6-10-20261223-partial -R lentjay-AI-tech/fleet-render-probe -p result.zip.enc -D /tmp/partial --clobber
+            python3 - <<'PY'
+          import os, zipfile
+          z = zipfile.ZipFile('/tmp/partial/result.zip.enc')
+          for n in z.namelist():
+              if n == 'render-results.json': continue
+              sid, _, rest = n.partition('/')
+              if not sid.startswith('SRW-SHORT') or not rest: continue
+              dest = os.path.join('work', 'shorts', sid, rest)
+              os.makedirs(os.path.dirname(dest), exist_ok=True)
+              with z.open(n) as src, open(dest, 'wb') as out: out.write(src.read())
+              print('restored', dest)
+          PY
+          else echo "no partial checkpoint"; fi
       - name: render
         id: render
         if: steps.guard.outputs.skip == '0'
@@ -36,15 +58,37 @@ jobs:
           pip install -q "faster-whisper>=1.1" "av>=14" pillow
           cd srw-shorts6-10-20261223
           set +e; python3 -u render_srw6_10.py; rc=$?; set -e
-          if [ "$rc" = "42" ]; then echo "429 all keys - cron retry 2026-12-24 03:05 ET"; echo "rendered=0" >> "$GITHUB_OUTPUT"; exit 0; fi
-          echo "rendered=1" >> "$GITHUB_OUTPUT"
-          exit $rc
-      - name: release
-        if: steps.guard.outputs.skip == '0' && steps.render.outputs.rendered == '1'
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          done=0
+          if [ -f outputs6-10/render-results.json ]; then
+            done=$(python3 -c "import json;print(json.load(open('outputs6-10/render-results.json'))['done'])")
+          fi
+          echo "done=$done" >> "$GITHUB_OUTPUT"
+          echo "render rc=$rc done=$done/5"
+      - name: release bundle (final if 5/5, else partial checkpoint)
+        if: always() && steps.guard.outputs.skip == '0'
         run: |
           cd srw-shorts6-10-20261223
-          test -f outputs6-10/result.zip.enc
-          gh release create srw-shorts6-10-20261223 outputs6-10/result.zip.enc \
-            -R lentjay-AI-tech/fleet-render-probe \
-            --title "SRW Shorts 6-10 render 20261223" \
-            --notes "SRW-SHORT6..10 standalone, Algenib gemini-3.8-flash-tts/lite only, FS110, -14 LUFS, 400ms gaps, NO SFX. Private 12h Studio upload packet inside."
+          if [ ! -f outputs6-10/result.zip.enc ]; then echo "no bundle produced"; exit 0; fi
+          done="${{ steps.render.outputs.done }}"
+          if [ "$done" = "5" ]; then
+            gh release create srw-shorts6-10-20261223 outputs6-10/result.zip.enc \
+              -R lentjay-AI-tech/fleet-render-probe \
+              --title "SRW Shorts 6-10 render 20261223" \
+              --notes "SRW-SHORT6..10 standalone, Algenib gemini-3.8-flash-tts/lite only, FS110, -14 LUFS TP<=-1, 400ms gaps, NO SFX. Private 12h Studio upload packet."
+          else
+            if gh release view srw-shorts6-10-20261223-partial -R lentjay-AI-tech/fleet-render-probe >/dev/null 2>&1; then
+              gh release upload srw-shorts6-10-20261223-partial outputs6-10/result.zip.enc -R lentjay-AI-tech/fleet-render-probe --clobber
+            else
+              gh release create srw-shorts6-10-20261223-partial outputs6-10/result.zip.enc \
+                -R lentjay-AI-tech/fleet-render-probe \
+                --title "SRW Shorts 6-10 PARTIAL checkpoint 20261223" \
+                --notes "Partial checkpoint: completed shorts + line WAVs preserved across 429 exit42. done=$done/5. Next dispatch restores and synthesizes only missing lines."
+            fi
+          fi
+      - name: propagate render failure (42 = quota, checkpoint saved, retry later)
+        if: always() && steps.guard.outputs.skip == '0'
+        run: |
+          rc="${{ steps.render.outputs.rc }}"
+          if [ "$rc" = "42" ]; then echo "429 all keys - partial checkpoint released, redispatch after quota reset"; exit 0; fi
+          exit "${rc:-1}"
