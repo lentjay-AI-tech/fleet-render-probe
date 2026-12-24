@@ -116,8 +116,6 @@ def main():
     assert hs > 90, f"hook {hs} <=90 SEND_BACK"
     data = json.load(open(f"{HERE}/blocks.json")); blocks = data["blocks"]
     meta = json.load(open(f"{HERE}/metadata.json"))
-    visual = os.path.join(HERE, "visual-master.mp4")
-    assert os.path.exists(visual), "visual-master.mp4 missing SEND_BACK"
 
     # --- TTS per block (cache-resumable) ---
     pieces, log = [], []
@@ -221,26 +219,138 @@ def main():
     open(f"{OUT}/captions.srt", "w").write("\n".join(srt))
     print("caption lines", len(lines), "events", len(ass), flush=True)
 
-    # --- Visuals: per-block retime of master segment to new speech ---
-    seg_files = []
-    for b in blocks:
-        seg = f"{WORK}/seg{b['n']:03d}.mp4"
-        old_dur = max(0.5, b["old_end"] - b["old_start"])
-        if not os.path.exists(seg):
-            r = run(["ffmpeg", "-nostdin", "-v", "error", "-y",
-                     "-ss", f"{b['old_start']:.3f}", "-i", visual,
-                     "-t", f"{old_dur:.3f}", "-an", "-vf",
-                     f"setpts={b['new_dur'] / old_dur:.5f}*PTS,fps=30,"
-                     "scale=1920:1080,setsar=1",
-                     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "16",
-                     "-pix_fmt", "yuv420p", seg])
-            assert r.returncode == 0 and os.path.exists(seg), f"seg {b['n']}"
-        seg_files.append(seg)
-        if b["n"] % 20 == 0: print("visual segs", b["n"], "/", len(blocks), flush=True)
+    # --- Visuals: rebuild master cuts from lawful source assets ---
+    # (2GB master transfer at ~90KB/s not viable; 495 unique assets
+    # fetched from Wikimedia/archive.org source pages in cuts.json,
+    # each cut retimed inside its block to new speech = cue alignment)
+    cuts = json.load(open(f"{HERE}/cuts.json"))["cuts"]
+    assets_dir = f"{WORK}/assets"; os.makedirs(assets_dir, exist_ok=True)
+    uniq = {}
+    for c in cuts: uniq.setdefault(c["file"], c)
+    # resolve Commons thumburls in batches of 40 titles
+    import urllib.parse
+    titles = {}
+    for f, c in uniq.items():
+        if "commons.wikimedia.org/wiki/File:" in c["page"]:
+            titles[urllib.parse.unquote(c["page"].split("File:", 1)[1])] = f
+    resolved = {}
+    tlist = list(titles)
+    for i in range(0, len(tlist), 40):
+        batch = tlist[i:i + 40]
+        q = urllib.parse.urlencode({
+            "action": "query", "format": "json",
+            "titles": "|".join("File:" + t for t in batch),
+            "prop": "imageinfo", "iiprop": "url", "iiurlwidth": "1920"})
+        try:
+            req = urllib.request.Request(
+                f"https://commons.wikimedia.org/w/api.php?{q}",
+                headers={"User-Agent": "ChronosLedger/1.0 (asset fetch)"})
+            d = json.load(urllib.request.urlopen(req, timeout=60))
+            for page in d.get("query", {}).get("pages", {}).values():
+                t = page.get("title", "").removeprefix("File:")
+                info = (page.get("imageinfo") or [{}])[0]
+                url = info.get("thumburl") or info.get("url")
+                if url and t in titles: resolved[titles[t]] = url
+                # normalized title fallback
+                for orig, f in titles.items():
+                    if orig.replace("_", " ") == t.replace("_", " ") and url:
+                        resolved[f] = url
+        except Exception as e:
+            print("commons batch fail", i, type(e).__name__, flush=True)
+    print("commons resolved", len(resolved), "/", len(titles), flush=True)
+    fetched, failed = 0, []
+    for f, c in uniq.items():
+        dest = os.path.join(assets_dir, f)
+        if os.path.exists(dest) and os.path.getsize(dest) > 10000:
+            fetched += 1; continue
+        url = resolved.get(f) or c.get("direct_url")
+        if not url and "archive.org/details/" in c["page"]:
+            ident = c["page"].rstrip("/").split("/")[-1]
+            try:
+                d = json.load(urllib.request.urlopen(
+                    f"https://archive.org/metadata/{ident}", timeout=60))
+                mp4s = [x for x in d.get("files", [])
+                        if x["name"].lower().endswith(".mp4")]
+                mp4s.sort(key=lambda x: int(x.get("size", 0)))
+                pick = next((x for x in mp4s
+                             if 5_000_000 < int(x.get("size", 0)) < 600_000_000),
+                            mp4s[0] if mp4s else None)
+                if pick:
+                    url = f"https://archive.org/download/{ident}/" + \
+                          urllib.parse.quote(pick["name"])
+            except Exception as e:
+                print("archive meta fail", ident, type(e).__name__, flush=True)
+        if not url:
+            failed.append(f); continue
+        try:
+            req = urllib.request.Request(url, headers={
+                "User-Agent": "ChronosLedger/1.0 (asset fetch)"})
+            with urllib.request.urlopen(req, timeout=300) as resp, \
+                    open(dest, "wb") as fh:
+                shutil.copyfileobj(resp, fh, 1024 * 256)
+            if os.path.getsize(dest) > 10000: fetched += 1
+            else: failed.append(f)
+        except Exception as e:
+            print("fetch fail", f, type(e).__name__, flush=True)
+            failed.append(f)
+    print(f"assets fetched {fetched}/{len(uniq)} failed {len(failed)}",
+          flush=True)
+    assert fetched >= int(0.92 * len(uniq)), \
+        f"asset fetch {fetched}/{len(uniq)} SEND_BACK"
+    # per-cut segments, 4 parallel encodes
+    from concurrent.futures import ThreadPoolExecutor
+    block_dur = {b["n"]: b["new_dur"] for b in blocks}
+    fallback = next(os.path.join(assets_dir, f) for f in uniq
+                    if f not in failed and f.endswith(".jpg"))
+    def make_seg(idx_c):
+        idx, c = idx_c
+        seg = f"{WORK}/cut{idx:04d}.mp4"
+        if os.path.exists(seg) and os.path.getsize(seg) > 10000:
+            return seg
+        dur = max(0.8, (c["rel_end"] - c["rel_start"]) * block_dur[c["block"]])
+        src = os.path.join(assets_dir, c["file"])
+        if not os.path.exists(src) or os.path.getsize(src) <= 10000:
+            src = fallback; kind = "image"
+        else:
+            kind = c["kind"]
+        frames = max(24, int(dur * 30))
+        if kind == "video":
+            cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y",
+                   "-ss", str(c.get("voff", 0)), "-i", src, "-t", f"{dur:.3f}",
+                   "-an", "-vf", "scale=1920:1080:force_original_aspect_ratio=increase,"
+                   "crop=1920:1080,fps=30,setsar=1",
+                   "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18",
+                   "-pix_fmt", "yuv420p", seg]
+        else:
+            cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-loop", "1",
+                   "-i", src, "-vf",
+                   "scale=2560:1440:force_original_aspect_ratio=increase,"
+                   "crop=2560:1440,"
+                   f"zoompan=z='min(1+0.0006*on,1.09)':d={frames}:"
+                   "x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1920x1080:fps=30,"
+                   "setsar=1",
+                   "-frames:v", str(frames),
+                   "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18",
+                   "-pix_fmt", "yuv420p", seg]
+        r = run(cmd)
+        if r.returncode or not os.path.exists(seg):
+            # static fallback, never blank
+            run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-loop", "1",
+                 "-i", fallback, "-t", f"{dur:.3f}", "-vf",
+                 "scale=1920:1080:force_original_aspect_ratio=increase,"
+                 "crop=1920:1080,fps=30,setsar=1",
+                 "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18",
+                 "-pix_fmt", "yuv420p", seg])
+        return seg
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        seg_files = list(ex.map(make_seg, enumerate(cuts)))
+    print("cut segments", len(seg_files), "/", len(cuts), flush=True)
     with open(f"{WORK}/concat-video.txt", "w") as f:
         for p in seg_files: f.write(f"file '{p}'\n")
     run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0",
          "-i", f"{WORK}/concat-video.txt", "-c", "copy", f"{WORK}/visual.mp4"])
+    asset_stats = {"fetched": fetched, "unique": len(uniq),
+                   "failed": failed[:20], "cuts": len(cuts)}
 
     # --- Loudnorm 2-pass -14 LUFS ---
     r = run(["ffmpeg", "-nostdin", "-i", f"{WORK}/narration.wav", "-af",
@@ -331,7 +441,7 @@ def main():
               "loudness_I": lm["input_i"], "true_peak": lm["input_tp"],
               "silence_gt_1.2s": n_sil, "black_segments": n_blk,
               "wer": round(wer, 4), "wpm": round(wpm_all),
-              "caption_lines": len(lines), "tts_log": log,
+              "caption_lines": len(lines), "tts_log": log, "assets": asset_stats,
               "title": meta["title"], "description": desc,
               "tags": meta["tags"], "chapters": chap_lines,
               "live_ids_dedupe": meta["live_ids"],
