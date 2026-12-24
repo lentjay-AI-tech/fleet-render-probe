@@ -1,0 +1,102 @@
+[
+ {
+  "cue": 1,
+  "line": "Walk after every meal. Ten minutes. That is the rule.",
+  "query": "man walking street evening",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "walking"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 2,
+  "line": "You do not need a gym for this one. You need shoes and a door.",
+  "query": "man putting on shoes door",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "shoes"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 3,
+  "line": "One. Finish eating. Stand up before the couch gets you.",
+  "query": "man eating meal table",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "eating"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 4,
+  "line": "Two. Walk easy for ten minutes. You should still talk fine.",
+  "query": "man walking park path",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "walking"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 5,
+  "line": "Three. Do it after breakfast, lunch, and dinner. Every time.",
+  "query": "man walking morning street",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "walking"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 6,
+  "line": "A short walk after food helps your body use that meal better.",
+  "query": "man walking after dinner street",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "walking"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 7,
+  "line": "It beats sitting full and tired, scrolling until bed.",
+  "query": "man sitting couch tired",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "sitting"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 8,
+  "line": "No excuses about weather. Hallway, yard, street. Pick one and move.",
+  "query": "man walking hallway indoors",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "walking"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 9,
+  "line": "Comment WALKED after your next meal, and watch the full episode linked below.",
+  "query": "man walking sunset road",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "walking"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ },
+ {
+  "cue": 10,
+  "line": "So walk after every meal. Ten minutes. That is the rule.",
+  "query": "man walking street evening",
+  "kind": "real_video_required",
+  "must_title_any": [
+   "walking"
+  ],
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+ }
+]
