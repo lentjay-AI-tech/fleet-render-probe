@@ -41,15 +41,20 @@ jobs:
           print("JUDGE-GATE PASS dedupe/black/captions/duration/silence; loudness fix next")
           PYEOF
           python3 - <<'PYEOF'
-          import subprocess,re,json
-          v="/tmp/in.mp4"
-          r=subprocess.run(["ffmpeg","-hide_banner","-i",v,"-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"],capture_output=True,text=True)
-          m=json.loads(re.findall(r'\{[^{}]*"input_i"[^{}]*\}',r.stderr,re.S)[-1])
-          ln=f"loudnorm=I=-14:TP=-3.0:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true"
-          print("measured",m["input_i"],m["input_tp"])
+          import subprocess,re,json,shutil
+          def measure(v):
+              r=subprocess.run(["ffmpeg","-hide_banner","-i",v,"-af","loudnorm=print_format=json","-f","null","-"],capture_output=True,text=True)
+              return json.loads(re.findall(r'\{[^{}]*"input_i"[^{}]*\}',r.stderr,re.S)[-1])
+          v="/tmp/in.mp4"; m=measure(v); print("measured",m["input_i"],m["input_tp"],flush=True)
+          ln=f"loudnorm=I=-13.6:TP=-2.5:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=false"
           subprocess.run(["ffmpeg","-y","-v","error","-i",v,"-c:v","copy","-af",ln,"-c:a","aac","-b:a","192k","-movflags","+faststart","/tmp/fixed.mp4"],check=True)
-          r=subprocess.run(["ffmpeg","-hide_banner","-i","/tmp/fixed.mp4","-af","loudnorm=print_format=json","-f","null","-"],capture_output=True,text=True)
-          m2=json.loads(re.findall(r'\{[^{}]*"input_i"[^{}]*\}',r.stderr,re.S)[-1]); print("fixed",m2["input_i"],m2["input_tp"])
+          for i in range(3):
+              m2=measure("/tmp/fixed.mp4"); print("pass",i,m2["input_i"],m2["input_tp"],flush=True)
+              gain=min(-14.0-float(m2["input_i"]), -0.4-float(m2["input_tp"]))
+              if abs(gain)<0.05: break
+              subprocess.run(["ffmpeg","-y","-v","error","-i","/tmp/fixed.mp4","-c:v","copy","-af",f"volume={gain:.2f}dB","-c:a","aac","-b:a","192k","-movflags","+faststart","/tmp/fixed2.mp4"],check=True)
+              shutil.move("/tmp/fixed2.mp4","/tmp/fixed.mp4")
+          m2=measure("/tmp/fixed.mp4"); print("fixed",m2["input_i"],m2["input_tp"],flush=True)
           assert -15.0<=float(m2["input_i"])<=-13.0 and float(m2["input_tp"])<=-0.3, m2
           PYEOF
           THUMB=$(find src -name "thumbnail.jpg" | head -1); cp "$THUMB" /tmp/thumbnail.jpg; ls -lh /tmp/fixed.mp4 /tmp/thumbnail.jpg
