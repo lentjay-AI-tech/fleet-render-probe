@@ -1,0 +1,32 @@
+{
+ "intent_id": "astra-six-20261224-closed-for-business",
+ "slug": "closed-for-business",
+ "title": "Your Shredder Lied: Astra, Closed Shops and the Papers You Threw Away",
+ "hook": "(SHREDDED \u2260 GONE)",
+ "description_first_line": "Subscribe \u2014 closed-for-business breaks down what Astra really did, claim vs tested, no hype.",
+ "chapters": [
+  "00:00 You closed the shop",
+  "00:00 Let me separate the claim from the test, because that is the",
+  "00:00 And then CNN ran its own test on December twenty third, and ",
+  "00:00 Think about what went through a shop shredder over the years",
+  "00:00 Here is what Astra actually is, plain",
+  "00:00 Now, mid episode, let me tell you what we do here, because t",
+  "00:00 Back to the shredder",
+  "00:00 And be honest about the limit here",
+  "00:00 Here is my bottom line, and I will say it plain"
+ ],
+ "tags": [
+  "GPT-6.3 Astra",
+  "Astra tested",
+  "claim vs tested",
+  "closed-for-business"
+ ],
+ "sources": [
+  "VERIFIED-BRIEF.md",
+  "CNN reel DhTYd44zYde",
+  "Verge replication (PIN)"
+ ],
+ "claim_tested_labelled": true,
+ "affiliate_disclosed": false,
+ "stripe_live_before_publish": true
+}
