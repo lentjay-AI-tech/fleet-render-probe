@@ -149,7 +149,7 @@ open(f"{OUT}/captions.ass","w").write("\n".join(ass))
 
 # ---------- curated exact-FIT pools ----------
 UA = {"User-Agent":"TSF-Day101-fix87/1.0 (educational video; contact via github)"}
-GLOBAL_REJECT = re.compile(r"pag \(|town of pag|guatemala|selfridges|stray dogs|fort wayne|kiffin|hitech|vijayawada|wangerooge|durgam|newspaper|gazette|spooner|longfellow|lamy|noodler|forest trail|endless summer|world trade center|vizianagaram|monteregie|valabu|dpla|diary of|edward bates|schneiderhahn|probstfield|duniway|zhang diary|fersen|morning landscape|three lamps|brastad|brofjorden|dz6|eastmont|cape town|olympic stadium|sattahip|baghdad|louisiana|mantis|piazza navona|wroclaw|spiekeroog|cartouche|nature journal|perno|equestrian|horse|mbarara|kabale|george town|corfu|brussels|anne frank|jerusalem|temple mount|rome, n|rome, georgia|obama|alexander i|fruit platter|archaeologist|barricade|juist|skiathos|seria|muir|lighthouse|dog walk|hunting area|misty|laptop|airplane window|airport|dublin|petersdom|6214039253|camera|cityhall|city hall|castle|judith|holofernes|presentation in the temple|markeaton|hunt \(|grumman|milestone|world map|satellite|landsat|diagram|chart|logo|icon|stamp|coin|medal|poster|book cover|plaque|museum label|barcode|packaging|product|pda|staples|appointment|construction log|security|surveillance|tablet|smartphone|foot|feet|torso|fragment|sign\b", re.I)
+GLOBAL_REJECT = re.compile(r"rajshahi|mackinac|mount of olives|cappadocia|yangshuo|tirupati|sanshan|le journal|journal des|escarmouche|loupiote|recherche cafe|two journals|portrait grav|cornaline|efes|casa de pilatos|pag \(|town of pag|guatemala|selfridges|stray dogs|fort wayne|kiffin|hitech|vijayawada|wangerooge|durgam|newspaper|gazette|spooner|longfellow|lamy|noodler|forest trail|endless summer|world trade center|vizianagaram|monteregie|valabu|dpla|diary of|edward bates|schneiderhahn|probstfield|duniway|zhang diary|fersen|morning landscape|three lamps|brastad|brofjorden|dz6|eastmont|cape town|olympic stadium|sattahip|baghdad|louisiana|mantis|piazza navona|wroclaw|spiekeroog|cartouche|nature journal|perno|equestrian|horse|mbarara|kabale|george town|corfu|brussels|anne frank|jerusalem|temple mount|rome, n|rome, georgia|obama|alexander i|fruit platter|archaeologist|barricade|juist|skiathos|seria|muir|lighthouse|dog walk|hunting area|misty|laptop|airplane window|airport|dublin|petersdom|6214039253|camera|cityhall|city hall|castle|judith|holofernes|presentation in the temple|markeaton|hunt \(|grumman|milestone|world map|satellite|landsat|diagram|chart|logo|icon|stamp|coin|medal|poster|book cover|plaque|museum label|barcode|packaging|product|pda|staples|appointment|construction log|security|surveillance|tablet|smartphone|foot|feet|torso|fragment|sign\b", re.I)
 # pool: (queries, title must-match, min YAVG)
 POOLS = {
  "marcus": (["Category:Marcus Aurelius","Marcus Aurelius statue Rome","Marcus Aurelius bust"], r"marcus|aurelius", 52),
@@ -164,7 +164,7 @@ POOLS = {
  "rome_sunrise": (["Rome skyline sunrise","Rome sunrise"], r"rome|roma|vatican|st\.? peter", 52),
  "aerial_town": (["aerial view town streets","aerial view city streets"], r"aerial", 58),
  "aerial_farm": (["aerial view farmland fields","aerial farmland"], r"aerial|farm|field", 58),
- "journal": (["writing journal notebook","journal notebook writing","writing diary notebook","hand writing notebook desk","person writing journal","open notebook writing pen","writing notes notebook table","fountain pen writing paper","handwriting letter pen","writing letter wooden desk","pen writing paper closeup","writing journal morning","writing with pen notebook","notebook pen wooden desk","hand writing letter vintage","open journal pages pen","writing book desk lamp","person journaling cafe","writing diary fountain pen"], r"journal|notebook|diary|writing|handwriting|letter", 55),
+ "journal": (["writing journal notebook","journal notebook writing","writing diary notebook","hand writing notebook desk","person writing journal","open notebook writing pen","writing notes notebook table","fountain pen writing paper","handwriting letter pen","writing letter wooden desk","pen writing paper closeup","writing journal morning","writing with pen notebook","notebook pen wooden desk","hand writing letter vintage","open journal pages pen","writing book desk lamp","person journaling cafe","writing diary fountain pen"], r"writing|journaling|notebook|diary|handwriting", 55),
  "candle_desk": (["candle writing desk","writing desk candlelight","old book candlelight study"], r"candle|writing|desk|study|book", 42),
  "manuscript": (["Meditations Marcus Aurelius manuscript","ancient latin manuscript book"], r"meditations|manuscript|marcus|latin", 48),
  "night_house": (["house window night light","quiet street night lamps"], r"night|window|house|street|lamp", 40),
@@ -261,13 +261,13 @@ for i in range(N):
     name = CUE_POOL[i]; _,_,miny = POOLS[name]
     FALLBACK = {"marcus":["colosseum","pantheon","forum"],"forum":["colosseum","pantheon","rome_aerial"],
       "colosseum":["forum","pantheon"],"pantheon":["forum","colosseum"],
-      "archery":["journal","forum"],"rome_aerial":["aerial_town","colosseum"],
-      "rome_sunrise":["rome_aerial","colosseum"],"aerial_town":["rome_aerial","aerial_farm"],
+      "archery":["journal","forum"],"rome_aerial":["colosseum","forum","rome_sunrise"],
+      "rome_sunrise":["rome_aerial","colosseum"],"aerial_town":["rome_aerial","colosseum"],
       "candle_desk":["journal","night_house"],"cicero":["archery","forum"],"seneca":["candle_desk","journal"],
       "epictetus":["manuscript","journal"],"journal":["candle_desk","manuscript","walking"],
       "manuscript":["journal","forum"],"stars":["night_house","rome_sunrise"],
-      "night_house":["candle_desk","stars"],"walking":["journal","aerial_town"],
-      "pantheon":["forum","colosseum"],"aerial_farm":["aerial_town","rome_aerial"]}
+      "night_house":["candle_desk","stars"],"walking":["journal","rome_sunrise"],
+      "pantheon":["forum","colosseum"],"aerial_farm":["rome_aerial","colosseum"]}
     cands = [c for c in pool[name] if c["title"] not in used_titles]
     got = None
     for relax in (0, 14, 26):
