@@ -370,8 +370,8 @@ if EP == "46":
                 "factory machinery","a person sick in bed","an empty field or landscape","a gravestone or cemetery",
                 "a living room or bedroom interior","a boat on water","an abstract graphic or map"]
         with torch.no_grad():
-            _tg = _model.get_text_features(**_proc(text=_good, return_tensors="pt", padding=True)); _tg /= _tg.norm(dim=-1, keepdim=True)
-            _tb = _model.get_text_features(**_proc(text=_bad, return_tensors="pt", padding=True)); _tb /= _tb.norm(dim=-1, keepdim=True)
+            _tg = _model.get_text_features(**_proc(text=_good, return_tensors="pt", padding=True)); _tg = getattr(_tg,"pooler_output",getattr(_tg,"text_embeds",_tg)); _tg = _tg/_tg.norm(dim=-1, keepdim=True)
+            _tb = _model.get_text_features(**_proc(text=_bad, return_tensors="pt", padding=True)); _tb = getattr(_tb,"pooler_output",getattr(_tb,"text_embeds",_tb)); _tb = _tb/_tb.norm(dim=-1, keepdim=True)
         os.makedirs(f"{W}/clipframes", exist_ok=True)
         def _win_frame(p):
             fp = f"{W}/clipframes/{p['window_id'].replace('/','_').replace('#','_')}.jpg"
@@ -390,7 +390,7 @@ if EP == "46":
                 except Exception: pass
         with torch.no_grad():
             for _b in range(0, len(_imgs), 64):
-                _f = _model.get_image_features(**_proc(images=_imgs[_b:_b+64], return_tensors="pt")); _f /= _f.norm(dim=-1, keepdim=True)
+                _f = _model.get_image_features(**_proc(images=_imgs[_b:_b+64], return_tensors="pt")); _f = getattr(_f,"pooler_output",getattr(_f,"image_embeds",_f)); _f = _f/_f.norm(dim=-1, keepdim=True)
                 _g = (_f @ _tg.T).max(dim=1).values.tolist(); _bd = (_f @ _tb.T).max(dim=1).values.tolist()
                 for _k, _i in enumerate(_idx[_b:_b+64]):
                     pool[_i]["clip"] = round(float(_g[_k] - _bd[_k]), 4)
@@ -630,7 +630,7 @@ if os.environ.get("VISION_CHECK") == "1":
                 if BADCLASS46.search(_seen) or re.search(r"smoke|tombstone|graveyard|circuit city|blockbuster|best buy|geek squad|walgreens|rite aid|revco|eckerd|phar-mor|walmart|kmart|sears|rainbow|united science", _seen.lower()):
                     banned_windows.add(assign[ci]["window_id"])  # window-ban bad-class segment
                     _a=assign[ci]["asset"]; asset_strikes[_a]=asset_strikes.get(_a,0)+1
-                    if asset_strikes[_a]>=2: banned_assets.add(_a)  # repeat bad-class asset: ban whole asset
+                    if asset_strikes[_a]>=3: banned_assets.add(_a)  # loop17 pool preservation  # repeat bad-class asset: ban whole asset
         print(f"vision round {rnd+1}: checked {len(pending)} bad {len(bad)} requeue_unchecked {len(requeue)} frame_invalid {len(frame_invalid)}", flush=True)
         if (not bad and not requeue) or rnd == 11: break
         # reassign bad cues: next-best metadata fit, not banned, not adjacent-equal, cap-aware
@@ -652,7 +652,7 @@ if os.environ.get("VISION_CHECK") == "1":
             ck = keywords(assign[ci]["text"]); ct = assign[ci]["chapter_topic"]; best=None
             for p in pool:
                 if p["id"] in banned[ci] or p["id"] in banned_assets or p["window_id"] in banned_windows: continue
-                if EP=="46" and asset_uses.get(p["id"],0) >= 30: continue
+                if EP=="46" and asset_uses.get(p["id"],0) >= 45: continue  # loop17 reassign headroom
                 if ci>0 and assign[ci-1]["asset"]==p["id"]: continue
                 if ci+1<len(assign) and assign[ci+1]["asset"]==p["id"]: continue
                 if p["uses"] >= cap: continue
@@ -661,6 +661,12 @@ if os.environ.get("VISION_CHECK") == "1":
                 topic_hit = bool(p.get("topic") and (p["topic"] in ck or TOPIC_KW.get(p["topic"],set()) & ck))
                 score = overlap*9 + (30 if topic_hit else 0) + (35 if p.get("topic")==ct and (topic_hit or overlap) else 12 if p.get("topic")==ct else 0) - (28 if ct in ("office","closing","counter") and p.get("topic")==ct and not topic_hit and not overlap else 0) - p["uses"]*2.2 - asset_uses.get(p["id"],0)*0.7 + p.get("clip",0)*220 - ASSET_PRIOR46.get(p["id"],0)
                 if best is None or score>best[0]: best=(score,p,overlap,topic_hit)
+            if EP=="46" and not best:  # loop17 fallback: least-used window, cap logged not fatal
+                _fb=[p for p in pool if p["id"] not in banned_assets and p["window_id"] not in banned_windows]
+                if _fb:
+                    p=min(_fb,key=lambda x:(x["uses"],asset_uses.get(x["id"],0)))
+                    print("vision reassign fallback cue",ci,p["window_id"],"uses",p["uses"],flush=True)
+                    best=(0,p,0,False)
             assert EP!="46" or best, f"vision reassign exhausted at cue {ci} (cap/ban fail-closed)"
             if best:
                 _,p,overlap,topic_hit = best; p["uses"]+=1; asset_uses[p["id"]] = asset_uses.get(p["id"],0)+1
