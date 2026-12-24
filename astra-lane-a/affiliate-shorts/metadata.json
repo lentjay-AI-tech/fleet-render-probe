@@ -1,0 +1,30 @@
+{
+ "intent_id": "astra-six-20261224-affiliate-shorts",
+ "slug": "affiliate-shorts",
+ "title": "3 Tools Astra Makes Worth Buying (and 2 It Kills)",
+ "hook": "(BUY / SKIP)",
+ "description_first_line": "Subscribe \u2014 affiliate-shorts breaks down what Astra really did, claim vs tested, no hype.",
+ "chapters": [
+  "00:00 Astra just changed what a few boring tools are worth",
+  "00:00 Buy number one, a real cross cut shredder",
+  "00:00 Buy number two, a privacy screen for your phone",
+  "00:00 Buy number three, a decent microphone",
+  "00:00 Now the skips",
+  "00:00 And one free thing that beats everything on this list",
+  "00:00 That is the list"
+ ],
+ "tags": [
+  "GPT-6.3 Astra",
+  "Astra tested",
+  "claim vs tested",
+  "affiliate-shorts"
+ ],
+ "sources": [
+  "VERIFIED-BRIEF.md",
+  "CNN reel DhTYd44zYde",
+  "Verge replication (PIN)"
+ ],
+ "claim_tested_labelled": true,
+ "affiliate_disclosed": true,
+ "stripe_live_before_publish": false
+}
