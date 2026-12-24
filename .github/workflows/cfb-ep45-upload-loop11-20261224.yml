@@ -1,0 +1,82 @@
+name: cfb-ep45-upload-loop11-20261224
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: {required: true, type: string}
+      sha256: {required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests google-auth
+      - name: Fetch final + packet
+        env:
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+          GH_TOKEN: "${{ github.token }}"
+        run: |
+          set -euo pipefail
+          gh run download "${{ inputs.run_id }}" -R "${{ github.repository }}" -n "cfb-ep45-loop11-finals-${{ inputs.run_id }}" -D art
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in art/final-ep45-rebuild.mp4.enc -out final.mp4
+          echo "${{ inputs.sha256 }}  final.mp4" | sha256sum -c -
+          mkdir -p packet && cp art/thumbnail.jpg art/ep45-captions.srt art/upload-package-rebuild.json packet/ && ls -lh final.mp4 packet
+      - name: Upload PRIVATE + packaging + verify
+        env:
+          YT_TOKEN_CFB_JSON: "${{ secrets.CFB_YT_TOKEN_JSON }}"
+        run: |
+          python3 - <<'PY'
+          #!/usr/bin/env python3
+          import json, os, time
+          from google.oauth2.credentials import Credentials
+          from google.auth.transport.requests import AuthorizedSession
+          pkg=json.load(open('packet/upload-package-rebuild.json')); video='final.mp4'
+          tok=json.loads(os.environ['YT_TOKEN_CFB_JSON']); s=AuthorizedSession(Credentials.from_authorized_user_info(tok))
+          r=s.get('https://www.googleapis.com/youtube/v3/channels',params={'part':'id,contentDetails','mine':'true'}); r.raise_for_status()
+          ch=r.json()['items'][0]; assert ch['id']==pkg['channel_id']
+          uploads=ch['contentDetails']['relatedPlaylists']['uploads']; page=None; found=[]
+          while True:
+              kw={'part':'snippet','playlistId':uploads,'maxResults':50}
+              if page: kw['pageToken']=page
+              d=s.get('https://www.googleapis.com/youtube/v3/playlistItems',params=kw).json()
+              for it in d.get('items',[]):
+                  if it['snippet']['title']==pkg['title']: found.append(it['snippet']['resourceId']['videoId'])
+              page=d.get('nextPageToken')
+              if not page: break
+          print('exact-title existing:',found,flush=True)
+          assert all(v in pkg['allowed_duplicate_ids'] for v in found), f"unexpected duplicate {found}"
+          size=os.path.getsize(video)
+          meta={'snippet':{'title':pkg['title'],'description':pkg['description'],'tags':pkg['tags'],'categoryId':pkg['category_id'],'defaultLanguage':'en'},
+           'status':{'privacyStatus':'private','selfDeclaredMadeForKids':False,'containsSyntheticMedia':True}}
+          r=s.post('https://www.googleapis.com/upload/youtube/v3/videos',params={'uploadType':'resumable','part':'snippet,status'},
+           headers={'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Length':str(size),'X-Upload-Content-Type':'video/mp4'},data=json.dumps(meta))
+          print('session',r.status_code,flush=True); r.raise_for_status(); loc=r.headers['Location']; vid=None
+          with open(video,'rb') as f:
+              off=0
+              while off<size:
+                  data=f.read(16*1024*1024); end=off+len(data)-1
+                  r=s.put(loc,headers={'Content-Length':str(len(data)),'Content-Range':f'bytes {off}-{end}/{size}'},data=data,timeout=300)
+                  if r.status_code in (200,201): vid=r.json()['id']; break
+                  assert r.status_code==308, r.text[:300]; off=end+1
+          assert vid; print('UPLOAD_COMPLETE',vid,'https://www.youtube.com/watch?v='+vid,flush=True)
+          json.dump({'video_id':vid,'url':'https://www.youtube.com/watch?v='+vid},open('result.json','w'))
+          def retry(label,fn):
+              for i in range(4):
+                  r=fn(); print(label,r.status_code,flush=True)
+                  if r.status_code<300: return r
+                  time.sleep(30)
+              print(label,'FAILED',r.text[:200]); return r
+          retry('thumbnail',lambda:s.post('https://www.googleapis.com/upload/youtube/v3/thumbnails/set',params={'videoId':vid},headers={'Content-Type':'image/jpeg'},data=open('packet/thumbnail.jpg','rb').read()))
+          srt=open('packet/ep45-captions.srt','rb').read(); b='----cfbb'
+          cap=json.dumps({'snippet':{'videoId':vid,'language':'en','name':'','isDraft':False}})
+          body=(f'--{b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{cap}\r\n--{b}\r\nContent-Type: application/octet-stream\r\n\r\n').encode()+srt+f'\r\n--{b}--'.encode()
+          retry('captions',lambda:s.post('https://www.googleapis.com/upload/youtube/v3/captions',params={'uploadType':'multipart','part':'snippet'},headers={'Content-Type':f'multipart/related; boundary={b}'},data=body))
+          retry('playlist',lambda:s.post('https://www.googleapis.com/youtube/v3/playlistItems',params={'part':'snippet'},json={'snippet':{'playlistId':pkg['playlist_id'],'resourceId':{'kind':'youtube#video','videoId':vid}}}))
+          r=s.get('https://www.googleapis.com/youtube/v3/videos',params={'part':'snippet,status','id':vid}); it=r.json()['items'][0]
+          print('VERIFY',json.dumps({'id':vid,'privacy':it['status'].get('privacyStatus'),'publishAt':it['status'].get('publishAt'),'thumbs':list(it['snippet'].get('thumbnails',{}).keys())}),flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "cfb-ep45-upload-result-${{ github.run_id }}", path: result.json, retention-days: 14}
