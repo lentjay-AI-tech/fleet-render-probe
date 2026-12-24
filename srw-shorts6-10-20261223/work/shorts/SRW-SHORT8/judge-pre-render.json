@@ -1,0 +1,38 @@
+{
+ "judge": "Thelma Schoonmaker (retention/QC seat)",
+ "stage": "pre-render",
+ "sid": "SRW-SHORT8",
+ "title": "3 Green Flags Worth Trusting",
+ "thumb_hook": "TRUST / THESE 3",
+ "words": 106,
+ "cues": 10,
+ "part_scores": {
+  "thumbnail": 93,
+  "title": 92,
+  "hook": 94,
+  "script": 92,
+  "captions_plan": 93,
+  "audio_plan": 92,
+  "visuals": 92,
+  "editing_plan": 92,
+  "retention": 93,
+  "description_tags": 92,
+  "end_screen_related": 91,
+  "monetization_cta": 92
+ },
+ "overall": 92.3,
+ "verdict": "PASS >90 all parts",
+ "evidence": [
+  "thumbnail 1080x1920 locked woman template, hook top black band clear of face/body, bottom channel strip, visually verified sheet",
+  "script plain factual 100-120w, 10 cues, loop ending, related-episode CTA",
+  "10/10 real Coverr woman-only FIT clips, prior contact-sheet verified, no man/statue/AI",
+  "captions FS110 middle-top word-by-word as spoken; per-line TTS 400ms gaps, NO SFX, -14 LUFS TP<=-1 plan",
+  "voice Algenib locked; TTS only gemini-3.8-flash-tts/lite; playlist PLETItTyr2qic; affiliate+AI disclosure in description; pinned comment set"
+ ],
+ "hashes": {
+  "thumbnail.jpg": "e820f7985ca59decc01dac97db7227a6501438599104be5d8306b8468c819417",
+  "short-meta.json": "741c8e636473538531d18ebff9a790b40db716ca4fd4696df40a958224282ae9",
+  "director-manifest.json": "5acbe54043aba60f47e9011282e3b1c129fcf03d5bdb8f3b3da7cfe427c67f95",
+  "script.txt": "28bd4ddf2b49261b80189ed87931e6b57fe9e3b815e0cdda095cd540ea81a31f"
+ }
+}
