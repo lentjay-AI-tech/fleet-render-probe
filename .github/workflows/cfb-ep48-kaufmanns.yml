@@ -41,6 +41,13 @@ jobs:
           run-id: ${{ inputs.reuse_tts_run_id }}
           github-token: ${{ github.token }}
           path: tts-cache-in
+      - name: Cache Ep48 visuals (Wikimedia 429 root-fix)
+        if: inputs.mode == 'render'
+        uses: actions/cache@v4
+        with:
+          path: work/img
+          key: cfb-ep48-img-v1-${{ hashFiles('scripts/cfb_ep48/render_ep48.py') }}
+          restore-keys: cfb-ep48-img-v1-
       - name: Render Ep48
         if: inputs.mode == 'render'
         env:
