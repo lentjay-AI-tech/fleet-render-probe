@@ -52,3 +52,15 @@ jobs:
           path: |
             work/out/
           retention-days: 7
+      - name: upload qc small
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tsf101-qc-small-v6
+          path: |
+            work/out/contact.jpg
+            work/out/contact36.jpg
+            work/out/qc.json
+            work/out/credits.json
+            work/out/asr.json
+          retention-days: 7
