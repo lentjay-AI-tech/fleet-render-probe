@@ -1,0 +1,45 @@
+name: cfb-ep48-short-20261225-upload
+on:
+  workflow_dispatch:
+    inputs:
+      judge_scores: {description: "JSON scores all >90", required: true, type: string}
+      mode: {description: "evidence or upload", required: true, type: string, default: "evidence"}
+permissions: {contents: read, actions: read}
+jobs:
+  up:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install deps
+        run: pip install -q google-auth requests pillow
+      - name: Fetch v2 artifact + packet + v1 thumb
+        env:
+          PASS1: "${{ secrets.CFB_EP48_SHORT_20261225_PASS }}"
+          PASS2: "${{ secrets.CFB_EP48_SHORT_V2_PASS }}"
+          GH_TOKEN: "${{ github.token }}"
+        run: |
+          set -euo pipefail
+          gh run download 51799192838 -R "${{ github.repository }}" -n cfb-ep48-short-v2-evidence-51799192838 -D v2
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PASS2 -in v2/out2.tar.enc -out out2.tar
+          tar -xf out2.tar
+          gh run download 51795946393 -R "${{ github.repository }}" -n cfb-ep48-short-evidence-51795946393 -D v1
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PASS1 -in v1/out.tar.enc -out out.tar
+          tar -xf out.tar packet/thumbnail.jpg
+          cp packet/thumbnail.jpg packet-thumbnail.jpg
+          gh release download cfb-ep48-short-20261225-v2 -R "${{ github.repository }}" -p "packet.tar.enc" -O packet.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PASS2 -in packet.tar.enc -out packet.tar
+          tar -xf packet.tar
+          ls -lh out2 packet-thumbnail.jpg packet
+          echo "=== EVIDENCE ==="; cat out2/evidence.json
+          python3 -c "from PIL import Image; im=Image.open('out2/frames.jpg'); print('frames',im.size); im.resize((im.width//2,im.height//2)).save('frames-small.jpg',quality=80)"
+          echo "=== FRAMES_B64_BEGIN ==="; base64 -w 200 frames-small.jpg; echo "=== FRAMES_B64_END ==="
+      - name: Upload PUBLIC (judge asserted in script)
+        if: ${{ inputs.mode == 'upload' }}
+        env:
+          YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"
+          JUDGE_SCORES: "${{ inputs.judge_scores }}"
+        run: python3 packet/upload.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "cfb-ep48-short-upload-${{ github.run_id }}", path: upload.json, retention-days: 14, if-no-files-found: ignore}
