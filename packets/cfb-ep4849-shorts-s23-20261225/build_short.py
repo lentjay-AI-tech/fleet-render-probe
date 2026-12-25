@@ -43,7 +43,7 @@ for ci,chunk in enumerate(chunks):
     open(f'{B}/tts{ci}.pcm','wb').write(raw)
     run(['ffmpeg','-y','-v','error','-f','s16le','-ar','24000','-ac','1','-i',f'{B}/tts{ci}.pcm',f'{B}/tts{ci}.wav'])
     cd=dur(f'{B}/tts{ci}.wav')
-    if cd < len(chunk)/22:
+    if cd < len(chunk)/17:
      print(f'chunk{ci} TRUNCATED {cd:.1f}s for {len(chunk)} chars {model} {slot} rotate',flush=True); continue
     print(f'chunk{ci} OK {model} slot={slot} {cd:.1f}s',flush=True); wavs.append(f'{B}/tts{ci}.wav');done=True;break
    except Exception as e: print(f'chunk{ci} {model} {slot} {type(e).__name__} rotate',flush=True)
