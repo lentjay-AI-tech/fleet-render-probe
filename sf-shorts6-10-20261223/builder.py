@@ -195,7 +195,16 @@ def transcribe(p):
     segments,_=_wmodel.transcribe(pcm,word_timestamps=True,language="en")
     return [{"w":w.word.strip(),"s":round(w.start,3),"e":round(w.end,3)} for seg in segments for w in (seg.words or [])]
 benched=set(); probed=set(); quota=0; ratio=0.0; wwords=[]; ndur=0.0; asr_ok=False; any_tts=False
-for attempt in range(6):
+# Pre-supplied web-TTS voice (AI Studio, Algenib): voice/<SID>.wav in repo skips API TTS, ASR gate still applies
+_presup=os.path.join(ROOT,"voice",f"{SID}.wav")
+if os.path.exists(_presup) and os.path.getsize(_presup)>50000:
+    import shutil; shutil.copy(_presup,wav); any_tts=True
+    ndur=dur(wav); print(f"PRESUPPLIED_VOICE {ndur:.2f}s bytes={os.path.getsize(wav)}",flush=True)
+    wwords=transcribe(wav)
+    ratio=difflib.SequenceMatcher(None,[norm(a) for a in spoken],[norm(b["w"]) for b in wwords]).ratio()
+    print(f"WHISPER presupplied words={len(wwords)} spoken={len(spoken)} ratio={ratio:.3f}",flush=True)
+    asr_ok=ratio>=0.85
+for attempt in range(0 if asr_ok else 6):
     if os.path.exists(wav): os.remove(wav)
     done=False
     for ki,key in enumerate(keys):
