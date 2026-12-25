@@ -1,7 +1,7 @@
 import unittest
 
 from opening_gate import (GATE_SUFFIX, T2_QUESTION, exterior_bonus, first_yes,
-                          midpoint_offset, asset_scan_offsets, offset_variants, partition_bad,
+                          midpoint_offset, asset_scan_offsets, cue_piece, offset_variants, partition_bad,
                           rank_candidates, render_vf, t2_piece, t2_source_time)
 
 
@@ -120,6 +120,12 @@ class OpeningGateTest(unittest.TestCase):
         self.assertLessEqual(offs[-1] + 2.84, 600.0)
         self.assertGreater(offs[-1], 500.0)
         self.assertEqual(asset_scan_offsets(2.0, 2.84), [0.0])
+
+    def test_cue_piece_hook_cues(self):
+        cues = [{"s": 0.4, "e": 1.7}, {"s": 1.7, "e": 4.5}, {"s": 4.56, "e": 7.0}]
+        self.assertEqual(cue_piece(cues, 0), (0.0, 1.7))
+        self.assertEqual(cue_piece(cues, 1), (1.7, 4.56))
+        self.assertEqual(cue_piece(cues, 2), (4.56, 7.0))
 
     def test_pin_survives_generic_reassign(self):
         pinned = {1: "B#0"}
