@@ -63,6 +63,19 @@ if it["route"] == "REBUILD_HOLES" and not holes:
     ends = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", r.stderr)]
     holes = [(a,b) for a,b in zip(starts,ends) if b-a > 0.55]
     ev["holes_derived_silencedetect"] = holes
+if it["route"] != "EAR_CONFIRM":
+    r = run(["ffmpeg","-nostdin","-i",src,"-af","silencedetect=noise=-45dB:d=0.75","-f","null","-"])
+    st=[float(x) for x in re.findall(r"silence_start: ([\d.]+)",r.stderr)]
+    en=[float(x) for x in re.findall(r"silence_end: ([\d.]+)",r.stderr)]
+    extra=[(a,b) for a,b in zip(st,en) if b-a>0.8 and a>0.5 and b<dur-0.5]
+    ev["extra_silences_cut"]=extra
+    holes=sorted(holes+extra)
+    # merge overlaps
+    merged=[]
+    for a,b in holes:
+        if merged and a<=merged[-1][1]: merged[-1]=(merged[-1][0],max(merged[-1][1],b))
+        else: merged.append((a,b))
+    holes=merged
 ev["holes_n"] = len(holes)
 # keep segments: cut (hole_start+0.35 .. hole_end) -> 0.35s breathing remains
 segs, prev, cut = [], 0.0, 0.0
@@ -82,7 +95,11 @@ def retime(t):
 
 # 3) captions from json3 word timings -> ASS populate-as-spoken, 1 line
 words = []
-for jp in sorted(glob.glob(f"src/{VID}*.json3")):
+def _wc(p):
+    try:
+        d=json.load(open(p)); return sum(1 for e in d.get("events",[]) for s in (e.get("segs") or []) if (s.get("utf8") or "").strip())
+    except Exception: return 0
+for jp in sorted(glob.glob(f"src/{VID}*.json3"), key=_wc, reverse=True):
     try: d = json.load(open(jp))
     except Exception: continue
     for e in d.get("events",[]):
@@ -152,10 +169,10 @@ m = re.search(r'\{\s*"input_i".*?\}', r.stderr, re.S)
 ln = None
 if m:
     j = json.loads(m.group(0))
-    ln = (f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:"
+    ln = (f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:"
           f"measured_LRA={j['input_lra']}:measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true")
 ev["loudnorm_measured"] = bool(ln)
-r = run(["ffmpeg","-nostdin","-y","-i",cut_a,"-af",ln or "loudnorm=I=-14:TP=-1.5",
+r = run(["ffmpeg","-nostdin","-y","-i",cut_a,"-af",(ln+",alimiter=limit=0.75:level=false") if ln else "loudnorm=I=-14:TP=-2,alimiter=limit=0.75:level=false",
          "-ar","48000","-c:a","aac","-b:a","192k",f"out/{VID}-fixed.m4a"])
 ev["fixed_audio_rc"] = r.returncode
 # verify fixed audio
