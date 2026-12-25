@@ -20,7 +20,7 @@ jobs:
           GH_TOKEN: "${{ github.token }}"
         run: |
           set -euo pipefail
-          gh run download 51799192838 -R "${{ github.repository }}" -n cfb-ep48-short-v2-evidence-51799192838 -D v2
+          gh run download 51801933827 -R "${{ github.repository }}" -n cfb-ep48-short-v2-evidence-51801933827 -D v2
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PASS2 -in v2/out2.tar.enc -out out2.tar
           tar -xf out2.tar
           gh run download 51795946393 -R "${{ github.repository }}" -n cfb-ep48-short-evidence-51795946393 -D v1
