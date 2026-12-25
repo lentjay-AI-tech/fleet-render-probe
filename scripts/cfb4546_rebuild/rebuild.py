@@ -5,6 +5,8 @@ Correct segment order by construction: sentence cues in script order, real
 archive footage assigned per cue, owner infomercial mid-episode, captions
 populate-as-spoken from whisper word timings, -14 LUFS."""
 import os, re, json, sys, subprocess, difflib, hashlib, math, urllib.request, urllib.parse
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from caption_gap import clamp_end as _cap_clamp_end, hold_end as _cap_hold_end, preflight as _cap_preflight  # loop24 dead-gap gate
 EP = os.environ["EP"]; B = f"scripts/cfb4546_rebuild/bundle{EP}"; W = "work"; EV = "ev"
 os.makedirs(W, exist_ok=True); os.makedirs(EV, exist_ok=True)
 def run(cmd, **kw):
@@ -13,32 +15,6 @@ def run(cmd, **kw):
 def dur(p):
     return float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",p]))
 def norm(s): return re.sub(r"[^a-z0-9]+"," ",s.lower()).split()  # loop16: newline/punct must separate, not join words (caption WER 1.43% root)
-def _clamp_cues(items):
-    # Varda loop24 (run51730835005 dead gap 4.76s cue34): hold caption
-    # through inter-cue pause until next cue starts. Start never moves
-    # earlier (populate-as-spoken, never ahead), text word-for-word.
-    # 6s cap bounds speech span only; hold extension exempt (cap after
-    # hold truncated e1 and manufactured the gap). Raw pause >8s is a
-    # missing narration chunk, not a pause: fail closed, gate kept.
-    out=[]; _prev_e=0.0; _max_delay=0.0
-    for i,(s0,e0,t0,_tag) in enumerate(items):
-        nxt=items[i+1][0] if i+1<len(items) else None
-        s1=max(s0,_prev_e)  # delay only, never ahead of speech
-        if _tag=="nar": _max_delay=max(_max_delay,s1-s0)
-        e1=min(e0,nxt) if (nxt is not None and nxt>s1) else e0
-        e1=min(max(e1,s1+0.4),s1+6.0)
-        if nxt is not None and nxt>e1:
-            assert nxt-e0<=8.0, f"narration dead-air {nxt-e0:.2f}s at cue {i} (missing chunk, not a pause)"
-            e1=nxt  # hold through pause, no dead screen
-        out.append((s1,e1,t0,_tag)); _prev_e=e1
-    return out,_max_delay
-# regression self-test at startup (fail in seconds, not after 986 segs):
-# cue34 shape 4.76s gap must fill; starts unchanged; 89s hole must raise.
-_t,_=_clamp_cues([[0.0,2.0,"a","nar"],[6.76,8.0,"b","nar"]])
-assert _t[0][0]==0.0 and _t[1][0]-_t[0][1]<=2.0, "caption gap regression"
-try:
-    _clamp_cues([[0.0,2.0,"a","nar"],[91.0,93.0,"b","nar"]]); raise SystemExit("dead-air gate regression")
-except AssertionError: pass
 
 # ---------- parse packet srt: infomercial window + CTA start ----------
 srt = open(f"{W}/packet/ep{EP}-captions-FIXED2-with-infomercial.srt").read()
@@ -256,6 +232,16 @@ for c in final_cues:
         split_cues.append({"text":" ".join(x["w"] for x in part),"s":part[0]["s"],"e":part[-1]["e"],"words":part})
         i = j
 print("cues", len(split_cues), flush=True)
+# loop24 preflight (Varda): fail fast BEFORE footage/vision/render on a pause
+# too long to hold a cue through (run 51730835005 burned ~75min then asserted
+# 4.76s dead gap cue34; hold-through now covers real pauses <=10s, a longer
+# hole is a genuine defect and must die here, not after seg render)
+_pre = [(c["s"], c["e"]) for c in split_cues if c["e"] <= insert_at]
+_post = [(c["s"], c["e"]) for c in split_cues if c["s"] >= insert_at]
+print("CAPTION preflight max pause pre/post/inf",
+      round(_cap_preflight(_pre, "narration-pre"), 2),
+      round(_cap_preflight(_post, "narration-post"), 2),
+      round(_cap_preflight([(s, e) for s, e, t in inf_cues], "infomercial"), 2), flush=True)
 
 # ---------- footage pool: real archive footage (Burns) ----------
 QUERIES = {
@@ -1065,7 +1051,14 @@ for _item in _srt:
         _merged[-1][1]=_item[1]; _merged[-1][2]+=" "+_item[2]
     else: _merged.append(list(_item))
 _srt=_merged
-srt_out,_max_delay=_clamp_cues(_srt)  # loop24 hold-through-pause, see top
+srt_out=[]; _prev_e=0.0; _max_delay=0.0
+for i,(s0,e0,t0,_tag) in enumerate(_srt):
+    nxt=_srt[i+1][0] if i+1<len(_srt) else None
+    s1=max(s0,_prev_e)  # delay only, never ahead of speech
+    if _tag=="nar": _max_delay=max(_max_delay,s1-s0)
+    e1=min(e0,nxt) if (nxt is not None and nxt>s1) else e0
+    e1=_cap_clamp_end(s1,e1,nxt)  # loop24: hold through real pause <=10s (was <=2.5 + s1+6 cap = 4.76s dead gap cue34, run 51730835005)
+    srt_out.append((s1,e1,t0,_tag)); _prev_e=e1
 print("CAPTION max narration delay",round(_max_delay,3),flush=True)
 assert _max_delay<1.0, f"caption delay cascade {_max_delay}s"
 assert all(srt_out[i][1]<=srt_out[i+1][0] for i in range(len(srt_out)-1)), "caption overlaps remain"
@@ -1098,7 +1091,7 @@ for i,(s0,e0,f) in enumerate(_parsed):
     nxt=_parsed[i+1][0] if i+1<len(_parsed) else None
     s1=max(s0,_prev_e)
     e1=min(e0,nxt) if (nxt is not None and nxt>s1) else e0
-    if nxt is not None and nxt>e1: e1=nxt  # loop24 ASS hold-through pause (match SRT)
+    e1=_cap_hold_end(e1,nxt)  # loop24 ASS hold through real pause <=10s (same hole as SRT)
     e1=max(e1,s1+0.05)
     f[1]=ats(s1); f[2]=ats(e1); events.append(",".join(f)); _prev_e=e1
 ASS_OVERLAPS=sum(1 for i in range(len(_parsed)-1) if _ev_t(events[i].split(",",9)[2])>_ev_t(events[i+1].split(",",9)[1]))
