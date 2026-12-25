@@ -7,7 +7,10 @@
   "must_title_any": [
    "lifting"
   ],
-  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery",
+  "ban_title": [
+   "old"
+  ]
  },
  {
   "cue": 2,
@@ -76,9 +79,13 @@
   "query": "old man lifting weights",
   "kind": "real_video_required",
   "must_title_any": [
-   "old"
+   "lifting"
   ],
-  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery",
+  "must_all_title": [
+   "old",
+   "lifting"
+  ]
  },
  {
   "cue": 9,
