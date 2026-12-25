@@ -190,20 +190,30 @@ jobs:
            (3,296,316,"tennis rally AI-generated video - was close/CTA line"),
            (1,225,250,"car post text 'diagnosed 4/5' - contradicts 5/6 graphic"),
            (1,260,268,"car post 4/5 text over 5-of-6 card - contradiction on screen"),
+           (0,24,33.5,"roulette wheel/wood frame 34 RED - judge SEND_BACK Dana/CALM/shred-clip lines"),
+           (0,46,71.5,"talking-head anchors, not prep/shred - judge SEND_BACK 90MIN line"),
           ]
+          # FINAL-FILE CONTACT-FRAME GATE (2026-12-25 judge SEND_BACK root cause): declared
+          # FIT/windows are NOT proof. Before any pass/upload, sample final-file frames
+          # per line (contact-final.jpg + per-line grabs at line_starts) and check each
+          # frame against its narration/headline; any roulette/wood-frame/talking-head
+          # mismatch = SEND_BACK, rebuild invalidates QC, fresh judge on new final file.
+          # Frame check 2026-12-25 c0: 26-32 roulette, 34 shredder, 36 strips,
+          # 38-44 shredded pile/SS rebuild, 46-70 talking heads, 72-76 scanner/printer,
+          # 78 shredder, 80-82 strips, 84-88 laptop.
           # per line: clip idx or -1 code-graphic, start_s, kicker, headline, big, sub,
           # credit, window_end_s, fit, evidence, source_visible_text
           VIS=[
-           (0,36,"BREAKING AI NEWS","9 CLIPS. 75M+ VIEWS. ONE FAILED ON CAMERA.","75M+","CLAIM vs TESTED","Footage: NBC News, fair use | CNN test reported Dec 23",48,93,"c0 38-46s shredded pile + reconstructed SS card","CAN NEW A.I. MODEL PIECE SHREDDED DOCUMENT TOGETHER?"),
-           (0,26,"THE SHRED CLIP","54M VIEWS - THEN CNN TESTED IT","54M","PRIVACY IS OVER?","Footage: NBC News, fair use | viral clip via Hyperautomation Labs check",38,93,"c0 30-34s hand feeding shredder",""),
-           (0,38,"CNN TEST - DEC 23","IT INVENTED A SOCIAL SECURITY NUMBER","123-45-6789","THE FAKE ONE EVERYBODY USES","Footage: NBC News, fair use | CNN Dec 23 test reported",48,94,"c0 42s reconstructed card reads 123-45-6789 JOHN Q PUBLIC","123-45-6789"),
+           (0,36,"BREAKING AI NEWS","9 CLIPS. 75M+ VIEWS. ONE FAILED ON CAMERA.","75M+","CLAIM vs TESTED","Footage: NBC News, fair use | CNN test reported Dec 23",45,93,"c0 36s strips, 38-44s shredded pile + reconstructed SS card (frame-verified 2026-12-25)","CAN NEW A.I. MODEL PIECE SHREDDED DOCUMENT TOGETHER?"),
+           (0,34,"THE SHRED CLIP","54M VIEWS - THEN CNN TESTED IT","54M","PRIVACY IS OVER?","Footage: NBC News, fair use | viral clip via Hyperautomation Labs check",45,93,"c0 34s shredder, 36s strips, 38-44s shredded pile (frame-verified 2026-12-25; 26-32 roulette banned)",""),
+           (0,38,"CNN TEST - DEC 23","IT INVENTED A SOCIAL SECURITY NUMBER","123-45-6789","THE FAKE ONE EVERYBODY USES","Footage: NBC News, fair use | CNN Dec 23 test reported",45,94,"c0 38-44s shredded pile, reconstructed SS card (frame-verified 2026-12-25)","123-45-6789"),
            (1,38,"AI FLAGSHIP WITH ALEXA","HOURLY BREAKING AI NEWS - TESTED, NOT HYPED","LIVE","REAL CALLERS. REAL NUMBERS.","Footage: Quizzical, fair use",48,91,"c1 40s 'Introducing GPT-6.3 Astra' title card","Introducing GPT-6.3 Astra"),
            (3,68,"WHAT ASTRA IS","GPT-6.3 ASTRA - OPENAI, DEC 11","DEC 11","SOUND + MOTION, DIRECTLY","Footage: Astra demos coverage, fair use | OpenAI primary",82,92,"c3 70-80s Introducing GPT-6.3 Astra / smarter faster collaborator","Introducing GPT-6.3 Astra"),
            (3,178,"THE WAVE","DRIVABLE CITY 13.6M - SONG FROM A BEEP 4.6M","13.6M","CLIPS OUTRAN THE CHECKS","Footage: Astra demos coverage, fair use | viral clips via Hyperautomation Labs",188,91,"c3 184s 3D city streets comparison","GPT-6.3 Astra"),
            (3,38,"THE GAP","CLAIM vs CHECK - WHERE PEOPLE GET FOOLED","?","SO WE CHECKED","Footage: Astra demos coverage, fair use",48,91,"c3 40s CAREFUL / OpenAI admits it sometimes does more than you asked","CAREFUL"),
            (0,78,"SHRED TEST","VERDICT 1: IT CAN HOLD UP","REAL","BUT HERE IS THE CATCH","Footage: NBC News, fair use",92,92,"c0 80s laptop rebuild screen","CAN NEW A.I. MODEL PIECE SHREDDED DOCUMENT TOGETHER?"),
-           (0,66,"THE CATCH","90 MINUTES OF MANUAL PREP","90 MIN","ARRANGED + SCANNED BY HAND FIRST","Footage: NBC News, fair use",78,92,"c0 70s scanner/printer handling pages","OPENAI RELEASES POWERFUL NEW A.I. MODEL"),
-           (0,40,"CNN - DEC 23","NO CAREFUL SETUP. REBUILD FAILED.","FAILED","WRONG DOG PHOTO + FAKE SSN","Footage: NBC News, fair use | CNN Dec 23 test reported",52,92,"c0 42-50s SS card then split-screen anchors","123-45-6789"),
+           (0,72,"THE CATCH","90 MINUTES OF MANUAL PREP","90 MIN","ARRANGED + SCANNED BY HAND FIRST","Footage: NBC News, fair use",77,92,"c0 72-76s scanner/printer handling pages (frame-verified 2026-12-25; 46-71 talking-head banned)","OPENAI RELEASES POWERFUL NEW A.I. MODEL"),
+           (0,38,"CNN - DEC 23","NO CAREFUL SETUP. REBUILD FAILED.","FAILED","WRONG DOG PHOTO + FAKE SSN","Footage: NBC News, fair use | CNN Dec 23 test reported",45,92,"c0 38-44s shredded pile + reconstructed SS card (frame-verified 2026-12-25)","123-45-6789"),
            (0,140,"BOTH TRUE","EXAGGERATED BAIT - REAL PRIVACY RISK","!","SHREDDING ALONE IS NOT ENOUGH","Footage: NBC News, fair use",152,91,"c0 140-150s NBC anchors TOP STORY","OPENAI RELEASES POWERFUL NEW A.I. MODEL"),
            (-1,0,"CALLER 1","MARCUS - IT SUPPORT / SKEPTIC","MARCUS","DOESN'T BELIEVE ANY OF IT","AI Flagship With Alexa broadcast graphic (ours)",0,93,"B-ours caller card per SCRIPT.md",""),
            (1,2,"PIN CLAIM","GUESS YOUR PIN FROM TYPING SOUND?","PIN?","4 OF 5 IN TOP 10 - REAL?","Footage: Quizzical, fair use | PIN claim via TutorialsDojo fact-check",32,92,"c1 0-30s fingers typing on phone keypad/screen",""),
@@ -217,8 +227,8 @@ jobs:
            (1,252,"CAR FAULT FROM SOUND","ENGINE NOISE IN - PROBLEM NAMED","5/6","FROM SOUND ALONE","Footage: Quizzical, fair use | car test via MaxIntel",260,91,"c1 254-258s car close-up/night drive, no fraction text on screen",""),
            (-1,0,"HELD-UP PILE","EMPTY-TABLE TYPING. CRUMPLED PAGE. $5 WATCH.","REAL","NOT EVERY DEMO WAS FAKE","AI Flagship With Alexa broadcast graphic (ours) | tested demos via MaxIntel",0,92,"code: exact list; typing/crumpled/watch clip sourcing owed",""),
            (-1,0,"CALLER 2","DANA - SMALL BUSINESS OWNER","DANA","CUSTOMER PAPERWORK EVERY DAY","AI Flagship With Alexa broadcast graphic (ours)",0,93,"B-ours caller card per SCRIPT.md",""),
-           (0,26,"DANA ASKS","WE SHRED CUSTOMER FORMS. BURN EVERYTHING?","SHRED?","THE SHREDDING THING SCARED ME","Footage: NBC News, fair use",38,93,"c0 30-34s shredder in use",""),
-           (0,28,"BREATHE FIRST","CNN TEST FAILED. 90-MIN PREP NEEDED.","CALM","UPGRADE: CROSS-CUT, SMALLER PIECES","Footage: NBC News, fair use | CNN Dec 23 test reported",40,92,"c0 30-38s shredder then shredded pile",""),
+           (0,34,"DANA ASKS","WE SHRED CUSTOMER FORMS. BURN EVERYTHING?","SHRED?","THE SHREDDING THING SCARED ME","Footage: NBC News, fair use",45,93,"c0 34s shredder in use, 36s strips, 38-44s pile (frame-verified 2026-12-25; roulette banned)",""),
+           (0,36,"BREATHE FIRST","CNN TEST FAILED. 90-MIN PREP NEEDED.","CALM","UPGRADE: CROSS-CUT, SMALLER PIECES","Footage: NBC News, fair use | CNN Dec 23 test reported",45,92,"c0 36s shred strips, 38-44s shredded pile/SS rebuild (frame-verified 2026-12-25; wood-frame roulette banned)",""),
            (-1,0,"KEY DEMO","3D-PRINTED KEY FROM A PHOTO?","KEY?","SHOWN, NOT INDEPENDENTLY PROVEN","AI Flagship With Alexa graphic (ours), no clip claimed",0,93,"B-ours per SCRIPT.md, no named source in brief",""),
            (-1,0,"KEY CLAIM","SHOWN - NOT PROVEN LIKE HANDWRITING","WARNING","DON'T POST CLEAR KEY PHOTOS","AI Flagship With Alexa broadcast graphic (ours) | key demo via LionLy roundup",0,92,"code: exact warning; key clip sourcing owed",""),
            (-1,0,"OWNER TAKEAWAY","CLAIM vs TESTED","OK","I CAN WORK WITH THAT","AI Flagship With Alexa graphic (ours)",0,93,"B-ours per SCRIPT.md",""),
@@ -489,7 +499,7 @@ jobs:
           def dedupe(title):
            r=run(["yt-dlp","--flat-playlist","--print","%(id)s\t%(title)s",f"https://www.youtube.com/channel/{CHANNEL}/videos"],check=False)
            lines=[l for l in r.stdout.splitlines() if "\t" in l]
-           exact=[l for l in lines if l.split("\t",1)[1].strip().lower()==title.lower()]
+           exact=[l for l in lines if l.split("\t",1)[1].strip().lower()==title.lower() and l.split("\t",1)[0].strip()!="Wy9Qj7xqU8g"]  # corrected-render swap candidate only; known public judge89 file excluded, no upload
            return {"listed":len(lines),"exact":exact,"rc":r.returncode}
           ORDER=["LENTJASON45","JUSTJAYLENT21","LENTJASON4","SADIE_ONABUDGET","JUSTJAY472026","NEWARKAIAUDITS","JJOHNSON15433","GRIDDOWNPROTOCOL"]
           BENCHED={"OLDASS0099009"}
