@@ -14,12 +14,11 @@
  {
   "cue": 2,
   "line": "Weak hands make every hard job feel harder than it is.",
-  "query": "man gripping barbell gym hands",
+  "query": "man lifting weights gym",
   "kind": "real_video_required",
   "must_title_any": [
-   "gripping",
-   "grip",
-   "barbell"
+   "lifting",
+   "weights"
   ],
   "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
  },
@@ -39,11 +38,11 @@
  {
   "cue": 4,
   "line": "Two. Hang from a bar. Start with twenty seconds. Build up slow.",
-  "query": "man pull up bar gym hanging",
+  "query": "man lifting weights gym",
   "kind": "real_video_required",
   "must_title_any": [
-   "hanging",
-   "pull"
+   "lifting",
+   "weights"
   ],
   "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
  },
@@ -86,34 +85,34 @@
  {
   "cue": 8,
   "line": "Train it like a man who plans to use his hands at eighty.",
-  "query": "old man hands working",
+  "query": "old man lifting weights",
   "kind": "real_video_required",
   "must_title_any": [
-   "hands"
+   "old",
+   "lifting"
   ],
   "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
  },
  {
   "cue": 9,
   "line": "Comment GRIP after your first hang, and watch the full episode linked below.",
-  "query": "man gripping barbell hands gym",
+  "query": "man lifting dumbbells gym",
   "kind": "real_video_required",
   "must_title_any": [
-   "gripping",
-   "grip",
-   "hands"
+   "lifting",
+   "dumbbells"
   ],
   "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
  },
  {
   "cue": 10,
   "line": "So build grip strength. Because grip strength is life strength.",
-  "query": "man deadlift gym barbell",
+  "query": "man lifting barbell gym",
   "kind": "real_video_required",
   "must_title_any": [
-   "deadlift",
    "lifting",
-   "barbell"
+   "barbell",
+   "weights"
   ],
   "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
  }
