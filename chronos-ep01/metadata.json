@@ -111,5 +111,20 @@
   "boost_title": 100,
   "visual_qc": "PASS max_gap 5.43s dur 4703.07s",
   "loudness": "-14.65 LUFS TP -1.52"
+ },
+ "pipeline": "chronos-ledger",
+ "cinematic": true,
+ "cinematic_cta": {
+  "placement": "end",
+  "duration_s": 22.5,
+  "type": "channel_appropriate_end_plus_mid_skit",
+  "in_script": true,
+  "script_line": "Ammurapi's letter never reached its king, but the next Collapse File will reach you if you subscribe to The Chronos Ledger. Subscribe now for a new Collapse File every week, audited line by line from the primary sources. The Vault links below hold every document quoted in this episode, so check the ledger yourself before the next collapse.",
+  "mid": {
+   "kind": "skit",
+   "placement": "middle",
+   "evidence": "in-narration mid-episode Vault segment, narration line 224/495 (~45%): Historical Systems Vault segment; plus Vault segments lines 74/314/453. No performed skit in re-narration packet - fresh full-watch judge must confirm mid element or SEND_BACK."
+  },
+  "note": "duration_s is pre-render estimate at 155wpm; render judge replaces with measured block 169 duration. monetization-CTA judge >90 required pre-publish, exactly 90 SEND_BACK."
  }
 }
