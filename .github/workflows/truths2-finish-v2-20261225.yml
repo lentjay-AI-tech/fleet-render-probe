@@ -103,9 +103,9 @@ jobs:
           for i in range(3):
               d = measure("small.mp4"); cur = float(d["input_i"]); gain = -14.0 - cur
               print(f"LOUD_ITER {i} cur={cur} gain={gain:.2f}")
-              if abs(gain) <= 0.4: break
+              if abs(gain) <= 0.4 and float(d["input_tp"]) <= -1.0: break
               subprocess.run(["ffmpeg","-y","-v","error","-i","small.mp4","-c:v","copy",
-                              "-af",f"volume={gain:.2f}dB,alimiter=limit=0.89:attack=5:release=50",
+                              "-af",f"volume={gain:.2f}dB,alimiter=limit=0.71:level=false:attack=5:release=50:asc=true",
                               "-c:a","aac","-b:a","192k","small2.mp4"], check=True)
               subprocess.run(["mv","small2.mp4","small.mp4"], check=True)
           subprocess.run(["ffmpeg","-y","-v","error","-i","small.mp4","-vf","scale=3840:2160:flags=lanczos",
