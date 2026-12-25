@@ -1,6 +1,8 @@
 name: cfb-ep45-loop17-20261224
 on: {workflow_dispatch: {}}
-permissions: {contents: read, actions: read}
+# contents: write = TTS chunk cache asset upload to this release (prevention 2026-12-25);
+# packet download + cache download/upload only, no repo file writes from the job.
+permissions: {contents: write, actions: read}
 jobs:
   rebuild:
     runs-on: ubuntu-latest
@@ -49,7 +51,7 @@ jobs:
           wait
           ls -lh stills
           ls -lh stills
-      - name: Build loop17 (re-script + re-voice + render)
+      - name: Build loop17 (CLIP fit first, then cached re-voice + render)
         env:
           GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
           GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
@@ -58,6 +60,12 @@ jobs:
           GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
           GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
           GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
+          # TTS chunk cache (packet/tts_cache.py): encrypted release asset keyed by
+          # script hash; hit = 0 TTS calls. Same pass as packet, via env only.
+          CFB_EP45_LOOP17_PASS: "${{ secrets.CFB_EP45_LOOP17_PASS }}"
+          GH_TOKEN: "${{ github.token }}"
+          TTS_CACHE_REPO: "${{ github.repository }}"
+          TTS_CACHE_TAG: cfb-ep45-loop17-20261224
         run: set -o pipefail; python3 -u packet/build_loop17.py 2>&1 | tee render.log; ls -lh out
       - name: QC frames + loudness + holes
         run: |
@@ -83,7 +91,7 @@ jobs:
             rm out/final-ep45-loop17.mp4
           fi
           cp render.log evidence/ 2>/dev/null || true
-          cp out/qc.txt out/final.sha256 out/frames-*.jpg out/asr.txt out/build.json out/shotplan-loop17.json out/clip-fit.json out/tts-log.json evidence/ 2>/dev/null || true
+          cp out/qc.txt out/final.sha256 out/frames-*.jpg out/asr.txt out/build.json out/shotplan-loop17.json out/clip-fit.json out/tts-log.json out/tts-cache.json evidence/ 2>/dev/null || true
           cp packet/thumbnail.jpg out/ep45-captions-loop17.srt out/upload-package-loop17.json out/final.sha256 finals/ 2>/dev/null || true
           ls -lh finals evidence
       - uses: actions/upload-artifact@v4
