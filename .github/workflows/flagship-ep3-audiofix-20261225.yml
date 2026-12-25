@@ -8,7 +8,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: deps
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+        run: ffmpeg -version | head -1 || (timeout 240 sudo apt-get update -qq && timeout 240 sudo apt-get install -y -qq ffmpeg)
       - uses: actions/download-artifact@v4
         with:
           pattern: flagship-ep3-51764234349
