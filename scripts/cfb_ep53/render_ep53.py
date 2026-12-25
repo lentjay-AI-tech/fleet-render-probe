@@ -13,7 +13,12 @@ from concurrent.futures import ThreadPoolExecutor
 B = "work/bundle"; OUT = "out-ep53"; os.makedirs(OUT, exist_ok=True)
 os.makedirs("work/tts", exist_ok=True); os.makedirs("work/img", exist_ok=True)
 os.makedirs("work/shots", exist_ok=True)
-MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
+# Quota rotation $0: 3.8 pool exhausted 2026-12-25 (probe 51841992319:
+# 3.8/flash-lite all 429+403, gemini-2.5-flash-preview-tts HTTP200).
+# Fallback chain so a dead model family never burns the run.
+MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts",
+          "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts",
+          "gemini-3.1-flash-tts-preview"]
 CH = [("Cold Open",1),("The Empire That Built It",3),
       ("The Discount Threat",4),("Founded 1967",5),
       ("The Seventies Spread",7),("Outgunned in the Middle",9),
