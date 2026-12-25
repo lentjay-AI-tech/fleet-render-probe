@@ -47,9 +47,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           retention-days: 7
-          name: flagship-ep2-${{ github.run_id }}
+          name: flagship-ep2-qc-${{ github.run_id }}
           path: |
-            packet-workspace/ep02/render/part-*
             packet-workspace/ep02/render/contact-final.jpg
             packet-workspace/ep02/render/contact-bottom.jpg
             packet-workspace/ep02/render/qc-probe.json
@@ -58,4 +57,46 @@ jobs:
             packet-workspace/ep02/render/render-meta.json
             packet-workspace/ep02/render/captions.ass
             packet-workspace/ep02/thumbnail.jpg
+          if-no-files-found: warn
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: flagship-ep2-part-aa-${{ github.run_id }}
+          path: packet-workspace/ep02/render/part-aa
+          if-no-files-found: warn
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: flagship-ep2-part-ab-${{ github.run_id }}
+          path: packet-workspace/ep02/render/part-ab
+          if-no-files-found: warn
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: flagship-ep2-part-ac-${{ github.run_id }}
+          path: packet-workspace/ep02/render/part-ac
+          if-no-files-found: warn
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: flagship-ep2-part-ad-${{ github.run_id }}
+          path: packet-workspace/ep02/render/part-ad
+          if-no-files-found: warn
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: flagship-ep2-part-ae-${{ github.run_id }}
+          path: packet-workspace/ep02/render/part-ae
+          if-no-files-found: warn
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: flagship-ep2-part-af-${{ github.run_id }}
+          path: packet-workspace/ep02/render/part-af
           if-no-files-found: warn
