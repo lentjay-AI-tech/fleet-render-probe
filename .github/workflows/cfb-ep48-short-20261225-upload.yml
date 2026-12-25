@@ -34,6 +34,8 @@ jobs:
           echo "=== EVIDENCE ==="; cat out2/evidence.json
           python3 -c "from PIL import Image; im=Image.open('out2/frames.jpg'); print('frames',im.size); im.resize((im.width//2,im.height//2)).save('frames-small.jpg',quality=80)"
           echo "=== FRAMES_B64_BEGIN ==="; base64 -w 200 frames-small.jpg; echo "=== FRAMES_B64_END ==="
+          ffmpeg -y -v error -ss 90 -i out2/ep48-short-final.mp4 -frames:v 1 -update 1 -vf "scale=360:640,format=yuvj420p" endcard-frame.jpg || ffmpeg -y -v error -i out2/ep48-short-final.mp4 -vf "select='eq(n,2700)',scale=360:640,format=yuvj420p" -frames:v 1 -update 1 endcard-frame.jpg
+          ls -lh endcard-frame.jpg; echo "=== END_B64_BEGIN ==="; base64 -w 200 endcard-frame.jpg; echo "=== END_B64_END ==="
       - name: Upload PUBLIC (judge asserted in script)
         if: ${{ inputs.mode == 'upload' }}
         env:
