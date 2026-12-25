@@ -1,0 +1,331 @@
+1
+0:00:00,00 --> 0:00:02,12
+A sovereign man is not the man
+
+2
+0:00:02,12 --> 0:00:04,25
+nobody can touch. He is the man
+
+3
+0:00:04,25 --> 0:00:06,79
+who decides what leaves his house. His
+
+4
+0:00:06,79 --> 0:00:08,91
+plans. His numbers. His anger. His private
+
+5
+0:00:08,91 --> 0:00:11,03
+papers. For 2,000 years that was a
+
+6
+0:00:11,03 --> 0:00:13,78
+matter of character. This week it became
+
+7
+0:00:13,78 --> 0:00:15,90
+a matter of cameras. Here is what
+
+8
+0:00:15,90 --> 0:00:18,53
+is actually known. GPT-6.3 Astra was released
+
+9
+0:00:18,53 --> 0:00:20,65
+on December 11, 2026, and it is
+
+10
+0:00:20,65 --> 0:00:22,78
+described as the first Astra that processes
+
+11
+0:00:22,78 --> 0:00:24,90
+audio and video directly, not only transcripts
+
+12
+0:00:24,90 --> 0:00:27,02
+and still pictures. That part is the
+
+13
+0:00:27,02 --> 0:00:29,14
+release claim. Everything after that needs a
+
+14
+0:00:29,14 --> 0:00:31,27
+label. Claim: a viral clip says shredded
+
+15
+0:00:31,27 --> 0:00:33,99
+documents were rebuilt in 20 minutes. Tested
+
+16
+0:00:33,99 --> 0:00:36,11
+detail: laying out and scanning the pieces
+
+17
+0:00:36,11 --> 0:00:38,68
+took about 90 minutes first. So the
+
+18
+0:00:38,68 --> 0:00:40,80
+honest sentence is not magic in 20
+
+19
+0:00:40,80 --> 0:00:42,93
+minutes. The honest sentence is, with long
+
+20
+0:00:42,93 --> 0:00:45,05
+manual preparation, a reconstruction was reported. Claim:
+
+21
+0:00:45,05 --> 0:00:47,17
+a hidden phone PIN was found from
+
+22
+0:00:47,17 --> 0:00:49,29
+thumb movement, 4 times in 5 tries,
+
+23
+0:00:49,29 --> 0:00:52,03
+inside 10 guesses. Tested detail: another replication
+
+24
+0:00:52,03 --> 0:00:54,16
+did about as well as random guessing,
+
+25
+0:00:54,16 --> 0:00:56,28
+with confidence at 5 percent or less,
+
+26
+0:00:56,28 --> 0:00:58,40
+and the method was not published. Audio
+
+27
+0:00:58,40 --> 0:01:00,52
+was present in the viral setup. So
+
+28
+0:01:00,52 --> 0:01:02,65
+that claim is not proven. Marcus Aurelius
+
+29
+0:01:02,65 --> 0:01:05,16
+wrote his Meditations for himself, not for
+
+30
+0:01:05,16 --> 0:01:07,71
+an audience. That is the first lesson.
+
+31
+0:01:07,71 --> 0:01:10,22
+Some writing is a tool for your
+
+32
+0:01:10,22 --> 0:01:12,34
+own mind. The moment you perform it
+
+33
+0:01:12,34 --> 0:01:15,05
+for strangers, it stops being yours. A
+
+34
+0:01:15,05 --> 0:01:17,17
+journal filmed for content is no longer
+
+35
+0:01:17,17 --> 0:01:19,71
+a journal. It is a product, and
+
+36
+0:01:19,71 --> 0:01:21,83
+products get copied. Claim: silent lip reading
+
+37
+0:01:21,83 --> 0:01:24,40
+works. Tested detail: roughly 1 word in
+
+38
+0:01:24,40 --> 0:01:27,97
+3 in one check, and in another
+
+39
+0:01:27,97 --> 0:01:30,52
+test the model thought the speaker was
+
+40
+0:01:30,52 --> 0:01:33,05
+talking about pasta. That is not a
+
+41
+0:01:33,05 --> 0:01:35,17
+mind reader. That is a warning about
+
+42
+0:01:35,17 --> 0:01:37,29
+believing a clip because it feels impossible.
+
+43
+0:01:37,29 --> 0:01:40,24
+What held up better: handwriting from pen
+
+44
+0:01:40,24 --> 0:01:42,37
+motion. Short sentences, written where the page
+
+45
+0:01:42,37 --> 0:01:45,38
+was hidden, were read back word for
+
+46
+0:01:45,38 --> 0:01:47,50
+word in repeated tests, at high effort.
+
+47
+0:01:47,50 --> 0:01:49,62
+Car faults from sound also scored 5
+
+48
+0:01:49,62 --> 0:01:51,75
+of 6 in the brief. Notice the
+
+49
+0:01:51,75 --> 0:01:54,39
+pattern. The quiet, physical signals carried more
+
+50
+0:01:54,39 --> 0:01:57,28
+truth than the loud viral tricks. And
+
+51
+0:01:57,28 --> 0:01:59,40
+on December 23, CNN tested the shredder
+
+52
+0:01:59,40 --> 0:02:02,31
+claim itself. It failed. A fake Social
+
+53
+0:02:02,31 --> 0:02:04,44
+Security card came back with the default
+
+54
+0:02:04,44 --> 0:02:07,06
+number 123-45-6789, and a dog photo came
+
+55
+0:02:07,06 --> 0:02:09,18
+back wrong. A confident answer is not
+
+56
+0:02:09,18 --> 0:02:11,31
+a true answer. That may be the
+
+57
+0:02:11,31 --> 0:02:13,43
+most Stoic sentence in this whole story.
+
+58
+0:02:13,43 --> 0:02:16,45
+So draw 3 circles. The inner circle
+
+59
+0:02:16,45 --> 0:02:19,10
+never gets filmed, typed into a chat,
+
+60
+0:02:19,10 --> 0:02:21,62
+or read aloud near a microphone. The
+
+61
+0:02:21,62 --> 0:02:24,14
+middle circle is shared with people who
+
+62
+0:02:24,14 --> 0:02:26,27
+have earned it, face to face. The
+
+63
+0:02:26,27 --> 0:02:28,88
+outer circle is what you publish on
+
+64
+0:02:28,88 --> 0:02:31,00
+purpose, knowing it can be clipped, searched,
+
+65
+0:02:31,00 --> 0:02:33,13
+and rebuilt. Most men have only 1
+
+66
+0:02:33,13 --> 0:02:35,25
+circle, and it is the outer one.
+
+67
+0:02:35,25 --> 0:02:38,29
+Sovereignty is not paranoia. Paranoia sees danger
+
+68
+0:02:38,29 --> 0:02:40,41
+everywhere and does nothing. Sovereignty sees one
+
+69
+0:02:40,41 --> 0:02:42,97
+real risk, calmly, and changes one habit.
+
+70
+0:02:42,97 --> 0:02:45,10
+Cover the keypad. Turn the paper over.
+
+71
+0:02:45,10 --> 0:02:47,76
+Write the private page where no lens
+
+72
+0:02:47,76 --> 0:02:49,88
+can learn the movement of your pen.
+
+73
+0:02:49,88 --> 0:02:52,42
+Then go live your life without fear.
+
+74
+0:02:52,42 --> 0:02:54,54
+You cannot control what the machine learns
+
+75
+0:02:54,54 --> 0:02:57,46
+to see. You can control what you
+
+76
+0:02:57,46 --> 0:03:00,59
+put in front of it. That is
+
+77
+0:03:00,59 --> 0:03:02,71
+not a small power. That is the
+
+78
+0:03:02,71 --> 0:03:04,84
+only power that was ever really yours.
+
+79
+0:03:04,84 --> 0:03:07,36
+Guard the gate, and the rest of
+
+80
+0:03:07,36 --> 0:03:10,63
+the noise can knock as loud as
+
+81
+0:03:10,63 --> 0:03:13,20
+it wants. If this helped you think
+
+82
+0:03:13,20 --> 0:03:15,32
+clearer, subscribe, and watch the next one
+
+83
+0:03:15,32 --> 0:03:18,72
+with the same rule: claim first, test second, belief last.
