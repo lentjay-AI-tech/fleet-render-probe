@@ -17,12 +17,21 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core
           pip install -q "faster-whisper==1.1.1" "av==13.1.0" pillow yt-dlp
       - name: fetch encrypted bundle (fail-closed)
-        env: {BUNDLE_URL: "${{ inputs.bundle_url }}", ASTRA_LANEC_PACKET_PASS: "${{ secrets.ASTRA_LANEC_PACKET_PASS }}"}
+        env: {BUNDLE_URL: "${{ inputs.bundle_url }}", ASTRA_LANEC_PACKET_PASS: "${{ secrets.ASTRA_LANEC_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
         run: |
           mkdir -p packet-workspace
           curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.enc
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:ASTRA_LANEC_PACKET_PASS -in /tmp/bundle.enc -out /tmp/bundle.zip
           unzip -q -o /tmp/bundle.zip -d packet-workspace
+          gh release download astra-lane-d-written-render-20261225 -R lentjay-AI-tech/fleet-render-probe -p "W*.mp4" -p "W*.webm" -D packet-workspace/written/footage-in --clobber
+          python3 - <<'PYEOF'
+          import glob,os,shutil
+          for i in range(17):
+           fs=sorted(glob.glob(f"packet-workspace/written/footage-in/W{i+1:02d}.*"))
+           assert fs, f"missing W{i+1:02d}"
+           shutil.move(fs[0],f"packet-workspace/written/src{i:02d}.mp4")
+          print("footage renamed 17/17")
+          PYEOF
           ls -lh packet-workspace/written/
       - name: render written (Charon, footage presourced fail-closed, TTS probe max3)
         env:
