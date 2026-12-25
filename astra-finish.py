@@ -86,7 +86,7 @@ CHAPTER_ANCHORS={
    ("Lip reading and the hidden die","The claims escalate"),("The numbers","This chart shows"),
    ("The pattern","The rule here is consistent"),("Label everything","This flowchart represents")],
  "truths2":[("The clip nobody argued about","The clip nobody argued about"),("75 million views, claim vs tested","nine viral clips pulled"),
-   ("Handwriting from pen motion","Start with the handwriting"),("The car fault from sound","diagnose a car fault"),
+   ("Handwriting from pen motion","Start with the handwriting"),("The car fault from sound","car fault from sound"),
    ("Party tricks, real skills","Then we have the party tricks"),("Strong pattern matcher, weak oracle","strong pattern matcher"),
    ("The numbers","comparing the model scores"),("What you actually do","You evaluate these tools")],
  "money1":[("Eleven times cheaper","11 times cheaper"),("Tested Terminal-Bench math","This matrix shows"),
@@ -103,7 +103,7 @@ def build_chapters(words,key,main_dur,money):
     norm=[_norm(w[0]) for w in words]; proof=[]; start_idx=0; prev_t=-10
     for label,phrase in CHAPTER_ANCHORS[key]:
         seq=[_norm(x) for x in phrase.split()]; hit=None
-        for seq_try in (seq,seq[1:],seq[-3:]):
+        for seq_try in (seq,seq[1:],seq[-3:],seq[-2:]):
             if len(seq_try)<2: continue
             for lo in (start_idx,0):
                 for i in range(lo,len(norm)-len(seq_try)+1):
