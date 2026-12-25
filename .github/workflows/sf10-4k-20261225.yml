@@ -1,0 +1,16 @@
+name: sf10-4k-20261225
+on: {workflow_dispatch: {}}
+permissions: {contents: write}
+jobs:
+  up:
+    runs-on: ubuntu-latest
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download sf-shorts6-10-outputs-20261223 -R lentjay-AI-tech/fleet-render-probe -p SF-SHORT10-outputs.zip
+          unzip -o -q SF-SHORT10-outputs.zip final-candidate.mp4
+          ffmpeg -v error -y -i final-candidate.mp4 -vf scale=2160:3840:flags=lanczos -c:v libx264 -preset veryfast -crf 28 -c:a copy SF-SHORT10-4k.mp4
+          ffprobe -v error -show_entries stream=width,height -show_entries format=duration,size -of default=nw=1 SF-SHORT10-4k.mp4
+          sha256sum SF-SHORT10-4k.mp4
+          gh release upload sf-shorts6-10-outputs-20261223 SF-SHORT10-4k.mp4 -R lentjay-AI-tech/fleet-render-probe --clobber
