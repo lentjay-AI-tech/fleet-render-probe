@@ -304,6 +304,10 @@ def main():
         if os.path.exists(dest) and os.path.getsize(dest) > 10000:
             fetched += 1; continue
         url = resolved.get(f) or c.get("direct_url")
+        if not url and "commons.wikimedia.org/wiki/File:" in c["page"]:
+            t = urllib.parse.unquote(c["page"].split("File:", 1)[1])
+            url = ("https://commons.wikimedia.org/wiki/Special:FilePath/"
+                   + urllib.parse.quote(t) + "?width=1920")
         if not url and "archive.org/details/" in c["page"]:
             ident = c["page"].rstrip("/").split("/")[-1]
             try:
