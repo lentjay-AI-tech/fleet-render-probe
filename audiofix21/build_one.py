@@ -19,8 +19,13 @@ def probe(p):
     return json.loads(r.stdout) if r.returncode == 0 else {}
 
 # 1) download source video+audio, info, auto captions, thumbnail (paced by matrix max-parallel)
-r = run(["yt-dlp","--extractor-args","youtube:player_client=tv_embedded","--no-playlist","--no-warnings",
-         "-f","bv*[height<=1080]+ba/b[height<=1080]/b","--merge-output-format","mp4",
+import os as _os
+if _os.path.exists(f"src/{VID}.mp4"):
+    class R: returncode=0; stderr=""
+    r=R()
+else:
+    r = run(["yt-dlp","--extractor-args","youtube:player_client=tv_embedded","--no-playlist","--no-warnings",
+         "-f","bv*[height<=720]+ba/b[height<=720]/b","--merge-output-format","mp4",
          "--write-info-json","--write-auto-subs","--sub-langs","en.*","--sub-format","json3",
          "--write-thumbnail","--convert-thumbnails","jpg",
          "-o",f"src/{VID}.%(ext)s","--",f"https://www.youtube.com/watch?v={VID}"], timeout=900)
