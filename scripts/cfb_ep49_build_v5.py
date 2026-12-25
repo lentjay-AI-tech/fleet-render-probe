@@ -389,7 +389,7 @@ meas=json.loads(r.stderr[r.stderr.rfind("{"):r.stderr.rfind("}")+1])
 print("loudnorm meas",meas,flush=True)
 ln=(f"loudnorm=I=-14:TP=-2:LRA=9:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:measured_LRA={meas['input_lra']}"
     f":measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=false,"
-    "volume=0.63dB,alimiter=limit=0.794:attack=5:release=50:level=false,aresample=48000")  # v5.1: dynamic loudnorm undershoots -14 by 0.63LU (v4+v5 both -14.63); gain pre-limiter, TP capped (audiofix-proven)
+    "volume=0.63dB,alimiter=limit=0.63:attack=5:release=50:level=false,aresample=48000")  # v5.2 run51770165477 QC TP -0.48 FAIL gate<=-1.0 (AAC overshoot past -2dB limiter): limit 0.794->0.63 (-4dB) margin, gate unchanged. v5.1: dynamic loudnorm undershoots -14 by 0.63LU (v4+v5 both -14.63); gain pre-limiter, TP capped (audiofix-proven)
 # ROOT FIX 2026-12-25 run51765295335: drawtext text='Next case file: ...' colon breaks ffmpeg filtergraph parse at FINAL encode after ~28min. textfile=+expansion=none: no filtergraph escaping of overlay copy ever. Prevention: 1-frame dry-parse probe of EXACT final vf+af before full render, fail in seconds.
 open("work/endcard-next.txt","w").write("Next case file: Dead Retailers playlist")
 open("work/endcard-sub.txt","w").write("SUBSCRIBE - new case file nightly at 8")
