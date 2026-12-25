@@ -6,7 +6,7 @@ archive footage assigned per cue, owner infomercial mid-episode, captions
 populate-as-spoken from whisper word timings, -14 LUFS."""
 import os, re, json, sys, subprocess, difflib, hashlib, math, urllib.request, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from hook_gate import HOOK_TOPICS, is_hook_storefront  # loop25 run51743615775
+from hook_gate import HOOK_TOPICS, is_hook_storefront, hook_verdict  # loop25/29
 from gap_retranscribe import find_word_gaps, clip_window, splice_gap_words  # loop28 run51794293153
 from keypool import KeyPool, AllKeysUnavailable
 from opening_gate import (T2_QUESTION, GATE_SUFFIX, render_vf, midpoint_offset, offset_variants, asset_scan_offsets, exterior_bonus,
@@ -955,8 +955,8 @@ if os.environ.get("VISION_CHECK") == "1":
             # BADCLASS only fired on mismatch/bad, so the storefront gate
             # failed only AFTER render. Hook fit requires affirmative
             # storefront seen; anything else is bad + window-banned below.
-            if EP=="46" and ci<3 and ci not in PINNED and v=="fit" and not is_hook_storefront(_seen):  # loop25 pinned = exact t2 gate passed
-                print(f"EP46 HOOK OVERRIDE cue {ci} fit->bad seen={_seen!r} window={assign[ci]['window_id']}", flush=True)
+            if EP=="46" and hook_verdict(ci, v, _seen) != v:  # loop29: pinned cues NOT exempt (51796893095 cue2 interior fit)
+                print(f"EP46 HOOK OVERRIDE cue {ci} fit->bad seen={_seen!r} window={assign[ci]['window_id']} pinned={ci in PINNED}", flush=True)
                 v="bad"
             verdicts[ci] = {"v":v,"seen":_seen}; assign[ci]["vision"] = v; assign[ci]["vision_seen"] = _seen
             if v=="fit":
