@@ -250,13 +250,13 @@ print("assets",len(pool_assets),"/",len(assets),flush=True); assert len(pool_ass
 try:
     import urllib.parse
     seen={a.get("title","").lower() for a,_ in pool_assets}
-    for q in ["Horne department store Pittsburgh","Pittsburgh department store historic","downtown Pittsburgh 1900 street","Pittsburgh steel mill historic","department store interior 1950","Pittsburgh skyline historic","Pittsburgh trolley historic","department store window display historic","Pittsburgh bridges historic","department store elevator historic","Pittsburgh Christmas tree","retail store counter historic","Pittsburgh incline historic","shopping mall 1980 interior"]:
-        api="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=30&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1920&format=json&gsrsearch="+urllib.parse.quote(q+" filetype:bitmap")
+    for q in ["Horne department store Pittsburgh","Pittsburgh department store historic","downtown Pittsburgh 1900 street","Pittsburgh steel mill historic","department store interior 1950","Pittsburgh skyline historic","Pittsburgh trolley historic","department store window display historic","Pittsburgh bridges historic","department store elevator historic","Pittsburgh Christmas tree","retail store counter historic","Pittsburgh incline historic","shopping mall 1980 interior","Macy department store historic","Lazarus department store","Federated Department Stores","Associated Dry Goods","Dillard department store","department store advertising poster vintage","department store storefront 1970","department store escalator historic","wedding dress shop vintage","christening gown vintage","Pittsburgh downtown 1970","Christmas tree lighting ceremony Pittsburgh","department store shopping bag vintage","mens suit store vintage","Pittsburgh street scene 1960"]:
+        api="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=50&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1920&format=json&gsrsearch="+urllib.parse.quote(q+" filetype:bitmap")
         req=urllib.request.Request(api,headers={"User-Agent":"cfb-ep49/4.0"})
         data=json.load(urllib.request.urlopen(req,timeout=60))
         for pg in (data.get("query",{}).get("pages",{}) or {}).values():
             ii=(pg.get("imageinfo") or [{}])[0]; title=pg.get("title","")
-            if ii.get("mime")!="image/jpeg" or ii.get("width",0)<1000: continue
+            if ii.get("mime")!="image/jpeg" or ii.get("width",0)<800: continue
             if title.lower() in seen: continue
             if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page",title.lower()): continue  # v5.2 judge SEND_BACK: 1940 census/enumeration docs filled 8/24 contact tiles
             seen.add(title.lower())
@@ -268,9 +268,9 @@ try:
                 run(["ffmpeg","-y","-loglevel","error","-i",out,"-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080","-frames:v","1","-update","1","-q:v","3",out+".p.jpg"])
                 os.replace(out+".p.jpg",out); pool_assets.append((a,out))
             except Exception as e: print("commons asset fail",title[:60],e,flush=True)
-        if len(pool_assets)>=95: break
+        if len(pool_assets)>=110: break
 except Exception as e: print("commons widen failed (non-fatal)",e,flush=True)
-print("pool widened to",len(pool_assets),flush=True)
+print("pool widened to",len(pool_assets),flush=True); assert len(pool_assets)>=75, f"VISUAL POOL GATE pool={len(pool_assets)}<75 (v5.2 pool56 max_use7 tree/clock repeats)"
 # V4 PACING: merge across sentences/paras to >=3.6s shots (v3: 932 shots avg 2.70s),
 # split only >7.5s, no gap shots, continuous coverage, flush at plug boundary.
 shots=[]; cur=[]
@@ -278,7 +278,7 @@ for t in tokens:
     if cur and cur[0]["s"]<plug_s and t["s"]>=plug_s+INF: shots.append(cur); cur=[]
     cur.append(t)
     dur=cur[-1]["e"]-cur[0]["s"]
-    if (dur>=3.6 and t["w"].endswith((".","?","!"))) or dur>=7.5: shots.append(cur); cur=[]
+    if (dur>=3.6 and t["w"].endswith((".","?","!"))) or dur>=6.5: shots.append(cur); cur=[]
 if cur:
     if shots and cur[-1]["e"]-cur[0]["s"]<3.6 and (shots[-1][0]["s"]<plug_s)==(cur[0]["s"]<plug_s): shots[-1]+=cur
     else: shots.append(cur)
@@ -287,7 +287,7 @@ def pick(text):
     words=set(re.findall(r"[a-z']+",text.lower())); best=None; bs=-10**9
     for idx,(a,p) in enumerate(pool_assets):
         if idx in recent[-6:]: continue  # V5 adjacency ban: no same asset within 6 shots
-        if uses.get(idx,0)>=7: continue  # V5 repeat cap (v4 max_use=10, same building 5+ tiles)
+        if uses.get(idx,0)>=5: continue  # v5.3 cap5 (v5.2: tree 4/24 clock 4/24 tiles)  # V5 repeat cap (v4 max_use=10, same building 5+ tiles)
         sc=len(words & set(a["tags"].split()))*3+len(words & set(re.findall(r"[a-z']+",a["title"].lower())))
         sc-=uses.get(idx,0)*6
         if idx in recent[-40:]: sc-=60
@@ -311,7 +311,7 @@ for n,cur in enumerate(shots):
 avg_shot=sum(e-s for s,e,_,_,_ in plan)/max(1,len(plan))
 print("shots",len(plan),"avg",round(avg_shot,2),"pool",len(pool_assets),"max_use",max(uses.values()) if uses else 0,flush=True)
 assert avg_shot>=3.4 and len(plan)<=740, "SHOT PACING GATE"
-assert max(uses.values())<=8, f"VISUAL REPEAT GATE max_use={max(uses.values())}"
+assert max(uses.values())<=6, f"VISUAL REPEAT GATE max_use={max(uses.values())}"
 assert all(plan[i][2]!=plan[j][2] for i in range(len(plan)) for j in range(max(0,i-6),i)), "VISUAL ADJACENCY GATE"
 assert not [pool_assets[i][0]["title"] for _,_,i,_,_ in plan if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page",pool_assets[i][0]["title"].lower())], "VISUAL MISMATCH GATE banned asset in plan"
 json.dump([{"s":round(s,2),"e":round(e,2),"asset":pool_assets[i][0]["title"],"score":sc,"cue":cue} for s,e,i,sc,cue in plan],open("out/shotplan.json","w"),indent=1)
@@ -349,10 +349,17 @@ run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",lst,"-vn",
 ndur=probe("work/narration-full.wav")
 print(f"audio dur {ndur:.2f} expected {final_dur:.2f}",flush=True)
 assert abs(ndur-final_dur)<3, "AUDIO DUR MISMATCH"
-run(["ffmpeg","-y","-loglevel","error","-f","lavfi","-i",f"sine=frequency=130.81:duration={ndur}",
-     "-f","lavfi","-i",f"sine=frequency=196.00:duration={ndur}","-f","lavfi","-i",f"sine=frequency=261.63:duration={ndur}",
-     "-filter_complex","[0][1][2]amix=inputs=3,volume=0.012,lowpass=f=600,afade=t=in:d=3,afade=t=out:st=%d:d=4[bed]"%max(0,int(ndur)-4),
-     "-map","[bed]","-ar","48000","-ac","2","work/bed.wav"])
+# v5.3 bed: Am-F-C-G chord pad harmonics+tremolo (v5.2 static sine drone = audio90; house .m4a not in GH bundle)
+_chords=[(110.00,164.81,261.63),(87.31,130.81,220.00),(130.81,196.00,329.63),(98.00,146.83,246.94)]
+_inputs=[]; _fc=[]
+for _ci,_ch in enumerate(_chords):
+    for _f in _ch:
+        _inputs+=["-f","lavfi","-i",f"sine=frequency={_f}:duration=8"]
+        _inputs+=["-f","lavfi","-i",f"sine=frequency={_f*2}:duration=8"]
+    _fc.append("".join(f"[{i}]" for i in range(_ci*6,_ci*6+6))+f"amix=inputs=6,volume=0.5,afade=t=in:d=1.5,afade=t=out:st=6.5:d=1.5[ch{_ci}]")
+_fc.append("[ch0][ch1][ch2][ch3]concat=n=4:v=0:a=1,lowpass=f=700,tremolo=f=0.12:d=0.25,volume=0.010[pad]")
+run(["ffmpeg","-y","-loglevel","error"]+_inputs+["-filter_complex",";".join(_fc),"-map","[pad]","-t","32","-ar","48000","-ac","2","work/bed-loop.wav"])
+run(["ffmpeg","-y","-loglevel","error","-stream_loop","-1","-i","work/bed-loop.wav","-t",str(ndur),"-af",f"afade=t=in:d=3,afade=t=out:st={max(0,int(ndur)-4)}:d=4","-ar","48000","-ac","2","work/bed.wav"])
 run(["ffmpeg","-y","-loglevel","error","-i","work/narration-full.wav","-i","work/bed.wav",
      "-filter_complex","[0][1]amix=inputs=2:duration=first:normalize=0[mix]","-map","[mix]","-ar","48000","-ac","2","work/mix.wav"])
 r=run(["ffmpeg","-i","work/mix.wav","-af","loudnorm=I=-14:TP=-1:LRA=9:print_format=json","-f","null","-"])
@@ -364,7 +371,7 @@ print("loudnorm meas",meas,flush=True)
 ln=(f"loudnorm=I=-14:TP=-2:LRA=9:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:measured_LRA={meas['input_lra']}"
     f":measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=false,"
     "volume=0.63dB,alimiter=limit=0.794:attack=5:release=50:level=false,aresample=48000")  # v5.1: dynamic loudnorm undershoots -14 by 0.63LU (v4+v5 both -14.63); gain pre-limiter, TP capped (audiofix-proven)
-run(["ffmpeg","-y","-loglevel","error","-i","work/video-full.mp4","-i","work/mix.wav","-vf","subtitles=work/captions.ass,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Next case file in the Dead Retailers playlist - Subscribe':fontsize=44:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=16:x=(w-text_w)/2:y=64:enable='between(t,%d,%d)'"%(max(0,int(final_dur)-20),int(final_dur)+1),
+run(["ffmpeg","-y","-loglevel","error","-i","work/video-full.mp4","-i","work/mix.wav","-vf","subtitles=work/captions.ass,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Next case file: Dead Retailers playlist':fontsize=44:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=16:x=80:y=64:enable='between(t,%d,%d)'"%(max(0,int(final_dur)-20),int(final_dur)+1)+",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='SUBSCRIBE - new case file nightly at 8':fontsize=44:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=16:x=w-text_w-80:y=64:enable='between(t,%d,%d)'"%(max(0,int(final_dur)-20),int(final_dur)+1),
      "-af",ln,"-c:v","libx264","-crf","23","-preset","ultrafast","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-ar","48000","-t",str(final_dur),"work/final-1080.mp4"])
 run(["ffmpeg","-y","-loglevel","error","-i","work/final-1080.mp4","-vf","scale=3840:2160:flags=lanczos",
      "-c:v","libx264","-crf","30","-preset","ultrafast","-pix_fmt","yuv420p","-c:a","copy","out/final-ep49-4k.mp4"])
@@ -383,7 +390,7 @@ qc={"duration_s":round(fdur,2),"expected_s":round(final_dur,2),"lufs":float(fm["
  "whisper_match":round(match,4),"whisper_faults":faults,"silences_gt2.5s":sil,"black_segments":blacks,
  "shots":len(plan),"assets_ok":len(pool_assets),"plug_at_s":round(plug_s,2),"chapters":ch_str,
  "caption_cues":len(cues),"srt_words":len(_srt_words),"script_words":len(_script_words),"final_cue":cues[-1][2],"caption_max_len":max(len(c[2]) for c in cues),"caption_end_s":round(cues[-1][1],2),"avg_shot_s":round(avg_shot,2),"max_asset_use":max(uses.values()) if uses else 0,"sha256":sha,"bytes":os.path.getsize("out/final-ep49-4k.mp4"),"voice":VOICE,
- "publishAt":pkg["publishAt"],"title":pkg["title"]}
+ "publishAt":pkg["publishAt"],"title":pkg["title"],"bed":"chord-pad-v53","end_card_burned":True}
 qc["qc_pass"]=bool(abs(fdur-final_dur)<3 and -14.6<=qc["lufs"]<=-13.4 and qc["true_peak"]<=-1.0 and match>=0.97 and not blacks and avg_shot>=3.4 and len(plan)<=740 and qc["caption_max_len"]<=34 and qc["caption_end_s"]<=fdur+0.01)
 json.dump(qc,open("out/qc.json","w"),indent=1); print(json.dumps(qc,indent=1),flush=True)
 open("out/final-4k.sha256","w").write(sha+"  final-ep49-4k.mp4\n")
