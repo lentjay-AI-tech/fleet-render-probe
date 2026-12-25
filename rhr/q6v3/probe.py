@@ -19,10 +19,10 @@ for q in QUERIES[group]:
     for e in entries:
         if picked>=3: break
         d=e.get("duration") or 9999
-        if d<40 or d>900: continue
+        if d<8 or d>900: continue
         vid=e["id"]; out=f"src/{vid}.mp4"
         if not os.path.exists(out):
-            rr=subprocess.run(["yt-dlp","-q","--no-warnings","-N","4","-f","bv*[height<=720][ext=mp4]/b[height<=720]","-o",out,f"https://www.youtube.com/watch?v={vid}"],capture_output=True,text=True)
+            rr=subprocess.run(["yt-dlp","-q","--no-warnings","-N","8","-f","bv*[height<=720][protocol*=m3u8]/bv*[height<=720]","-o",out,f"https://www.youtube.com/watch?v={vid}"],capture_output=True,text=True)
             print("dl",vid,rr.returncode,rr.stderr[-200:],flush=True)
         if os.path.exists(out) and os.path.getsize(out)>200000:
             picked+=1
