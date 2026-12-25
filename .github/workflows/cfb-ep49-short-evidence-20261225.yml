@@ -1,0 +1,21 @@
+name: cfb-ep49-short-evidence-20261225
+on:
+  workflow_dispatch:
+    inputs: {run_id: {description: build run id, required: true, type: string}}
+permissions: {contents: read, actions: read}
+jobs:
+  ev:
+    runs-on: ubuntu-latest
+    steps:
+      - name: frames
+        env: {PASS: "${{ secrets.CFB_EP49_SHORT_20261225_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          mkdir -p /tmp/art /tmp/ev && gh run download "${{ inputs.run_id }}" -R "${{ github.repository }}" -n "cfb-ep49-short-out-${{ inputs.run_id }}" -D /tmp/art
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PASS -in /tmp/art/out.tgz.enc -out /tmp/out.tgz
+          mkdir -p /tmp/x && tar -xzf /tmp/out.tgz -C /tmp/x
+          ffmpeg -y -v error -i /tmp/x/ep49/D20261224/frame-2.jpg -i /tmp/x/ep49/D20261224/frame-30.jpg -i /tmp/x/ep49/D20261224/frame-60.jpg -i /tmp/x/ep49/D20261224/frame-88.jpg -filter_complex "[0][1][2][3]hstack=inputs=4,scale=2160:-1" -q:v 6 /tmp/ev/contact.jpg
+          cp /tmp/art/qc-results.json /tmp/art/segment.json /tmp/ev/; ls -lh /tmp/ev
+      - uses: actions/upload-artifact@v4
+        with: {name: "cfb-ep49-short-evidence-${{ github.run_id }}", path: /tmp/ev/, retention-days: 7}
