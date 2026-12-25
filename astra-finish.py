@@ -302,13 +302,13 @@ if KEY=="truths2":
         ("$49.98 per task — Claude",46,"white",170)],map_orig(230),map_orig(255))
 if KEY=="money1":
     add_card("bench_card_astra",270,300,510,320,[("GPT-6.3 Astra",50,"white",36),
-        ("67.3%",104,"0x40E080",112),("$4.40 per task",50,"0xFFD040",246)],0,25,snap=False)
+        ("67.3%",104,"0x40E080",112),("$4.40 per task",50,"0xFFD040",246)],0,11,snap=False)
     add_card("bench_card_claude",810,300,530,320,[("Claude Fable 5.2",50,"white",36),
-        ("65.8%",104,"white",112),("$49.98 per task",50,"0xFFD040",246)],0,25,snap=False)
+        ("65.8%",104,"white",112),("$49.98 per task",50,"0xFFD040",246)],0,11,snap=False)
 if KEY=="money2":
     add_still("opaque_bowl","truths1.mp4",195,172,208,
               [("CLAIM: die under an opaque bowl — TESTED: busted",44,"white",34)])
-    add_card("scam_redact",0,420,1340,540,[("SCAM ALERT",76,"0xFF4040",80),
+    add_card("scam_redact",0,330,1400,630,[("SCAM ALERT",76,"0xFF4040",80),
         ("never click",56,"white",230),("never enter your PIN",56,"white",330)],232,264,snap=False)
 if not CFG["money"]:
     add_card("truths_cta_lower_third",330,815,1260,105,
