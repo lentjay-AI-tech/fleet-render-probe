@@ -1,0 +1,50 @@
+name: flagship-ep1-lane-probe-20261225
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q requests
+      - name: probe lanes names only
+        env:
+          LANE_CFB_YT_TOKEN_JSON: ${{ secrets.CFB_YT_TOKEN_JSON }}
+          LANE_YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_JSON }}
+          LANE_YT_TOKEN_RHR_JSON: ${{ secrets.YT_TOKEN_RHR_JSON }}
+          LANE_YT_TOKEN_STOIC_FOCUS_JSON: ${{ secrets.YT_TOKEN_STOIC_FOCUS_JSON }}
+          LANE_YT_TOKEN_U10MT_JSON: ${{ secrets.YT_TOKEN_U10MT_JSON }}
+          LANE_YT_TOKEN_MONEY_JSON: ${{ secrets.YT_TOKEN_MONEY_JSON }}
+          LANE_YT_TOKEN_CHRONOS_JSON: ${{ secrets.YT_TOKEN_CHRONOS_JSON }}
+          LANE_YT_TOKEN_CFB_JSON: ${{ secrets.YT_TOKEN_CFB_JSON }}
+          LANE_YT_TOKEN_AIAUTO_JSON: ${{ secrets.YT_TOKEN_AIAUTO_JSON }}
+        run: |
+          python3 - <<'PY'
+          import os, json, requests
+          TARGET="UCzACGYvZtMI0d1MMnUuBA0g"
+          out=[]
+          for k in sorted(os.environ):
+              if not k.startswith("LANE_"): continue
+              name=k[5:]
+              try:
+                  t=json.loads(os.environ[k])
+                  r=requests.post(t.get("token_uri","https://oauth2.googleapis.com/token"),data={"client_id":t["client_id"],"client_secret":t["client_secret"],"refresh_token":t["refresh_token"],"grant_type":"refresh_token"},timeout=30)
+                  if r.status_code!=200:
+                      out.append({"lane":name,"refresh_status":r.status_code}); continue
+                  at=r.json()["access_token"]
+                  h={"Authorization":f"Bearer {at}"}
+                  c=requests.get("https://www.googleapis.com/youtube/v3/channels",params={"part":"id,snippet","mine":"true"},headers=h,timeout=30)
+                  if c.status_code!=200:
+                      err=c.json().get("error",{})
+                      reason=(err.get("errors") or [{}])[0].get("reason","")
+                      out.append({"lane":name,"channels_status":c.status_code,"reason":reason}); continue
+                  items=c.json().get("items",[])
+                  out.append({"lane":name,"channels_status":200,"owned":[i["id"] for i in items],"owns_target":TARGET in [i["id"] for i in items]})
+              except Exception as e:
+                  out.append({"lane":name,"error":type(e).__name__})
+          print(json.dumps(out,indent=1))
+          open("lane-probe.json","w").write(json.dumps(out,indent=1))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: lane-probe, path: lane-probe.json}
