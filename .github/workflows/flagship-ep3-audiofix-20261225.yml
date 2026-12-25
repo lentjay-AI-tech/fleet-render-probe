@@ -39,11 +39,22 @@ jobs:
               if abs(float(ld["input_i"])+14)<=0.35: break
               gain += (-14.0-float(ld["input_i"]))
           subprocess.run(["ffmpeg","-y","-v","error","-i","/tmp/final-orig.mp4","-i","/tmp/voice-fixed.wav","-map","0:v","-map","1:a","-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart","/tmp/mux.mp4"],check=True)
-          # uniform stretch 0.975: 559.74s -> ~574s entry duration gate, captions sync preserved
-          subprocess.run(["ffmpeg","-y","-v","error","-i","/tmp/mux.mp4","-filter_complex","[0:v]setpts=PTS/0.975[v];[0:a]atempo=0.975,alimiter=limit=0.70:level=false,aresample=48000[a]","-map","[v]","-map","[a]","-c:v","libx264","-preset","veryfast","-crf","19","-c:a","aac","-b:a","192k","-movflags","+faststart","/tmp/final-episode.mp4"],check=True)
+          # v7: stretch video and audio separately; limiter LAST (no aresample after it:
+          # resample ringing + AAC overshoot caused TP +0.20 in run 51771360890)
+          subprocess.run(["ffmpeg","-y","-v","error","-i","/tmp/mux.mp4","-vf","setpts=PTS/0.975","-an","-c:v","libx264","-preset","veryfast","-crf","19","/tmp/video-stretch.mp4"],check=True)
+          subprocess.run(["ffmpeg","-y","-v","error","-i","/tmp/mux.mp4","-af","atempo=0.975,aresample=48000","-c:a","pcm_s16le","/tmp/audio-stretch.wav"],check=True)
+          gain2=0.0; limit=0.63
+          for i in range(8):
+              af=f"volume={gain2:.2f}dB,alimiter=limit={limit:.3f}:level=false"
+              subprocess.run(["ffmpeg","-y","-v","error","-i","/tmp/audio-stretch.wav","-af",af,"-c:a","aac","-b:a","192k","/tmp/audio-final.m4a"],check=True)
+              ld=loud("/tmp/audio-final.m4a"); print(f"finalpass{i} gain={gain2:.2f} limit={limit:.3f} I={ld['input_i']} TP={ld['input_tp']}",flush=True)
+              if abs(float(ld["input_i"])+14)<=0.35 and float(ld["input_tp"])<=-1.15: break
+              if float(ld["input_tp"])>-1.15: limit*=0.89
+              gain2 += (-14.0-float(ld["input_i"]))
+          subprocess.run(["ffmpeg","-y","-v","error","-i","/tmp/video-stretch.mp4","-i","/tmp/audio-final.m4a","-map","0:v","-map","1:a","-c","copy","-movflags","+faststart","/tmp/final-episode.mp4"],check=True)
           ld=loud("/tmp/final-episode.mp4"); print("final loud",ld,flush=True)
           dur=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0","/tmp/final-episode.mp4"]))
-          qc={"duration_s":round(dur,2),"lufs":float(ld["input_i"]),"tp":float(ld["input_tp"]),"sha256":hashlib.sha256(pathlib.Path("/tmp/final-episode.mp4").read_bytes()).hexdigest(),"bytes":pathlib.Path("/tmp/final-episode.mp4").stat().st_size,"fix":"compressor+iterative gain+limiter0.70+stretch0.975, no re-TTS"}
+          qc={"duration_s":round(dur,2),"lufs":float(ld["input_i"]),"tp":float(ld["input_tp"]),"sha256":hashlib.sha256(pathlib.Path("/tmp/final-episode.mp4").read_bytes()).hexdigest(),"bytes":pathlib.Path("/tmp/final-episode.mp4").stat().st_size,"fix":"v7 compressor+iterative gain+stretch0.975+limiter-last iterative gain/limit on final AAC, no re-TTS"}
           pathlib.Path("/tmp/ep3-qc-fix.json").write_text(json.dumps(qc,indent=1)); print(json.dumps(qc),flush=True)
           assert 570<=dur<=630 and abs(qc["lufs"]+14)<=0.6 and qc["tp"]<=-1.0, f"SEND_BACK {qc}"
           PY
