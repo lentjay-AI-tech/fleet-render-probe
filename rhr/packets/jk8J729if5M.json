@@ -26,5 +26,20 @@
  "contains_synthetic_media": true,
  "delete_old_after_public_verify": "jk8J729if5M",
  "final_release_tag": "rhr-final-jk8J729if5M",
- "chapters": "0:00 Imagine for a second that you are\n4:30 Yeah, a hallucination isn't just an inconvenience\n9:00 False. As we just learned, it is\n13:34 Eighth grade science teacher. Your goal is\n18:07 And roles instead of just asking for\n22:36 That vocabulary word we used, reflective reasoning\n27:05 A digital bridge that allows two different\n31:35 12 hours a day writing the code\n36:00 And finally, we plunged into the terminal"
+ "chapters": "0:00 Imagine for a second that you are\n4:30 Yeah, a hallucination isn't just an inconvenience\n9:00 False. As we just learned, it is\n13:34 Eighth grade science teacher. Your goal is\n18:07 And roles instead of just asking for\n22:36 That vocabulary word we used, reflective reasoning\n27:05 A digital bridge that allows two different\n31:35 12 hours a day writing the code\n36:00 And finally, we plunged into the terminal",
+ "end_screen": {
+  "clickable": true,
+  "placement": "final_20s",
+  "window_s": 20,
+  "ours": true,
+  "elements": [
+   {
+    "element": "playlist",
+    "playlist_id": "PLdNtUkU8KQa4",
+    "clickable": true,
+    "ours": true
+   }
+  ]
+ },
+ "auto_chapters_disabled": true
 }
