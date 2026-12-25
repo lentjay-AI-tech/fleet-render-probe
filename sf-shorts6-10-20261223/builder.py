@@ -33,7 +33,7 @@ def getj(url):
     with urllib.request.urlopen(req, timeout=60) as r: return json.load(r)
 STOP=set("the a an and or of to in on for with at by from your when that are you not".split())
 def toks(s): return set(w for w in re.findall(r"[a-z]{3,}", (s or "").lower()) if w not in STOP)
-BAD=re.compile(r"map|diagram|chart|logo|screenshot|flag|poster|illustration|drawing|icon|cigarette|anime|cartoon|animated|animation|pixar|cgi|3d render|rendered|character design|video game|gameplay",re.I)
+BAD=re.compile(r"liberty|gift shop|angel|golden|map|diagram|chart|logo|screenshot|flag|poster|illustration|drawing|icon|cigarette|anime|cartoon|animated|animation|pixar|cgi|3d render|rendered|character design|video game|gameplay",re.I)
 # ---------- fetch real clips: Coverr + Mixkit keyless (proven routes) ----------
 import time, gzip
 BROWSER_UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
@@ -289,11 +289,11 @@ for ci,c in enumerate(man):
     s,e=bounds[ci],bounds[ci+1]; d=max(e-s,0.8)+(GAP if ci<len(man)-1 else 0)
     ap=os.path.join(segdir,f"aud{ci+1:02d}.wav")
     if ci<len(man)-1:
-        run(["ffmpeg","-v","error","-y","-ss",str(s),"-t",str(max(e-s,0.1)),"-i",wav,
+        run(["ffmpeg","-v","error","-y","-i",wav,
              "-f","lavfi","-t",str(GAP),"-i","anullsrc=r=24000:cl=mono",
-             "-filter_complex","[0:a][1:a]concat=n=2:v=0:a=1[a]","-map","[a]","-ar","24000",ap])
+             "-filter_complex",f"[0:a]atrim=start={s}:end={e},asetpts=PTS-STARTPTS[a0];[a0][1:a]concat=n=2:v=0:a=1[a]","-map","[a]","-c:a","pcm_s16le","-ar","24000",ap])
     else:
-        run(["ffmpeg","-v","error","-y","-ss",str(s),"-t",str(max(e-s,0.1)),"-i",wav,"-ar","24000",ap])
+        run(["ffmpeg","-v","error","-y","-i",wav,"-af",f"atrim=start={s}:end={e},asetpts=PTS-STARTPTS","-c:a","pcm_s16le","-ar","24000",ap])
     aud_parts.append(ap)
     clip=os.path.join(clipdir,f"cue{c['cue']:02d}.mp4"); cd=dur(clip)
     start=1.0 if cd>d+2 else 0.0
