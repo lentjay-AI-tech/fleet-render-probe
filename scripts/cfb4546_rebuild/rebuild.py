@@ -7,6 +7,7 @@ populate-as-spoken from whisper word timings, -14 LUFS."""
 import os, re, json, sys, subprocess, difflib, hashlib, math, urllib.request, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hook_gate import HOOK_TOPICS, is_hook_storefront  # loop25 run51743615775
+from gap_retranscribe import find_word_gaps, clip_window, splice_gap_words  # loop28 run51794293153
 from keypool import KeyPool, AllKeysUnavailable
 from opening_gate import (T2_QUESTION, GATE_SUFFIX, render_vf, midpoint_offset, offset_variants, asset_scan_offsets, exterior_bonus,
     t2_piece, t2_source_time, cue_piece, rank_candidates, first_yes, partition_bad)
@@ -233,6 +234,24 @@ open(f"{EV}/script-fixed.txt","w").write(script_fixed)
 # loop24: whisper model already loaded for anchor refinement above
 wsegs, _ = model.transcribe(f"{W}/narration.wav", word_timestamps=True, language="en", beam_size=5, condition_on_previous_text=False, initial_prompt="Thrift Drug Eckerd J.C. Penney Hoffman Helfant Sewickley Bellevue Pittsburgh Phar-Mor Kerr Fay Rite Aid Walgreens CVS soda fountain pharmacist prescription drugstore neighborhood")
 words = [{"w":w.word.strip(),"s":round(w.start,2),"e":round(w.end,2)} for s in wsegs for w in (s.words or [])]
+# loop28 (51794293153): full-file whisper dropped the whole 27.36s spliced
+# CTA segment (2375.46 -> 2402.82, dossier 0/0; rv-cta present 28.98s) --
+# ASR dropout, not missing audio. Re-transcribe every word-gap >4s as a
+# targeted padded clip and splice recovered words BEFORE alignment/cues.
+# Gates below unchanged fail-closed: still-nothing or duplicate recovered
+# CTA trips the same count==1 assert. vad_filter guards silence hallucination.
+for _gap in find_word_gaps(words, narration_dur=ND):
+    _t0, _t1 = clip_window(_gap, ND)
+    run(["ffmpeg","-y","-v","error","-ss",str(_t0),"-to",str(_t1),"-i",f"{W}/narration.wav",
+         "-ac","1","-ar","16000","-c:a","pcm_s16le",f"{W}/gap.wav"])
+    _gsegs,_ = model.transcribe(f"{W}/gap.wav", word_timestamps=True, language="en", beam_size=5,
+        condition_on_previous_text=False, vad_filter=True,
+        initial_prompt="Thrift Drug Murphy's Closed for Business dossier opens dossier closes Collapse Case Files buy link description subscribe Phar-Mor Eastern")
+    _clip = [{"w":w.word.strip(),"s":round(w.start+_t0,2),"e":round(w.end+_t0,2)}
+             for sg in _gsegs for w in (sg.words or [])]
+    words, _rec = splice_gap_words(words, _gap, _clip)
+    print(f"loop28 gap {_gap[0]:.2f}->{_gap[1]:.2f} ({_gap[1]-_gap[0]:.2f}s) "
+          f"re-transcribed clip {_t0:.2f}->{_t1:.2f} recovered {_rec} words", flush=True)
 json.dump(words, open(f"{EV}/whisper-words.json","w"))
 sw = []  # script words with char offsets
 for m in re.finditer(r"\S+", script_fixed): sw.append({"w":m.group(),"s":None,"e":None,"pos":m.start()})
