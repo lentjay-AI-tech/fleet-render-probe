@@ -19,6 +19,18 @@ T2_QUESTION = ("Does this frame clearly show a level, legible storefront or "
 GATE_SUFFIX = ' Return ONLY JSON {"yes":true|false,"seen":"3-6 words"}. When unsure, yes=false.'
 HOOK_TOPICS = ("pharmacy", "store", "closing", "shelf")
 T2 = 2.0
+import re as _re
+# loop25c (51764631863): named-exterior assets (storefront/drug-store/
+# grocery-closes in id/title) rank ahead of generic interiors at equal
+# CLIP; generic CLIP prune had starved the opening pool to 28.
+EXTERIOR_NAME = _re.compile(
+    r"storefront|shopfront|drug.?store|grocery.?store|store.?clos|"
+    r"empty.?store|main.?street.?merchant|supermarkets.?drug", _re.I)
+
+
+def exterior_bonus(p):
+    return 0.04 if EXTERIOR_NAME.search(
+        f"{p.get('id','')} {p.get('title','')}") else 0.0
 
 
 def render_vf(seg_len):
@@ -61,7 +73,7 @@ def t2_source_time(win_start, win_end, pdur, piece_start, piece_end, t=T2):
 
 
 def rank_candidates(pool, ci, assign, asset_uses, cap, asset_cap,
-                    exclude=(), limit=48, per_asset=3):
+                    exclude=(), limit=96, per_asset=4):
     """Hook-eligible windows, CLIP desc, caps + adjacency respected.
 
     The cue's current window stays eligible (its uses already count
@@ -85,7 +97,7 @@ def rank_candidates(pool, ci, assign, asset_uses, cap, asset_cap,
             if asset_uses.get(p["id"], 0) >= asset_cap:
                 continue
         cand.append(p)
-    cand.sort(key=lambda p: (-p.get("clip_store", p.get("clip", 0)), -p.get("clip", 0), p["uses"],
+    cand.sort(key=lambda p: (-(p.get("clip_store", p.get("clip", 0)) + exterior_bonus(p)), -p.get("clip", 0), p["uses"],
                              asset_uses.get(p["id"], 0), p["window_id"]))
     # run51760169589: top12 crowded by one asset (Troubles1925_2 x6), all
     # interiors, fail-fast. Cap windows per asset + deepen: a real
@@ -98,6 +110,27 @@ def rank_candidates(pool, ci, assign, asset_uses, cap, asset_cap,
         out.append(p)
         if len(out) >= limit:
             break
+    return out
+
+
+def offset_variants(win_start, win_end, seg_len, pdur):
+    """Non-midpoint segment offsets inside the window (loop25c).
+
+    A window whose midpoint is an interior may still contain a legible
+    storefront seconds away; the pinned offset then becomes the exact
+    rendered segment start, so the t=2 gate frame is unchanged in kind.
+    """
+    pdur = max(0.1, float(pdur or 0.1))
+    seg_len = max(0.1, min(float(seg_len or 0.1), pdur))
+    bound = max(0.0, pdur - seg_len)
+    lo = min(max(float(win_start), 0.0), bound)
+    hi = min(max(float(win_end) - seg_len, lo), bound)
+    mid = midpoint_offset(win_start, win_end, seg_len, pdur)
+    out = []
+    for frac in (0.2, 0.35, 0.65, 0.8):
+        off = round(lo + frac * (hi - lo), 3)
+        if abs(off - mid) > 1.0 and all(abs(off - o) > 1.0 for o in out):
+            out.append(off)
     return out
 
 
