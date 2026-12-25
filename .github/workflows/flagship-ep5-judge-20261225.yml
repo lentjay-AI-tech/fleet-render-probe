@@ -1,0 +1,39 @@
+name: flagship-ep5-judge-20261225
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: {required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip
+      - uses: actions/download-artifact@v4
+        with:
+          name: flagship-ep5-${{ inputs.run_id }}
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: art
+      - name: decrypt and evidence
+        env:
+          PACKET_PASS: ${{ secrets.FLAGSHIP_EP1_PACKET_PASS }}
+        run: |
+          find art -type f
+          ENC=$(find art -name 'final-episode.mp4.enc' | head -1)
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in "$ENC" -out final.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate -show_entries format=duration,size -of json final.mp4 > probe.json; cat probe.json
+          sha256sum final.mp4
+          ffmpeg -y -v error -i final.mp4 -vf "fps=1/24,scale=480:270,tile=6x4" -frames:v 1 contact.jpg
+          for t in 2 30 90 220 320 420 520 565; do ffmpeg -y -v error -ss $t -i final.mp4 -frames:v 1 -vf scale=960:540 frame-$t.jpg; done
+          ffmpeg -i final.mp4 -vn -af loudnorm=print_format=json -f null - 2>&1 | tail -15
+          ffmpeg -i final.mp4 -vn -af silencedetect=noise=-45dB:d=0.8 -f null - 2>&1 | grep -E 'silence_(start|end)' | head -40 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flagship-ep5-judge-${{ github.run_id }}
+          path: |
+            contact.jpg
+            frame-*.jpg
+            probe.json
+          retention-days: 7
