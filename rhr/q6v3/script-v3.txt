@@ -1,0 +1,114 @@
+PHONE_TEXT | One text message from your couch can start a whole media machine.
+PHONE_TEXT | You type one short command into your phone and press send.
+NOTIFY | Seconds later, a notification confirms the machine received your order.
+TYPING | By the time you sit down at your computer, work is already moving.
+EDIT | Fifty high resolution videos are being gathered, checked, and sorted for you.
+GALLERY | The finished gallery appears as a clean wall of ready to use media.
+BLUEPRINT | This episode gives you the full blueprint, step by step, with no crew required.
+CHECKLIST | We will cover the plan, the brain, the trigger, the sorting, and the quality check.
+AGENTS | An AI agent is software that reads a goal, picks tools, and finishes tasks.
+N8N_NODES | The workflow canvas shows each step as a connected box called a node.
+BLUEPRINT | Before you touch any node, draw the whole system on paper first.
+BLUEPRINT | A clear plan stops you from building yourself into a corner.
+CHECKLIST | Write the trigger, the action, the storage, and the final display.
+TYPING | Feed that plan to a large language model loaded with the tool documents.
+GEMINI | The model reads the documents and drafts a precise specification sheet.
+CHECKLIST | The sheet names every input, every output, and every service you need.
+BLUEPRINT | Think of an architect who has memorized the entire building code.
+WAREHOUSE | Trial and error in a warehouse wastes hours moving the wrong boxes.
+N8N_NODES | Trial and error on a workflow canvas wastes hours wiring the wrong nodes.
+CHECKLIST | The planning step answers hard questions before they become expensive problems.
+GEMINI | It knows which data each node accepts and which format it returns.
+TYPING | You describe the goal in plain words, and the plan comes back structured.
+BLUEPRINT | That structured plan becomes the road map for everything that follows.
+SERVER | Next, the machine needs a brain that stays awake on a server.
+GEMINI | Google AI Studio gives you direct access to the Gemini models.
+APIKEY | You create one API key, and that key unlocks the model for your workflow.
+APIKEY | Guard that key like a house key, because anyone holding it can spend your quota.
+GEMINI | Inside the studio, you test prompts and watch the model answer in seconds.
+TYPING | A strong prompt states the job, the limits, and the exact output format.
+GEMINI | Gemini handles the thinking work, from naming files to judging image quality.
+SERVER | The server keeps running while your own computer sleeps through the night.
+CHECKLIST | Start with the free tier, measure real usage, and scale only when needed.
+GEMINI | One model can read text, inspect images, and return clean structured data.
+TYPING | That single ability removes a whole shelf of separate tools from the build.
+PHONE_TEXT | Now connect the phone in your hand to the brain on the server.
+N8N_TELEGRAM | A Telegram bot receives your message and hands it to en-eight-en.
+N8N_TELEGRAM | The Telegram trigger node wakes the workflow the moment your text arrives.
+N8N_NODES | Each node passes its result to the next node in a clean chain.
+N8N_TELEGRAM | Your short command becomes structured data with a sender, a time, and a task.
+NOTIFY | The bot replies with a confirmation, so you know the order landed safely.
+PHONE_TEXT | You can start a full production run from a couch, a truck, or a job site.
+N8N_NODES | Four nodes can receive, route, process, and report back to you.
+CHECKLIST | Test each node alone before you trust the whole chain with real work.
+N8N_TELEGRAM | The official en-eight-en tutorial builds this exact Telegram bot step by step.
+TYPING | Copy the pattern, then change the words to match your own media goals.
+SERVER | The workflow runs on schedule or on command, without you watching it.
+NOTIFY | A final ping tells you the run finished and where the results landed.
+EDIT | With the trigger live, the machine starts gathering media at full speed.
+EDIT | The editing timeline shows clips arriving in neat rows, ready for review.
+WAREHOUSE | Think of a warehouse crew scanning every box before it reaches a shelf.
+ORGANIZE | The system downloads candidates, reads each file name, and groups similar items.
+GALLERY | A dynamic gallery updates itself whenever new media passes the checks.
+TYPING | Search terms in your text command steer what the machine gathers next.
+EDIT | High resolution files give you clean crops for wide screens and short clips.
+CHECKLIST | Reject blurry files, broken files, and files with the wrong subject early.
+ORGANIZE | Sorting at the door saves hours of digging through a messy pile later.
+GALLERY | Color, subject, and style tags turn a pile of clips into a library.
+SERVER | Storage on the server keeps the library available from any device you own.
+EDIT | Every clip keeps its source credit attached for honest fair use records.
+BLUEPRINT | The blueprint stays simple because each stage does exactly one job.
+ORGANIZE | Gather first, judge second, sort third, and display last, in that order.
+PHONE_TEXT | Quick note before we keep going, because this part saves real money.
+CHECKLIST | If this blueprint is helping you, subscribe to Rabbit Hole Radio today.
+NOTIFY | Drop a comment telling me which step you want shown in full detail.
+DRIVE | Finished media lands in Google Drive, sorted into folders by file type.
+DRIVE | Videos, images, audio, and documents each get a folder with a clear name.
+ORGANIZE | Clear folder names mean you find any asset in seconds, not minutes.
+WAREHOUSE | Labeled shelves beat a storage unit where everything sits in one heap.
+DRIVE | The workflow creates the folder, moves the file, and logs the result.
+TYPING | A simple naming rule keeps every file searchable months after the run.
+CHECKLIST | Date first, subject second, and version last is a rule anyone can follow.
+SERVER | Cloud storage also protects the library if your local drive ever fails.
+DRIVE | Shared folders let a small team pull the same approved media instantly.
+GALLERY | The gallery reads from those folders, so new approvals appear without extra work.
+MAGNIFY | Quality control is where a good machine separates itself from a toy.
+MAGNIFY | A vision model inspects each image the way a careful editor would.
+GEMINI | Gemini checks resolution, sharpness, subject match, and visible defects.
+CHECKLIST | Files that fail the check get flagged with a plain reason attached.
+EDIT | Weak clips never reach the timeline, so editing stays fast and clean.
+MAGNIFY | Look closely at faces, hands, and text, because flaws hide in small details.
+GEMINI | The model returns a score and a short verdict for every single file.
+CHECKLIST | You set the passing score, and the machine enforces it every run.
+ORGANIZE | Passing files move forward, and failing files wait for your review.
+TYPING | Structured tags in JSON make every asset searchable by subject and style.
+GEMINI | The model writes those tags from what it sees, not from guesswork.
+GALLERY | Search the gallery for a color, a place, or a mood, and matches appear.
+CHECKLIST | Good tags today prevent lost media tomorrow, when the library grows large.
+SERVER | Reliability matters more than raw speed once real deadlines depend on it.
+N8N_NODES | If one node fails, the chain should pause, report, and protect finished work.
+NOTIFY | An error ping with the exact step name turns panic into a quick fix.
+CHECKLIST | Retries handle brief outages, and logs show exactly where a run stopped.
+SERVER | Running several models in parallel keeps the line moving when one slows down.
+TYPING | Hybrid processing sends hard jobs to strong models and easy jobs to fast ones.
+CHECKLIST | That split controls cost while keeping quality high where it counts most.
+GEMINI | Measure tokens per run, because small waste multiplied daily becomes real money.
+BLUEPRINT | The full blueprint now fits on one page, and every box earns its place.
+PHONE_TEXT | One text starts the run, and the trigger node wakes the whole chain.
+N8N_TELEGRAM | Telegram carries the command, and en-eight-en routes it to the right workflow.
+GEMINI | Gemini thinks, judges, and tags, while the server never sleeps.
+DRIVE | Drive stores the approved media in folders anyone on the team can search.
+GALLERY | The gallery displays the finished library as a clean, ready to publish wall.
+EDIT | Your editing timeline pulls from that wall, so production starts half finished.
+WAREHOUSE | Sorted shelves, checked boxes, and a crew that never clocks out.
+CHECKLIST | Plan first, trigger second, gather third, judge fourth, and display last.
+BLUEPRINT | Build the smallest version first, prove it works, then add one stage at a time.
+TYPING | Each new stage should save measurable time before you add another one.
+PHONE_TEXT | The couch command stops feeling like magic once you see the wiring.
+N8N_NODES | It is nodes, keys, folders, checks, and honest logs, working in order.
+SERVER | That order is the whole secret, and it runs while you do other work.
+CHECKLIST | Grab the free Collapse Scorecard from the description links below this video.
+GALLERY | Five warning signs and ten minutes will score any company you choose.
+CHECKLIST | Subscribe to Rabbit Hole Radio, and leave a comment with your biggest takeaway.
+NOTIFY | Check the description for the next video and the product links waiting there.
+PHONE_TEXT | Type the command, watch it build itself, and I will see you next time.
