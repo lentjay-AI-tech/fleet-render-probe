@@ -1,0 +1,18 @@
+name: tsf101-src-probe7-20261225
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: yt cc license + download probe
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q yt-dlp
+          for id in eXNdVb9YcsA JGuLNaeyUoI q1iR4tjGYgc DzCRQVi-qj0 o4iQS4aYfTk; do
+            timeout 60 yt-dlp --no-warnings --print "%(id)s | %(license)s | %(duration)s | %(width)sx%(height)s | %(uploader)s | %(title)s" "https://www.youtube.com/watch?v=$id" || echo "FAIL $id $?"
+          done
+          timeout 180 yt-dlp --no-warnings -f "bv*[height<=1080][ext=mp4]/bv*[height<=1080]/b[height<=1080]" --download-sections "*10-40" -o "yt_test.%(ext)s" "https://www.youtube.com/watch?v=JGuLNaeyUoI" || echo "DLFAIL $?"
+          ls -la yt_test.* 2>/dev/null; ffprobe -v error -show_entries format=duration -show_entries stream=width,height,codec_type -of default=noprint_wrappers=1 yt_test.mp4 2>/dev/null || echo "no mp4"
+          echo PROBE7_DONE
