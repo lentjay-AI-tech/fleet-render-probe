@@ -43,7 +43,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
           pip install -q faster-whisper numpy
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         if: steps.gate.outputs.skip == 'false'
         with:
           path: smh-shorts6-10/${{ matrix.eid }}/narration.wav
@@ -53,6 +53,11 @@ jobs:
         run: |
           cp smh-shorts6-10/bed.mp3 "smh-shorts6-10/${{ matrix.eid }}/bed.mp3"
           python3 smh-shorts6-10/render_smh_short.py --dir "smh-shorts6-10/${{ matrix.eid }}"
+      - uses: actions/cache/save@v4
+        if: always() && steps.gate.outputs.skip == 'false' && hashFiles(format('smh-shorts6-10/{0}/narration.wav', matrix.eid)) != ''
+        with:
+          path: smh-shorts6-10/${{ matrix.eid }}/narration.wav
+          key: smh-narration-${{ matrix.eid }}-${{ hashFiles('smh-shorts6-10/**/short-meta.json') }}
       - name: Upload outputs
         if: always() && steps.gate.outputs.skip == 'false'
         uses: actions/upload-artifact@v4
