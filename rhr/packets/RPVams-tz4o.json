@@ -26,5 +26,20 @@
  "contains_synthetic_media": true,
  "delete_old_after_public_verify": "RPVams-tz4o",
  "final_release_tag": "rhr-final-RPVams-tz4o",
- "chapters": "0:00 There is a channel on YouTube right\n4:37 What does a million token context window\n9:00 The board the viewer, or it might\n13:37 And then why? The agent then breaks\n18:06 It dynamically creates a visual workflow with\n22:37 If I'm automating a whole brand, I\n27:00 Capacity. When you are operating on a\n31:35 Head around. Anum.ai is dedicated specifically to\n36:08 Specifically for repurposing long-form content. OpusClip is\n40:30 That anyone looking at the future of"
+ "chapters": "0:00 There is a channel on YouTube right\n4:37 What does a million token context window\n9:00 The board the viewer, or it might\n13:37 And then why? The agent then breaks\n18:06 It dynamically creates a visual workflow with\n22:37 If I'm automating a whole brand, I\n27:00 Capacity. When you are operating on a\n31:35 Head around. Anum.ai is dedicated specifically to\n36:08 Specifically for repurposing long-form content. OpusClip is\n40:30 That anyone looking at the future of",
+ "end_screen": {
+  "clickable": true,
+  "placement": "final_20s",
+  "window_s": 20,
+  "ours": true,
+  "elements": [
+   {
+    "element": "playlist",
+    "playlist_id": "PLMEcm4dnREEY",
+    "clickable": true,
+    "ours": true
+   }
+  ]
+ },
+ "auto_chapters_disabled": true
 }
