@@ -32,6 +32,15 @@ jobs:
           ls -la "$HOME/workspace/new-channel/shorts/ep46/"*D5* "$HOME/workspace/new-channel/shorts/ep46/D5/"
           cat "$HOME/workspace/new-channel/shorts/ep46/D5/qc-results.json"
           cat "$HOME/workspace/new-channel/shorts/ep46/D5/tts-log.json"
+      - name: Shrink evidence sidecar
+        run: |
+          python3 - <<'PYEOF'
+          import sys, os
+          sys.path.insert(0, os.path.expanduser('~/workspace/pipeline-core'))
+          import shrink_gate
+          p=os.path.expanduser('~/workspace/new-channel/shorts/ep46/ep46-short-D5-final.mp4')
+          print(shrink_gate.shrink_master(p))
+          PYEOF
       - name: Inject judge + likeness
         run: python3 "$HOME/workspace/new-channel/shorts/ep46/inject_judge_d5.py"
       - name: Upload PUBLIC + thumb + playlist
