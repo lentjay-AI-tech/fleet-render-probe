@@ -38,9 +38,11 @@ jobs:
           cp -r /tmp/bundle/vf/* $BB/voice-fix-20261225/
           for ep in ep01-astra ep02-held-up ep03-shaky ep04-cost; do mkdir -p $BB/$ep; cp /tmp/bundle/scripts/$ep/SCRIPT.md $BB/$ep/; done
           cd $BB/voice-fix-20261225 && python3 assemble.py ep03-shaky ep04-cost
-          mkdir -p /tmp/clips && cp /tmp/bundle/clips/*.mp4 /tmp/clips/ && ls -lh /tmp/clips
+          mkdir -p /tmp/clips /tmp/clips-h264 && cp /tmp/bundle/clips/*.mp4 /tmp/clips/
+          for i in 0 1 2 3; do ffmpeg -y -v error -i /tmp/clips/$i.mp4 -map 0:v -map 0:a? -c:v libx264 -preset ultrafast -crf 18 -pix_fmt yuv420p -c:a aac /tmp/clips-h264/$i.mp4; done; ls -lh /tmp/clips-h264
           sed -i 's/scale=1331:749,crop=1280:720/scale=1331:749/' /tmp/bundle/render_wire.py
-          export WIRE_VF=$BB/voice-fix-20261225 WIRE_CLIPS=/tmp/clips WIRE_DATA=/tmp/bundle
+          sed -i 's/"-preset","veryfast","-threads","4","-crf","24"/"-preset","ultrafast","-threads","4","-crf","25"/; s/scale=3840:2160:flags=lanczos/scale=3840:2160:flags=fast_bilinear/' /tmp/bundle/render_wire.py
+          export WIRE_VF=$BB/voice-fix-20261225 WIRE_CLIPS=/tmp/clips-h264 WIRE_DATA=/tmp/bundle
           python3 /tmp/bundle/render_wire.py ep01-astra
           python3 /tmp/bundle/render_wire.py ep02-held-up
           mkdir -p /tmp/out/ep01-astra /tmp/out/ep02-held-up /tmp/out/ep03-shaky /tmp/out/ep04-cost
