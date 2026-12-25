@@ -1,0 +1,49 @@
+name: astra-notebooklm-finish-20261224
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url: {required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  finish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        key: [truths1, truths2, money1, money2]
+    env:
+      PACKET_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
+      YT_TOKEN_U10MT_JSON: ${{ secrets.YT_TOKEN_U10MT_JSON }}
+      YT_TOKEN_MONEY_JSON: ${{ secrets.YT_TOKEN_MONEY_JSON }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core openssl
+          pip install -q "faster-whisper==1.1.1" "av==13.1.0" numpy google-api-python-client google-auth
+      - name: fetch bundle
+        env:
+          BUNDLE_URL: ${{ inputs.bundle_url }}
+        run: |
+          curl -fsSL --retry 3 -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.bin
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.bin -out /tmp/bundle.zip -pass env:PACKET_PASS
+          mkdir -p work && unzip -q -o /tmp/bundle.zip -d work && ls -lh work/bundle
+      - name: finish ${{ matrix.key }}
+        working-directory: work/bundle
+        run: python3 finish.py ${{ matrix.key }}
+      - name: encrypt outputs
+        if: always()
+        run: |
+          mkdir -p enc-out
+          for f in work/bundle/*-result.json work/bundle/*-sheet.jpg work/bundle/*-transcript.txt work/bundle/*.srt; do
+            [ -f "$f" ] && openssl enc -aes-256-cbc -salt -pbkdf2 -in "$f" -out "enc-out/$(basename $f).enc" -pass env:PACKET_PASS
+          done
+          ls -la enc-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: astra-finish-${{ matrix.key }}
+          path: enc-out/
+          retention-days: 7
