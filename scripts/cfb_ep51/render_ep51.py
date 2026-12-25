@@ -504,7 +504,7 @@ qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "loudnorm_input_i":loud["input_i"],"loudnorm_input_tp":loud["input_tp"],
           "chapters":chap_str,"infomercial_at_s":round(para_start[21],2),
           "caption_cues":len(cues),"shots":shot_n,
-          "visuals":len(img_path),"tts_model":working[0][0],
+          "visuals":len(img_path),"tts_model":(working[0] or ('cached',))[0],
           "streams":[(s["codec_type"],s.get("width"),s.get("height"))
                      for s in probe["streams"]]}
 json.dump(qc_out, open(f"{OUT}/qc.json","w"), indent=1)
