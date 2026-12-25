@@ -75,17 +75,20 @@ if not res['qc_pass']:
 if a.skip_qc and os.path.exists('captions.srt'):
     res['captions_srt']='captions.srt (stored final)'
 try:
-    if os.path.exists('captions.srt') and os.path.exists('voice-evidence.json'): raise RuntimeError('keep word-timestamp captions.srt')
-    cs=json.load(open(m['cue_sheet'])); splice=min(cs['cues'],key=lambda c:abs(c['start_s']-dur(m['source_audio'])/2))['start_s']
-    shift=dur(m['infomercial']['file'])
-    def _ts(t): return f"{int(t//3600):02d}:{int(t%3600//60):02d}:{t%60:06.3f}".replace('.',',')
-    _srt=[]
-    for i,c in enumerate(cs['cues'],1):
-        s0,e0=c['start_s'],c['end_s']
-        if s0>=splice: s0,e0=s0+shift,e0+shift
-        import html as _h; txt=_h.unescape(c['text']).replace('>>','').strip()
-        _srt.append(f"{i}\n{_ts(s0)} --> {_ts(e0)}\n{txt}\n")
-    open('captions.srt','w').write('\n'.join(_srt)); res['captions_srt']='captions.srt'; res['captions_cues']=len(_srt)
+    _word_caps=os.path.exists('captions.srt') and (os.path.exists('captions-word.ass') or (os.path.exists('voice-evidence.json') and json.load(open('voice-evidence.json')).get('caption_word_timestamps')))
+    if _word_caps:
+        res['captions_srt']='captions.srt (word-timestamp, kept)'; res['captions_cues']=open('captions.srt').read().count(' --> ')
+    else:
+        cs=json.load(open(m['cue_sheet'])); splice=min(cs['cues'],key=lambda c:abs(c['start_s']-dur(m['source_audio'])/2))['start_s']
+        shift=dur(m['infomercial']['file'])
+        def _ts(t): return f"{int(t//3600):02d}:{int(t%3600//60):02d}:{t%60:06.3f}".replace('.',',')
+        _srt=[]
+        for i,c in enumerate(cs['cues'],1):
+            s0,e0=c['start_s'],c['end_s']
+            if s0>=splice: s0,e0=s0+shift,e0+shift
+            import html as _h; txt=_h.unescape(c['text']).replace('>>','').strip()
+            _srt.append(f"{i}\n{_ts(s0)} --> {_ts(e0)}\n{txt}\n")
+        open('captions.srt','w').write('\n'.join(_srt)); res['captions_srt']='captions.srt'; res['captions_cues']=len(_srt)
 except Exception as ex: res['captions_error']=str(ex)[:200]
 # --- PACKET PRESERVATION + DESCRIPTION GATE (root-cause fix 2026-12-22, Sam Pollard seat) ---
 # BUG WAS: studio-packet.json was overwritten from manifest (no chapters) BEFORE being read
@@ -129,7 +132,8 @@ if any(len(v)>1 for v in _by_t.values()):
 # Strip stale chapter-like lines first (pre-revoice timings): keeping both sets
 # duplicated chapters and pushed q7 description to 5225>5000 SEND_BACK (2026-12-24).
 if _chapters and not all(ln in _desc for _,ln,_ in _chapters):
-    _lines=[l for l in _desc.splitlines() if not re.match(r'\s*\d+:\d{2}(:\d{2})?\s+\S',l)] or ['']
+    # stale-strip (repo) + drop stale Chapters: headers (local guard) -> inject exactly 1 block, never a 2nd
+    _lines=[l for l in _desc.splitlines() if not re.match(r'\s*\d+:\d{2}(:\d{2})?\s+\S',l) and not re.match(r'\s*Chapters:\s*$',l)] or ['']
     _desc='\n'.join([_lines[0],'','Chapters:']+[ln for _,ln,_ in _chapters]+['']+_lines[1:])
 # Newark append deferred until AFTER link gate: Newark alone never satisfies affiliate/product link law
 # SEO tags: packet tags win; enrich ONLY from existing title/chapter text (multiword phrases)
@@ -171,9 +175,36 @@ if any('amzn.to/' in u for u in _verified) and '#ad' not in _desc and 'Amazon As
     _reasons.append('description: Amazon affiliate disclosure missing SEND_BACK')
 if len(_tags)<5 or sum(' ' in t for t in _tags)<3:
     _reasons.append(f'tags: {len(_tags)} tags / {sum(chr(32) in t for t in _tags)} multiword, need >=5/>=3 SEO SEND_BACK')
+# single Chapters block only + Studio finish fields must be declared in packet (2026-12-24)
+_nchap_blocks=len(re.findall(r'(?m)^\s*Chapters:\s*$',_desc))
+if _nchap_blocks>1: _reasons.append(f'description: {_nchap_blocks} Chapters blocks, exactly 1 descriptive SEO Chapters block required SEND_BACK')
+if _nchap_blocks==0 and _chapters: _reasons.append('description: Chapters header missing SEND_BACK')
+_es=_packet.get('end_screen') or _packet.get('endcard') or {}
+if not isinstance(_es,dict) or not _es:
+    _reasons.append('packet: end_screen clickable playlist spec missing SEND_BACK')
+else:
+    _els=[_es]+[e for e in (_es.get('elements') or []) if isinstance(e,dict)]
+    _pl=[e for e in _els if str(e.get('element') or e.get('type') or e.get('kind') or '').lower()=='playlist']
+    _blob=str(_es).lower()
+    if 'best_for_viewer' in _blob or 'best for viewer' in _blob or 'auto_suggested' in _blob:
+        _reasons.append('packet: end_screen best-for-viewer/auto BANNED ours-only SEND_BACK')
+    if not _pl: _reasons.append('packet: end_screen playlist element missing (point to OUR playlist) SEND_BACK')
+    _pid=next((str(e.get('playlist_id') or e.get('target_playlist_id') or '') for e in _pl+[_es,_packet] if e.get('playlist_id') or e.get('target_playlist_id')),'')
+    if not re.fullmatch(r'PL[\w-]{10,}',_pid or ''):
+        _reasons.append('packet: end_screen playlist_id (PL...) missing SEND_BACK')
+    if not (_es.get('clickable') is True or any(e.get('clickable') is True for e in _pl)):
+        _reasons.append('packet: end_screen clickable=true not declared SEND_BACK')
+    _win=_es.get('window_s') or _es.get('duration_s') or _es.get('overlap_s')
+    _place=str(_es.get('placement') or _es.get('timing') or '').lower()
+    if not ((isinstance(_win,(int,float)) and 5<=_win<=20) or 'final_20' in _place or 'final 20' in _place or 'last_20' in _place):
+        _reasons.append('packet: end_screen final-20s window (window_s<=20/placement=final_20s) missing SEND_BACK')
+    if _es.get('ours') is False or any(e.get('ours') is False or e.get('external') is True for e in _els):
+        _reasons.append('packet: end_screen external/not-ours BANNED SEND_BACK')
+if _packet.get('auto_chapters_disabled') is not True:
+    _reasons.append('packet: auto_chapters_disabled=true missing (YouTube automatic chapters OFF, own chapters only) SEND_BACK')
 res['packet_gate']={'verdict':'SEND_BACK' if _reasons else 'PASS','reasons':_reasons,
  'chapters':len(_chapters),'tags':len(_tags),'verified_links':_verified,'description_chars':len(_desc),
- 'packet_preserved':bool(_packet)}
+ 'packet_preserved':bool(_packet),'chapters_blocks':_nchap_blocks,'end_screen_declared':bool(_es),'auto_chapters_disabled':_packet.get('auto_chapters_disabled') is True}
 print('PACKET_GATE',json.dumps(res['packet_gate']),flush=True)
 if _reasons:
     res['verdict']='SEND_BACK'; json.dump(res,open('result.json','w'),indent=1); sys.exit(3)
@@ -252,7 +283,8 @@ r=requests.post(f'{API}/upload/youtube/v3/thumbnails/set',params={'videoId':new_
 res['thumbnail_set']=r.status_code
 # caption track (burned captions already in video; track best-effort, scope may 403)
 try:
-    if not (a.skip_qc and os.path.exists('captions.srt')):
+    _word_caps=os.path.exists('captions.srt') and (os.path.exists('captions-word.ass') or (os.path.exists('voice-evidence.json') and json.load(open('voice-evidence.json')).get('caption_word_timestamps')))
+    if not _word_caps and not (a.skip_qc and os.path.exists('captions.srt')):  # never regenerate word SRT from cue sheet
         cs=json.load(open(m['cue_sheet'])); splice=min(cs['cues'],key=lambda c:abs(c['start_s']-dur(m['source_audio'])/2))['start_s']
         shift=dur(m['infomercial']['file'])
         def ts(t): return f"{int(t//3600):02d}:{int(t%3600//60):02d}:{t%60:06.3f}".replace('.',',')
