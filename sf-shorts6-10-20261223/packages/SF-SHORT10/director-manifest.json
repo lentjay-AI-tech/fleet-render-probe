@@ -111,7 +111,7 @@
   "episode": "SF-SHORT10",
   "cue": 6,
   "line": "Marcus Aurelius wrote reminders to himself, not masterpieces for applause.",
-  "query": "roman emperor statue bust",
+  "query": "marble statue bust",
   "start_sec": 22.95,
   "end_sec": 26.95,
   "placement_source": "proportional@2.5wps + >=350ms inserted gap (final timing from whisper word alignment at render)",
@@ -126,7 +126,7 @@
   "captions": "FS110 middle-top word-for-word",
   "transition": "hard cut, >=350ms silence gap, NO SFX",
   "status": "planned_2026-12-23",
-  "alt_query": "marble bust statue museum"
+  "alt_query": "ancient statue sculpture"
  },
  {
   "pipeline": "stoic-focus",
