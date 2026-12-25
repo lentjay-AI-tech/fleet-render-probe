@@ -22,6 +22,110 @@ CFG = {
    chapters=[(0,"Can it read your PIN"),(70,"PIN claim vs tested"),(170,"Shredded docs and the CNN fail"),(280,"Privacy money rules"),(380,"Cheap tasks, real risk")], est=509),
 }[KEY]
 
+VERGE_URL="https://www.theverge.com/ai-artificial-intelligence/1058449/openai-gpt-astra-surveillance-machine"
+CNN_URL="https://www.cnn.com/2026/12/23/business/video/chatgpt-astra-test-digvid?cid=external-feeds_iluminar_meta"
+AMAZON_LINKS=["https://amzn.to/3Wm09UF","https://amzn.to/4ABhaJv","https://amzn.to/4AxZL49"]
+# Truths in-video CTA: last-8s subscribe lower-third overlay (applied in patch
+# chain below; Reginald pig-cta.mp4 is Money-lane branding, never on Truths).
+TRUTHS_CTA_PLAN=dict(applied=True,route="last8s_lower_third_overlay",
+  plan="Last 8s lower-third 'Subscribe — claim vs tested, every week' + end screen/pinned in Studio.")
+
+def _split_punct(tok):
+    m=re.match(r"^([^\w$]*\$?)(.*?)([^\w%]*)$",tok)
+    return m.group(1),m.group(2),m.group(3)
+
+def fix_words(words,key):
+    """Context-guarded ASR caption corrections + spacing-token merges.
+    Merges happen BEFORE cueing so decimals/%/hyphens can never split across
+    cues; ASS and SRT are both built from these same fixed cues."""
+    parts=[_split_punct(w[0]) for w in words]
+    cores=[p[1].lower() for p in parts]
+    drop=set(); repl={}
+    def ctx(i,*seq): return cores[i:i+len(seq)]==list(seq)
+    SIMPLE={"pesters":"testers","veek":"Big","haissa":"Astra","astrid":"Astra","astrut":"Astra",
+            "clawed":"Claude","cashed":"cached","cashing":"caching","12345679":"123-45-6789"}
+    for i,(pre,core,suf) in enumerate(parts):
+        low=core.lower()
+        if low in SIMPLE: repl[i]=pre+SIMPLE[low]+suf
+        # viable->viral ONLY before claim; "viable business model" stays viable
+        if ctx(i,"viable","claim"): repl[i]=pre+"viral"+suf
+        if ctx(i,"that","claims","scared"): repl[i+1]="claim"
+        if ctx(i,"first","astra","that","processes"): repl[i+1]="model"
+        if ctx(i,"needed","video","pattern"): repl[i]=pre+"native"+suf
+        if ctx(i,"unfolded","in","red"): repl[i+1]="and"; repl[i+2]="read"+parts[i+2][2]
+        if ctx(i,"in","just","raw"): repl[i]="ingest"; drop.add(i+1)
+        if ctx(i,"algorithm's","star","of","paragraphs"):
+            repl[i]="algorithm"; repl[i+1]="starves"; drop.add(i+2)
+        if key=="money1" and core=="440" and ("$" in pre or (i>0 and cores[i-1]=="by")):
+            repl[i]=pre+"4.40"+suf
+        if key=="money1" and core=="4400" and ("$" in pre or (i>0 and cores[i-1]=="costs")):
+            repl[i]=pre+"4,400"+suf
+    fixed=[(repl.get(i,w[0]),w[1],w[2]) for i,w in enumerate(words) if i not in drop]
+    merged=[]
+    for t,s,e in fixed:
+        if merged and (re.match(r"^\.\d",t) or re.match(r"^,\d",t) or t=="%"
+                       or re.match(r"^-[\w]",t) or merged[-1][0].endswith("-")):
+            p=merged[-1]; merged[-1]=(p[0]+t,p[1],e)
+        else: merged.append((t,s,e))
+    return merged
+
+def cue_text(cue):
+    return re.sub(r"(\d) \.(\d)",r"\1.\2"," ".join(x[0] for x in cue)).replace("{","").replace("}","")
+
+def build_srt(cues):
+    def st2(t):
+        h=int(t//3600);m=int(t%3600//60);s=t%60
+        return f"{h:02d}:{m:02d}:{s:06.3f}".replace(".",",")
+    return "\n".join(f"{n}\n{st2(c[0][1])} --> {st2(max(c[-1][2],c[0][1]+0.3))}\n{cue_text(c)}\n"
+                     for n,c in enumerate(cues,1))
+
+# Real ASR phrase anchors (from artifacts2 transcripts), searched sequentially.
+CHAPTER_ANCHORS={
+ "truths1":[("Seventy five million views","75 million people"),("What Astra actually is","what OpenAI actually released"),
+   ("Claim one, the PIN","The first claim is"),("Claim two, the shredded documents","shredded documents claim"),
+   ("Lip reading and the hidden die","The claims escalate"),("The numbers","This chart shows"),
+   ("The pattern","The rule here is consistent"),("Label everything","This flowchart represents")],
+ "truths2":[("The clip nobody argued about","The clip nobody argued about"),("75 million views, claim vs tested","nine viral clips pulled"),
+   ("Handwriting from pen motion","Start with the handwriting"),("The car fault from sound","diagnose a car fault"),
+   ("Party tricks, real skills","Then we have the party tricks"),("Strong pattern matcher, weak oracle","strong pattern matcher"),
+   ("The numbers","comparing the model scores"),("What you actually do","You evaluate these tools")],
+ "money1":[("Eleven times cheaper","11 times cheaper"),("Tested Terminal-Bench math","This matrix shows"),
+   ("API pricing and caching","token cost chart"),("Claim vs tested experiments","Take the shredded document video"),
+   ("The move","Check the math before you check out")],
+ "money2":[("Can it read your PIN","Can an AI read your bank pin"),("PIN claim vs tested","This probability tree"),
+   ("Shredded docs and the CNN fail","shredded documents"),("Privacy money rules","So here is your move"),
+   ("Test it yourself","Here is a simple test")],
+}
+def _norm(tok): return re.sub(r"[^a-z0-9]","",tok.lower())
+def build_chapters(words,key,main_dur,money):
+    """ASR-anchored chapters only. No scaled fallback, no silent drops:
+    a missing/out-of-order anchor is SEND_BACK (raise), never unverified."""
+    norm=[_norm(w[0]) for w in words]; proof=[]; start_idx=0; prev_t=-10
+    for label,phrase in CHAPTER_ANCHORS[key]:
+        seq=[_norm(x) for x in phrase.split()]; hit=None
+        for i in range(start_idx,len(norm)-len(seq)+1):
+            if norm[i:i+len(seq)]==seq and words[i][1]<main_dur: hit=i; break
+        if hit is None: raise AssertionError(f"chapter anchor not in ASR SEND_BACK: {key} {label!r} {phrase!r}")
+        t=0 if not proof else int(words[hit][1])
+        if proof and t-prev_t<10: raise AssertionError(f"chapter <10s after previous SEND_BACK: {key} {label} {t} prev {prev_t}")
+        proof.append(dict(timestamp=f"{t//60:02d}:{t%60:02d}",seconds=t,label=label,
+                          anchor_phrase=phrase,anchor_word_index=hit,anchor_word_time=words[hit][1]))
+        start_idx=hit+len(seq); prev_t=t
+    if money:
+        t=int(main_dur+0.5)
+        proof.append(dict(timestamp=f"{t//60:02d}:{t%60:02d}",seconds=t,label="Reginald",
+                          anchor_phrase="pig-cta.mp4 concat offset",anchor_word_index=None,anchor_word_time=main_dur+0.5))
+    return proof
+
+def build_desc(first,chapters_text):
+    return (first+"\n\nClaim vs tested: every viral Astra experiment labelled — what was claimed, "
+      "what independent tests actually showed. Unverified claims are never presented as proven.\n\nChapters:\n"
+      +chapters_text+"\n\nSources: The Verge replication tests "+VERGE_URL
+      +"\nCNN shredded-document test "+CNN_URL
+      +"\n\nAI-generated cinematic visuals (NotebookLM), synthetic media disclosed.\n\n#GPT63Astra #AstraTested #ClaimVsTested"
+      +"\n\nRecommended in the description: "+" ".join(AMAZON_LINKS)
+      +"\nAs an Amazon Associate, I earn from qualifying purchases through links in the description, at no extra cost to you.")
+
 def run(cmd):
     print("+", " ".join(cmd[:8]), flush=True)
     subprocess.run(cmd, check=True)
@@ -77,6 +181,130 @@ if KEY=="money1":
             for w in (sg.words or []):
                 if w.word.strip(): words.append((w.word.strip(),round(w.start,3),round(w.end,3)))
         print("after cut dur",dur,"words",len(words),flush=True)
+# ---- truths2 hook reorder (VISUAL-PATCH-SPEC #5 fallback): pen payoff first.
+# A="The clip nobody argued about..That one held up." B="Within days..what
+# actually worked." (date-first opening deleted; release fact = lower-third)
+# C="We operate on a strict rule.." to end. Sentence-boundary joins only.
+REORDER=None
+def _phrase_time(words,phrase):
+    norm=[_norm(w[0]) for w in words]; seq=[_norm(x) for x in phrase.split()]
+    for i in range(len(norm)-len(seq)+1):
+        if norm[i:i+len(seq)]==seq: return words[i][1],words[i+len(seq)-1][2]
+    return None
+if KEY=="truths2":
+    a=_phrase_time(words,"The clip nobody argued about"); held=_phrase_time(words,"That one held up")
+    b=_phrase_time(words,"Within days"); c=_phrase_time(words,"We operate on a strict rule")
+    print("reorder anchors",a,held,b,c,flush=True)
+    assert a and held and b and c and b[0]<a[0]<held[1]<c[0], "reorder anchors SEND_BACK"
+    a0,a1=max(0,a[0]-0.15),held[1]+0.30; b0=max(0,b[0]-0.15); c0=c[0]-0.15
+    segs=[(a0,a1),(b0,a0),(c0,dur)]
+    fc="".join(f"[0:v]trim={s}:{e},setpts=PTS-STARTPTS[v{i}];[0:a]atrim={s}:{e},asetpts=PTS-STARTPTS[a{i}];"
+               for i,(s,e) in enumerate(segs))+"[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][a]"
+    run(["ffmpeg","-y","-loglevel","error","-i",src,"-filter_complex",fc,"-map","[v]","-map","[a]",
+         "-c:v","libx264","-preset","veryfast","-crf","18","-c:a","aac","-b:a","192k","truths2-reorder.mp4"])
+    REORDER=dict(segments=segs,lenA=a1-a0,lenB=a0-b0,shiftC=(a1-a0)+(a0-b0)-c0)
+    src="truths2-reorder.mp4"; dur=probe_dur(src)
+    subprocess.run(["ffmpeg","-y","-loglevel","error","-i",src,"-vn","-ac","1","-ar","16000","asr.wav"],check=True)
+    segs2,_=model.transcribe("asr.wav",word_timestamps=True,language="en",vad_filter=True)
+    words=[(w.word.strip(),round(w.start,3),round(w.end,3)) for sg in segs2 for w in (sg.words or []) if w.word.strip()]
+    print("after reorder dur",dur,"words",len(words),"head"," ".join(w[0] for w in words[:14]),flush=True)
+    assert "clip nobody argued" in " ".join(w[0].lower() for w in words[:14]), "hook reorder head SEND_BACK"
+
+def map_orig(t):
+    """Original truths2 time -> reordered time (identity for other keys)."""
+    if not REORDER: return t
+    (a0,a1),(b0,_),(c0,_)=REORDER["segments"]
+    if a0<=t<a1: return t-a0
+    if b0<=t<a0: return REORDER["lenA"]+(t-b0)
+    if t>=c0: return t+REORDER["shiftC"]
+    return None
+
+# ---- Visual patches (VISUAL-PATCH-SPEC 1-8 + truths CTA), 1920x1080 stage
+# before caption burn. Windows: spec sheet/anchor windows snapped outward to
+# scene cuts detected on a 1fps extract of the source in the bundle.
+def scene_cuts(f):
+    r=subprocess.run(["ffmpeg","-i",f,"-vf","fps=1,scale=320:180,select='gt(scene,0.30)',showinfo",
+                      "-f","null","-"],capture_output=True,text=True)
+    return sorted(float(x) for x in re.findall(r"pts_time:([0-9.]+)",r.stderr))
+CUTS=scene_cuts(src); print("scene_cuts_1fps",len(CUTS),CUTS,flush=True)
+def snap_start(t):
+    cand=[c for c in CUTS if t-15<=c<=t+2]
+    return max(cand) if cand else max(0.0,t)
+def snap_end(t):
+    cand=[c for c in CUTS if t-2<=c<=t+15]
+    return min(cand) if cand else t
+FONT="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+_patch_n=[0]
+def card(x,y,w,h,lines,t0,t1,fill="0x0B0B10@0.97"):
+    """lines: [(text,size,color,dy)] centered in an opaque card."""
+    en=f"between(t,{t0:.2f},{t1:.2f})"
+    out=[f"drawbox=x={x}:y={y}:w={w}:h={h}:color={fill}:t=fill:enable='{en}'",
+         f"drawbox=x={x}:y={y}:w={w}:h=8:color=0xE02020@1:t=fill:enable='{en}'"]
+    for text,size,color,dy in lines:
+        _patch_n[0]+=1; tf=f"patch-text-{_patch_n[0]}.txt"; open(tf,"w").write(text)
+        out.append(f"drawtext=fontfile={FONT}:textfile={tf}:expansion=none:fontsize={size}:"
+                   f"fontcolor={color}:x={x}+({w}-text_w)/2:y={y+dy}:enable='{en}'")
+    return out
+PATCH_FILTERS=[]; PATCH_PROOF=[]; STILL_INPUTS=[]
+def add_card(name,x,y,w,h,lines,t0,t1,snap=True):
+    s,e=(snap_start(t0),snap_end(t1)) if snap else (t0,t1)
+    PATCH_FILTERS.extend(card(x,y,w,h,lines,s,e))
+    PATCH_PROOF.append(dict(name=name,window=[round(s,2),round(e,2)],spec_window=[t0,t1]))
+    print("PATCH",name,round(s,2),round(e,2),flush=True)
+def add_still(name,still_src,still_t,t0,t1,lines):
+    """Full-frame still-substitute (slow pan) + lower-third card."""
+    s,e=snap_start(t0),snap_end(t1); img=f"patch-still-{name}.jpg"
+    run(["ffmpeg","-y","-loglevel","error","-ss",str(still_t),"-i",still_src,"-frames:v","1",
+         "-vf","scale=1920:1080:flags=lanczos",img])
+    idx=len(STILL_INPUTS)+1; STILL_INPUTS.append(img); span=max(e-s,1.0)
+    PATCH_FILTERS.append((idx,f"scale=2112:1188:flags=lanczos,crop=1920:1080:"
+                          f"x='(in_w-out_w)*min(max((t-{s:.2f})/{span:.2f},0),1)':y='(in_h-out_h)/2'"))
+    PATCH_FILTERS.append(f"overlay=0:0:shortest=1:enable='between(t,{s:.2f},{e:.2f})'")
+    PATCH_FILTERS.extend(card(240,800,1440,120,lines,s,e))
+    PATCH_PROOF.append(dict(name=name,window=[round(s,2),round(e,2)],spec_window=[t0,t1],
+                            still_from=still_src,still_t=still_t))
+    print("PATCH_STILL",name,round(s,2),round(e,2),flush=True)
+
+if KEY=="truths1":
+    add_card("gauge_le5",600,110,760,680,[("REPLICATION TEST: VISUAL PIN DECODING",38,"white",40),
+        ("≤5%",190,"0xFF4040",150),("confidence — basically random",46,"white",420),
+        ("(The Verge replication)",38,"0xCCCCCC",500)],50,105)
+    add_card("flowchart",120,60,1680,830,[("AI CLAIM DIAGNOSTIC",66,"white",40),
+        ("1. Who repeated it?",58,"white",180),("2. What changed?",58,"white",300),
+        ("3. What happened?",58,"white",420),
+        ("NO REPLICATION = ADVERTISEMENT FOR FEAR",50,"0xFF4040",580)],258,312)
+if KEY=="truths2":
+    lenA,lenB=REORDER["lenA"],REORDER["lenB"]
+    add_card("counter_75m",10,130,640,320,[("75,000,000+ VIEWS",68,"white",70),
+        ("9 clips",46,"0xFFD040",190)],lenA,lenA+lenB+2,snap=False)
+    add_card("release_lower_third",60,830,760,100,[("GPT-6.3 Astra — released Dec 11",42,"white",26)],
+        lenA+1,lenA+9,snap=False)
+    # skeleton hand orig 42-88 -> reordered pieces via map_orig
+    for i,(o0,o1) in enumerate([(42,46),(46,88)]):
+        m0,m1=map_orig(o0),map_orig(o1)
+        add_still(f"pen_hand_{i}","truths2.mp4",335,m0,m1,
+                  [("Claim: read handwriting from pen motion alone",44,"white",34)])
+    add_card("phone_75m",620,210,520,360,[("75M+ VIEWS",84,"white",110)],
+        map_orig(132),map_orig(172))
+    add_card("chart_exact",240,70,1440,800,[("Astra: High Performance, Low Cost",60,"white",40),
+        ("Intelligence — Claude Fable 5.2: 64.8",52,"white",190),
+        ("Intelligence — Astra GPT-6.3: 64.0",52,"0x40E080",280),
+        ("Terminal-Bench — Claude Fable 5.2: 65.8%",52,"white",430),
+        ("Terminal-Bench — Astra GPT-6.3: 67.3%",52,"0x40E080",520)],map_orig(192),map_orig(230))
+if KEY=="money1":
+    add_card("bench_card_astra",120,150,640,440,[("GPT-6.3 Astra",54,"white",50),
+        ("67.3%",110,"0x40E080",150),("$4.40 per task",54,"0xFFD040",320)],0,30)
+    add_card("bench_card_claude",840,150,640,440,[("Claude Fable 5.2",54,"white",50),
+        ("65.8%",110,"white",150),("$49.98 per task",54,"0xFFD040",320)],0,30)
+if KEY=="money2":
+    add_still("opaque_bowl","truths1.mp4",195,162,218,
+              [("CLAIM: die under an opaque bowl — TESTED: busted",44,"white",34)])
+    add_card("scam_redact",0,520,1040,440,[("SCAM ALERT",76,"0xFF4040",60),
+        ("never click",56,"white",190),("never enter your PIN",56,"white",280)],222,268)
+if not CFG["money"]:
+    add_card("truths_cta_lower_third",330,815,1260,105,
+        [("Subscribe — claim vs tested, every week",48,"white",26)],dur-8,dur-0.1,snap=False)
+
 transcript = " ".join(w[0] for w in words)
 open(f"{KEY}-transcript.txt","w").write(transcript)
 json.dump(words, open(f"{KEY}-words.json","w"))
@@ -99,13 +327,11 @@ if CFG["money"]:
 def ts(t):
     h=int(t//3600); m=int(t%3600//60); s=t%60
     return f"{h}:{m:02d}:{s:05.2f}"
-FIX={"pesters":"testers","Veek":"Big","Haissa":"Astra","Astrid":"Astra","Astrut":"Astra","Clawed":"Claude","cashed":"cached","cashing":"caching","440":"4.40","4400":"440","12345679":"123-45-6789"}
-fixed=[]
-for i,w in enumerate(words):
-    t=FIX.get(w[0],w[0])
-    if w[0]=="viable" and i+1<len(words) and words[i+1][0].lower().startswith("claim"): t="viral"
-    fixed.append((t,w[1],w[2]))
-words=fixed
+raw_word_count=len(words)
+words=fix_words(words,KEY)
+transcript=" ".join(w[0] for w in words)
+open(f"{KEY}-transcript-fixed.txt","w").write(transcript)
+print("caption_fix raw_words",raw_word_count,"fixed_words",len(words),flush=True)
 cues=[]; cur=[]
 for w in words:
     trial = cur+[w]
@@ -122,27 +348,37 @@ ass = ["[Script Info]","ScriptType: v4.00+","PlayResX: 1920","PlayResY: 1080",""
 "Style: Cap,DejaVu Sans,60,&H00FFFFFF,&H0000FFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,4,1,2,60,60,36,1","",
 "[Events]","Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
 for c in cues:
-    text = re.sub(r"(\d) \.(\d)",r"\1.\2"," ".join(x[0] for x in c)).replace("{","").replace("}","")
-    ass.append(f"Dialogue: 0,{ts(c[0][1])},{ts(max(c[-1][2],c[0][1]+0.3))},Cap,,0,0,0,,{text}")
+    ass.append(f"Dialogue: 0,{ts(c[0][1])},{ts(max(c[-1][2],c[0][1]+0.3))},Cap,,0,0,0,,{cue_text(c)}")
 open(f"{KEY}.ass","w").write("\n".join(ass))
+open(f"{KEY}.srt","w").write(build_srt(cues))  # SRT from same fixed cues as ASS, always emitted
 print("cues", len(cues), flush=True)
 
-# Build final: scale1920 burn captions scale3840; money concat CTA after 0.5s gap
+# Build final: scale1920 -> visual patches -> burn captions -> scale3840;
+# money concat CTA after 0.5s gap. Still inputs looped between src and CTA.
 final = f"{KEY}-final.mp4"
 loud = "loudnorm=I=-14:TP=-1.5:LRA=11"
+inputs=["-i",src]
+for img in STILL_INPUTS: inputs+=["-loop","1","-framerate","30","-t",str(dur+1),"-i",img]
+cta_idx=1+len(STILL_INPUTS)
+if CFG["money"]: inputs+=["-i","pig-cta.mp4"]
+chain=["[0:v]scale=1920:1080:flags=lanczos[base]"]; cur="base"; n=0; last_still=None
+for item in PATCH_FILTERS:
+    if isinstance(item,tuple):
+        idx,prep=item; last_still=idx; chain.append(f"[{idx}:v]{prep}[still{idx}]")
+    elif item.startswith("overlay="):
+        chain.append(f"[{cur}][still{last_still}]{item}[p{n}]"); cur=f"p{n}"; n+=1
+    else:
+        chain.append(f"[{cur}]{item}[p{n}]"); cur=f"p{n}"; n+=1
+chain.append(f"[{cur}]subtitles={KEY}.ass,scale=3840:2160:flags=lanczos,fps=30,format=yuv420p[v0]")
 if CFG["money"]:
-    fc = (f"[0:v]scale=1920:1080:flags=lanczos,subtitles={KEY}.ass,scale=3840:2160:flags=lanczos,fps=30,format=yuv420p[v0];"
-          f"[1:v]scale=3840:2160:flags=lanczos,fps=30,format=yuv420p[v1];"
-          f"[0:a]aresample=48000,apad=pad_dur=0.5[a0];[1:a]aresample=48000[a1];"
-          f"[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a];[a]{loud}[aout]")
-    run(["ffmpeg","-y","-loglevel","error","-i",src,"-i","pig-cta.mp4","-filter_complex",fc,
-         "-map","[v]","-map","[aout]","-c:v","libx264","-preset","veryfast","-crf","20",
-         "-c:a","aac","-b:a","192k","-movflags","+faststart",final])
+    fc=";".join(chain+[f"[{cta_idx}:v]scale=3840:2160:flags=lanczos,fps=30,format=yuv420p[v1]",
+          f"[0:a]aresample=48000,apad=pad_dur=0.5[a0];[{cta_idx}:a]aresample=48000[a1]",
+          f"[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a];[a]{loud}[aout]"])
 else:
-    fc = f"[0:v]scale=1920:1080:flags=lanczos,subtitles={KEY}.ass,scale=3840:2160:flags=lanczos,fps=30,format=yuv420p[v];[0:a]{loud}[aout]"
-    run(["ffmpeg","-y","-loglevel","error","-i",src,"-filter_complex",fc,
-         "-map","[v]","-map","[aout]","-c:v","libx264","-preset","veryfast","-crf","20",
-         "-c:a","aac","-b:a","192k","-movflags","+faststart",final])
+    fc=";".join(chain)+f";[0:a]{loud}[aout]"; fc=fc.replace("[v0]","[v]",1)
+run(["ffmpeg","-y","-loglevel","error"]+inputs+["-filter_complex",fc,
+     "-map","[v]","-map","[aout]","-c:v","libx264","-preset","veryfast","-crf","20",
+     "-c:a","aac","-b:a","192k","-movflags","+faststart",final])
 
 wh=subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=width,height","-of","csv=p=0",final]).decode().strip()
 print("RES",wh,flush=True); assert wh=="3840,2160", f"not 4K {wh}"
@@ -163,39 +399,32 @@ assert fdur < 600, "over 10min SEND_BACK"
 assert -15.0 <= lufs <= -13.0, f"LUFS {lufs} SEND_BACK"
 # contact sheet + caption frame check
 run(["ffmpeg","-y","-loglevel","error","-i",final,"-vf","fps=1/30,scale=480:270,tile=4x4","-frames:v","1",f"{KEY}-sheet.jpg"])
+# patch proof: 1 frame at each patch midpoint, tiled
+proof_frames=[]
+for i,p in enumerate(PATCH_PROOF):
+    mid=(p["window"][0]+p["window"][1])/2; pf=f"{KEY}-proof-{i}.jpg"
+    run(["ffmpeg","-y","-loglevel","error","-ss",str(mid),"-i",final,"-frames:v","1",
+         "-vf","scale=640:360",pf]); proof_frames.append(pf); p["proof_mid"]=round(mid,2)
+if proof_frames:
+    ins=[]
+    for pf in proof_frames: ins+=["-i",pf]
+    fc="".join(f"[{i}:v]" for i in range(len(proof_frames)))+f"hstack=inputs={len(proof_frames)}[v]"
+    run(["ffmpeg","-y","-loglevel","error"]+ins+["-filter_complex",fc,"-map","[v]",
+         "-frames:v","1",f"{KEY}-patchproof.jpg"])
 sha = hashlib.sha256(open(final,'rb').read()).hexdigest()
 
-# chapters scaled to actual main duration
-# chapters anchored to ASR word timestamps by keyword
-ANCHOR={"Seventy five million views":"75","What Astra actually is":"December","Claim one, the PIN":"pin",
-"Claim two, the shredded documents":"shredded","Lip reading and the hidden die":"lip","The pattern":"pattern",
-"The numbers":"64","Label everything":"claim","The clip nobody argued about":"December",
-"Handwriting from pen motion":"pen","The car fault from sound":"car","Party tricks, real skills":"die",
-"Strong pattern matcher, weak oracle":"pattern","What you actually do":"tested",
-"Eleven times cheaper":"11","Tested Terminal-Bench math":"terminal","API pricing and caching":"caching",
-"Claim vs tested experiments":"claim","The move":"verify","Can it read your PIN":"pin",
-"PIN claim vs tested":"verge","Shredded docs and the CNN fail":"shredded","Privacy money rules":"guard",
-"Cheap tasks, real risk":"cheap"}
-chap_lines=[]; used=0
-for t,label in CFG["chapters"]:
-    kw=ANCHOR.get(label,"").lower(); st=None
-    for w in words:
-        if w[1]>=used and kw and kw in w[0].lower().strip(".,?"):
-            st=int(w[1]); break
-    if st is None: st=int(t*dur/CFG["est"])
-    if chap_lines and st-chap_lines[-1][0]<10: continue
-    if not chap_lines: st=0
-    chap_lines.append((st,label)); used=st+10
-if CFG["money"]: chap_lines.append((int(dur+0.5),"Reginald"))
-chapters = "\n".join(f"{s//60:02d}:{s%60:02d} {l}" for s,l in chap_lines)
-desc = CFG["first"] + "\n\nClaim vs tested: every viral Astra experiment labelled — what was claimed, what independent tests actually showed. Unverified claims are never presented as proven.\n\nChapters:\n" + chapters + "\n\nSources discussed include The Verge replication tests and CNN's shredded-document test. AI-generated cinematic visuals (NotebookLM), synthetic media disclosed.\n\n#GPT63Astra #AstraTested #ClaimVsTested\n\nSources: https://www.theverge.com/ai-artificial-intelligence/1058449/openai-gpt-astra-surveillance-machine"
-desc += "\n\nRecommended in the description: https://amzn.to/3Wm09UF https://amzn.to/4ABhaJv https://amzn.to/4AxZL49"
-if CFG["money"]:
-    desc += "\n\nRecommended in the description: https://amzn.to/3Wm09UF https://amzn.to/4ABhaJv https://amzn.to/4AxZL49\nAs an Amazon Associate, I earn from qualifying purchases through links in the description, at no extra cost to you."
+chapter_proof=build_chapters(words,KEY,dur,CFG["money"])
+chapters="\n".join(f"{c['timestamp']} {c['label']}" for c in chapter_proof)
+print("CHAPTERS",json.dumps(chapter_proof),flush=True)
+desc=build_desc(CFG["first"],chapters)
 tags = ["GPT-6.3 Astra","Astra tested","claim vs tested","OpenAI Astra","AI experiments tested","viral AI clips","PIN test","shredded documents","lip reading AI","AI audio video model","Terminal-Bench","AI cost per task", "Under 10 Minute Money" if CFG["money"] else "Under 10 Minute Truths"]
 
-result = dict(chapters=chapters,key=KEY,title=CFG["title"],thumb_score=CFG["thumb_score"],src_dur=dur,final_dur=fdur,
-              lufs=lufs,tp=tp,words=len(words),cues=len(cues),sha256=sha,transcript_head=transcript[:600])
+result = dict(chapters=chapters,chapter_proof=chapter_proof,description=desc,tags=tags,
+              caption_files=dict(ass=f"{KEY}.ass",srt=f"{KEY}.srt",same_fixed_cues=True),
+              cta_plan=(dict(applied=True,route="Reginald END concat") if CFG["money"] else TRUTHS_CTA_PLAN),
+              patch_proof=PATCH_PROOF,scene_cuts_1fps=CUTS,reorder=REORDER,
+              key=KEY,title=CFG["title"],thumb_score=CFG["thumb_score"],src_dur=dur,final_dur=fdur,
+              lufs=lufs,tp=tp,words=len(words),raw_words=raw_word_count,cues=len(cues),sha256=sha,transcript_head=transcript[:600])
 
 # dedupe + upload private+12h
 if os.environ.get("UPLOAD")!="1":
@@ -241,14 +470,7 @@ try:
             result["thumbnail"]="set"
         except Exception as e:
             result["thumbnail"]=f"FAIL {e}"[:300]
-        # caption track upload (SRT from cues)
-        srt=[]
-        for n,c in enumerate(cues,1):
-            def st2(t):
-                h=int(t//3600);m=int(t%3600//60);s=t%60
-                return f"{h:02d}:{m:02d}:{s:06.3f}".replace(".",",")
-            srt.append(f"{n}\n{st2(c[0][1])} --> {st2(max(c[-1][2],c[0][1]+0.3))}\n{re.sub(r'(\d) \.(\d)',r'\1.\2',' '.join(x[0] for x in c))}\n")
-        open(f"{KEY}.srt","w").write("\n".join(srt))
+        # caption track upload: SRT already written from same fixed cues as ASS
         try:
             yt.captions().insert(part="snippet",body={"snippet":{"videoId":vid,"language":"en","name":"English","isDraft":False}},
                 media_body=MediaFileUpload(f"{KEY}.srt",mimetype="application/octet-stream")).execute()
