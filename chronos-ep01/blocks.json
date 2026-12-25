@@ -2014,9 +2014,22 @@
    "words": 32,
    "old_start": 4686.871,
    "old_end": 4702.915
+  },
+  {
+   "n": 169,
+   "sentences": [
+    "Ammurapi's letter never reached its king, but the next Collapse File will reach you if you subscribe to The Chronos Ledger.",
+    "Subscribe now for a new Collapse File every week, audited line by line from the primary sources.",
+    "The Vault links below hold every document quoted in this episode, so check the ledger yourself before the next collapse."
+   ],
+   "text": "Ammurapi's letter never reached its king, but the next Collapse File will reach you if you subscribe to The Chronos Ledger. Subscribe now for a new Collapse File every week, audited line by line from the primary sources. The Vault links below hold every document quoted in this episode, so check the ledger yourself before the next collapse.",
+   "words": 58,
+   "old_start": 4702.915,
+   "old_end": 4731.979,
+   "cta": true
   }
  ],
- "old_duration": 4702.915,
- "sentences": 503,
- "words": 9385
+ "old_duration": 4731.979,
+ "sentences": 506,
+ "words": 9443
 }
