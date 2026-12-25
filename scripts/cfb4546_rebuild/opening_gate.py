@@ -74,10 +74,13 @@ def t2_source_time(win_start, win_end, pdur, piece_start, piece_end, t=T2):
 
 def rank_candidates(pool, ci, assign, asset_uses, cap, asset_cap,
                     exclude=(), limit=96, per_asset=4):
-    """Hook-eligible windows, CLIP desc, caps + adjacency respected.
+    """Hook-eligible windows, CLIP desc, adjacency respected.
 
-    The cue's current window stays eligible (its uses already count
-    this cue); neighbours' assets are excluded (adjacent-repeat gate).
+    loop25d (51773844827): uses/asset caps do NOT exclude — full
+    assignment exhausts caps before the pin, starving candidates to
+    44/96 and excluding named storefront assets. The pin steals one
+    slot and rebuild repairs caps by swapping a later cue. Neighbours'
+    assets stay excluded (adjacent-repeat gate).
     """
     exclude = set(exclude)
     cur = assign[ci].get("window_id")
@@ -91,12 +94,7 @@ def rank_candidates(pool, ci, assign, asset_uses, cap, asset_cap,
             continue
         if p["id"] in neigh:
             continue
-        if p["window_id"] != cur:
-            if p["uses"] >= cap:
-                continue
-            if asset_uses.get(p["id"], 0) >= asset_cap:
-                continue
-        cand.append(p)
+        cand.append(p)  # loop25d cap-blind, repair after pin
     cand.sort(key=lambda p: (-(p.get("clip_store", p.get("clip", 0)) + exterior_bonus(p)), -p.get("clip", 0), p["uses"],
                              asset_uses.get(p["id"], 0), p["window_id"]))
     # run51760169589: top12 crowded by one asset (Troubles1925_2 x6), all
@@ -131,6 +129,23 @@ def offset_variants(win_start, win_end, seg_len, pdur):
         off = round(lo + frac * (hi - lo), 3)
         if abs(off - mid) > 1.0 and all(abs(off - o) > 1.0 for o in out):
             out.append(off)
+    return out
+
+
+def asset_scan_offsets(dur, seg_len, max_asks=30):
+    """Coarse full-asset offsets for pass3 (loop25d): a legible
+    storefront may sit outside every ranked 30s window midpoint."""
+    dur = max(0.1, float(dur or 0.1))
+    seg_len = max(0.1, min(float(seg_len or 0.1), dur))
+    hi = max(0.0, dur - seg_len)
+    if hi <= 0:
+        return [0.0]
+    step = max(12.0, hi / max(1, max_asks - 1))
+    out, t = [], 0.0
+    while t <= hi and len(out) < max_asks:
+        out.append(round(t, 3)); t += step
+    if out[-1] < hi and len(out) < max_asks:
+        out.append(round(hi, 3))
     return out
 
 
