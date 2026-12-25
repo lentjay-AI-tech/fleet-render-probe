@@ -1,0 +1,69 @@
+name: flagship-ep3-audiofix-20261225
+run-name: ai-flagship-with-alexa-ep3-audiofix
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: flagship-ep3-51764234349
+          run-id: 51764234349
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: art
+      - name: decrypt and audio fix
+        env:
+          PACKET_PASS: ${{ secrets.ASTRA_PACKET_PASS }}
+        run: |
+          set -e
+          find art -type f | head -20
+          ENC=$(find art -name 'final-episode.mp4.enc' | head -1)
+          VENC=$(find art -name 'voice.wav.enc' | head -1)
+          echo "enc=$ENC venc=$VENC"
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in "$ENC" -out /tmp/final-orig.mp4
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in "$VENC" -out /tmp/voice.wav
+          ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/final-orig.mp4
+          python3 - <<'PY'
+          import subprocess,json,re
+          def loud(p):
+              r=subprocess.run(["ffmpeg","-hide_banner","-i",p,"-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"],capture_output=True,text=True)
+              m=re.findall(r'\{[^{}]*"input_i"[^{}]*\}',r.stderr,re.S)
+              return json.loads(m[-1])
+          lm=loud("/tmp/voice.wav"); print("voice measured",lm,flush=True)
+          # two-pass linear loudnorm + hard limiter 0.79, no volume boost (Ep1 prevention)
+          af=(f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={lm['input_i']}:measured_TP={lm['input_tp']}"
+              f":measured_LRA={lm['input_lra']}:measured_thresh={lm['input_thresh']}:offset={lm['target_offset']}:linear=true"
+              f",aresample=48000,alimiter=limit=0.79:level=false")
+          subprocess.run(["ffmpeg","-y","-v","error","-i","/tmp/final-orig.mp4","-i","/tmp/voice.wav",
+              "-map","0:v","-map","1:a","-c:v","copy","-af",af,"-c:a","aac","-b:a","192k",
+              "-shortest","-movflags","+faststart","/tmp/final-episode.mp4"],check=True)
+          ld=loud("/tmp/final-episode.mp4"); print("final loud",ld,flush=True)
+          dur=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0","/tmp/final-episode.mp4"]))
+          import hashlib,pathlib
+          qc={"duration_s":round(dur,2),"lufs":float(ld["input_i"]),"tp":float(ld["input_tp"]),
+              "sha256":hashlib.sha256(pathlib.Path("/tmp/final-episode.mp4").read_bytes()).hexdigest(),
+              "bytes":pathlib.Path("/tmp/final-episode.mp4").stat().st_size,"fix":"two-pass linear loudnorm + limiter0.79 no boost, video copy"}
+          pathlib.Path("/tmp/ep3-qc-fix.json").write_text(json.dumps(qc,indent=1)); print(json.dumps(qc),flush=True)
+          assert abs(qc["lufs"]+14)<=0.6 and qc["tp"]<=-1.0, f"SEND_BACK loudness {qc}"
+          PY
+          DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/final-episode.mp4)
+          ffmpeg -y -v error -i /tmp/final-episode.mp4 -vf "fps=36/$DUR,scale=384:216,tile=6x6" -frames:v 1 /tmp/contact-final.jpg
+          ffmpeg -y -v error -i /tmp/final-episode.mp4 -vf "fps=16/$DUR,crop=iw:ih*0.18:0:ih*0.82,scale=640:115,tile=2x8" -frames:v 1 /tmp/contact-bottom.jpg
+          ffmpeg -hide_banner -i /tmp/final-episode.mp4 -vf "blackdetect=d=2:pix_th=0.10" -an -f null - 2>/tmp/black.txt || true
+          grep -c black_start /tmp/black.txt || true
+          mkdir -p /tmp/out
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/final-episode.mp4 -out /tmp/out/final-episode.mp4.enc -pass env:PACKET_PASS
+          cp /tmp/contact-final.jpg /tmp/contact-bottom.jpg /tmp/ep3-qc-fix.json /tmp/black.txt /tmp/out/
+          ls -lh /tmp/out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: flagship-ep3-fixed-${{ github.run_id }}
+          path: /tmp/out
+          if-no-files-found: warn
