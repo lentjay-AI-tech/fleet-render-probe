@@ -39,6 +39,7 @@ jobs:
           for ep in ep01-astra ep02-held-up ep03-shaky ep04-cost; do mkdir -p $BB/$ep; cp /tmp/bundle/scripts/$ep/SCRIPT.md $BB/$ep/; done
           cd $BB/voice-fix-20261225 && python3 assemble.py ep03-shaky ep04-cost
           mkdir -p /tmp/clips && cp /tmp/bundle/clips/*.mp4 /tmp/clips/ && ls -lh /tmp/clips
+          sed -i 's/scale=1331:749,crop=1280:720/scale=1331:749/' /tmp/bundle/render_wire.py
           export WIRE_VF=$BB/voice-fix-20261225 WIRE_CLIPS=/tmp/clips WIRE_DATA=/tmp/bundle
           python3 /tmp/bundle/render_wire.py ep01-astra
           python3 /tmp/bundle/render_wire.py ep02-held-up
