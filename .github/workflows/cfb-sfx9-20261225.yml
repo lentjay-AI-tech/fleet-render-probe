@@ -48,23 +48,26 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/cfb-sfx9.tgz.enc -out /tmp/cfb-sfx9.tgz
           tar -xzf /tmp/cfb-sfx9.tgz -C "$HOME"
           ls "$HOME/workspace/new-channel/shorts/${{ matrix.ep }}/${{ matrix.dk }}"
-      - name: TTS (only where narration missing)
-        if: matrix.tts != ''
+          sed -i 's|/home/hatch/workspace/models/faster-whisper-base|base|g' "$HOME"/workspace/new-channel/shorts/${{ matrix.ep }}/qc_*.py
+      - name: Build + QC (retry fresh TTS on fail, max 3)
         run: |
-          if [ "${{ matrix.ep }}" = "ep45" ]; then
-            python3 "$HOME/workspace/new-channel/shorts/ep45/tts_ep45_patflynn.py" ep45 D20261221
-          else
-            python3 "$HOME/workspace/new-channel/shorts/${{ matrix.ep }}/${{ matrix.tts }}"
-          fi
-      - name: Build / remux SFX-free
-        run: |
+          EP="${{ matrix.ep }}"; DK="${{ matrix.dk }}"; B="$HOME/workspace/new-channel/shorts/$EP/$DK"
           if [ "${{ matrix.mode }}" = "remux" ]; then
-            python3 "$HOME/workspace/new-channel/shorts/sfx9-20261225/remux_sfxfree.py" "${{ matrix.ep }}" "${{ matrix.dk }}" "${{ matrix.music }}"
+            python3 "$HOME/workspace/new-channel/shorts/sfx9-20261225/remux_sfxfree.py" "$EP" "$DK" "${{ matrix.music }}"
+            python3 "$HOME/workspace/new-channel/shorts/$EP/${{ matrix.qc }}" "$EP" "$DK"
           else
-            python3 "$HOME/workspace/new-channel/shorts/${{ matrix.ep }}/${{ matrix.build }}" "${{ matrix.ep }}" "${{ matrix.dk }}"
+            ok=0
+            for attempt in 1 2 3; do
+              echo "ATTEMPT $attempt"
+              if [ ! -f "$B/narration-raw.mp3" ]; then
+                python3 "$HOME/workspace/new-channel/shorts/sfx9-20261225/tts_chunked.py" "$EP" "$DK" || continue
+              fi
+              if python3 "$HOME/workspace/new-channel/shorts/$EP/${{ matrix.build }}" "$EP" "$DK" && python3 "$HOME/workspace/new-channel/shorts/$EP/${{ matrix.qc }}" "$EP" "$DK"; then ok=1; break; fi
+              echo "attempt $attempt failed, fresh TTS next"
+              rm -f "$B/narration-raw.mp3" "$B/words.json" "$B/narration-48k.wav" "$HOME/workspace/new-channel/shorts/$EP/$EP-short-$DK-final.mp4"
+            done
+            [ "$ok" = "1" ]
           fi
-      - name: QC
-        run: python3 "$HOME/workspace/new-channel/shorts/${{ matrix.ep }}/${{ matrix.qc }}" "${{ matrix.ep }}" "${{ matrix.dk }}"
       - name: Finish (frames, silence, shrink, 4K)
         run: python3 "$HOME/workspace/new-channel/shorts/sfx9-20261225/finish_sfx9.py" "${{ matrix.ep }}" "${{ matrix.dk }}"
       - name: Pack encrypted output
