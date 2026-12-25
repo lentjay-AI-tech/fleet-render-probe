@@ -29,25 +29,27 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in "$VENC" -out /tmp/voice.wav
           ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/final-orig.mp4
           python3 - <<'PY'
-          import subprocess,json,re
+          import subprocess,json,re,hashlib,pathlib
           def loud(p):
               r=subprocess.run(["ffmpeg","-hide_banner","-i",p,"-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"],capture_output=True,text=True)
               m=re.findall(r'\{[^{}]*"input_i"[^{}]*\}',r.stderr,re.S)
               return json.loads(m[-1])
-          lm=loud("/tmp/voice.wav"); print("voice measured",lm,flush=True)
-          # two-pass linear loudnorm + hard limiter 0.79, no volume boost (Ep1 prevention)
-          af=(f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={lm['input_i']}:measured_TP={lm['input_tp']}"
-              f":measured_LRA={lm['input_lra']}:measured_thresh={lm['input_thresh']}:offset={lm['target_offset']}:linear=true"
-              f",aresample=48000,alimiter=limit=0.79:level=false")
-          subprocess.run(["ffmpeg","-y","-v","error","-i","/tmp/final-orig.mp4","-i","/tmp/voice.wav",
-              "-map","0:v","-map","1:a","-c:v","copy","-af",af,"-c:a","aac","-b:a","192k",
+          gain=0.0; best=None
+          for i in range(5):
+              af=f"acompressor=threshold=-20dB:ratio=8:attack=2:release=120:makeup=10dB,volume={gain:.2f}dB,alimiter=limit=0.70:level=false,aresample=48000"
+              subprocess.run(["ffmpeg","-y","-v","error","-i","/tmp/voice.wav","-af",af,"-c:a","pcm_s16le","/tmp/voice-fixed.wav"],check=True)
+              ld=loud("/tmp/voice-fixed.wav"); print(f"pass{i} gain={gain:.2f} I={ld['input_i']} TP={ld['input_tp']}",flush=True)
+              best=(float(ld["input_i"]),float(ld["input_tp"]))
+              if abs(best[0]+14)<=0.35: break
+              gain += (-14.0-best[0])
+          subprocess.run(["ffmpeg","-y","-v","error","-i","/tmp/final-orig.mp4","-i","/tmp/voice-fixed.wav",
+              "-map","0:v","-map","1:a","-c:v","copy","-c:a","aac","-b:a","192k",
               "-shortest","-movflags","+faststart","/tmp/final-episode.mp4"],check=True)
           ld=loud("/tmp/final-episode.mp4"); print("final loud",ld,flush=True)
           dur=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0","/tmp/final-episode.mp4"]))
-          import hashlib,pathlib
           qc={"duration_s":round(dur,2),"lufs":float(ld["input_i"]),"tp":float(ld["input_tp"]),
               "sha256":hashlib.sha256(pathlib.Path("/tmp/final-episode.mp4").read_bytes()).hexdigest(),
-              "bytes":pathlib.Path("/tmp/final-episode.mp4").stat().st_size,"fix":"two-pass linear loudnorm + limiter0.79 no boost, video copy"}
+              "bytes":pathlib.Path("/tmp/final-episode.mp4").stat().st_size,"fix":"compressor+iterative gain+limiter0.70, video copy, no re-TTS"}
           pathlib.Path("/tmp/ep3-qc-fix.json").write_text(json.dumps(qc,indent=1)); print(json.dumps(qc),flush=True)
           assert abs(qc["lufs"]+14)<=0.6 and qc["tp"]<=-1.0, f"SEND_BACK loudness {qc}"
           PY
