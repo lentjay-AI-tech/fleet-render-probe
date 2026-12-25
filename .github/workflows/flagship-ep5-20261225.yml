@@ -5,6 +5,7 @@ on:
     inputs:
       bundle_url: {required: true, type: string}
       mode: {required: true, type: string, default: render}
+      packet_pass: {required: true, type: string}
 permissions: {contents: read, actions: read}
 jobs:
   run:
@@ -20,7 +21,7 @@ jobs:
       - name: fetch encrypted bundle
         env:
           BUNDLE_URL: ${{ inputs.bundle_url }}
-          PACKET_PASS: ${{ secrets.FLAGSHIP_EP5_PACKET_PASS }}
+          PACKET_PASS: ${{ inputs.packet_pass }}
         run: |
           mkdir -p packet
           curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.enc
@@ -30,7 +31,7 @@ jobs:
       - name: render
         if: inputs.mode == 'render'
         env:
-          PACKET_PASS: ${{ secrets.FLAGSHIP_EP5_PACKET_PASS }}
+          PACKET_PASS: ${{ inputs.packet_pass }}
         run: |
           cd packet && python3 render_video.py
           ffprobe -v error -show_entries format=duration,size -of default=nw=1 final-episode.mp4
