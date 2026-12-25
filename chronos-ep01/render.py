@@ -120,9 +120,9 @@ def tts(text, out_wav):
                              # Never fail-fast on ONE slot: a daily-429 stale
                              # slot must not kill the job before fresh keys
                              # later in the pool are tried (2026-12-24).
-                             daily_429.add(s)
+                             daily_429.add((model, s))  # per-model: lite daily-429 must not kill job before flash-tts tried (run 51752406441)
                              if (float(m.group(1)) > max(0, DEADLINE - time.time())
-                                     and len(daily_429) >= len(KEYS) - len(dead)):
+                                     and len(daily_429) >= len(MODELS) * (len(KEYS) - len(dead))):
                                  raise SystemExit(f"TTS daily quota exhausted all slots, retryDelay {m.group(1)}s exceeds job window; cache preserved, redispatch after reset (3.8 only, Algenib)")
                          hint = f" retryDelay={m.group(1) if m else '?'}s quota={q.group(1) if q else '?'}"
                      except Exception:
