@@ -4,6 +4,7 @@ on:
     inputs:
       run_id: {required: true, type: string}
       bundle_url: {required: true, type: string}
+      token_secret: {required: false, type: string, default: YT_TOKEN_AIAUTO_JSON}
 permissions: {contents: read, actions: read}
 jobs:
   upload:
@@ -33,7 +34,7 @@ jobs:
           ls -lh
       - name: dedupe and upload public
         env:
-          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_AIAUTO_JSON }}
+          YT_TOKEN_JSON: ${{ secrets[inputs.token_secret] }}
         run: python3 upload.py
       - if: always()
         uses: actions/upload-artifact@v4
