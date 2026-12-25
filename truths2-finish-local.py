@@ -47,7 +47,7 @@ mm = re.search(r"\{\s*\"input_i\".*?\}", r.stderr, re.S)
 ln = json.loads(mm.group(0)); print("LOUD", ln)
 # build small 720 with captions+CTA, loudnorm -14
 vf = "ass=captions.ass"
-af = (f"loudnorm=I=-14:TP=-1:LRA=11:measured_I={ln['input_i']}:measured_TP={ln['input_tp']}"
+af = (f"loudnorm=I=-12.9:TP=-1:LRA=11:measured_I={ln['input_i']}:measured_TP={ln['input_tp']}"
       f":measured_LRA={ln['input_lra']}:measured_thresh={ln['input_thresh']}:offset={ln['target_offset']}:linear=true")
 subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", "src.mp4", "-vf", vf, "-af", af,
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-c:a", "aac", "-b:a", "192k",
