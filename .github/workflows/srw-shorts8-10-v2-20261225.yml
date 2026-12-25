@@ -35,11 +35,12 @@ jobs:
         if: steps.guard.outputs.skip == '0'
         run: |
           cd srw-shorts6-10-20261223
-          TAG=""
-          if gh release view srw-shorts8-10-v2-20261225-partial -R lentjay-AI-tech/fleet-render-probe >/dev/null 2>&1; then TAG=srw-shorts8-10-v2-20261225-partial; MODE=v2partial;
-          elif gh release view srw-shorts6-10-20261223 -R lentjay-AI-tech/fleet-render-probe >/dev/null 2>&1; then TAG=srw-shorts6-10-20261223; MODE=v1final; fi
+          # v3: restore v1final FIRST (narration.wav kept for line02/06
+          # extraction, no TTS), then v2partial overlay (newer cues/lines).
+          for TAGMODE in "srw-shorts6-10-20261223 v1final" "srw-shorts8-10-v2-20261225-partial v2partial"; do
+          set -- $TAGMODE; TAG=$1; MODE=$2
           echo "restore tag=$TAG mode=$MODE"
-          if [ -n "$TAG" ]; then
+          if gh release view "$TAG" -R lentjay-AI-tech/fleet-render-probe >/dev/null 2>&1; then
             mkdir -p /tmp/partial && gh release download "$TAG" -R lentjay-AI-tech/fleet-render-probe -p result.zip.enc -D /tmp/partial --clobber
             MODE=$MODE python3 - <<'PY'
           import os, zipfile
@@ -48,7 +49,7 @@ jobs:
           skip_exact=set()
           if mode=='v1final':
               for sid in ('SRW-SHORT8','SRW-SHORT9','SRW-SHORT10'):
-                  for f in ('final-candidate.mp4','loudness-gate.json','captions.ass','captions.words.json','captions.aligned.json','contact-sheet.jpg','visual-qc.json','audio-qc.json','narration.wav'):
+                  for f in ('final-candidate.mp4','loudness-gate.json','captions.ass','captions.words.json','captions.aligned.json','contact-sheet.jpg','visual-qc.json','audio-qc.json'):
                       skip_exact.add(f'{sid}/{f}')
               skip_exact |= {'SRW-SHORT9/render/line06.wav','SRW-SHORT8/render/cue10.mp4','SRW-SHORT9/render/cue09.mp4'}
           for n in z.namelist():
@@ -62,6 +63,9 @@ jobs:
               print('restored', dest)
           PY
           fi
+          done
+          ls work/shorts/SRW-SHORT8/narration.wav work/shorts/SRW-SHORT9/narration.wav
+          ls work/shorts/SRW-SHORT8/render/ work/shorts/SRW-SHORT9/render/ work/shorts/SRW-SHORT10/render/
       - name: render
         id: render
         if: steps.guard.outputs.skip == '0'
