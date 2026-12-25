@@ -20,7 +20,13 @@ def run(cmd):
         raise SystemExit(f"SEND_BACK rc={r.returncode} {cmd[0]}")
     return r
 def dur(p):
-    return float(run(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",p]).stdout.strip())
+    v=run(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",p]).stdout.strip()
+    if v and v!="N/A": return float(v)
+    v=run(["ffprobe","-v","error","-select_streams","a:0","-show_entries","stream=duration","-of","csv=p=0",p]).stdout.strip()
+    if v and v!="N/A": return float(v)
+    # wav fallback: frames/rate
+    import wave as _w
+    with _w.open(p) as w: return w.getnframes()/w.getframerate()
 def sha(p): return hashlib.sha256(open(p,'rb').read()).hexdigest()
 def getj(url):
     req = urllib.request.Request(url, headers=UA)
