@@ -97,10 +97,11 @@
  {
   "cue": 10,
   "line": "So protein before excuses. Every plate, every day, no debate.",
-  "query": "eating avocado egg toast",
+  "query": "cracking eggs bowl",
   "kind": "real_video_required",
   "must_title_any": [
-   "eating"
+   "cracking",
+   "eggs"
   ],
   "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
  }
