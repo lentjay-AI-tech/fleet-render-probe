@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       bundle_url: {required: true, type: string}
+      voice_cache_run_id: {required: false, type: string, default: ''}
+      probe_only: {required: false, type: boolean, default: false}
+      probe_candidate: {required: false, type: number, default: 0}
 permissions: {contents: read, actions: read}
 jobs:
   run:
@@ -29,16 +32,111 @@ jobs:
           unzip -q -o /tmp/bundle.zip -d packet-workspace
           test -f packet-workspace/flagship/build.py || { echo "SEND_BACK bundle missing flagship/build.py"; exit 3; }
           ls -lh packet-workspace/flagship/clips/
-      - name: patch pace and loudness v2 defects
+      - name: restore encrypted voice-chunk cache (retry never re-burns TTS)
+        if: inputs.voice_cache_run_id != ''
+        env:
+          CACHE_RUN_ID: ${{ inputs.voice_cache_run_id }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          sed -i 's/aresample=48000,apad=pad_dur=/aresample=48000,atempo=0.88,apad=pad_dur=/' packet-workspace/flagship/build.py
-          sed -i 's/,volume=0.6dB,alimiter=limit=0.84/,alimiter=limit=0.79/' packet-workspace/flagship/build.py
-          grep -c atempo packet-workspace/flagship/build.py
-          grep -c "limit=0.79" packet-workspace/flagship/build.py
-      - name: render ep1
+          python3 - <<'PYEOF'
+          import json,os,urllib.request,zipfile,pathlib,shutil
+          repo=os.environ["GITHUB_REPOSITORY"];run=os.environ["CACHE_RUN_ID"];tok=os.environ["GH_TOKEN"]
+          req=urllib.request.Request(f"https://api.github.com/repos/{repo}/actions/runs/{run}/artifacts",headers={"Authorization":f"Bearer {tok}","Accept":"application/vnd.github+json"})
+          arts=json.load(urllib.request.urlopen(req))["artifacts"]
+          art=[a for a in arts if a["name"]==f"flagship-ep1-{run}" and not a["expired"]]
+          if not art: print("VOICE_CACHE none found, continuing (missing chunks will TTS)");raise SystemExit(0)
+          req=urllib.request.Request(art[0]["archive_download_url"],headers={"Authorization":f"Bearer {tok}"})
+          pathlib.Path("/tmp/voice-cache.zip").write_bytes(urllib.request.urlopen(req).read())
+          zipfile.ZipFile("/tmp/voice-cache.zip").extractall("/tmp/voice-cache")
+          n=0
+          for f in pathlib.Path("/tmp/voice-cache").rglob("voice-*.wav.enc"):
+              shutil.copy(f,pathlib.Path("packet-workspace/flagship")/f.name);n+=1;print("VOICE_CACHE restored",f.name)
+          print(f"VOICE_CACHE restored_chunks={n} from_run={run}")
+          PYEOF
+      - name: prevention gate patch (encrypt before loudness + chunk cache + probe)
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib,sys
+          p=pathlib.Path("packet-workspace/flagship/build.py")
+          s=p.read_text()
+          def rep(old,new,label):
+              global s
+              assert s.count(old)==1, f"PATCH_FAIL {label} count={s.count(old)}"
+              s=s.replace(old,new); print("patched",label)
+          # pace+limiter fixes (was sed; now fail-closed)
+          rep("aresample=48000,apad=pad_dur=","aresample=48000,atempo=0.88,apad=pad_dur=","atempo0.88")
+          rep(",volume=0.6dB,alimiter=limit=0.84",",alimiter=limit=0.79","limiter0.79")
+          # encrypt/decrypt helpers
+          rep('def loud(p):', '''def encrypt_file(p):
+           if os.environ.get("PACKET_PASS") and pathlib.Path(p).exists():
+            enc=pathlib.Path(p).with_name(pathlib.Path(p).name+".enc")
+            run(["openssl","enc","-aes-256-cbc","-pbkdf2","-salt","-in",str(p),"-out",str(enc),"-pass","env:PACKET_PASS"])
+            print(f"encrypted {enc.name} {enc.stat().st_size}B",flush=True);return enc
+          def decrypt_cached(p):
+           enc=pathlib.Path(str(p)+".enc")
+           if enc.exists() and os.environ.get("PACKET_PASS"):
+            r=run(["openssl","enc","-d","-aes-256-cbc","-pbkdf2","-in",str(enc),"-out",str(p),"-pass","env:PACKET_PASS"],check=False)
+            return r.returncode==0 and pathlib.Path(p).exists() and pathlib.Path(p).stat().st_size>1000
+           return False
+          def loud(p):''',"encrypt-helpers")
+          # probe: exactly 1 candidate, no cooldown cycles
+          rep('self.cands=[(m,k) for m in MODELS for k in KEYS];self.idx=-1',
+              'self.cands=[(m,k) for m in MODELS for k in KEYS]\n  if os.environ.get("TTS_PROBE_ONLY")=="1" and self.cands: self.cands=[self.cands[int(os.environ.get("PROBE_CANDIDATE","0"))%len(self.cands)]]\n  self.idx=-1',"probe-1-candidate")
+          rep('if self.cycles>12: break',
+              'if self.cycles>(0 if os.environ.get("TTS_PROBE_ONLY")=="1" else 12): break',"probe-no-cooldown-hammer")
+          # chunk cache reuse + encrypt each chunk immediately (survives later TTS exhaustion / any gate)
+          rep(''' for i,(sp,text,idxs) in enumerate(chunks):
+            pcm,m=tts.gen(text,VOICES[sp],f"chunk{i+1}/{len(chunks)}-{sp}");models.add(m)
+            w=HERE/f"voice-{i:02d}.wav"
+            with wave.open(str(w),"wb") as wf: wf.setnchannels(1);wf.setsampwidth(2);wf.setframerate(24000);wf.writeframes(pcm)''',
+          ''' for i,(sp,text,idxs) in enumerate(chunks):
+            w=HERE/f"voice-{i:02d}.wav"
+            if (w.exists() and w.stat().st_size>1000) or decrypt_cached(w):
+             try: _d=dur(w)
+             except Exception: _d=0
+             if _d>0.5:
+              print(f" chunk {i+1}/{len(chunks)} {sp} CACHE-REUSE {_d:.1f}s no TTS burn",flush=True);wavs.append((w,0.50));continue
+            pcm,m=tts.gen(text,VOICES[sp],f"chunk{i+1}/{len(chunks)}-{sp}");models.add(m)
+            with wave.open(str(w),"wb") as wf: wf.setnchannels(1);wf.setsampwidth(2);wf.setframerate(24000);wf.writeframes(pcm)
+            encrypt_file(w)''',"chunk-cache-reuse+encrypt")
+          # encrypt assembled voice before align/loudness gates
+          rep('voice,models,nch=tts_voice();vdur=dur(voice);print(f"voice {vdur:.1f}s chunks={nch}",flush=True)',
+              'voice,models,nch=tts_voice();encrypt_file(voice);vdur=dur(voice);print(f"voice {vdur:.1f}s chunks={nch}",flush=True)',"encrypt-voice-early")
+          # probe-only entry: 1 chunk max, cached encrypted, exit 45 if not alive
+          rep('''def main():
+           print(f"keys ranked={[k['slot'] for k in KEYS]}",flush=True)''',
+          '''def main():
+           print(f"keys ranked={[k['slot'] for k in KEYS]}",flush=True)
+           if os.environ.get("TTS_PROBE_ONLY")=="1":
+            sp,text,idxs=chunks_of()[0];w=HERE/"voice-00.wav"
+            if decrypt_cached(w) and dur(w)>0.5: print("PROBE_TTS_ALIVE cached chunk0 reuse",flush=True);return 0
+            try: pcm,m=TTS().gen(text,VOICES[sp],f"probe-chunk1-{sp}")
+            except Exception as e: print(f"PROBE_TTS_NOT_ALIVE {str(e)[:120]}",flush=True);return 45
+            with wave.open(str(w),"wb") as wf: wf.setnchannels(1);wf.setsampwidth(2);wf.setframerate(24000);wf.writeframes(pcm)
+            encrypt_file(w);print(f"PROBE_TTS_ALIVE chunk0 {dur(w):.1f}s cached encrypted model={m}",flush=True);return 0''',"probe-entry")
+          # PREVENTION GATE: encrypt final+voice+chunks BEFORE loudness gate (was after; gate fail lost artifact)
+          rep(''' if abs(qc["loudness"]["lufs"]+14)>0.6 or qc["loudness"]["tp"]>-1.0:
+            print("SEND_BACK loudness gate",qc["loudness"],flush=True);return 44
+           if os.environ.get("PACKET_PASS"):
+            for p in (master,HERE/"voice.wav"):
+             enc=p.with_name(p.name+".enc")
+             run(["openssl","enc","-aes-256-cbc","-pbkdf2","-salt","-in",str(p),"-out",str(enc),"-pass","env:PACKET_PASS"])
+             print(f"encrypted {enc.name} {enc.stat().st_size}B",flush=True)
+           return 0''',
+          ''' for _p in [master,HERE/"voice.wav"]+sorted(HERE.glob("voice-*.wav")): encrypt_file(_p)
+           if abs(qc["loudness"]["lufs"]+14)>0.6 or qc["loudness"]["tp"]>-1.0:
+            print("SEND_BACK loudness gate (encrypted final+voice+chunks already in artifact)",qc["loudness"],flush=True);return 44
+           return 0''',"encrypt-before-loudness-gate")
+          p.write_text(s);print("PATCH_OK all replacements exactly once")
+          PYEOF
+          grep -n "encrypt_file(_p)" packet-workspace/flagship/build.py
+          grep -n "SEND_BACK loudness" packet-workspace/flagship/build.py
+      - name: render ep1 (or 1-chunk TTS probe)
         env:
           GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
           PACKET_PASS: ${{ secrets.FLAGSHIP_EP1_PACKET_PASS_V2 }}
+          TTS_PROBE_ONLY: ${{ inputs.probe_only && '1' || '0' }}
+          PROBE_CANDIDATE: ${{ inputs.probe_candidate }}
         run: python3 packet-workspace/flagship/build.py
       - if: always()
         uses: actions/upload-artifact@v4
@@ -48,6 +146,7 @@ jobs:
           path: |
             packet-workspace/**/final-episode.mp4.enc
             packet-workspace/**/voice.wav.enc
+            packet-workspace/**/voice-*.wav.enc
             packet-workspace/**/contact*.jpg
             packet-workspace/**/flagship-qc.json
             packet-workspace/**/sourced-manifest.json
