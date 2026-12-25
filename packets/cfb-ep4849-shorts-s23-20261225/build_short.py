@@ -51,7 +51,7 @@ parts=[]
 for i,w in enumerate(wavs):
  if i:parts.append(f'{B}/gap.wav')
  parts.append(w)
-open(f'{B}/concat.txt','w').write(''.join(f"file '{w}'\n" for w in parts))
+open(f'{B}/concat.txt','w').write(''.join(f"file '{os.path.abspath(w)}'\n" for w in parts))
 run(['ffmpeg','-y','-v','error','-f','concat','-safe','0','-i',f'{B}/concat.txt','-ac','2','-ar','48000',f'{B}/narration.wav'])
 ND=dur(f'{B}/narration.wav'); print('narration',ND,flush=True); assert 60<=ND<=180
 # Whisper word timings
@@ -135,7 +135,7 @@ for idx,(p,st,en) in enumerate(scenes):
      f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30,setsar=1")
  run(['ffmpeg','-y','-v','error','-threads','2','-loop','1','-i',p,'-vf',vf,'-t',f'{dsec:.2f}','-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p',out])
  clips.append(out)
-open(f'{B}/clips/concat.txt','w').write(''.join(f"file '{p}'\n" for p in clips))
+open(f'{B}/clips/concat.txt','w').write(''.join(f"file '{os.path.abspath(p)}'\n" for p in clips))
 run(['ffmpeg','-y','-v','error','-f','concat','-safe','0','-i',f'{B}/clips/concat.txt','-c','copy',f'{B}/video-silent.mp4'])
 # bed at voice RMS -22dB
 def rms(p):
