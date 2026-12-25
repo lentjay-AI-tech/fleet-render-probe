@@ -64,8 +64,11 @@ segs,_=m.transcribe(audio,word_timestamps=True,language="en")
 W=[{"w":w.word.strip(),"s":round(w.start,3),"e":round(w.end,3)} for s in segs for w in (s.words or [])]
 def norm(t): return re.findall(r"[a-z0-9']+",t.lower())
 want=norm(script); heard=norm(' '.join(x['w'] for x in W))
-ratio=difflib.SequenceMatcher(a=want,b=heard).ratio()
-print('whisper',len(W),round(ratio,4),flush=True); assert ratio>=0.93
+NUM=set('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion first second third'.split())
+filt=lambda L:[w for w in L if not any(c.isdigit() for c in w) and w not in NUM]
+ratio=difflib.SequenceMatcher(a=filt(want),b=filt(heard)).ratio()
+print('HEARD',' '.join(x['w'] for x in W),flush=True)
+print('whisper',len(W),round(ratio,4),flush=True); assert ratio>=0.94
 # script-aligned captions FS110 middle-top, <=2 words, populate as spoken
 sm=difflib.SequenceMatcher(a=want,b=heard)
 ht=[]
