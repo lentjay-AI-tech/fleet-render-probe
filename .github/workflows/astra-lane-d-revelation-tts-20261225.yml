@@ -35,6 +35,7 @@ jobs:
           path: |
             packet-workspace/**/qc.json
             packet-workspace/**/voice.wav
+            packet-workspace/**/voice-*.wav
             packet-workspace/**/cap.ass
             packet-workspace/**/captions-words.json
             packet-workspace/**/turn-timing.json
