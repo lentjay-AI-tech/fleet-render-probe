@@ -146,7 +146,7 @@ assert first, "SEND_BACK tts first chunk all models/keys failed"
 with ThreadPoolExecutor(max_workers=2) as ex:
     results = list(ex.map(tts_one, jobs[1:]))
 assert all(results), f"SEND_BACK tts {sum(bool(r) for r in results)+1}/{len(jobs)}"
-print(f"TTS DONE {len(jobs)}/{len(jobs)} model={working[0][0]}", flush=True)
+print(f"TTS DONE {len(jobs)}/{len(jobs)} model={(working[0] or ('cached',))[0]}", flush=True)
 
 from faster_whisper import WhisperModel
 wm = WhisperModel("small", device="cpu", compute_type="int8")
