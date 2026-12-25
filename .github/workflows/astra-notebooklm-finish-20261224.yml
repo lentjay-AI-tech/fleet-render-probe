@@ -40,7 +40,7 @@ jobs:
         if: always()
         run: |
           mkdir -p enc-out
-          for f in work/bundle/*-result.json work/bundle/*-sheet.jpg work/bundle/*-patchproof.jpg work/bundle/*-transcript.txt work/bundle/*-transcript-fixed.txt work/bundle/*.srt; do
+          for f in work/bundle/*-result.json work/bundle/*-sheet.jpg work/bundle/*-patchproof.jpg work/bundle/*-transcript.txt work/bundle/*-transcript-fixed.txt work/bundle/*.srt work/bundle/*-final.mp4; do
             [ -f "$f" ] && openssl enc -aes-256-cbc -salt -pbkdf2 -in "$f" -out "enc-out/$(basename $f).enc" -pass env:PACKET_PASS
           done
           ls -la enc-out
