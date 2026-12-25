@@ -1,0 +1,56 @@
+name: flagship-ep5-20261225
+run-name: ai-flagship-with-alexa-ep5-render
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url: {required: true, type: string}
+      mode: {required: true, type: string, default: render}
+permissions: {contents: read, actions: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core
+          pip install -q pillow google-api-python-client google-auth
+      - name: fetch encrypted bundle
+        env:
+          BUNDLE_URL: ${{ inputs.bundle_url }}
+          PACKET_PASS: ${{ secrets.FLAGSHIP_EP5_PACKET_PASS }}
+        run: |
+          mkdir -p packet
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/bundle.enc -out /tmp/bundle.zip
+          unzip -q -o /tmp/bundle.zip -d packet
+          ls -la packet
+      - name: render
+        if: inputs.mode == 'render'
+        env:
+          PACKET_PASS: ${{ secrets.FLAGSHIP_EP5_PACKET_PASS }}
+        run: |
+          cd packet && python3 render_video.py
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 final-episode.mp4
+          ffmpeg -i final-episode.mp4 -vn -af loudnorm=print_format=json -f null - 2>&1 | tail -n 15
+          ffmpeg -y -v error -i final-episode.mp4 -vf "fps=1/20,scale=480:270,tile=6x6" -frames:v 1 contact.jpg
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in final-episode.mp4 -out final-episode.mp4.enc
+          sha256sum final-episode.mp4
+      - name: dedupe and upload public
+        if: inputs.mode == 'upload'
+        env:
+          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_AIAUTO_JSON }}
+        run: cd packet && python3 upload.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: flagship-ep5-${{ github.run_id }}
+          path: |
+            packet/final-episode.mp4.enc
+            packet/contact.jpg
+            packet/captions.ass
+            packet/upload-result.json
+          if-no-files-found: warn
