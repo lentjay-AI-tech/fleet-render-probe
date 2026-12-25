@@ -73,20 +73,12 @@
  {
   "cue": 8,
   "line": "You do not need perfect. You need enough, every single day.",
-  "query": "preparing breakfast",
+  "query": "breakfast dishes food",
   "kind": "real_video_required",
   "must_title_any": [
-   "preparing",
    "breakfast"
   ],
-  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery",
-  "ban_title": [
-   "woman"
-  ],
-  "must_all_title": [
-   "preparing",
-   "breakfast"
-  ]
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
  },
  {
   "cue": 9,
