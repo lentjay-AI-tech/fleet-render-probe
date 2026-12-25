@@ -8,7 +8,7 @@ import os, re, json, sys, subprocess, difflib, hashlib, math, urllib.request, ur
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hook_gate import HOOK_TOPICS, is_hook_storefront  # loop25 run51743615775
 from keypool import KeyPool, AllKeysUnavailable
-from opening_gate import (T2_QUESTION, GATE_SUFFIX, render_vf, midpoint_offset, offset_variants,
+from opening_gate import (T2_QUESTION, GATE_SUFFIX, render_vf, midpoint_offset, offset_variants, asset_scan_offsets, exterior_bonus,
     t2_piece, t2_source_time, rank_candidates, first_yes, partition_bad)
 # loop25: ONE least-used $0 key pool for tts/vision/gate (was fixed order
 # per call site, _gate separate weaker path). Indices logged, never keys.
@@ -654,7 +654,7 @@ if EP=="46":
 # ---------- loop25 opening-FIT preflight (Burns/Murch): exact t=2 frame,
 # BEFORE vision/render. Hook cues were CLIP-only generic, vision judged a
 # midpoint squash, pin evaporated in reassign, t2 gate fired post-render.
-PINNED = {}; _pin_excluded = set(); PINNED_OFFSET = {}  # loop25c
+PINNED = {}; _pin_excluded = set(); PINNED_OFFSET = {}; _OPENING_SEEN = {}  # loop25c/d
 def _opening_ask(p, ci, piece_start, piece_end, offset=None):
     import base64 as _b64o
     src_t = (offset + (2.0 - piece_start)) if offset is not None else t2_source_time(p["win_start"], p["win_end"], p["dur"], piece_start, piece_end)  # loop25c
@@ -673,6 +673,7 @@ def _opening_ask(p, ci, piece_start, piece_end, offset=None):
         v = json.loads(resp["candidates"][0]["content"]["parts"][0]["text"])
     except AllKeysUnavailable as ex:
         raise SystemExit(f"opening preflight vision unavailable (fail-closed): {ex}")
+    _OPENING_SEEN[p["window_id"]] = str(v.get("seen",""))
     print("opening candidate", p["window_id"], "src_t", round(src_t,2),
           "yes", bool(v.get("yes")), str(v.get("seen",""))[:60], flush=True)
     return bool(v.get("yes"))
@@ -691,6 +692,25 @@ def _pin_opening(exclude=()):
                 if _opening_ask(_p, ci, ps, pe, offset=_off):
                     winner, _win_offset = _p, _off; break
             if winner is not None: break
+    if winner is None:  # loop25d pass3: full-asset scan, close/named first
+        _close = [c for c in cands if __import__("re").search(
+            r"storefront|store sign|front of (a |the )?store|store window|shopfront",
+            _OPENING_SEEN.get(c["window_id"], ""), __import__("re").I)]
+        _named = [c for c in cands if exterior_bonus(c) > 0]
+        _seen_assets, _scan, _asks = set(), [], 0
+        for _c in _close + _named + cands:
+            if _c["id"] in _seen_assets: continue
+            _seen_assets.add(_c["id"]); _scan.append(_c)
+            if len(_scan) >= 20: break
+        print(f"EP46 OPENING pass3 scan assets={[c['id'] for c in _scan]}", flush=True)
+        for _p in _scan:
+            for _off in asset_scan_offsets(_p["dur"], pe - ps):
+                if _asks >= 240: break
+                _asks += 1
+                if _opening_ask(_p, ci, ps, pe, offset=_off):
+                    winner, _win_offset = _p, _off; break
+            if winner is not None or _asks >= 240: break
+        print(f"EP46 OPENING pass3 asks={_asks} winner={winner['window_id'] if winner else None}", flush=True)
     if winner is None:
         raise SystemExit(f"OPENING GATE FAIL FAST cue {ci}: no hook candidate passed "
                          f"exact t=2 storefront gate in top {len(cands)} CLIP order "
@@ -702,6 +722,29 @@ def _pin_opening(exclude=()):
         assign[ci].update({"asset":winner["id"],"window_id":winner["window_id"],"win":winner["win"],
             "win_start":winner["win_start"],"win_end":winner["win_end"],"title":winner["title"],
             "query":winner["query"],"asset_topic":winner.get("topic"),"fit":True,"metadata_fit":True})
+    # loop25d steal repair: cap-blind pin may push window/asset over
+    # cap; swap later non-hook cues to least-used eligible windows.
+    _guard = 0
+    while (winner["uses"] > cap or asset_uses.get(winner["id"], 0) > ASSET_CAP46) and _guard < 4:
+        _guard += 1
+        _victims = [j for j in range(15, len(assign))
+                    if assign[j]["window_id"] == winner["window_id"]] or \
+                   [j for j in range(15, len(assign)) if assign[j]["asset"] == winner["id"]]
+        assert _victims, f"pin cap repair: no victim cue for {winner['window_id']}"
+        _j = _victims[-1]
+        _alts = [p for p in pool if p["uses"] < cap
+                 and asset_uses.get(p["id"], 0) < ASSET_CAP46
+                 and p["id"] not in (assign[_j-1]["asset"], assign[_j+1]["asset"] if _j+1 < len(assign) else None)
+                 and p["id"] != winner["id"]]
+        assert _alts, "pin cap repair: no alternative window"
+        _alt = max(_alts, key=lambda p: (p.get("clip", 0), -p["uses"]))
+        _oldj = next(x for x in pool if x["window_id"] == assign[_j]["window_id"])
+        _oldj["uses"] -= 1; asset_uses[_oldj["id"]] = asset_uses.get(_oldj["id"], 1) - 1
+        _alt["uses"] += 1; asset_uses[_alt["id"]] = asset_uses.get(_alt["id"], 0) + 1
+        assign[_j].update({"asset": _alt["id"], "window_id": _alt["window_id"], "win": _alt["win"],
+            "win_start": _alt["win_start"], "win_end": _alt["win_end"], "title": _alt["title"],
+            "query": _alt["query"], "asset_topic": _alt.get("topic")})
+        print(f"EP46 PIN CAP REPAIR cue {_j} -> {_alt['window_id']} winner_uses={winner['uses']} asset_uses={asset_uses.get(winner['id'],0)}", flush=True)
     assign[ci]["pinned_opening"] = True; PINNED[ci] = winner["window_id"]
     if _win_offset is not None:
         PINNED_OFFSET[ci] = _win_offset; assign[ci]["pinned_offset"] = _win_offset
