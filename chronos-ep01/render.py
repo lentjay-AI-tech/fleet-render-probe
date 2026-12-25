@@ -228,6 +228,19 @@ def main():
         else:
             log.append({"block": b["n"], "cached": True})
         b["new_dur"] = wav_dur(piece); pieces.append(piece)
+    # silence compression per block: cap internal+gap silence ~0.6s
+    # (judge SEND_BACK run 51764324766: silence>1.2s holes, editing 85)
+    comp_pieces = []
+    for b, piece in zip(blocks, pieces):
+        comp = piece.replace(".wav", "-comp.wav")
+        run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", piece, "-af",
+             "silenceremove=stop_periods=-1:stop_duration=0.6:"
+             "stop_threshold=-42dB", "-c:a", "pcm_s16le", comp])
+        if os.path.exists(comp) and wav_dur(comp) > 1:
+            b["new_dur"] = wav_dur(comp); comp_pieces.append(comp)
+        else:
+            comp_pieces.append(piece)
+    pieces = comp_pieces
     with open(f"{WORK}/concat-audio.txt", "w") as f:
         for p in pieces: f.write(f"file '{p}'\n")
     run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0",
@@ -443,6 +456,20 @@ def main():
           f"offset={meas['target_offset']}:linear=true")
     run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", f"{WORK}/narration.wav",
          "-af", af, "-ar", "48000", "-c:a", "pcm_s16le", f"{WORK}/audio-final.wav"])
+    # LUFS correction loop (run 51764324766 landed -15.26, target -14):
+    # measure, gain-correct with limiter, re-measure, max 2 corrections
+    for _corr in range(2):
+        _r = run(["ffmpeg", "-nostdin", "-i", f"{WORK}/audio-final.wav", "-af",
+                  "loudnorm=print_format=json", "-f", "null", "-"])
+        _m = json.loads(_r.stderr[_r.stderr.rindex("{"):_r.stderr.rindex("}") + 1])
+        _gain = -14.0 - float(_m["input_i"])
+        print("LUFS check", _m["input_i"], "gain", round(_gain, 2), flush=True)
+        if abs(_gain) <= 0.3: break
+        run(["ffmpeg", "-nostdin", "-v", "error", "-y",
+             "-i", f"{WORK}/audio-final.wav", "-af",
+             f"volume={_gain:.2f}dB,alimiter=limit=0.79",
+             "-ar", "48000", "-c:a", "pcm_s16le", f"{WORK}/audio-corr.wav"])
+        shutil.move(f"{WORK}/audio-corr.wav", f"{WORK}/audio-final.wav")
 
     final = f"{OUT}/chronos-ep01-hook84-corrected.mp4"
     r = run(["ffmpeg", "-nostdin", "-v", "error", "-y",
