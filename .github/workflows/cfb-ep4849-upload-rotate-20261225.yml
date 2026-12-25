@@ -1,0 +1,103 @@
+name: cfb-ep4849-upload-rotate-20261225
+# Seats: Derral Eves=metadata/dedupe, Thelma Schoonmaker=judge gate (asserted by dispatcher scores)
+on:
+  workflow_dispatch:
+    inputs:
+      ep: {required: true, type: string}
+      artifact_id: {required: true, type: string}
+      mode: {required: true, type: string, default: dedupe}
+      judge_min: {required: false, type: string, default: "0"}
+permissions: {contents: read, actions: read}
+concurrency: {group: cfb-ep4849-upload, cancel-in-progress: false}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq unzip openssl
+          pip install -q google-auth requests
+      - name: Dedupe live scan (rotated token CFB_YT_TOKEN_JSON, fallback YT_TOKEN_CFB_JSON)
+        env:
+          TOK1: "${{ secrets.CFB_YT_TOKEN_JSON }}"
+          TOK2: "${{ secrets.YT_TOKEN_CFB_JSON }}"
+        run: |
+          python3 - <<'PY'
+          import json,os,sys
+          from google.oauth2.credentials import Credentials
+          from google.auth.transport.requests import AuthorizedSession
+          for name in ['TOK1','TOK2']:
+              raw=os.environ.get(name,'')
+              if not raw: print(name,'empty'); continue
+              try:
+                  s=AuthorizedSession(Credentials.from_authorized_user_info(json.loads(raw)))
+                  r=s.get('https://www.googleapis.com/youtube/v3/channels',params={'part':'id,snippet,contentDetails','mine':'true'})
+                  print(name,'channels',r.status_code, r.text[:300] if r.status_code>=300 else '')
+                  if r.status_code!=200: continue
+                  ch=r.json()['items'][0]; print(name,'CHANNEL',ch['id'],ch['snippet']['title'])
+                  assert ch['id']=='UCqcJIG2GMOYmv3eYwItKdqQ'
+                  up=ch['contentDetails']['relatedPlaylists']['uploads']; page=None; total=0; hits=[]
+                  while True:
+                      kw={'part':'snippet,status','playlistId':up,'maxResults':50}
+                      if page: kw['pageToken']=page
+                      d=s.get('https://www.googleapis.com/youtube/v3/playlistItems',params=kw)
+                      if d.status_code!=200: print(name,'playlist',d.status_code,d.text[:300]); break
+                      d=d.json()
+                      for it in d.get('items',[]):
+                          total+=1; t=it['snippet']['title']
+                          if any(k in t.lower() for k in ['kaufmann','horne']):
+                              hits.append((it['snippet']['resourceId']['videoId'],it.get('status',{}).get('privacyStatus'),t))
+                      page=d.get('nextPageToken')
+                      if not page: break
+                  print(name,'SCANNED',total,'HITS',len(hits))
+                  for h in hits: print('HIT',h)
+                  ids=list(dict.fromkeys([h[0] for h in hits]+['vJIWUvs8RLc','ayRnBJjGfi4']))
+                  r=s.get('https://www.googleapis.com/youtube/v3/videos',params={'part':'snippet,status,contentDetails','id':','.join(ids)})
+                  print(name,'videos',r.status_code)
+                  for v in r.json().get('items',[]):
+                      print('VID',v['id'],v['status'].get('privacyStatus'),'publishAt',v['status'].get('publishAt'),v['contentDetails'].get('duration'),v['snippet']['title'])
+                  open('token_ok.txt','w').write(name)
+                  break
+              except Exception as e:
+                  print(name,'ERR',type(e).__name__,str(e)[:300])
+          PY
+          cat token_ok.txt 2>/dev/null || echo TOKEN_NONE_OK
+      - name: Upload private+publishAt (judge>90 asserted)
+        if: ${{ inputs.mode == 'upload' }}
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+          EP: "${{ inputs.ep }}"
+          AID: "${{ inputs.artifact_id }}"
+          JUDGE_MIN: "${{ inputs.judge_min }}"
+          TOK1: "${{ secrets.CFB_YT_TOKEN_JSON }}"
+          TOK2: "${{ secrets.YT_TOKEN_CFB_JSON }}"
+        run: |
+          set -euo pipefail
+          python3 -c "import os; assert int(os.environ['JUDGE_MIN'])>90, 'JUDGE GATE HOLD min<=90'"
+          mkdir -p work/a
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/$AID/zip" -o work/a.zip
+          unzip -q -o work/a.zip -d work/a && rm work/a.zip
+          ls -lh work/a/
+          cat work/a/qc.json
+          python3 -c "import json; q=json.load(open('work/a/qc.json')); assert q.get('qc_pass',True), 'QC FAIL HOLD'"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in work/a/final-ep$EP-4k.mp4.enc -out work/a/final-ep$EP-4k.mp4
+          rm work/a/final-ep$EP-4k.mp4.enc
+          sha256sum work/a/final-ep$EP-4k.mp4
+          ls work/a/*-thumbnail-final.jpg 2>/dev/null || cp scripts/cfb_ep$EP/*-thumbnail-final.jpg work/a/ 2>/dev/null || cp assets/*thumb*.jpg work/a/ep$EP-thumbnail-final.jpg 2>/dev/null || true
+          ls -lh work/a/
+          if [ -f token_ok.txt ] && [ "$(cat token_ok.txt)" = "TOK1" ]; then export YT_TOKEN_CFB_JSON="$TOK1"; else export YT_TOKEN_CFB_JSON="$TOK2"; fi
+          EP=$EP WORK=work/a python3 scripts/cfb_upload_ep.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep${{ inputs.ep }}-upload-rotate-${{ github.run_id }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            result-ep*.json
+            token_ok.txt
