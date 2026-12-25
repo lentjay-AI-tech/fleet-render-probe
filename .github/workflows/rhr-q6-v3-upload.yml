@@ -1,0 +1,23 @@
+name: rhr-q6-v3-upload
+on: {workflow_dispatch: {}}
+permissions: {contents: read, actions: read}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core && pip install -q requests google-auth
+      - env: {BUNDLE_PAT: "${{ secrets.BUNDLE_PAT }}", RHR_BUNDLE_PASS: "${{ secrets.RHR_BUNDLE_PASS }}", GH_TOKEN: "${{ secrets.BUNDLE_PAT }}", YT_TOKEN_RHR_JSON: "${{ secrets.YT_TOKEN_RHR_JSON }}"}
+        run: |
+          mkdir -p bundle /tmp/finalparts
+          gh release download rhr-final-iluV16UyDkI-v3 -R "$GITHUB_REPOSITORY" -p 'final.tar.enc.part-*' -D /tmp/finalparts --clobber
+          cat /tmp/finalparts/final.tar.enc.part-* > /tmp/final.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:RHR_BUNDLE_PASS -in /tmp/final.tar.enc -out /tmp/final.tar
+          tar -xf /tmp/final.tar -C bundle
+          curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/runner_finish.py -o bundle/runner_finish.py
+          curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/voice_gate.py -o bundle/voice_gate.py
+          cd bundle && ls -lh && sha256sum final.mp4
+          python3 runner_finish.py --manifest manifest.json --final final.mp4 --skip-qc --require-voice-pass
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "rhr-q6-v3-upload-result", path: "bundle/result.json\nbundle/studio-packet.json", retention-days: 90, if-no-files-found: ignore}
