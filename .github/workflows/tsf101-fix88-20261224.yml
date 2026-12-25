@@ -1,0 +1,63 @@
+name: tsf101-fix88-20261224
+on:
+  workflow_dispatch:
+jobs:
+  fix88:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          pip install -q faster-whisper numpy
+      - name: decrypt packet + fetch narration
+        env:
+          PASS: ${{ secrets.TSF101_FIX88_PASS }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work && cd work
+          openssl enc -d -aes-256-cbc -pbkdf2 -in ../packets/tsf101-fix88.tgz.enc -out packet.tgz -pass env:PASS
+          tar xzf packet.tgz
+          gh api repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/17812837673/zip > art.zip
+          unzip -o -q art.zip 'out/narration.wav' || unzip -o -q art.zip '*narration.wav'
+          cp $(find . -name narration.wav | head -1) narration_edited.wav
+          ffprobe -v error -show_entries format=duration -of csv=p=0 narration_edited.wav
+          ls -la
+      - name: build fix88
+        working-directory: work
+        run: python3 build_fix88.py
+      - name: upload qc
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tsf101-fix88-qc
+          path: |
+            work/out/qc.json
+            work/out/credits.json
+            work/out/credits_partial.json
+            work/out/full-credits.md
+            work/out/description.txt
+            work/out/tags.txt
+            work/out/captions.ass
+            work/out/words.json
+            work/out/asr.json
+            work/out/tts_log.json
+            work/out/spoken_final.txt
+            work/out/contact88.jpg
+            work/out/contact36.jpg
+            work/out/frame_*.jpg
+          retention-days: 7
+      - name: upload video
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tsf101-fix88-upload
+          path: |
+            work/out/TSF_Day101_Fix88_4K.mp4
+            work/out/TSF_Day101_Fix88_1080p-shrunk.mp4
+            work/out/narration.wav
+          retention-days: 7
