@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install deps
-        run: pip install -q google-auth requests pillow
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q google-auth requests pillow
       - name: Fetch v2 artifact + packet + v1 thumb
         env:
           PASS1: "${{ secrets.CFB_EP48_SHORT_20261225_PASS }}"
