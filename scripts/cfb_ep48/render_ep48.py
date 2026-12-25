@@ -473,10 +473,11 @@ for ch,queries in SEARCH.items():
             data=fetch_json(u)
             for pg in (data.get("query",{}).get("pages",{}) or {}).values():
                 title=pg.get("title",""); ii=(pg.get("imageinfo") or [{}])[0]
-                if not title or title in vis["meta"] or not ii.get("thumburl"): continue
+                if not title or not ii.get("thumburl"): continue
                 if ii.get("width",0)<800 or title.lower().endswith((".svg",".gif",".tif")): continue
-                vis["meta"][title]={"url":ii["thumburl"]}
-                vis["chapters"].setdefault(str(ch),[]).append(title)
+                if title not in vis["meta"]: vis["meta"][title]={"url":ii["thumburl"]}
+                _lst=vis["chapters"].setdefault(str(ch),[])
+                if title not in _lst and not visual_banned(title, ch): _lst.append(title)
         except Exception as e: print("commons search fail",ch,q,type(e).__name__,flush=True)
 # Openverse second source (different host, avoids Wikimedia 429 ceiling)
 for ch,queries in SEARCH.items():
@@ -487,28 +488,45 @@ for ch,queries in SEARCH.items():
             data=json.load(urllib.request.urlopen(req,timeout=60))
             for r in data.get("results",[]):
                 title="OV:"+str(r.get("title") or r.get("id"))[:90]
-                if title in vis["meta"] or not r.get("url"): continue
+                if not r.get("url"): continue
                 if (r.get("width") or 0)<800: continue
-                vis["meta"][title]={"url":r["url"]}
-                vis["chapters"].setdefault(str(ch),[]).append(title)
+                if title not in vis["meta"]: vis["meta"][title]={"url":r["url"]}
+                _lst=vis["chapters"].setdefault(str(ch),[])
+                if title not in _lst and not visual_banned(title, ch): _lst.append(title)
         except Exception as e: print("openverse fail",ch,q,type(e).__name__,flush=True)
 print(f"visuals pool expanded meta {len(vis['meta'])} chapters {{k:len(v) for k,v in vis['chapters'].items()}}",flush=True)
+EXTRA={7:["department store window display Christmas","Pittsburgh Fifth Avenue 1940"],
+ 8:["department store merger","May Company store building"],
+ 10:["shopping mall interior","suburban shopping mall","department store anchor mall","Ross Park Mall Pittsburgh","Monroeville Mall","retail expansion suburb"],
+ 11:["department store interior","retail store checkout","department store escalator","store mannequin display"],
+ 13:["closed storefront","vacant department store","empty retail store"],
+ 1:["Kaufmann's Building Pittsburgh","Smithfield Street Pittsburgh"]}
 for ch in range(1, len(CH)+1):  # widen query before failing a thin chapter
-    usable = [t for t in vis["chapters"].get(str(ch),[]) if not visual_banned(t, ch)]
-    print(f"visual gate chapter {ch} usable {len(usable)}/{len(vis['chapters'].get(str(ch),[]))}", flush=True)
-    if len(usable) >= 12: continue
-    for q in ["Kaufmann's Pittsburgh","Pittsburgh department store","Fifth Avenue Pittsburgh"]:
-        try:
-            u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":q+" filetype:bitmap","gsrnamespace":6,"gsrlimit":12,"prop":"imageinfo","iiprop":"url|size","iiurlwidth":1280,"format":"json"})
-            data=fetch_json(u)
-            for pg in (data.get("query",{}).get("pages",{}) or {}).values():
-                title=pg.get("title",""); ii=(pg.get("imageinfo") or [{}])[0]
-                if not title or title in vis["meta"] or not ii.get("thumburl"): continue
-                if ii.get("width",0)<800 or title.lower().endswith((".svg",".gif",".tif")): continue
-                if visual_banned(title, ch): continue
-                vis["meta"][title]={"url":ii["thumburl"]}
-                vis["chapters"].setdefault(str(ch),[]).append(title)
-        except Exception as e: print("widen fail",ch,q,type(e).__name__,flush=True)
+    def _usable(): return [t for t in vis["chapters"].get(str(ch),[]) if not visual_banned(t, ch)]
+    print(f"visual gate chapter {ch} usable {len(_usable())}/{len(vis['chapters'].get(str(ch),[]))}", flush=True)
+    if len(_usable()) >= 12: continue
+    for q in EXTRA.get(ch,[])+SEARCH.get(ch,[])+["Kaufmann's Pittsburgh","Pittsburgh department store","Fifth Avenue Pittsburgh"]:
+        if len(_usable()) >= 12: break
+        for _off in (0,12):
+            if len(_usable()) >= 12: break
+            try:
+                u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":q+" filetype:bitmap","gsrnamespace":6,"gsrlimit":12,"gsroffset":_off,"prop":"imageinfo","iiprop":"url|size","iiurlwidth":1280,"format":"json"})
+                data=fetch_json(u)
+                for pg in (data.get("query",{}).get("pages",{}) or {}).values():
+                    title=pg.get("title",""); ii=(pg.get("imageinfo") or [{}])[0]
+                    if not title or not ii.get("thumburl"): continue
+                    if ii.get("width",0)<800 or title.lower().endswith((".svg",".gif",".tif")): continue
+                    if visual_banned(title, ch): continue
+                    if title not in vis["meta"]: vis["meta"][title]={"url":ii["thumburl"]}
+                    _lst=vis["chapters"].setdefault(str(ch),[])
+                    if title not in _lst: _lst.append(title)
+            except Exception as e: print("widen fail",ch,q,type(e).__name__,flush=True)
+    print(f"visual gate chapter {ch} widened usable {len(_usable())}/{len(vis['chapters'].get(str(ch),[]))}", flush=True)
+# PREVENTION GATE (2026-12-25 run 51760536160 ch10 3/6): fail BEFORE the
+# expensive download pass if any chapter pool is thin; stricter than post gate.
+for ch in range(1, len(CH)+1):
+    _u=[t for t in vis["chapters"].get(str(ch),[]) if not visual_banned(t, ch)]
+    assert len(_u) >= 6, f"SEND_BACK visuals preflight chapter {ch} usable {len(_u)}<6"
 def thumb_variants(url):
     url=url.split('?')[0].split('#')[0]  # bundle URLs carry ?utm_source= -> regex miss -> original -> 429
     out=[]
@@ -551,6 +569,9 @@ for title, m in _items:
     if not m.get("url"): continue
     if visual_banned(title) == "logo-card":
         print("VISUAL BAN logo-card", title[:80], flush=True); continue
+    _chs=_chap_of.get(title,[])
+    if _chs and all(visual_banned(title, int(c)) for c in _chs):
+        print("VISUAL BAN all-chapters", title[:80], flush=True); continue
     h = hashlib.md5(title.encode()).hexdigest()[:10]
     raw = f"work/img/{h}.raw"; outp = f"work/img/{h}.jpg"
     if os.path.exists(outp) and os.path.getsize(outp)>10000:
