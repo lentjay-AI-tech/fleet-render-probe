@@ -16,7 +16,7 @@ jobs:
       - name: deps
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core openssl
-          pip install -q faster-whisper
+          pip install -q "faster-whisper==1.1.1" "av==13.1.0" numpy
       - name: fetch bundle
         env:
           BUNDLE_URL: ${{ inputs.bundle_url }}
