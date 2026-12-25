@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       bundle_url: {required: true, type: string}
+      upload: {required: false, default: "0", type: string}
 permissions: {contents: read, actions: read}
 jobs:
   finish:
@@ -16,6 +17,7 @@ jobs:
       PACKET_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
       YT_TOKEN_U10MT_JSON: ${{ secrets.YT_TOKEN_U10MT_JSON }}
       YT_TOKEN_MONEY_JSON: ${{ secrets.YT_TOKEN_MONEY_JSON }}
+      UPLOAD: ${{ inputs.upload }}
     steps:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
