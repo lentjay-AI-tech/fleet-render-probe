@@ -43,11 +43,25 @@ def pool():
         if "=" in ln and not ln.strip().startswith("#"):
             k, v = ln.split("=", 1)
             named[k.strip()] = v.strip().strip('"').strip("'")
-    order = ["LENTJASON45", "JUSTJAYLENT21"]
-    ks = [named.pop(k) for k in order if named.get(k)]
+    # Root fix 2026-12-25: workflow passes GEMINI_KEY_1..8 + GEMINI_API_KEY but
+    # old pool() read only GEMINI_KEYS_ENV (2 keys) -> 429 hammering, 49/69.
+    # Fresh/least-used first; known-stale slots 2/6/8 last (dead keys out of
+    # the front rotation). Quota never stops: rotate $0 across full pool.
+    ks = []
+    for i in (1,3,4,5,7):
+        v = os.environ.get(f"GEMINI_KEY_{i}","").strip()
+        if v: ks.append(v)
+    for k in ("LENTJASON45","JUSTJAYLENT21"):
+        if named.get(k): ks.append(named.pop(k))
     ks += [v for v in named.values() if v]
+    v = os.environ.get("GEMINI_API_KEY","").strip()
+    if v: ks.append(v)
+    for i in (2,6,8):
+        v = os.environ.get(f"GEMINI_KEY_{i}","").strip()
+        if v: ks.append(v)
     return [k for k in dict.fromkeys(ks) if k]
 KEYS = pool(); print(f"tts pool keys={len(KEYS)} (values not logged)", flush=True)
+assert len(KEYS) >= 6, f"PREVENTION GATE pool {len(KEYS)}<6: key env wiring regressed, fail fast before TTS"
 
 script = open(f"{B}/ep52-script-fixed.md").read().strip()
 paras = [p.strip() for p in script.split("\n\n") if p.strip()]
@@ -69,7 +83,7 @@ for pi, p in enumerate(spoken):
     for ci, c in enumerate(chunks_of(p)): jobs.append((pi, ci, c))
 print(f"paras 40 spoken, tts chunks {len(jobs)}", flush=True)
 
-working = [None]; lock = threading.Lock()
+working = [None]; lock = threading.Lock(); cool_until = {}
 import time
 def tts_one(job, attempt=0):
     pi, ci, text = job
@@ -84,14 +98,16 @@ def tts_one(job, attempt=0):
             "generationConfig":{"responseModalities":["AUDIO"],
             "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":
             {"voiceName":"Orus"}}}}}
-    for rnd in range(2):
+    for rnd in range(6):
         models = MODELS
         for model in models:
             for ki in range(len(KEYS)):
+                slot = (ki+attempt+rnd) % len(KEYS)
+                if cool_until.get((model,slot),0) > time.time(): continue
                 req = urllib.request.Request(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                     data=json.dumps(body).encode(),
-                    headers={"Content-Type":"application/json","x-goog-api-key":KEYS[(ki+attempt+rnd) % len(KEYS)]})
+                    headers={"Content-Type":"application/json","x-goog-api-key":KEYS[slot]})
                 try:
                     r = json.load(urllib.request.urlopen(req, timeout=240))
                     raw = base64.b64decode(r["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
@@ -101,18 +117,21 @@ def tts_one(job, attempt=0):
                             wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(24000)
                             wf.writeframes(raw)
                     if dur(out) < 1.0: raise ValueError("short")
-                    with lock: working[0] = (model, ki)
-                    print(f"tts p{pi+1:02d}c{ci} ok {model} slot{ki} {dur(out):.1f}s", flush=True)
+                    with lock: working[0] = (model, slot)
+                    print(f"tts p{pi+1:02d}c{ci} ok {model} slot{slot} {dur(out):.1f}s", flush=True)
                     return out
                 except Exception as e:
-                    print(f"tts p{pi+1:02d}c{ci} fail r{rnd} {model}/{ki}:{getattr(e,'code',type(e).__name__)}", flush=True)
-        wait = 45 * (rnd + 1)
+                    code = getattr(e,'code',type(e).__name__)
+                    if code in (429,503):
+                        with lock: cool_until[(model,slot)] = time.time() + 180
+                    print(f"tts p{pi+1:02d}c{ci} fail r{rnd} {model}/{slot}:{code}", flush=True)
+        wait = min(45 * (2 ** rnd), 300)
         print(f"tts p{pi+1:02d}c{ci} cooldown {wait}s", flush=True); time.sleep(wait)
     return None
 
 first = tts_one(jobs[0])
 assert first, "SEND_BACK tts first chunk all models/keys failed"
-with ThreadPoolExecutor(max_workers=3) as ex:
+with ThreadPoolExecutor(max_workers=2) as ex:
     results = list(ex.map(tts_one, jobs[1:]))
 assert all(results), f"SEND_BACK tts {sum(bool(r) for r in results)+1}/{len(jobs)}"
 print(f"TTS DONE {len(jobs)}/{len(jobs)} model={working[0][0]}", flush=True)
