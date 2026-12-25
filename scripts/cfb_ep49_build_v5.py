@@ -11,6 +11,7 @@ def run(cmd):
     if r.returncode: print("FAIL",cmd[:3],r.stderr[-700:],flush=True); raise SystemExit(1)
     return r
 def probe(p): return float(json.loads(run(["ffprobe","-v","error","-show_entries","format=duration","-of","json",p]).stdout)["format"]["duration"])
+run(["ffmpeg","-y","-loglevel","error","-f","lavfi","-i","sine=frequency=110:duration=1","-af","lowpass=f=420,highpass=f=60,tremolo=f=0.1:d=0.08,volume=0.0045","-f","null","-"]); print("bed filter probe PASS",flush=True)
 script=json.load(open("work/audio-local/script.json")) if os.path.exists("work/audio-local/script.json") else json.load(open("bundle/script.json")); paras=script["paras"]; PLUG=script["plug_para"]-1
 INF=81.506; VOICE="Orus"
 MODELS=["gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts"]  # 3.8 only, no generic/fallback voices
@@ -162,6 +163,7 @@ for i,p in enumerate(paras):
         except SystemExit:
             print(f"  re-tts para{i+1:02d} pool exhausted att{_att}, keeping best r={r:.4f}",flush=True)
             if os.path.exists(alt): os.remove(alt)
+            if i==31 and _att<4: print("  para32 quota backoff 180s rotate again",flush=True); time.sleep(180); continue
             break
 tokens=[]; para_start={}; offset=0.0; tot=tw=0; faults=[]
 for i,p in enumerate(paras):
@@ -381,7 +383,7 @@ for _ci,_ch in enumerate(_chords):
         _inputs+=["-f","lavfi","-i",f"sine=frequency={_f}:duration=8"]
         _inputs+=["-f","lavfi","-i",f"sine=frequency={_f*2}:duration=8"]
     _fc.append("".join(f"[{i}]" for i in range(_ci*6,_ci*6+6))+f"amix=inputs=6,volume=0.5,afade=t=in:d=1.5,afade=t=out:st=6.5:d=1.5[ch{_ci}]")
-_fc.append("[ch0][ch1][ch2][ch3]concat=n=4:v=0:a=1,lowpass=f=420,highpass=f=60,tremolo=f=0.07:d=0.10,volume=0.0045[pad]")  # v5.4 bed less synthetic: -7dB, darker
+_fc.append("[ch0][ch1][ch2][ch3]concat=n=4:v=0:a=1,lowpass=f=420,highpass=f=60,tremolo=f=0.1:d=0.08,volume=0.0045[pad]")  # v5.4 bed less synthetic: -7dB, darker
 run(["ffmpeg","-y","-loglevel","error"]+_inputs+["-filter_complex",";".join(_fc),"-map","[pad]","-t","32","-ar","48000","-ac","2","work/bed-loop.wav"])
 run(["ffmpeg","-y","-loglevel","error","-stream_loop","-1","-i","work/bed-loop.wav","-t",str(ndur),"-af",f"afade=t=in:d=3,afade=t=out:st={max(0,int(ndur)-4)}:d=4","-ar","48000","-ac","2","work/bed.wav"])
 run(["ffmpeg","-y","-loglevel","error","-i","work/narration-full.wav","-i","work/bed.wav",
