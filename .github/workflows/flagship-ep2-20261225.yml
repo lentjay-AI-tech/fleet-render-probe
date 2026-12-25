@@ -26,6 +26,18 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/bundle.enc -out /tmp/bundle.zip
           unzip -q -o /tmp/bundle.zip -d packet-workspace
           test -f packet-workspace/ep02/render/render_ep2.py || { echo "SEND_BACK bundle missing render_ep2.py"; exit 3; }
+      - name: trim footage to on-topic ranges
+        run: |
+          cd packet-workspace/ep02/render
+          ffmpeg -y -v error -i footage/car.mp4 -t 52 -c copy car-t.mp4 && mv car-t.mp4 footage/car.mp4
+          ffmpeg -y -v error -ss 10 -i footage/hid.mp4 -t 60 -c copy hid-t.mp4 && mv hid-t.mp4 footage/hid.mp4
+          ffmpeg -y -v error -i footage/intro.mp4 -t 40 -c copy intro-t.mp4 && mv intro-t.mp4 footage/intro.mp4
+          python3 - <<'PYEOF'
+          import pathlib,re
+          p=pathlib.Path("render_ep2.py"); s=p.read_text()
+          s=re.sub(r'"(pen|intro|hid|car)",([0-9]+),', lambda m: '"%s",%d,' % (m.group(1), int(m.group(2))%28), s)
+          p.write_text(s); print("offsets wrapped")
+          PYEOF
       - name: render ep2
         run: python3 packet-workspace/ep02/render/render_ep2.py
       - name: qc + encrypt master
@@ -33,6 +45,7 @@ jobs:
           PACKET_PASS: ${{ secrets.FLAGSHIP_EP2_PACKET_PASS }}
         run: |
           cd packet-workspace/ep02/render
+          ffmpeg -y -v error -i final-episode.mp4 -c:v copy -af "volume=1.20dB,alimiter=limit=0.84:level=false" -c:a aac -b:a 192k final2.mp4 && mv final2.mp4 final-episode.mp4
           ffprobe -v error -show_entries stream=width,height,codec_name -show_entries format=duration,size -of json final-episode.mp4 > qc-probe.json
           cat qc-probe.json
           ffmpeg -hide_banner -i final-episode.mp4 -af loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json -f null - 2> loud.txt; tail -20 loud.txt
