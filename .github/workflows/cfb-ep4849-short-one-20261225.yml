@@ -1,0 +1,40 @@
+name: cfb-ep4849-short-one-20261225
+on:
+  workflow_dispatch:
+    inputs:
+      ep: {required: true, type: string}
+      dk: {required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q faster-whisper pillow numpy google-auth requests
+      - env:
+          GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
+          GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+          GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
+          GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+          GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
+          GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
+          GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
+          GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
+          GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
+        run: python3 packets/cfb-ep4849-shorts-s23-20261225/build_short.py packets/cfb-ep4849-shorts-s23-20261225 ${{ inputs.ep }} ${{ inputs.dk }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-${{ inputs.ep }}-${{ inputs.dk }}-${{ github.run_id }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            packets/cfb-ep4849-shorts-s23-20261225/${{ inputs.ep }}/${{ inputs.dk }}/final.mp4
+            packets/cfb-ep4849-shorts-s23-20261225/${{ inputs.ep }}/${{ inputs.dk }}/qc.json
+            packets/cfb-ep4849-shorts-s23-20261225/${{ inputs.ep }}/${{ inputs.dk }}/contact.jpg
+            packets/cfb-ep4849-shorts-s23-20261225/${{ inputs.ep }}/${{ inputs.dk }}/thumbnail.jpg
