@@ -361,7 +361,7 @@ meas=json.loads(r.stderr[r.stderr.rfind("{"):r.stderr.rfind("}")+1])
 print("loudnorm meas",meas,flush=True)
 ln=(f"loudnorm=I=-14:TP=-2:LRA=9:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:measured_LRA={meas['input_lra']}"
     f":measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=false,"
-    "alimiter=limit=0.794:attack=5:release=50:level=false,aresample=48000")
+    "volume=0.63dB,alimiter=limit=0.794:attack=5:release=50:level=false,aresample=48000")  # v5.1: dynamic loudnorm undershoots -14 by 0.63LU (v4+v5 both -14.63); gain pre-limiter, TP capped (audiofix-proven)
 run(["ffmpeg","-y","-loglevel","error","-i","work/video-full.mp4","-i","work/mix.wav","-vf","subtitles=work/captions.ass,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Next case file in the Dead Retailers playlist - Subscribe':fontsize=44:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=16:x=(w-text_w)/2:y=64:enable='between(t,%d,%d)'"%(max(0,int(final_dur)-20),int(final_dur)+1),
      "-af",ln,"-c:v","libx264","-crf","23","-preset","ultrafast","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-ar","48000","-t",str(final_dur),"work/final-1080.mp4"])
 run(["ffmpeg","-y","-loglevel","error","-i","work/final-1080.mp4","-vf","scale=3840:2160:flags=lanczos",
