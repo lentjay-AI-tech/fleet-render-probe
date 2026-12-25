@@ -69,7 +69,7 @@ print("assets",len(pool_assets),"/",len(assets),flush=True); assert len(pool_ass
 if True:
     import urllib.parse
     seen={a.get("title","").lower() for a,_ in pool_assets}
-    for q in ["Horne department store Pittsburgh","Pittsburgh department store historic","downtown Pittsburgh 1900 street","Pittsburgh steel mill historic","department store interior 1950","Pittsburgh skyline historic","Pittsburgh trolley historic","department store window display historic","Pittsburgh bridges historic","department store elevator historic","Pittsburgh Christmas tree","retail store counter historic","Pittsburgh incline historic","shopping mall 1980 interior","Macy department store historic","Lazarus department store","Federated Department Stores","Associated Dry Goods","Dillard department store","department store advertising poster vintage","department store storefront 1970","department store escalator historic","wedding dress shop vintage","christening gown vintage","Pittsburgh downtown 1970","Christmas tree lighting ceremony Pittsburgh","department store shopping bag vintage","mens suit store vintage","Pittsburgh street scene 1960","department store interior historic","Pittsburgh downtown historic street","department store display window vintage","retail clerk counter vintage","Pittsburgh market historic","department store facade historic","shopping arcade historic interior","Pittsburgh department store christmas","vintage clothing store interior","department store toy department vintage","Pittsburgh union station historic","department store restaurant vintage","historic main street shops","department store catalogue vintage","Pittsburgh golden triangle historic","retail storefront vintage photograph","department store grand opening","Pittsburgh streetcar historic","women shopping vintage store","department store shoe department vintage","historic shopping district street","Pittsburgh point state park historic"]:
+    for q in ["Horne department store Pittsburgh","Pittsburgh department store historic","downtown Pittsburgh 1900 street","Pittsburgh steel mill historic","department store interior 1950","Pittsburgh skyline historic","Pittsburgh trolley historic","department store window display historic","Pittsburgh bridges historic","department store elevator historic","Pittsburgh Christmas tree","retail store counter historic","Pittsburgh incline historic","shopping mall 1980 interior","Macy department store historic","Lazarus department store","Federated Department Stores","Associated Dry Goods","Dillard department store","department store advertising poster vintage","department store storefront 1970","department store escalator historic","wedding dress shop vintage","christening gown vintage","Pittsburgh downtown 1970","Christmas tree lighting ceremony Pittsburgh","department store shopping bag vintage","mens suit store vintage","Pittsburgh street scene 1960","department store interior historic","Pittsburgh downtown historic street","department store display window vintage","retail clerk counter vintage","Pittsburgh market historic","department store facade historic","shopping arcade historic interior","Pittsburgh department store christmas","vintage clothing store interior","department store toy department vintage","Pittsburgh union station historic","department store restaurant vintage","historic main street shops","department store catalogue vintage","Pittsburgh golden triangle historic","retail storefront vintage photograph","department store grand opening","Pittsburgh streetcar historic","women shopping vintage store","department store shoe department vintage","historic shopping district street","Pittsburgh point state park historic","department store perfume counter vintage","historic hotel lobby Pittsburgh","department store bridal salon vintage","Pittsburgh riverfront historic photograph","vintage toy store interior","department store book department vintage","historic theater marquee Pittsburgh","department store furniture floor vintage","Pittsburgh courthouse historic","vintage menswear store interior"]:
         try:
             api="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=50&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280&format=json&gsrsearch="+urllib.parse.quote(q+" filetype:bitmap")
             data=json.loads(fetch_bytes(api,"cfb-ep49/4.0"))
@@ -86,9 +86,9 @@ if True:
                     run(["ffmpeg","-y","-loglevel","error","-i",out,"-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080","-frames:v","1","-update","1","-q:v","3",out+".p.jpg"])
                     os.replace(out+".p.jpg",out); pool_assets.append((a,out))
                 except Exception as e: print("commons asset fail",title[:60],e,flush=True)
-            if len(pool_assets)>=300: break  # v5.4 unique floor: cap2 x ~600 shots
+            if len(pool_assets)>=340: break  # v5.4 unique floor: cap2 x ~600 shots
         except Exception as e: print("commons query failed (continuing)",q,e,flush=True); time.sleep(5+random.random()*3)
-print("PREFLIGHT pool widened to",len(pool_assets),flush=True); assert len(pool_assets)>=240, f"VISUAL POOL GATE pool={len(pool_assets)}<240 (v5.4 cap-reuse2 unique floor, judge88 unique115/387 repeats5x)"
+print("PREFLIGHT pool widened to",len(pool_assets),flush=True); assert len(pool_assets)>=285, f"VISUAL POOL GATE pool={len(pool_assets)}<240 (v5.4 cap-reuse2 unique floor, judge88 unique115/387 repeats5x)"
 para_files={}
 for i,p in enumerate(paras):
     if i==PLUG: continue
@@ -299,9 +299,9 @@ for t in tokens:
     if cur and cur[0]["s"]<plug_s and t["s"]>=plug_s+INF: shots.append(cur); cur=[]
     cur.append(t)
     dur=cur[-1]["e"]-cur[0]["s"]
-    if (dur>=2.8 and t["w"].endswith((".","?","!"))) or dur>=4.5: shots.append(cur); cur=[]  # v5.4 cuts avg<=5 split<=4.5
+    if (dur>=3.0 and t["w"].endswith((".","?","!"))) or dur>=4.5: shots.append(cur); cur=[]  # v5.4 cuts avg<=5 split<=4.5
 if cur:
-    if shots and cur[-1]["e"]-cur[0]["s"]<2.8 and (shots[-1][0]["s"]<plug_s)==(cur[0]["s"]<plug_s): shots[-1]+=cur
+    if shots and cur[-1]["e"]-cur[0]["s"]<3.0 and (shots[-1][0]["s"]<plug_s)==(cur[0]["s"]<plug_s): shots[-1]+=cur
     else: shots.append(cur)
 plan=[]; recent=[]; uses={}
 def pick(text):
