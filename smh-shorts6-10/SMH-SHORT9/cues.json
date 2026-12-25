@@ -82,6 +82,10 @@
   "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery",
   "ban_title": [
    "woman"
+  ],
+  "must_all_title": [
+   "preparing",
+   "breakfast"
   ]
  },
  {
@@ -101,18 +105,11 @@
  {
   "cue": 10,
   "line": "So protein before excuses. Every plate, every day, no debate.",
-  "query": "eating egg toast",
+  "query": "eating avocado egg toast",
   "kind": "real_video_required",
   "must_title_any": [
    "eating"
   ],
-  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery",
-  "ban_title": [
-   "avo"
-  ],
-  "must_all_title": [
-   "eating",
-   "egg"
-  ]
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
  }
 ]
