@@ -125,6 +125,8 @@ def render(m,out):
         import shutil; shutil.copy(resolve(m['captions_ass']),ass)  # word-timestamp, never-ahead
     else:
         write_ass(chunk_captions(cues,splice,inf_d),ass)
+    # Final TP fix 2026-12-25 q5 run51753083932 TP-0.31 despite limit0.70 pre-aresample:
+    # limiter now AFTER aresample=48000 limit=0.50 (-6dB) attack=5, loudnorm I=-13.6 TP=-3.5 compensates LUFS.
     # Audio: narration split at splice, infomercial 80ms crossfades, ONE chain,
     # 2-pass linear loudnorm I=-14 TP=-1.5 (owner 2026-12-22 voice fix; was 3
     # separately-loudnormed pieces hard-concatenated, TP -0.46..-1.11).
@@ -158,7 +160,7 @@ def render(m,out):
             if r.returncode==0: os.replace(audio+'.gain.wav',audio)
     print(f'audio prebuild done {time.time()-t0:.0f}s dur={dur(audio):.0f}s, final encode start',flush=True); t0=time.time()
     p=subprocess.Popen(['ffmpeg','-nostdin','-y','-v','error','-stats','-stats_period','30','-i',body,'-i',audio,
-           '-filter_complex',f'[0:v]ass={ass},scale=3840:2160:flags=bilinear[vout];[1:a]volume=3.05dB,alimiter=limit=0.55:attack=0.1:release=50:level=false,volume=0.9dB,alimiter=limit=0.35:attack=0.1:release=50:level=false,volume=4.2dB,loudnorm=I=-14:TP=-2.5:LRA=11,alimiter=limit=0.70:attack=0.1:release=50:level=false,aresample=48000[aout]','-map','[vout]','-map','[aout]','-c:v','libx264','-preset','ultrafast','-crf','27',
+           '-filter_complex',f'[0:v]ass={ass},scale=3840:2160:flags=bilinear[vout];[1:a]volume=3.05dB,alimiter=limit=0.55:attack=0.1:release=50:level=false,volume=0.9dB,alimiter=limit=0.35:attack=0.1:release=50:level=false,volume=4.2dB,loudnorm=I=-13.6:TP=-3.5:LRA=11,aresample=48000,alimiter=limit=0.50:attack=5:release=50:level=false[aout]','-map','[vout]','-map','[aout]','-c:v','libx264','-preset','ultrafast','-crf','27',
            '-c:a','aac','-b:a','192k','-movflags','+faststart',out],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     tail=[]
     for line in p.stdout:
