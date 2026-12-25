@@ -2,7 +2,7 @@
 """SF Shorts 6-10 GitHub render. Per SID: fetch real clip/cue (Openverse->Commons,
 keyword FIT gate, license recorded), Gemini TTS Algenib ONLY
 gemini-3.8-flash-tts / gemini-3.8-flash-lite-tts, key bench on 402/403,
-429 = max 1 probe/key/pass (no second model on same key), whisper word timing,
+429 = max 1 probe/model/key/pass; flash 429 rotates to lite same key (rotate-now 2026-12-25), whisper word timing,
 >=350ms silence gaps at cue boundaries, NO SFX, FS110 middle-top captions,
 loudnorm -14 LUFS, QC evidence + contact sheet. Exit 3 = quota, retry cron."""
 import base64, json, os, re, subprocess, sys, urllib.request, urllib.parse, urllib.error, wave, hashlib, zipfile
@@ -219,8 +219,10 @@ for attempt in range(6):
             except urllib.error.HTTPError as e:
                 print(f"TTS key#{ki} {model} HTTP {e.code}",flush=True)
                 if e.code in (402,403): benched.add(ki)
-                if e.code==429: quota+=1
-                break  # max 1 probe/key/pass
+                if e.code==429:
+                    quota+=1
+                    if model==models[0]: continue  # rotate flash->lite, 1 probe/model/key/pass
+                break
             except Exception as e:
                 print(f"TTS key#{ki} {model} ERR {str(e)[:120]}",flush=True); break
         if done: break
