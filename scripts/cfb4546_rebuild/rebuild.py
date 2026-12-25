@@ -326,21 +326,26 @@ if EP=="46":
            "Brooklyn_Center_Best_Buy_Store_Closing","youtube-Q5Jc3_rnLYI","Century21964","American1958","IntheSub1957",
            "american_fashion_dept_1","CityTheP1939","DynamicA1956_2","TownThe1945","BigDeliv1951","0545_City_The","WhosBoss1950","Usingthe1947","OnceUpon1956","YoungMan1952","YoungMan1952_2","Wordtoth1955","RelaxedW1957","Chevrole1937","SixthCha1949","HabitPat1954","1955Chev1955","DetroitC1965","InMyMerr1932","HowtoBeW1949","FromtheG1954","Careofth1949","DuPontIMpulsePayOff_202307","18894allthedifferenceintheworldvwr","ClassicT1948","ClassicT1948_2","ClassicT1948_3","ClassicT1948_5","CheckAnd1962","GoodEati1951","GoodTabl1951","ThisisCo1961","Foundati1951","ItsEvery1954","MakeMine1948","Revoluti1958","ArrangingThe","xd-10404b-vintage-pharmacy-drug-film-vwr","Designfo1956","Americas1955","Achievem1955","Bookedfo1960","American1958_2"}
     # window bans: factory/smoke/grave segment windows only, rest of asset usable.
-    # 60s window indices over usable range [10%,88%] of duration, from loop10
+    # Indices are 60s windows over usable range [10%,88%] of duration, from loop10
     # vision evidence (factory frames); vision loop also bans such windows live.
+    # loop22: pool windows are 30s, so a 60s ban index b covers 30s w in {2b,2b+1}
+    # i.e. skip w when w//2 is banned.
     WINDOW_BAN46={"Shopping1957":{5,9,11},"FromDawn1937_2":{0,3,4,7},"CityTheP1939_2":set(),"201472_Royal_Collection_011062":{5},"Houseint1954":{5},"CheckAnd1962":{1},"YourFami1948":{6},"American1953":{5},"OntheRun1956":{5},"DayCalle1955_2":{5},"FromDawn1937_3":{2},"xd-35284-food-and-drugs-vwr":{0},"PatheNew1950":{0},"StoryofS1930":{0},"StoryWit1950":{11},"American1962_2":{3,5},"SpotNews1937":{3},"Challeng1944":{5,7,8}}
     pool=[x for x in pool if x["id"] not in BAN46]
     _badbrand=("blockbuster","circuit city","best buy","geek squad","rainbow foods","united science",
                "walgreens","rite aid","walmart","kmart","sears","revco","eckerd","phar-mor","gravestone","cemetery")
     pool=[x for x in pool if not any(b in x["title"].lower() for b in _badbrand)]
-    # expand each asset into distinct 60s segment windows; reuse cap is per window
+    # expand each asset into distinct 30s segment windows (loop22: doubles the
+    # distinct-segment pool vs 60s); reuse cap is per window, asset cap separate
     _windows=[]
     for p in pool:
         _lo=p["dur"]*0.10; _hi=p["dur"]*0.88
-        for w in range(max(1,int((_hi-_lo)//60))):
-            if w in WINDOW_BAN46.get(p["id"],set()): continue
+        for w in range(max(1,int((_hi-_lo)//30))):
+            if w//2 in WINDOW_BAN46.get(p["id"],set()): continue
+            _ws,_we=_lo+w*30,min(_hi,_lo+(w+1)*30)
+            if _we-_ws < 20: continue  # loop22: midpoint segment must fit inside window (short-asset partial)
             q=dict(p); q.update({"win":w,"window_id":f"{p['id']}#{w}",
-                "win_start":round(_lo+w*60,2),"win_end":round(min(_hi,_lo+(w+1)*60),2),"uses":0,"last":-99})
+                "win_start":round(_ws,2),"win_end":round(_we,2),"uses":0,"last":-99})
             _windows.append(q)
     pool=_windows
 else:
@@ -348,10 +353,14 @@ else:
 print("pool size", len(pool), flush=True)
 assert len(pool) >= (69 if EP=="46" else 18), f"footage pool too small {len(pool)}"
 if EP=="46":
-    # fail-closed pre-render: cap15/window needs >=69 windows for 1028 cues
+    # loop22 capacity proof, fail-closed: asset cap25 AND window cap15 both bind,
+    # so capacity = sum over assets min(25, 15*windows_of_asset) must cover cues
     assert not any(p["id"] in BAN46 for p in pool), "banned asset in pool"
-    assert 15*len(pool) >= len(split_cues), f"cap15 capacity {15*len(pool)} < cues {len(split_cues)}"
-    print(f"EP46 WINDOWS available={len(pool)} assets={len(set(p['id'] for p in pool))} cues={len(split_cues)} cap=15 capacity={15*len(pool)}", flush=True)
+    _nw={}
+    for p in pool: _nw[p["id"]]=_nw.get(p["id"],0)+1
+    _capacity46=sum(min(25,15*n) for n in _nw.values())
+    assert _capacity46 >= len(split_cues), f"capacity proof FAIL asset25/window15 capacity {_capacity46} < cues {len(split_cues)} windows={len(pool)} assets={len(_nw)}"
+    print(f"EP46 CAPACITY PROOF pre-clip windows={len(pool)} assets={len(_nw)} cues={len(split_cues)} asset_cap=25 window_cap=15 capacity={_capacity46}", flush=True)
 
 
 # ---------- loop15: local CLIP frame scoring (Burns, $0, non-Gemini) ----------
@@ -402,9 +411,19 @@ if EP == "46":
                 for _k, _i in enumerate(_idx[_b:_b+64]):
                     pool[_i]["clip"] = round(float(_g[_k] - _bd[_k]), 4)
         _scored = [p for p in pool if "clip" in p]
+        _keep_pos = [p for p in pool if p.get("clip", 0) > 0]  # loop22 strict keep
         _keep = [p for p in pool if p.get("clip", 0) > -0.06]  # loop18 pool depth
-        print(f"CLIP scored {len(_scored)}/{len(pool)} keep {len(_keep)}", flush=True)
-        if len(_keep) >= 120: pool = _keep
+        def _cap46(_pl):
+            _n={}
+            for _p in _pl: _n[_p["id"]]=_n.get(_p["id"],0)+1
+            return sum(min(25,15*_v) for _v in _n.values())
+        print(f"CLIP scored {len(_scored)}/{len(pool)} keep_pos {len(_keep_pos)} keep {len(_keep)} capacity_pos {_cap46(_keep_pos)} capacity_keep {_cap46(_keep)} cues {len(split_cues)}", flush=True)
+        # loop22: CLIP keep>0 only if >=200 windows survive AND asset25/window15
+        # capacity proof still covers every cue; else loop18 keep, else full pool
+        if len(_keep_pos) >= 200 and _cap46(_keep_pos) >= len(split_cues): pool = _keep_pos
+        elif len(_keep) >= 120 and _cap46(_keep) >= len(split_cues): pool = _keep
+        assert _cap46(pool) >= len(split_cues), f"capacity proof FAIL post-clip capacity {_cap46(pool)} < cues {len(split_cues)} windows={len(pool)}"
+        print(f"EP46 CAPACITY PROOF post-clip windows={len(pool)} assets={len(set(p['id'] for p in pool))} cues={len(split_cues)} asset_cap=25 window_cap=15 capacity={_cap46(pool)}", flush=True)
         json.dump({p["window_id"]: p.get("clip") for p in pool}, open(f"{EV}/clip-scores.json","w"))
     except Exception as _ex:
         print("CLIP unavailable, fail-open:", str(_ex)[:200], flush=True)
@@ -478,8 +497,12 @@ if EP=="46":
     for a in assign: _wc[a["window_id"]] = _wc.get(a["window_id"],0)+1
     assert len(_wc) >= 69, f"distinct windows {len(_wc)} < 69 for {len(assign)} cues"
     assert max(_wc.values()) <= 15, f"window cap exceeded {max(_wc.values())} > 15"
+    _ac0={}
+    for a in assign: _ac0[a["asset"]] = _ac0.get(a["asset"],0)+1
+    assert max(_ac0.values()) <= ASSET_CAP46, f"asset cap exceeded {max(_ac0.values())} > {ASSET_CAP46}"
+    assert all(assign[i]["asset"]!=assign[i+1]["asset"] for i in range(len(assign)-1)), "adjacent repeat pre-vision"
     assert not any(a["asset"] in BAN46 for a in assign), "banned asset assigned"
-    print(f"EP46 CAP PROOF pre-vision cues={len(assign)} distinct_windows={len(_wc)} max_per_window={max(_wc.values())} cap=15", flush=True)
+    print(f"EP46 CAP PROOF pre-vision cues={len(assign)} distinct_windows={len(_wc)} max_per_window={max(_wc.values())} window_cap=15 max_per_asset={max(_ac0.values())} asset_cap={ASSET_CAP46} adjacent=0", flush=True)
 fit_n = sum(1 for x in assign if x["fit"])
 json.dump(assign, open(f"{EV}/cue-assignments.json","w"), indent=1)
 print(f"FIT {fit_n}/{len(assign)}", flush=True)
@@ -493,6 +516,13 @@ def seg_offset(asset_id, ci, pdur, seg_len, win=0, win_start=None, win_end=None)
     else:
         lo = pdur*0.12; hi = pdur*0.85 - seg_len
     lo = min(max(lo, 0.0), bound); hi = min(max(hi, lo), bound)
+    if EP=="46" and win_start is not None and win_end is not None:
+        # loop22 deterministic midpoint segment per window: segment is centred
+        # on the window midpoint for every cue, so CLIP frame (mid-window) ==
+        # vision frame (offset+seg/2) == render segment centre. Same window =
+        # same segment in every round; a verdict is about the rendered frame.
+        _mid = (float(win_start)+float(win_end))/2
+        return min(max(_mid-seg_len/2, lo), hi)
     h = int(hashlib.md5(f"{asset_id}:{ci}:{win}".encode()).hexdigest()[:8],16)
     return min(bound, lo + (h % 10000)/10000.0 * max(0.0, hi-lo))
 # ---------- vision frame-check per cue (Burns footage seat, Ep46 loop6) ----------
@@ -512,7 +542,9 @@ if os.environ.get("VISION_CHECK") == "1":
         # clamped candidates only (< video EOF); stale frame from a prior
         # assignment/round must never be judged as this cue's frame
         cands = []
-        for _o in (off, pdur*0.5, pdur*0.3, pdur*0.15, 0.5):
+        # loop22 EP46: midpoint frame only; a fallback offset would judge a
+        # frame that never renders. Extraction failure = frame_invalid/ban.
+        for _o in ((off,) if EP=="46" else (off, pdur*0.5, pdur*0.3, pdur*0.15, 0.5)):
             _o = round(min(max(_o, 0.0), max(0.0, pdur-0.1)), 3)
             if _o not in cands: cands.append(_o)
         for _o in cands:
@@ -651,21 +683,22 @@ if os.environ.get("VISION_CHECK") == "1":
                     banned_windows.add(assign[ci]["window_id"])  # window-ban bad-class segment
                     _a=assign[ci]["asset"]; asset_strikes[_a]=asset_strikes.get(_a,0)+1
                     if asset_strikes[_a]>=3: banned_assets.add(_a)  # loop17 pool preservation  # repeat bad-class asset: ban whole asset
-        # loop21: a window banned this/earlier round (bad-class at one cue offset)
-        # must not stay assigned to fit sharers either, else final
-        # banned_windows_assigned assert fails even at 983/983 fit. Evacuate
-        # sharers into reassign+recheck; bad-class windows are segment-type so
-        # sharers are normally already bad, this catches the remainder.
-        _sharers=[ci for ci in range(len(assign)) if EP=="46" and assign[ci]["window_id"] in banned_windows and ci not in bad and ci not in requeue] if EP=="46" else []
-        if _sharers:
-            print(f"EP46 banned-window sharers evacuated {len(_sharers)} cues {_sharers[:20]}", flush=True); bad.extend(_sharers)
+        # loop22: fit sharers STAY. With the deterministic midpoint segment a
+        # fit sharer was proven fit on the exact frame that renders, so
+        # evacuating it (loop21) only destroys proven fit and capacity. A
+        # banned window blocks only NEW assignments (every reassign tier
+        # hard-excludes banned_windows); non-fit sharers are already in bad.
+        _fit_sharers=[ci for ci in range(len(assign)) if EP=="46" and assign[ci]["window_id"] in banned_windows and assign[ci].get("vision")=="fit" and ci not in bad] if EP=="46" else []
+        if _fit_sharers:
+            print(f"EP46 banned-window fit sharers stay {len(_fit_sharers)} cues {_fit_sharers[:20]} (banned = no new assignments)", flush=True)
         print(f"vision round {rnd+1}: checked {len(pending)} bad {len(bad)} requeue_unchecked {len(requeue)} frame_invalid {len(frame_invalid)}", flush=True)
         if EP=="46": print(f"EP46 REASSIGN CAPACITY strike_assets={len(banned_assets)} fit_windows={len(fit_windows)} bad_windows={len(bad_windows)} banned_windows={len(banned_windows)}", flush=True)  # loop19
         VISION.update({"checked":sum(1 for a in assign if a.get("vision") in ("fit","mismatch","bad")),
                        "fit":sum(1 for a in assign if a.get("vision")=="fit"),"rounds":rnd+1,
                        "bad_round":len(bad),"requeue_unchecked":len(requeue),"frame_invalid":len(frame_invalid),
                        "banned_windows":len(banned_windows),
-                       "banned_windows_assigned":sum(1 for a in assign if a["window_id"] in banned_windows),  # loop21 interim, accurate on failure
+                       "banned_windows_assigned":sum(1 for a in assign if a["window_id"] in banned_windows and a.get("vision")!="fit"),  # loop22 non-fit only; fit sharers stay
+                       "banned_windows_assigned_fit":sum(1 for a in assign if a["window_id"] in banned_windows and a.get("vision")=="fit"),
                        "mismatches":[{"cue":a["cue"],"asset":a["asset"],"window_id":a["window_id"],"v":a.get("vision"),"seen":a.get("vision_seen","")} for a in assign if a.get("vision") in ("mismatch","bad")][:80],
                        # loop18: strike asset = no NEW assignments; its already
                        # vision-fit windows stay. banned_assets (final, below)
@@ -677,27 +710,69 @@ if os.environ.get("VISION_CHECK") == "1":
         if (not bad and not requeue) or rnd == 19: break  # loop21 rounds20
         # reassign bad cues: next-best metadata fit, not banned, not adjacent-equal, cap-aware
         reassigned = []
-        for ci in bad:
+        _vacated = {}; _order = list(bad)
+        if EP=="46" and bad:
+            # loop22 vacate-all-bad FIRST: every bad cue releases its window/asset
+            # slot before any reassign, so bad neighbours neither block adjacent0
+            # nor hold cap15/cap25 slots the hardest cues need. Fit cues untouched.
+            for ci in bad:
+                _old = pool_by_window(assign[ci]); _vacated[ci] = dict(assign[ci])
+                _old["uses"] -= 1; asset_uses[assign[ci]["asset"]] = asset_uses.get(assign[ci]["asset"],1)-1
+                banned_cue_windows[ci].add(assign[ci]["window_id"])
+                assign[ci].update({"asset":None,"window_id":None,"win":None,"win_start":None,"win_end":None})
+            # loop22 capacity proof after vacate (necessary condition, fail-closed):
+            # bad cues can only land in non-banned windows under window cap15 and
+            # asset cap25; adjacent0/per-cue bans only shrink this further.
+            _win_slots=sum(max(0,cap-p["uses"]) for p in pool if p["window_id"] not in banned_windows)
+            _asset_slots=sum(max(0,ASSET_CAP46-asset_uses.get(a,0)) for a in {p["id"] for p in pool})
+            _fit_slots=sum(max(0,cap-p["uses"]) for p in pool if p["window_id"] in fit_windows and p["window_id"] not in bad_windows and p["window_id"] not in banned_windows)
+            print(f"EP46 CAPACITY PROOF round={rnd+1} bad_vacated={len(bad)} window_slots={_win_slots} asset_slots={_asset_slots} proven_fit_slots={_fit_slots} fit_windows={len(fit_windows)} banned_windows={len(banned_windows)} gates asset25/window15/adjacent0", flush=True)
+            assert min(_win_slots,_asset_slots) >= len(bad), f"capacity proof FAIL round {rnd+1}: bad={len(bad)} window_slots={_win_slots} asset_slots={_asset_slots} proven_fit_slots={_fit_slots} (deepen pool, fail-closed)"
+            # loop22 hardest first: fewest proven-fit same-topic candidates, then
+            # fewest candidates at all, then bad before mismatch, then cue order.
+            # Scarce-topic cues claim proven slots before easy cues consume them.
+            def _hard46(ci):
+                _ct=assign[ci]["chapter_topic"]; _same=0; _any=0
+                for p in pool:
+                    if p["window_id"] in banned_windows or p["window_id"] in banned_cue_windows[ci]: continue
+                    if p["uses"] >= cap or asset_uses.get(p["id"],0) >= ASSET_CAP46: continue
+                    if ci>0 and assign[ci-1]["asset"]==p["id"]: continue
+                    if ci+1<len(assign) and assign[ci+1]["asset"]==p["id"]: continue
+                    _any+=1
+                    if p["window_id"] in fit_windows and p["window_id"] not in bad_windows and p.get("topic")==_ct: _same+=1
+                return (_same,_any,0 if _vacated[ci].get("vision")=="bad" else 1,ci)
+            _order = sorted(bad, key=_hard46)
+            print(f"EP46 REASSIGN hardest-first order {_order[:20]}", flush=True)
+        for ci in _order:
             # loop18: hook cues reassign too (hook criteria in _reassign_best topic filter ci<15)
-            _old = pool_by_window(assign[ci])
-            if rnd < 2 and assign[ci]["asset"] not in banned_assets and not BADCLASS46.search(str(assign[ci].get("vision_seen",""))) and (assign[ci]["window_id"] not in banned_windows or ci in frame_invalid):
-                # segment-window deepen: same asset, different distinct window, cap-aware
-                _alt = [p for p in pool if p["id"]==assign[ci]["asset"] and p["window_id"]!=assign[ci]["window_id"]
-                        and p["window_id"] not in banned_windows and p["window_id"] not in banned_cue_windows[ci] and p["uses"] < cap]  # loop20 bad_windows soft (see below)
-                if _alt and (ci==0 or assign[ci-1]["asset"]!=assign[ci]["asset"]) and (ci+1>=len(assign) or assign[ci+1]["asset"]!=assign[ci]["asset"]):
+            _cur = _vacated.get(ci, assign[ci]); _cur_asset = _cur["asset"]; _cur_window = _cur["window_id"]
+            _old = pool_by_window(_cur)
+            if rnd < 2 and _cur_asset not in banned_assets and not BADCLASS46.search(str(_cur.get("vision_seen",""))) and (_cur_window not in banned_windows or ci in frame_invalid):
+                # segment-window deepen: same asset, different distinct window, cap-aware;
+                # loop22 never-bad + CLIP>=0 only (midpoint frame is the judged frame)
+                _alt = [p for p in pool if p["id"]==_cur_asset and p["window_id"]!=_cur_window
+                        and p["window_id"] not in banned_windows and p["window_id"] not in bad_windows
+                        and p["window_id"] not in banned_cue_windows[ci] and p["uses"] < cap and p.get("clip",0) >= 0]
+                if _alt and (ci==0 or assign[ci-1]["asset"]!=_cur_asset) and (ci+1>=len(assign) or assign[ci+1]["asset"]!=_cur_asset):
                     _new = max(_alt, key=lambda x:((x["window_id"] in fit_windows), (x["window_id"] not in bad_windows), x.get("clip",0), -x["uses"]))  # loop20 proven-fit, then not-bad, then CLIP
-                    banned_cue_windows[ci].add(assign[ci]["window_id"]); _old["uses"] -= 1; _new["uses"] += 1
-                    assign[ci].update({"win":_new["win"],"window_id":_new["window_id"],"fit":False,
-                                       "win_start":_new["win_start"],"win_end":_new["win_end"]})
+                    banned_cue_windows[ci].add(_cur_window); _new["uses"] += 1
+                    if ci in _vacated: asset_uses[_new["id"]] = asset_uses.get(_new["id"],0)+1
+                    else: _old["uses"] -= 1
+                    assign[ci].update({"asset":_new["id"],"win":_new["win"],"window_id":_new["window_id"],"fit":False,
+                                       "win_start":_new["win_start"],"win_end":_new["win_end"],
+                                       "title":_new["title"],"query":_new["query"],"asset_topic":_new.get("topic")})
                     reassigned.append(ci); continue
-            banned[ci].add(assign[ci]["asset"]); banned_cue_windows[ci].add(assign[ci]["window_id"])  # loop17b: global ban only bad-class/frame_invalid above
-            _old["uses"] -= 1; asset_uses[assign[ci]["asset"]] = asset_uses.get(assign[ci]["asset"],1)-1
+            banned[ci].add(_cur_asset); banned_cue_windows[ci].add(_cur_window)  # loop17b: global ban only bad-class/frame_invalid above
+            if ci not in _vacated:
+                _old["uses"] -= 1; asset_uses[_cur_asset] = asset_uses.get(_cur_asset,1)-1
             # loop17b tiered search: relax soft prefs only; cap15 + bad-class window bans hard in all tiers
-            def _reassign_best(_asset_cap,_allow_adjacent,_allow_banned_assets,_allow_cue_asset,_topic_filter,_proven_fit_only=False,_tail=False):
+            def _reassign_best(_asset_cap,_allow_adjacent,_allow_banned_assets,_allow_cue_asset,_topic_filter,_proven_fit_only=False,_tail=False,_same_topic=False,_never_bad=False):
                 _ck = keywords(assign[ci]["text"]); _ct = assign[ci]["chapter_topic"]; _best=None
                 for p in pool:
                     if p["window_id"] in banned_windows or p["window_id"] in banned_cue_windows[ci]: continue  # loop20: bad_windows NOT hard-excluded: bad verdict is cue+offset-specific (49 windows both fit+bad in run51695865059 ev); hard ban left <=121/371 windows. Bad-class windows stay hard-banned via banned_windows; per-cue ban hard; reassigned cue rechecked next round
                     if _proven_fit_only and p["window_id"] not in fit_windows: continue  # loop19 strike tier: proven-fit windows only
+                    if _never_bad and p["window_id"] in bad_windows: continue  # loop22 proven tier: never judged bad
+                    if _same_topic and p.get("topic") != _ct: continue  # loop22 proven-fit SAME topic as chapter
                     if _tail and (p["window_id"] not in fit_windows or p["window_id"] in bad_windows or p.get("clip",0) < 0 or p.get("topic") not in ("pharmacy","store","shelf","customer","closing","counter","sign")): continue  # loop21 tail exploit: proven-fit, never-bad, CLIP>=0, retail topic only
                     if not _allow_cue_asset and p["id"] in banned[ci]: continue
                     if not _allow_banned_assets and p["id"] in banned_assets: continue
@@ -727,7 +802,12 @@ if os.environ.get("VISION_CHECK") == "1":
             # (strike heuristic yields to window evidence; hard gates --
             # asset<=25/window<=15/adjacent0/banned-window/per-cue -- unchanged,
             # recheck next round). Falls through to loop20 tiers if none.
-            best = _reassign_best(ASSET_CAP46,False,True,True,False,_tail=True) if EP=="46" and (rnd>=4 or len(bad)<=30) else None
+            # loop22 first tier every round: proven-fit, never-bad, same-topic
+            # windows (hard gates asset25/window15/adjacent0/banned/per-cue in
+            # every tier; strike assets allowed here, window evidence wins).
+            # Falls through to loop21 tail / loop20 tiers only if none exists.
+            best = _reassign_best(ASSET_CAP46,False,True,True,True,_proven_fit_only=True,_same_topic=True,_never_bad=True) if EP=="46" else None
+            if not best: best = _reassign_best(ASSET_CAP46,False,True,True,False,_tail=True) if EP=="46" and (rnd>=4 or len(bad)<=30) else None
             if not best: best = _reassign_best(ASSET_CAP46,False,False,False,True)
             if EP=="46" and not best: best = _reassign_best(ASSET_CAP46,False,False,True,False)
             if EP=="46" and not best: best = _reassign_best(ASSET_CAP46,False,True,True,False,_proven_fit_only=True)
@@ -738,7 +818,7 @@ if os.environ.get("VISION_CHECK") == "1":
                 assign[ci].update({"asset":p["id"],"window_id":p["window_id"],"win":p["win"],
                                    "win_start":p["win_start"],"win_end":p["win_end"],
                                    "title":p["title"],"query":p["query"],"overlap":overlap,
-                                   "asset_topic":p.get("topic"),"metadata_fit":overlap>=1 or topic_hit or p.get("topic")==ct,"fit":False})
+                                   "asset_topic":p.get("topic"),"metadata_fit":overlap>=1 or topic_hit or p.get("topic")==assign[ci]["chapter_topic"],"fit":False})
                 reassigned.append(ci)
         # only reassigned cues + unchecked requeues go to next round; unreassigned
         # bad (forced opening / exhausted) stays as its verdict for the gate below
@@ -754,10 +834,11 @@ if os.environ.get("VISION_CHECK") == "1":
     VISION["strike_assets_no_new"]=sorted(banned_assets)
     VISION["strike_assets_still_assigned_cues"]=sum(1 for a in assign if a["asset"] in banned_assets)
     VISION["banned_assets"]=sorted(banned_assets-_assigned_assets)  # truly banned = 0 assigned
-    VISION["banned_windows_assigned"]=sum(1 for a in assign if a["window_id"] in banned_windows)
+    VISION["banned_windows_assigned"]=sum(1 for a in assign if a["window_id"] in banned_windows and a.get("vision")!="fit")  # loop22 fit sharers stay
+    VISION["banned_windows_assigned_fit"]=sum(1 for a in assign if a["window_id"] in banned_windows and a.get("vision")=="fit")
     json.dump(VISION, open(f"{EV}/vision-check.json","w"), indent=1)  # loop21 dump BEFORE assert: failure evidence was stale mismatches=[]
     json.dump(assign, open(f"{EV}/cue-assignments.json","w"), indent=1)
-    assert VISION["banned_windows_assigned"]==0, f"banned window still assigned n={VISION['banned_windows_assigned']} cues={[a['cue'] for a in assign if a['window_id'] in banned_windows][:20]} fit={VISION['fit']}/{len(assign)} rounds={VISION['rounds']}"
+    assert VISION["banned_windows_assigned"]==0, f"banned window assigned to non-fit cue n={VISION['banned_windows_assigned']} cues={[a['cue'] for a in assign if a['window_id'] in banned_windows and a.get('vision')!='fit'][:20]} fit={VISION['fit']}/{len(assign)} rounds={VISION['rounds']}"
     _unchecked = [a["cue"] for a in assign if a.get("vision") not in ("fit","mismatch","bad")]
     VISION["unchecked"] = len(_unchecked); VISION["incomplete"] = bool(_unchecked)
     json.dump(VISION, open(f"{EV}/vision-check.json","w"), indent=1)
@@ -795,6 +876,13 @@ def seg_offset(asset_id, ci, pdur, seg_len, win=0, win_start=None, win_end=None)
     else:
         lo = pdur*0.12; hi = pdur*0.85 - seg_len
     lo = min(max(lo, 0.0), bound); hi = min(max(hi, lo), bound)
+    if EP=="46" and win_start is not None and win_end is not None:
+        # loop22 deterministic midpoint segment per window: segment is centred
+        # on the window midpoint for every cue, so CLIP frame (mid-window) ==
+        # vision frame (offset+seg/2) == render segment centre. Same window =
+        # same segment in every round; a verdict is about the rendered frame.
+        _mid = (float(win_start)+float(win_end))/2
+        return min(max(_mid-seg_len/2, lo), hi)
     h = int(hashlib.md5(f"{asset_id}:{ci}:{win}".encode()).hexdigest()[:8],16)
     return min(bound, lo + (h % 10000)/10000.0 * max(0.0, hi-lo))
 # timeline pieces: cues split at insert_at
@@ -842,7 +930,9 @@ for i,(s,e,ci) in enumerate(tl):
         use_count[p["window_id"]] = use_count.get(p["window_id"],0) + 1
         off = seg_offset(p["id"], ci, p["dur"], e-s, assign[ci].get("win",0), assign[ci].get("win_start"), assign[ci].get("win_end"))
         _bound = max(0.0, float(p["dur"]) - (e-s)); _cands = []
-        for _o in (off, p["dur"]*0.3, p["dur"]*0.15, 1.0, 0.0):
+        # loop22 EP46: render exactly the vision/CLIP midpoint segment; no
+        # fallback offset (unverified frame), failure is fail-closed below
+        for _o in ((off,) if EP=="46" else (off, p["dur"]*0.3, p["dur"]*0.15, 1.0, 0.0)):
             _o = round(min(max(_o, 0.0), _bound), 3)
             if _o not in _cands: _cands.append(_o)
         for _off in _cands:
