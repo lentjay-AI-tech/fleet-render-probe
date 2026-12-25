@@ -2,7 +2,7 @@
 """Ep49 Horne's GitHub build v5 (2026-12-24 judge SEND_BACK root-fix: whisper 16kHz resample — v4 fed 24kHz samples as 16kHz, timestamps x1.5, captions interleaved/plug chunk deleted/tail truncated; coherence gates; visual repeat cap). v4: (2026-12-24 SEND_BACK loop): dynamic loudnorm+limiter TP gate, caption hard gates, >=3.6s shots, widened pool, 0.5s transition gaps, end card. v2 base: Orus voice, whisper QC w/ re-TTS of weak paras,
 word-populate captions FS60, keyword-matched stills, infomercial splice,
 loudnorm -14 LUFS, 4K final, QC json. Bundle/ decrypted by workflow."""
-import base64, difflib, hashlib, json, os, re, shutil, subprocess, urllib.request, wave
+import base64, difflib, hashlib, json, os, random, re, shutil, subprocess, time, urllib.request, wave
 from concurrent.futures import ThreadPoolExecutor
 os.makedirs("work/audio",exist_ok=True); os.makedirs("work/assets",exist_ok=True)
 os.makedirs("work/seg",exist_ok=True); os.makedirs("out",exist_ok=True)
@@ -13,7 +13,7 @@ def run(cmd):
 def probe(p): return float(json.loads(run(["ffprobe","-v","error","-show_entries","format=duration","-of","json",p]).stdout)["format"]["duration"])
 script=json.load(open("work/audio-local/script.json")) if os.path.exists("work/audio-local/script.json") else json.load(open("bundle/script.json")); paras=script["paras"]; PLUG=script["plug_para"]-1
 INF=81.506; VOICE="Orus"
-MODELS=["gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts","gemini-2.5-flash-preview-tts","gemini-2.5-pro-preview-tts","gemini-3.1-flash-tts-preview"]
+MODELS=["gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts"]  # 3.8 only, no generic/fallback voices
 def pool():
     ks=[l.split("=",1)[1].strip().strip("\"'") for l in os.environ.get("GEMINI_KEYS_ENV","").splitlines() if "=" in l and not l.strip().startswith("#")]
     ks+=[os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)]+[os.environ.get("GEMINI_API_KEY","")]
@@ -38,6 +38,55 @@ def tts(text,out):
             working=(model,ki); return model
         except Exception as e: print("tts fail",model,ki,getattr(e,"code",str(e)[:40]),flush=True)
     raise SystemExit("SEND_BACK tts pool exhausted")
+# ---- PREFLIGHT visual pool >=75 BEFORE any TTS burn (51718846411 pool46<75 after TTS) ----
+def fetch_bytes(url,ua):
+    for attempt in range(5):
+        try:
+            time.sleep(0.35+random.random()*0.35)  # pacing+jitter, never hammer Commons/bundle hosts
+            req=urllib.request.Request(url,headers={"User-Agent":ua})
+            return urllib.request.urlopen(req,timeout=60).read()
+        except Exception as e:
+            code=getattr(e,"code",None)
+            wait=(8*(2**attempt) if code==429 else 2*(2**attempt))+random.random()*2
+            print("fetch retry",attempt,code,url[:80],"wait",round(wait,1),flush=True)
+            if attempt==4: raise
+            time.sleep(wait)
+assets=json.load(open("bundle/assets.json"))
+def fetch(a):
+    out=f"work/assets/a{assets.index(a):02d}.jpg"
+    try:
+        open(out,"wb").write(fetch_bytes(a["url"],"cfb-ep49/2.0"))
+        run(["ffmpeg","-y","-loglevel","error","-i",out,"-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080","-frames:v","1","-update","1","-q:v","3",out+".p.jpg"])
+        os.replace(out+".p.jpg",out); return out
+    except Exception as e: print("asset fail",a.get("title"),e,flush=True); return None
+with ThreadPoolExecutor(3) as ex: paths=list(ex.map(fetch,assets))  # paced bundle fetch (was 8, no pacing)
+pool_assets=[(a,p) for a,p in zip(assets,paths) if p]
+pool_assets=[(a,p) for a,p in pool_assets if not re.search(r"census|enumeration|grocery|supermarket|banana|ledger|document", (a.get("title","")+" "+a.get("tags","")).lower())]
+print("assets",len(pool_assets),"/",len(assets),flush=True); assert len(pool_assets)>=25
+# V4 widen pool: Wikimedia Commons historic Pittsburgh / department-store stills
+if True:
+    import urllib.parse
+    seen={a.get("title","").lower() for a,_ in pool_assets}
+    for q in ["Horne department store Pittsburgh","Pittsburgh department store historic","downtown Pittsburgh 1900 street","Pittsburgh steel mill historic","department store interior 1950","Pittsburgh skyline historic","Pittsburgh trolley historic","department store window display historic","Pittsburgh bridges historic","department store elevator historic","Pittsburgh Christmas tree","retail store counter historic","Pittsburgh incline historic","shopping mall 1980 interior","Macy department store historic","Lazarus department store","Federated Department Stores","Associated Dry Goods","Dillard department store","department store advertising poster vintage","department store storefront 1970","department store escalator historic","wedding dress shop vintage","christening gown vintage","Pittsburgh downtown 1970","Christmas tree lighting ceremony Pittsburgh","department store shopping bag vintage","mens suit store vintage","Pittsburgh street scene 1960"]:
+        try:
+            api="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=50&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1920&format=json&gsrsearch="+urllib.parse.quote(q+" filetype:bitmap")
+            data=json.loads(fetch_bytes(api,"cfb-ep49/4.0"))
+            for pg in (data.get("query",{}).get("pages",{}) or {}).values():
+                ii=(pg.get("imageinfo") or [{}])[0]; title=pg.get("title","")
+                if ii.get("mime")!="image/jpeg" or ii.get("width",0)<800: continue
+                if title.lower() in seen: continue
+                if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page",title.lower()): continue  # v5.2 judge SEND_BACK: 1940 census/enumeration docs filled 8/24 contact tiles
+                seen.add(title.lower())
+                a={"title":title,"url":ii.get("thumburl") or ii.get("url"),"tags":" ".join(re.findall(r"[a-z']+",title.lower()))}
+                out=f"work/assets/c{len(pool_assets):02d}.jpg"
+                try:
+                    open(out,"wb").write(fetch_bytes(a["url"],"cfb-ep49/4.0"))
+                    run(["ffmpeg","-y","-loglevel","error","-i",out,"-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080","-frames:v","1","-update","1","-q:v","3",out+".p.jpg"])
+                    os.replace(out+".p.jpg",out); pool_assets.append((a,out))
+                except Exception as e: print("commons asset fail",title[:60],e,flush=True)
+            if len(pool_assets)>=110: break
+        except Exception as e: print("commons query failed (continuing)",q,e,flush=True); time.sleep(5+random.random()*3)
+print("PREFLIGHT pool widened to",len(pool_assets),flush=True); assert len(pool_assets)>=75, f"VISUAL POOL GATE pool={len(pool_assets)}<75 (v5.2 pool56 max_use7 tree/clock repeats)"
 para_files={}
 for i,p in enumerate(paras):
     if i==PLUG: continue
@@ -233,44 +282,6 @@ pkg["end_screen"]={"required":True,"window":"final_20s","elements":[{"type":"pla
 json.dump(pkg,open("out/ep49-upload-package-with-infomercial.json","w"),indent=1)
 print(pkg["title"],pkg["publishAt"],flush=True); print("\n".join(ch_str),flush=True)
 # ---- assets + shotplan ----
-assets=json.load(open("bundle/assets.json"))
-def fetch(a):
-    out=f"work/assets/a{assets.index(a):02d}.jpg"
-    try:
-        req=urllib.request.Request(a["url"],headers={"User-Agent":"cfb-ep49/2.0"})
-        open(out,"wb").write(urllib.request.urlopen(req,timeout=60).read())
-        run(["ffmpeg","-y","-loglevel","error","-i",out,"-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080","-frames:v","1","-update","1","-q:v","3",out+".p.jpg"])
-        os.replace(out+".p.jpg",out); return out
-    except Exception as e: print("asset fail",a.get("title"),e,flush=True); return None
-with ThreadPoolExecutor(8) as ex: paths=list(ex.map(fetch,assets))
-pool_assets=[(a,p) for a,p in zip(assets,paths) if p]
-pool_assets=[(a,p) for a,p in pool_assets if not re.search(r"census|enumeration|grocery|supermarket|banana|ledger|document", (a.get("title","")+" "+a.get("tags","")).lower())]
-print("assets",len(pool_assets),"/",len(assets),flush=True); assert len(pool_assets)>=25
-# V4 widen pool: Wikimedia Commons historic Pittsburgh / department-store stills
-try:
-    import urllib.parse
-    seen={a.get("title","").lower() for a,_ in pool_assets}
-    for q in ["Horne department store Pittsburgh","Pittsburgh department store historic","downtown Pittsburgh 1900 street","Pittsburgh steel mill historic","department store interior 1950","Pittsburgh skyline historic","Pittsburgh trolley historic","department store window display historic","Pittsburgh bridges historic","department store elevator historic","Pittsburgh Christmas tree","retail store counter historic","Pittsburgh incline historic","shopping mall 1980 interior","Macy department store historic","Lazarus department store","Federated Department Stores","Associated Dry Goods","Dillard department store","department store advertising poster vintage","department store storefront 1970","department store escalator historic","wedding dress shop vintage","christening gown vintage","Pittsburgh downtown 1970","Christmas tree lighting ceremony Pittsburgh","department store shopping bag vintage","mens suit store vintage","Pittsburgh street scene 1960"]:
-        api="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=50&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1920&format=json&gsrsearch="+urllib.parse.quote(q+" filetype:bitmap")
-        req=urllib.request.Request(api,headers={"User-Agent":"cfb-ep49/4.0"})
-        data=json.load(urllib.request.urlopen(req,timeout=60))
-        for pg in (data.get("query",{}).get("pages",{}) or {}).values():
-            ii=(pg.get("imageinfo") or [{}])[0]; title=pg.get("title","")
-            if ii.get("mime")!="image/jpeg" or ii.get("width",0)<800: continue
-            if title.lower() in seen: continue
-            if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page",title.lower()): continue  # v5.2 judge SEND_BACK: 1940 census/enumeration docs filled 8/24 contact tiles
-            seen.add(title.lower())
-            a={"title":title,"url":ii.get("thumburl") or ii.get("url"),"tags":" ".join(re.findall(r"[a-z']+",title.lower()))}
-            out=f"work/assets/c{len(pool_assets):02d}.jpg"
-            try:
-                req=urllib.request.Request(a["url"],headers={"User-Agent":"cfb-ep49/4.0"})
-                open(out,"wb").write(urllib.request.urlopen(req,timeout=60).read())
-                run(["ffmpeg","-y","-loglevel","error","-i",out,"-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080","-frames:v","1","-update","1","-q:v","3",out+".p.jpg"])
-                os.replace(out+".p.jpg",out); pool_assets.append((a,out))
-            except Exception as e: print("commons asset fail",title[:60],e,flush=True)
-        if len(pool_assets)>=110: break
-except Exception as e: print("commons widen failed (non-fatal)",e,flush=True)
-print("pool widened to",len(pool_assets),flush=True); assert len(pool_assets)>=75, f"VISUAL POOL GATE pool={len(pool_assets)}<75 (v5.2 pool56 max_use7 tree/clock repeats)"
 # V4 PACING: merge across sentences/paras to >=3.6s shots (v3: 932 shots avg 2.70s),
 # split only >7.5s, no gap shots, continuous coverage, flush at plug boundary.
 shots=[]; cur=[]
