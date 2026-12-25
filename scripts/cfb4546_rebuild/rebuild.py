@@ -8,7 +8,7 @@ import os, re, json, sys, subprocess, difflib, hashlib, math, urllib.request, ur
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hook_gate import HOOK_TOPICS, is_hook_storefront  # loop25 run51743615775
 from keypool import KeyPool, AllKeysUnavailable
-from opening_gate import (T2_QUESTION, GATE_SUFFIX, render_vf, midpoint_offset,
+from opening_gate import (T2_QUESTION, GATE_SUFFIX, render_vf, midpoint_offset, offset_variants,
     t2_piece, t2_source_time, rank_candidates, first_yes, partition_bad)
 # loop25: ONE least-used $0 key pool for tts/vision/gate (was fixed order
 # per call site, _gate separate weaker path). Indices logged, never keys.
@@ -399,7 +399,7 @@ def fetch_clip(ident, query, title=""):
     try:
         meta = json.load(urllib.request.urlopen(f"https://archive.org/metadata/{ident}", timeout=30))
         files = [f for f in meta.get("files",[]) if f["name"].lower().endswith(".mp4")
-                 and 3_000_000 < int(f.get("size",0)) < 90_000_000]
+                 and 800_000 < int(f.get("size",0)) < 260_000_000]  # loop25c: Litchfield drug store 2.7MB / Vista stock 160MB were size-rejected
         if not files: print("no mp4", ident); return None
         f0 = min(files, key=lambda f: int(f["size"]))
         out = f"{W}/pool/{ident}.mp4"
@@ -488,7 +488,6 @@ if EP=="46":
 # Score 1 mid-window frame per pool window vs good/bad scene prompts; assignment
 # prefers windows whose actual frame looks like retail/pharmacy/street/office and
 # avoids talking-head/cartoon/title-card/kitchen/factory frames. Fail-open.
-OPENING_POOL = None  # loop27
 if EP == "46":
     try:
         import torch
@@ -555,8 +554,18 @@ if EP == "46":
         print(f"CLIP scored {len(_scored)}/{len(pool)} keep_pos {len(_keep_pos)} keep {len(_keep)} capacity_pos {_cap46(_keep_pos)} capacity_keep {_cap46(_keep)} cues {len(split_cues)}", flush=True)
         # loop22: CLIP keep>0 only if >=200 windows survive AND asset25/window15
         # capacity proof still covers every cue; else loop18 keep, else full pool
-        OPENING_POOL = list(pool)  # loop27 run51764631863: generic-CLIP prune left only 28 hook-eligible windows, none storefront; opening search uses full scored pool
-        if len(_keep_pos) >= 200 and _cap46(_keep_pos) >= len(split_cues): pool = _keep_pos
+        # loop25c (51764631863): generic keep_pos prune starved opening
+        # preflight to 28 eligible (all interiors). Union top hook-topic
+        # clip_store windows + named-exterior windows regardless of
+        # generic clip; capacity proof below still binds.
+        _hook_all = sorted((p for p in pool if p.get("topic") in HOOK_TOPICS),
+                           key=lambda p: -p.get("clip_store", 0))[:160]
+        _named = [p for p in pool if p.get("topic") in HOOK_TOPICS and
+                  __import__("re").search(r"storefront|shopfront|drug.?store|grocery.?store|store.?clos|empty.?store|main.?street.?merchant|supermarkets.?drug",
+                                          f"{p.get('id','')} {p.get('title','')}", __import__("re").I)]
+        _union = {p["window_id"]: p for p in _keep_pos + _hook_all + _named}
+        print(f"EP46 CLIP union keep_pos {len(_keep_pos)} hook_top {len(_hook_all)} named {len(_named)} union {len(_union)}", flush=True)
+        if len(_keep_pos) >= 200 and _cap46(_keep_pos) >= len(split_cues): pool = list(_union.values())
         elif len(_keep) >= 120 and _cap46(_keep) >= len(split_cues): pool = _keep
         assert _cap46(pool) >= len(split_cues), f"capacity proof FAIL post-clip capacity {_cap46(pool)} < cues {len(split_cues)} windows={len(pool)}"
         print(f"EP46 CAPACITY PROOF post-clip windows={len(pool)} assets={len(set(p['id'] for p in pool))} cues={len(split_cues)} asset_cap=25 window_cap=15 capacity={_cap46(pool)}", flush=True)
@@ -645,10 +654,10 @@ if EP=="46":
 # ---------- loop25 opening-FIT preflight (Burns/Murch): exact t=2 frame,
 # BEFORE vision/render. Hook cues were CLIP-only generic, vision judged a
 # midpoint squash, pin evaporated in reassign, t2 gate fired post-render.
-PINNED = {}; _pin_excluded = set()
-def _opening_ask(p, ci, piece_start, piece_end):
+PINNED = {}; _pin_excluded = set(); PINNED_OFFSET = {}  # loop25c
+def _opening_ask(p, ci, piece_start, piece_end, offset=None):
     import base64 as _b64o
-    src_t = t2_source_time(p["win_start"], p["win_end"], p["dur"], piece_start, piece_end)
+    src_t = (offset + (2.0 - piece_start)) if offset is not None else t2_source_time(p["win_start"], p["win_end"], p["dur"], piece_start, piece_end)  # loop25c
     fp = f"{EV}/opening-{p['window_id'].replace('/','_').replace('#','_')}.jpg"
     # exact rendered frame: same scale/crop/eq chain as render, gate downscale
     r = subprocess.run(["ffmpeg","-y","-v","error","-ss",str(round(src_t,3)),"-i",p["path"],
@@ -669,18 +678,23 @@ def _opening_ask(p, ci, piece_start, piece_end):
     return bool(v.get("yes"))
 def _pin_opening(exclude=()):
     ci, ps, pe = t2_piece(split_cues)
-    _src = [p for p in (OPENING_POOL or pool)
-            if not any(x in p["title"].lower() for x in BLOCK)]  # loop27 full-pool opening source
-    cands = rank_candidates(_src, ci, assign, asset_uses, cap, ASSET_CAP46,
-                            exclude=set(exclude) | _pin_excluded, limit=96)  # loop27 deepen past pruned 28
-    print(f"EP46 OPENING source={len(_src)} candidates={len(cands)}", flush=True)
+    PINNED_OFFSET.pop(ci, None)  # loop25c rerun clears stale pin
+    cands = rank_candidates(pool, ci, assign, asset_uses, cap, ASSET_CAP46,
+                            exclude=set(exclude) | _pin_excluded, limit=96)  # loop25c deepen+union (51764631863 top28 all interior)
     print(f"EP46 OPENING preflight cue={ci} piece={ps:.2f}-{pe:.2f} candidates={[c['window_id'] for c in cands]}", flush=True)
     winner = first_yes(cands, lambda p: _opening_ask(p, ci, ps, pe))
+    _win_offset = None
+    if winner is None:  # loop25c pass2: offset variants, top48, exact gate
+        for _p in cands[:48]:
+            for _off in offset_variants(_p["win_start"], _p["win_end"], pe - ps, _p["dur"]):
+                print("opening variant", _p["window_id"], "offset", _off, flush=True)
+                if _opening_ask(_p, ci, ps, pe, offset=_off):
+                    winner, _win_offset = _p, _off; break
+            if winner is not None: break
     if winner is None:
         raise SystemExit(f"OPENING GATE FAIL FAST cue {ci}: no hook candidate passed "
                          f"exact t=2 storefront gate in top {len(cands)} CLIP order "
                          f"(excluded={sorted(_pin_excluded)}) - no vision/render burn")
-    if winner not in pool: pool.append(winner)  # loop27 winner may come from pre-prune pool; render/vision lookups need it in pool
     if assign[ci]["window_id"] != winner["window_id"]:
         _old = next(x for x in pool if x["window_id"]==assign[ci]["window_id"])
         _old["uses"] -= 1; asset_uses[_old["id"]] = asset_uses.get(_old["id"],1)-1
@@ -689,6 +703,9 @@ def _pin_opening(exclude=()):
             "win_start":winner["win_start"],"win_end":winner["win_end"],"title":winner["title"],
             "query":winner["query"],"asset_topic":winner.get("topic"),"fit":True,"metadata_fit":True})
     assign[ci]["pinned_opening"] = True; PINNED[ci] = winner["window_id"]
+    if _win_offset is not None:
+        PINNED_OFFSET[ci] = _win_offset; assign[ci]["pinned_offset"] = _win_offset
+        print("EP46 OPENING PINNED OFFSET", ci, _win_offset, flush=True)
     assert assign[ci-1]["asset"] != assign[ci]["asset"] if ci else True
     assert assign[ci]["asset"] != assign[ci+1]["asset"]
     print("EP46 OPENING PINNED", ci, winner["window_id"], flush=True)
@@ -708,6 +725,8 @@ def seg_offset(asset_id, ci, pdur, seg_len, win=0, win_start=None, win_end=None)
     else:
         lo = pdur*0.12; hi = pdur*0.85 - seg_len
     lo = min(max(lo, 0.0), bound); hi = min(max(hi, lo), bound)
+    if EP=="46" and ci in PINNED_OFFSET:  # loop25c exact pinned segment
+        return min(max(PINNED_OFFSET[ci], 0.0), bound)
     if EP=="46" and win_start is not None and win_end is not None:
         # loop22 midpoint segment; loop25 math lives in opening_gate so the
         # t=2 preflight frame == rendered frame by construction.
@@ -1098,6 +1117,8 @@ def seg_offset(asset_id, ci, pdur, seg_len, win=0, win_start=None, win_end=None)
     else:
         lo = pdur*0.12; hi = pdur*0.85 - seg_len
     lo = min(max(lo, 0.0), bound); hi = min(max(hi, lo), bound)
+    if EP=="46" and ci in PINNED_OFFSET:  # loop25c exact pinned segment
+        return min(max(PINNED_OFFSET[ci], 0.0), bound)
     if EP=="46" and win_start is not None and win_end is not None:
         # loop22 midpoint segment; loop25 math lives in opening_gate so the
         # t=2 preflight frame == rendered frame by construction.
