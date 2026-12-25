@@ -15,7 +15,9 @@ jobs:
       - name: deps
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core
-          pip install -q "faster-whisper==1.1.1" "av==13.1.0" pillow numpy yt-dlp requests
+          pip install -q "faster-whisper==1.1.1" "av==13.1.0" pillow numpy "yt-dlp[default]" requests
+          curl -fsSL https://deno.land/install.sh | sh -s -- -y
+          echo "$HOME/.deno/bin" >> $GITHUB_PATH
       - name: fetch encrypted bundle (fail-closed)
         env:
           BUNDLE_URL: ${{ inputs.bundle_url }}
