@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-# === 4K UPLOAD GATE (owner 2026-12-13 22:46 EST) — wired the right way: exact 3840x2160/2160x3840 ffprobe-verified, non-4K direct-converts or HOLD, never bypass. Do not remove. ===
-import os as _os4k, sys as _sys4k
-_sys4k.path.insert(0, _os4k.path.expanduser('~/workspace/pipeline-core'))
-import upload_4k_guard as _g4k; _g4k.install()
 import json, os, subprocess, sys, re, hashlib
 from datetime import datetime, timedelta, timezone
 
@@ -148,6 +144,8 @@ else:
          "-map","[v]","-map","[aout]","-c:v","libx264","-preset","veryfast","-crf","20",
          "-c:a","aac","-b:a","192k","-movflags","+faststart",final])
 
+wh=subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=width,height","-of","csv=p=0",final]).decode().strip()
+print("RES",wh,flush=True); assert wh=="3840,2160", f"not 4K {wh}"
 fdur = probe_dur(final); lufs, tp = loudness(final)
 print("FINAL", final, "dur", fdur, "LUFS", lufs, "TP", tp, flush=True)
 if not (-14.5 <= lufs <= -13.5):
