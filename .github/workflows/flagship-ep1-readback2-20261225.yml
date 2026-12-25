@@ -8,7 +8,7 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install -q requests
       - env:
-          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_RHR_JSON }}
+          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_STOIC_FOCUS_JSON }}
         run: |
           python3 - <<'PY'
           import os,json,requests
@@ -19,7 +19,7 @@ jobs:
           r=requests.post(t.get("token_uri","https://oauth2.googleapis.com/token"),data={"client_id":t["client_id"],"client_secret":t["client_secret"],"refresh_token":t["refresh_token"],"grant_type":"refresh_token"},timeout=30)
           h={"Authorization":"Bearer "+r.json()["access_token"]}
           B="https://www.googleapis.com/youtube/v3"
-          out={"lane":"YT_TOKEN_RHR_JSON (read-only)"}
+          out={"lane":"YT_TOKEN_STOIC_FOCUS_JSON (read-only)"}
           v=requests.get(B+"/videos",params={"part":"snippet,status","id":VID},headers=h,timeout=30)
           out["videos_status"]=v.status_code
           if v.status_code==200 and v.json().get("items"):
