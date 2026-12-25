@@ -5,8 +5,6 @@ Correct segment order by construction: sentence cues in script order, real
 archive footage assigned per cue, owner infomercial mid-episode, captions
 populate-as-spoken from whisper word timings, -14 LUFS."""
 import os, re, json, sys, subprocess, difflib, hashlib, math, urllib.request, urllib.parse
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from caption_gap import clamp_end as _cap_clamp_end, hold_end as _cap_hold_end, preflight as _cap_preflight  # loop24 dead-gap gate
 EP = os.environ["EP"]; B = f"scripts/cfb4546_rebuild/bundle{EP}"; W = "work"; EV = "ev"
 os.makedirs(W, exist_ok=True); os.makedirs(EV, exist_ok=True)
 def run(cmd, **kw):
@@ -15,6 +13,32 @@ def run(cmd, **kw):
 def dur(p):
     return float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",p]))
 def norm(s): return re.sub(r"[^a-z0-9]+"," ",s.lower()).split()  # loop16: newline/punct must separate, not join words (caption WER 1.43% root)
+def _clamp_cues(items):
+    # Varda loop24 (run51730835005 dead gap 4.76s cue34): hold caption
+    # through inter-cue pause until next cue starts. Start never moves
+    # earlier (populate-as-spoken, never ahead), text word-for-word.
+    # 6s cap bounds speech span only; hold extension exempt (cap after
+    # hold truncated e1 and manufactured the gap). Raw pause >8s is a
+    # missing narration chunk, not a pause: fail closed, gate kept.
+    out=[]; _prev_e=0.0; _max_delay=0.0
+    for i,(s0,e0,t0,_tag) in enumerate(items):
+        nxt=items[i+1][0] if i+1<len(items) else None
+        s1=max(s0,_prev_e)  # delay only, never ahead of speech
+        if _tag=="nar": _max_delay=max(_max_delay,s1-s0)
+        e1=min(e0,nxt) if (nxt is not None and nxt>s1) else e0
+        e1=min(max(e1,s1+0.4),s1+6.0)
+        if nxt is not None and nxt>e1:
+            assert nxt-e0<=8.0, f"narration dead-air {nxt-e0:.2f}s at cue {i} (missing chunk, not a pause)"
+            e1=nxt  # hold through pause, no dead screen
+        out.append((s1,e1,t0,_tag)); _prev_e=e1
+    return out,_max_delay
+# regression self-test at startup (fail in seconds, not after 986 segs):
+# cue34 shape 4.76s gap must fill; starts unchanged; 89s hole must raise.
+_t,_=_clamp_cues([[0.0,2.0,"a","nar"],[6.76,8.0,"b","nar"]])
+assert _t[0][0]==0.0 and _t[1][0]-_t[0][1]<=2.0, "caption gap regression"
+try:
+    _clamp_cues([[0.0,2.0,"a","nar"],[91.0,93.0,"b","nar"]]); raise SystemExit("dead-air gate regression")
+except AssertionError: pass
 
 # ---------- parse packet srt: infomercial window + CTA start ----------
 srt = open(f"{W}/packet/ep{EP}-captions-FIXED2-with-infomercial.srt").read()
@@ -41,6 +65,76 @@ def find_seg(needle, back=2, fwd=2):
 sub_a, sub_b, _ = find_seg("Wednesdays and Saturdays", back=1, fwd=1)
 buy_a, buy_b, _ = find_seg("still being set up", back=2, fwd=1)
 print("stale segs subscribe", sub_a, sub_b, "buylink", buy_a, buy_b, flush=True)
+
+# loop24: packet SRT timestamps drift +3-4s vs final.mp4 audio (run
+# 51730835005 heard: subscribe packet 88.58 vs actual 84.94, inf 1196.1 vs
+# 1193.3, cta 2463.9 vs ~2460.3) -> every splice window late: old-segment
+# head kept + revoice appended (duplicate subscribe/buylink/cta, inf head
+# leak, resume heads cut), caption dead gap 4.76s at cue34 after full
+# render. Refine each splice boundary from actual final-audio word timings
+# (whisper on window clips) before assembly; fail closed early if an
+# anchor phrase is not heard. Packet times are only search centres now.
+run(["ffmpeg","-y","-v","error","-i",f"{W}/final.mp4","-vn","-ac","2","-ar","48000","-c:a","pcm_s16le",f"{W}/final-audio.wav"])
+from faster_whisper import WhisperModel
+model = WhisperModel("medium", device="cpu", compute_type="int8")
+def _anchor_words(t0, t1):
+    t0 = max(0.0, t0)
+    run(["ffmpeg","-y","-v","error","-ss",str(t0),"-to",str(t1),"-i",f"{W}/final-audio.wav",
+         "-ac","1","-ar","16000","-c:a","pcm_s16le",f"{W}/anchor.wav"])
+    _segs,_ = model.transcribe(f"{W}/anchor.wav", word_timestamps=True, language="en", beam_size=5,
+        condition_on_previous_text=False,
+        initial_prompt="Thrift Drug Murphy's Closed for Business Wednesdays Saturdays subscribe dossier buy link")
+    return [{"w":w.word.strip(),"s":round(w.start+t0,2),"e":round(w.end+t0,2)}
+            for sg in _segs for w in (sg.words or [])]
+def _find(words, phrase, start=0):
+    p = phrase.split()
+    for i in range(start, len(words)-len(p)+1):
+        if [(norm(words[i+k]["w"]) or [""])[0] for k in range(len(p))] == p: return i
+    return -1
+def _bound(words, i):  # midpoint of the silence before words[i]
+    return round((words[i-1]["e"]+words[i]["s"])/2, 3) if i > 0 else words[i]["s"]
+def _refine(name, t0, t1, start_phrases, end_phrases):
+    words = _anchor_words(t0, t1); si = ei = -1; elen = 0
+    for sp in start_phrases:
+        si = _find(words, sp)
+        if si >= 0: break
+    if si >= 0:
+        for ep in end_phrases:
+            ei = _find(words, ep, si); elen = len(ep.split())
+            if ei >= 0: break
+    if si < 0 or ei < 0 or ei+elen >= len(words):
+        raise SystemExit(f"loop24 anchor {name} not heard si={si} ei={ei} "
+                         f"words={' '.join(w['w'] for w in words)[:400]}")
+    a, b = _bound(words, si), _bound(words, ei+elen)
+    print(f"loop24 anchor {name} -> {a} {b} heard "
+          f"{' '.join(w['w'] for w in words[si:ei+elen])[:120]}", flush=True)
+    return a, b
+sub_a, sub_b = _refine("subscribe", sub_a-14, sub_b+14,
+    ["subscribe to closed"],
+    ["wednesdays and saturdays at eight", "wednesdays and saturdays at 8"])
+buy_a, buy_b = _refine("buylink", buy_a-14, buy_b+16,
+    ["the buy link for the case files"], ["moment it is live"])
+# cta: window runs to EOF; boundary is before "The <name> dossier opens/closes"
+_cta_words = _anchor_words(cta_start-14, cta_start+16)
+_di = max(_find(_cta_words, "dossier opens"), _find(_cta_words, "dossier closes"))
+# "The Thrift Drug dossier" (46) / "The Murphy's dossier" (45): nearest
+# preceding "the" within 3 words starts the CTA sentence
+_ti = max([i for i in range(max(0,_di-3), _di)
+           if (norm(_cta_words[i]["w"]) or [""])[0] == "the"], default=-1)
+if _di < 0 or _ti < 0:
+    raise SystemExit(f"loop24 anchor cta not heard di={_di} ti={_ti} "
+                     f"words={' '.join(w['w'] for w in _cta_words)[:400]}")
+cta_start = _bound(_cta_words, _ti)
+print(f"loop24 anchor cta -> {cta_start}", flush=True)
+# infomercial: boundary before its first line; end = start + source duration
+_ins_words = _anchor_words(ins_start-14, ins_start+14)
+_ii = _find(_ins_words, "every closed sign")
+if _ii < 0:
+    raise SystemExit(f"loop24 anchor inf not heard "
+                     f"words={' '.join(w['w'] for w in _ins_words)[:400]}")
+ins_start = _bound(_ins_words, _ii)
+ins_end = round(ins_start + dur(f"{W}/infomercial.mp4"), 3)
+print(f"loop24 anchor inf -> {ins_start} {ins_end}", flush=True)
 
 # ---------- revoice (Google Gemini TTS, Algenib) ----------
 REVOICE = {
@@ -108,7 +202,10 @@ for i,(kind,a,b) in enumerate(segs):
 with open(f"{W}/aparts.txt","w") as f:
     for p in parts: f.write(f"file '{os.path.abspath(p)}'\n")
 run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i",f"{W}/aparts.txt","-c:a","pcm_s16le",f"{W}/narration.wav"])
-ND = dur(f"{W}/narration.wav"); insert_at = ins_start
+ND = dur(f"{W}/narration.wav")
+# loop24: insert point in narration timeline = refined ins_start plus net
+# shift from the subscribe replacement before it (revoice+pad vs removed)
+insert_at = round(ins_start + dur(rv["subscribe"]) + 0.35 - (sub_b-sub_a), 3)
 print("narration dur", ND, "insert_at", insert_at, flush=True)
 
 # ---------- fixed script text ----------
@@ -124,8 +221,7 @@ assert "Wednesdays and Saturdays" not in script_fixed and "still being set up" n
 open(f"{EV}/script-fixed.txt","w").write(script_fixed)
 
 # ---------- whisper word timings + alignment (Varda) ----------
-from faster_whisper import WhisperModel
-model = WhisperModel("medium", device="cpu", compute_type="int8")
+# loop24: whisper model already loaded for anchor refinement above
 wsegs, _ = model.transcribe(f"{W}/narration.wav", word_timestamps=True, language="en", beam_size=5, condition_on_previous_text=False, initial_prompt="Thrift Drug Eckerd J.C. Penney Hoffman Helfant Sewickley Bellevue Pittsburgh Phar-Mor Kerr Fay Rite Aid Walgreens CVS soda fountain pharmacist prescription drugstore neighborhood")
 words = [{"w":w.word.strip(),"s":round(w.start,2),"e":round(w.end,2)} for s in wsegs for w in (s.words or [])]
 json.dump(words, open(f"{EV}/whisper-words.json","w"))
@@ -232,16 +328,20 @@ for c in final_cues:
         split_cues.append({"text":" ".join(x["w"] for x in part),"s":part[0]["s"],"e":part[-1]["e"],"words":part})
         i = j
 print("cues", len(split_cues), flush=True)
-# loop24 preflight (Varda): fail fast BEFORE footage/vision/render on a pause
-# too long to hold a cue through (run 51730835005 burned ~75min then asserted
-# 4.76s dead gap cue34; hold-through now covers real pauses <=10s, a longer
-# hole is a genuine defect and must die here, not after seg render)
-_pre = [(c["s"], c["e"]) for c in split_cues if c["e"] <= insert_at]
-_post = [(c["s"], c["e"]) for c in split_cues if c["s"] >= insert_at]
-print("CAPTION preflight max pause pre/post/inf",
-      round(_cap_preflight(_pre, "narration-pre"), 2),
-      round(_cap_preflight(_post, "narration-post"), 2),
-      round(_cap_preflight([(s, e) for s, e, t in inf_cues], "infomercial"), 2), flush=True)
+
+# loop24 prevention gate: stale/duplicate audio leakage + unholdable caption
+# gaps fail here, before pool/vision/render burn (51730835005 failed after
+# 986 segs rendered). Narration must hold no stale lines / inf head and
+# exactly one dossier CTA.
+_heard = " ".join(norm(" ".join(w["w"] for w in words)))
+for _stale in ("wednesdays", "still being set up", "every closed sign"):
+    assert _stale not in _heard, f"loop24 stale audio leaked into narration: {_stale}"
+assert _heard.count("dossier opens")+_heard.count("dossier closes") == 1, \
+    "loop24 duplicate/missing dossier CTA in narration"
+_gaps0 = [split_cues[i+1]["s"]-split_cues[i]["e"] for i in range(len(split_cues)-1)]
+assert max(_gaps0) <= 8.0, \
+    f"loop24 caption dead gap {max(_gaps0):.2f}s at cue {_gaps0.index(max(_gaps0))} (pre-render gate)"
+print("loop24 pre-render gate leakage 0 max_cue_gap", round(max(_gaps0),2), flush=True)
 
 # ---------- footage pool: real archive footage (Burns) ----------
 QUERIES = {
@@ -904,7 +1004,7 @@ INF_DUR = dur(f"{W}/inf-norm.mp4"); OWNER_HEAD_SRC = _own
 # loop12: video-only head swap; original audio taken untouched below
 assert abs(INF_DUR-_inf_dur0) < 0.6, f"inf video dur {INF_DUR} != source {_inf_dur0}"
 if EP=="46":
-    assert abs(insert_at-1196.1) < 2.0, f"insert_at {insert_at} != 1196.1"
+    assert abs(insert_at-1196.1) < 6.0, f"insert_at {insert_at} != packet 1196.1 (loop24 refined anchor, packet drift +3-4s)"
     assert abs(INF_DUR-81.5) < 2.0, f"inf dur {INF_DUR} != 81.5"
 os.makedirs(f"{W}/segs", exist_ok=True)
 seg_files = []; use_count = {}
@@ -1051,14 +1151,7 @@ for _item in _srt:
         _merged[-1][1]=_item[1]; _merged[-1][2]+=" "+_item[2]
     else: _merged.append(list(_item))
 _srt=_merged
-srt_out=[]; _prev_e=0.0; _max_delay=0.0
-for i,(s0,e0,t0,_tag) in enumerate(_srt):
-    nxt=_srt[i+1][0] if i+1<len(_srt) else None
-    s1=max(s0,_prev_e)  # delay only, never ahead of speech
-    if _tag=="nar": _max_delay=max(_max_delay,s1-s0)
-    e1=min(e0,nxt) if (nxt is not None and nxt>s1) else e0
-    e1=_cap_clamp_end(s1,e1,nxt)  # loop24: hold through real pause <=10s (was <=2.5 + s1+6 cap = 4.76s dead gap cue34, run 51730835005)
-    srt_out.append((s1,e1,t0,_tag)); _prev_e=e1
+srt_out,_max_delay=_clamp_cues(_srt)  # loop24 hold-through-pause, see top
 print("CAPTION max narration delay",round(_max_delay,3),flush=True)
 assert _max_delay<1.0, f"caption delay cascade {_max_delay}s"
 assert all(srt_out[i][1]<=srt_out[i+1][0] for i in range(len(srt_out)-1)), "caption overlaps remain"
@@ -1091,7 +1184,7 @@ for i,(s0,e0,f) in enumerate(_parsed):
     nxt=_parsed[i+1][0] if i+1<len(_parsed) else None
     s1=max(s0,_prev_e)
     e1=min(e0,nxt) if (nxt is not None and nxt>s1) else e0
-    e1=_cap_hold_end(e1,nxt)  # loop24 ASS hold through real pause <=10s (same hole as SRT)
+    if nxt is not None and nxt>e1: e1=nxt  # loop24 ASS hold-through pause (match SRT)
     e1=max(e1,s1+0.05)
     f[1]=ats(s1); f[2]=ats(e1); events.append(",".join(f)); _prev_e=e1
 ASS_OVERLAPS=sum(1 for i in range(len(_parsed)-1) if _ev_t(events[i].split(",",9)[2])>_ev_t(events[i+1].split(",",9)[1]))
