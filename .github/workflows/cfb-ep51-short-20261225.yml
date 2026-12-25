@@ -1,0 +1,35 @@
+name: cfb-ep51-short-20261225
+on: {workflow_dispatch: {}}
+permissions: {contents: read, actions: read}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-liberation && pip install -q faster-whisper pillow numpy
+      - name: fetch packet
+        env: {PASS: "${{ secrets.CFB_EP51_SHORT_20261225_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -euo pipefail
+          gh release download cfb-ep51-short-20261225 -R "${{ github.repository }}" -p ep51packet.tar.enc -O /tmp/p.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PASS -in /tmp/p.enc -out /tmp/p.tar
+          tar -xf /tmp/p.tar -C /tmp && cp -r /tmp/home/workspace "$HOME/workspace"
+          ls "$HOME/workspace/new-channel/shorts/ep51/D20261224"
+      - name: build
+        run: python3 "$HOME/workspace/new-channel/shorts/ep51/D20261224/build_ep51.py"
+      - name: qc
+        run: python3 "$HOME/workspace/new-channel/shorts/ep51/D20261224/qc_ep51.py"
+      - name: frames evidence pack
+        if: always()
+        env: {PASS: "${{ secrets.CFB_EP51_SHORT_20261225_PASS }}"}
+        run: |
+          B="$HOME/workspace/new-channel/shorts/ep51"
+          for t in 2 15 30 45 60 75 90 105 118; do ffmpeg -y -v error -ss $t -i "$B/ep51-short-D20261224-final.mp4" -frames:v 1 "$B/D20261224/frame-$t.jpg" || true; done
+          mkdir -p /tmp/out && tar -czf /tmp/out.tgz -C "$HOME/workspace/new-channel/shorts" ep51/ep51-short-D20261224-final.mp4 ep51/ep51-short-D20261224-thumb.jpg ep51/D20261224/segment.json ep51/D20261224/qc-results.json ep51/D20261224/captions.ass ep51/D20261224/caption-words.json ep51/D20261224/tts-log.json ep51/D20261224/frame-2.jpg ep51/D20261224/frame-15.jpg ep51/D20261224/frame-30.jpg ep51/D20261224/frame-45.jpg ep51/D20261224/frame-60.jpg ep51/D20261224/frame-75.jpg ep51/D20261224/frame-90.jpg ep51/D20261224/frame-105.jpg ep51/D20261224/frame-118.jpg
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:PASS -in /tmp/out.tgz -out /tmp/out/out.tgz.enc
+          cp "$B/D20261224/qc-results.json" "$B/D20261224/segment.json" /tmp/out/ || true; ls -lh /tmp/out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "cfb-ep51-short-out-${{ github.run_id }}", path: /tmp/out/, retention-days: 7}
