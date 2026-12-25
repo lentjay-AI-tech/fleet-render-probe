@@ -1,0 +1,78 @@
+name: audiofix21-upload-20261224
+on:
+  workflow_dispatch:
+    inputs:
+      render_run_id: {required: true}
+      approved: {required: true, description: "comma vid list judged >90 every part"}
+permissions: {contents: read}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - {vid: "v6xcYB6OGOU", token: "AIAUTO"}
+          - {vid: "Yjqyqi0v3Dc", token: "AIAUTO"}
+          - {vid: "O7QbYbdacU8", token: "AIAUTO"}
+          - {vid: "hyf7kufy0wE", token: "AIAUTO"}
+          - {vid: "ZlJcWhMYtFs", token: "AIAUTO"}
+          - {vid: "-VX4dFIUkwQ", token: "MONEY"}
+          - {vid: "Qi4R6ihcrVM", token: "GENERIC"}
+          - {vid: "K8TLzbMle0g", token: "U10MT"}
+          - {vid: "ZL0yQBLuGX0", token: "U10MT"}
+          - {vid: "mKRZ3hxlmVM", token: "U10MT"}
+          - {vid: "9YRTlyF3kjo", token: "U10MT"}
+          - {vid: "V12nLHDJlJg", token: "GENERIC"}
+          - {vid: "T9Dw0HBqZ9M", token: "U10MT"}
+          - {vid: "U7hhHYmMIfY", token: "U10MT"}
+          - {vid: "GxOu8KlTy2g", token: "U10MT"}
+          - {vid: "LvAZYL3N_so", token: "U10MT"}
+          - {vid: "4knm6s5hJDo", token: "U10MT"}
+          - {vid: "bhbR3GMaG88", token: "GENERIC"}
+          - {vid: "Wwb9zj0PbQo", token: "STOIC_FOCUS"}
+          - {vid: "ZRUPeAnSGpQ", token: "STOIC_FOCUS"}
+          - {vid: "K-FxNr2Jac8", token: "STOIC_FOCUS"}
+    steps:
+      - name: gate approved only
+        run: |
+          case ",${{ inputs.approved }}," in *",${{ matrix.vid }},"*) echo approved;; *) echo "not approved, skip"; exit 0;; esac
+          echo "GO=1" >> $GITHUB_ENV
+      - if: env.GO == '1'
+        uses: actions/checkout@v4
+        with: {sparse-checkout: audiofix21}
+      - if: env.GO == '1'
+        run: pip install -q google-api-python-client google-auth
+      - if: env.GO == '1'
+        name: download final artifact
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -euo pipefail
+          aid=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/lentjay-AI-tech/fleet-render-probe/actions/runs/${{ inputs.render_run_id }}/artifacts" \
+            | python3 -c "import json,sys;print([a['id'] for a in json.load(sys.stdin)['artifacts'] if a['name']=='audiofix21-final-${{ matrix.vid }}'][0])")
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/$aid/zip" -o a.zip
+          mkdir -p audiofix21/out && unzip -q -o a.zip -d audiofix21/out && ls audiofix21/out
+      - if: env.GO == '1'
+        name: upload private +12h
+        working-directory: audiofix21
+        env:
+          VID: "${{ matrix.vid }}"
+          T_AIAUTO: "${{ secrets.YT_TOKEN_AIAUTO_JSON }}"
+          T_MONEY: "${{ secrets.YT_TOKEN_MONEY_JSON }}"
+          T_U10MT: "${{ secrets.YT_TOKEN_U10MT_JSON }}"
+          T_STOIC_FOCUS: "${{ secrets.YT_TOKEN_STOIC_FOCUS_JSON }}"
+          T_GENERIC: "${{ secrets.YT_TOKEN_JSON }}"
+        run: |
+          export YT_TOKEN_JSON_RAW="$(eval echo \$T_${{ matrix.token }})"
+          python3 upload_one.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audiofix21-upload-${{ matrix.vid }}
+          path: audiofix21/out/*-upload.json
+          retention-days: 30
+          if-no-files-found: warn
