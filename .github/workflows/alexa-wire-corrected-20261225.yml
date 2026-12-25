@@ -38,18 +38,7 @@ jobs:
           cp -r /tmp/bundle/vf/* $BB/voice-fix-20261225/
           for ep in ep01-astra ep02-held-up ep03-shaky ep04-cost; do mkdir -p $BB/$ep; cp /tmp/bundle/scripts/$ep/SCRIPT.md $BB/$ep/; done
           cd $BB/voice-fix-20261225 && python3 assemble.py ep03-shaky ep04-cost
-          mkdir -p /tmp/clips
-          python3 - <<'PY'
-          import subprocess,pathlib
-          vids=["VMKci092Muc","QJZJyjY_x5Q","viJldJY9qZs","_nDz7R6vx14"]
-          for i,vid in enumerate(vids):
-           dest=f"/tmp/clips/{i}.mp4"
-           for client in ("tv","android_vr","ios","web_safari","mweb"):
-            r=subprocess.run(["yt-dlp","--extractor-args",f"youtube:player_client={client}","-f","bv*[height<=720]+ba/b[height<=720]/b","--merge-output-format","mp4","--no-playlist","-o",dest,f"https://www.youtube.com/watch?v={vid}"],capture_output=True,text=True)
-            if pathlib.Path(dest).exists() and pathlib.Path(dest).stat().st_size>100000: break
-            print(i,client,r.returncode,r.stderr[-200:])
-           print("clip",i,pathlib.Path(dest).stat().st_size if pathlib.Path(dest).exists() else 0)
-          PY
+          mkdir -p /tmp/clips && cp /tmp/bundle/clips/*.mp4 /tmp/clips/ && ls -lh /tmp/clips
           export WIRE_VF=$BB/voice-fix-20261225 WIRE_CLIPS=/tmp/clips WIRE_DATA=/tmp/bundle
           python3 /tmp/bundle/render_wire.py ep01-astra
           python3 /tmp/bundle/render_wire.py ep02-held-up
