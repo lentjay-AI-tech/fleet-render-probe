@@ -26,5 +26,20 @@
  "contains_synthetic_media": true,
  "delete_old_after_public_verify": "4JXHRwdyRmk",
  "final_release_tag": "rhr-final-4JXHRwdyRmk",
- "chapters": "0:00 If you publish an AI-generated video to\n4:34 Yeah, exactly. The internet has way too\n9:00 Easily asking, hey, what should I talk\n13:35 The exact reason why so many incredibly\n18:00 Oh, that's clever. You take those proven\n22:30 YouTube is cracking down. Yeah, YouTube's algorithm\n27:02 Number two, who exactly you believe the\n31:35 Mid-journey, veo, cling, or quen, they are\n36:03 They pasted the highly technical syntax perfect\n40:32 To impress the audience? This is a\n45:04 These disparate pieces together so seamlessly that\n49:37 Audio waveform in your editor. You physically\n54:03 Exactly. For example, if you prompt Kling"
+ "chapters": "0:00 If you publish an AI-generated video to\n4:34 Yeah, exactly. The internet has way too\n9:00 Easily asking, hey, what should I talk\n13:35 The exact reason why so many incredibly\n18:00 Oh, that's clever. You take those proven\n22:30 YouTube is cracking down. Yeah, YouTube's algorithm\n27:02 Number two, who exactly you believe the\n31:35 Mid-journey, veo, cling, or quen, they are\n36:03 They pasted the highly technical syntax perfect\n40:32 To impress the audience? This is a\n45:04 These disparate pieces together so seamlessly that\n49:37 Audio waveform in your editor. You physically\n54:03 Exactly. For example, if you prompt Kling",
+ "end_screen": {
+  "clickable": true,
+  "placement": "final_20s",
+  "window_s": 20,
+  "ours": true,
+  "elements": [
+   {
+    "element": "playlist",
+    "playlist_id": "PLdNtUkU8KQa4",
+    "clickable": true,
+    "ours": true
+   }
+  ]
+ },
+ "auto_chapters_disabled": true
 }
