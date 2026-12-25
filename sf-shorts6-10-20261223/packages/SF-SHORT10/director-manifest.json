@@ -111,7 +111,7 @@
   "episode": "SF-SHORT10",
   "cue": 6,
   "line": "Marcus Aurelius wrote reminders to himself, not masterpieces for applause.",
-  "query": "marcus aurelius statue bust",
+  "query": "roman emperor statue bust",
   "start_sec": 22.95,
   "end_sec": 26.95,
   "placement_source": "proportional@2.5wps + >=350ms inserted gap (final timing from whisper word alignment at render)",
@@ -125,7 +125,8 @@
   "voice": "Algenib",
   "captions": "FS110 middle-top word-for-word",
   "transition": "hard cut, >=350ms silence gap, NO SFX",
-  "status": "planned_2026-12-23"
+  "status": "planned_2026-12-23",
+  "alt_query": "marble bust statue museum"
  },
  {
   "pipeline": "stoic-focus",
@@ -174,7 +175,7 @@
   "episode": "SF-SHORT10",
   "cue": 9,
   "line": "Today, give the work 25 messy minutes before you judge it.",
-  "query": "kitchen timer desk close",
+  "query": "alarm clock desk timer",
   "start_sec": 36.0,
   "end_sec": 40.4,
   "placement_source": "proportional@2.5wps + >=350ms inserted gap (final timing from whisper word alignment at render)",
@@ -188,14 +189,15 @@
   "voice": "Algenib",
   "captions": "FS110 middle-top word-for-word",
   "transition": "hard cut, >=350ms silence gap, NO SFX",
-  "status": "planned_2026-12-23"
+  "status": "planned_2026-12-23",
+  "alt_query": "clock ticking desk"
  },
  {
   "pipeline": "stoic-focus",
   "episode": "SF-SHORT10",
   "cue": 10,
   "line": "Comment what you are starting ugly today, save this, and open the related episode before perfection talks you out of it.",
-  "query": "sunrise man working window",
+  "query": "man writing notebook desk",
   "start_sec": 40.75,
   "end_sec": 49.15,
   "placement_source": "proportional@2.5wps + >=350ms inserted gap (final timing from whisper word alignment at render)",
@@ -209,6 +211,7 @@
   "voice": "Algenib",
   "captions": "FS110 middle-top word-for-word",
   "transition": "hard cut, >=350ms silence gap, NO SFX",
-  "status": "planned_2026-12-23"
+  "status": "planned_2026-12-23",
+  "alt_query": "man working laptop desk window"
  }
 ]
