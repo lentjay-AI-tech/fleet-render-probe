@@ -253,17 +253,18 @@ print("loudnorm meas", meas, flush=True)
 run(["ffmpeg","-y","-loglevel","error","-i","work/mix.wav","-af",
      f"loudnorm=I=-14:TP=-1.6:LRA=11:measured_I={meas['input_i']}:"
      f"measured_TP={meas['input_tp']}:measured_LRA={meas['input_lra']}:"
-     f"measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=true,alimiter=limit=0.70:level=false",
+     f"measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=true,alimiter=limit=0.55:level=false",
      "-ar","48000","-c:a","pcm_s16le","work/final-audio.wav"])
 # verify wav TP/LUFS before encode; trim gain if needed (AAC headroom)
-for _try in range(3):
+for _try in range(6):
     _r=run(["ffmpeg","-i","work/final-audio.wav","-af","loudnorm=I=-14:TP=-1.6:print_format=json","-f","null","-"])
     _m=json.loads(_r.stderr[_r.stderr.rindex("{"):_r.stderr.rindex("}")+1])
     print("final-audio meas",_m,flush=True)
-    if float(_m["input_tp"])<=-1.4 and abs(float(_m["input_i"])+14)<=0.5: break
+    if float(_m["input_tp"])<=-1.7 and abs(float(_m["input_i"])+14)<=0.5: break
     _g=min(-14-float(_m["input_i"]), -1.6-float(_m["input_tp"]))
-    run(["ffmpeg","-y","-loglevel","error","-i","work/final-audio.wav","-af",f"volume={_g:.2f}dB,alimiter=limit=0.70:level=false","-ar","48000","-c:a","pcm_s16le","work/final-audio2.wav"])
+    run(["ffmpeg","-y","-loglevel","error","-i","work/final-audio.wav","-af",f"volume={_g:.2f}dB,alimiter=limit=0.55:level=false","-ar","48000","-c:a","pcm_s16le","work/final-audio2.wav"])
     os.replace("work/final-audio2.wav","work/final-audio.wav")
+assert float(_m["input_tp"])<=-1.4, _m
 
 tokens = []
 for pi in range(43):
