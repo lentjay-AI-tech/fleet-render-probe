@@ -33,6 +33,9 @@ def loudness(f):
     r = subprocess.run(["ffmpeg","-i",f,"-vn","-af","loudnorm=print_format=json","-f","null","-"],capture_output=True,text=True)
     j = json.loads(r.stderr[r.stderr.rfind("{"):r.stderr.rfind("}")+1])
     return float(j["input_i"]), float(j["input_tp"])
+def loudnorm_measured(f):
+    r = subprocess.run(["ffmpeg","-i",f,"-vn","-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"],capture_output=True,text=True)
+    return json.loads(r.stderr[r.stderr.rfind("{"):r.stderr.rfind("}")+1])
 
 src = CFG["src"]; dur = probe_dur(src)
 print(KEY, "src_dur", dur, flush=True)
@@ -138,16 +141,17 @@ else:
 
 fdur = probe_dur(final); lufs, tp = loudness(final)
 print("FINAL", final, "dur", fdur, "LUFS", lufs, "TP", tp, flush=True)
-for attempt in range(3):
-    if -14.5 <= lufs <= -13.5: break
-    gain = -14.0 - lufs
+if not (-14.5 <= lufs <= -13.5):
+    m = loudnorm_measured(final)
+    print("MEASURED", m, flush=True)
+    af = (f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}"
+          f":measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true")
     tmpf = f"{KEY}-gain.mp4"
-    run(["ffmpeg","-y","-loglevel","error","-i",final,"-c:v","copy",
-         "-af",f"volume={gain:.2f}dB,alimiter=limit=0.84","-c:a","aac","-b:a","192k",
-         "-movflags","+faststart",tmpf])
+    run(["ffmpeg","-y","-loglevel","error","-i",final,"-c:v","copy","-af",af,
+         "-c:a","aac","-b:a","192k","-movflags","+faststart",tmpf])
     os.replace(tmpf, final)
     lufs, tp = loudness(final)
-    print("GAIN", attempt, gain, "LUFS", lufs, "TP", tp, flush=True)
+    print("AFTER2PASS LUFS", lufs, "TP", tp, flush=True)
 assert fdur < 600, "over 10min SEND_BACK"
 assert -15.0 <= lufs <= -13.0, f"LUFS {lufs} SEND_BACK"
 # contact sheet + caption frame check
