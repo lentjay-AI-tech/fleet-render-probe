@@ -1343,10 +1343,16 @@ if EP=="46":
     pkg["thumbnail_sha256"]="df49fd1d7d56e6fd8004043060d78275dfafc918f1ef04b337da81a780f34753"
     pkg["thumbnail_file"]="thumbnail-fixed-left.jpg (bundle46/thumb.jpg, bottom text LEFT)"
     pkg["thumbnail_bytes"]=1354434; pkg["thumbnail_size"]=[3840,2160]
-    pkg["video_file"]=f"rebuilt.mp4 (loop18, sha256 {sha})"; pkg["captions_file"]="captions.srt"
+    pkg["video_file"]=f"rebuilt.mp4 (loop26, sha256 {sha})"; pkg["captions_file"]="captions.srt"
     pkg["burned_captions_ass"]="captions.ass (1-line bottom60, <=55 chars, zero-overlap, no flash/dead-gap)"
     pkg["footage_credits"]=sorted({f"{a['title']} ({a['asset']})" for a in assign})
-    pkg["loop"]="loop18"
+    # loop26: credits viewer-visible in description (was pkg-json only);
+    # compact archive.org ids keep description under YouTube 5000 cap
+    _cred="Footage credits (archive.org): "+", ".join(sorted({a["asset"] for a in assign}))
+    if "Footage credits" not in pkg["description"]:
+        pkg["description"]=pkg["description"].replace("\nChapters:", "\n"+_cred+"\n\nChapters:", 1)
+    assert len(pkg["description"])<=4900, f"description {len(pkg['description'])} >4900 with credits"
+    pkg["loop"]="loop26"
     pkg["publishAt"]=None; pkg["publishAt_note"]="PRIVATE 12h checker hold only; no publishAt, no swap/delete/unlist/public without owner exact go"
     pkg["infomercial"]={"required":True,"status":"inserted_owner_in_scene","insert_at_s":round(insert_at,1),
       "duration_s":round(INF_DUR,1),"owner_head_src_s":round(OWNER_HEAD_SRC,1),
