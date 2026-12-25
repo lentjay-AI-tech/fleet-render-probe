@@ -13595,6 +13595,54 @@
    "rel_start": 0.75,
    "rel_end": 1.0,
    "direct_url": null
+  },
+  {
+   "block": 169,
+   "kind": "image",
+   "file": "img-47840660.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cuneiform_tablet-_student_exercise_tablet_MET_DP360672.jpg",
+   "license": "CC0",
+   "credit": "Wikimedia Commons \u2014 Wikimedia Commons",
+   "voff": 0,
+   "rel_start": 0.0,
+   "rel_end": 0.25,
+   "direct_url": null
+  },
+  {
+   "block": 169,
+   "kind": "image",
+   "file": "img-75399733.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cuneiform_tablet-_student_exercise_tablet_MET_DP375604.jpg",
+   "license": "CC0",
+   "credit": "Wikimedia Commons \u2014 Wikimedia Commons",
+   "voff": 0,
+   "rel_start": 0.25,
+   "rel_end": 0.5,
+   "direct_url": null
+  },
+  {
+   "block": 169,
+   "kind": "image",
+   "file": "img-74480276.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cuneiform_tablet_BM62788.jpg",
+   "license": "CC BY-SA 3.0",
+   "credit": "Wikimedia Commons \u2014 Wikimedia Commons",
+   "voff": 0,
+   "rel_start": 0.5,
+   "rel_end": 0.75,
+   "direct_url": null
+  },
+  {
+   "block": 169,
+   "kind": "image",
+   "file": "img-62511426.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cuneiform_tablet_with_ritual_to_counteract_witchcraft.jpg",
+   "license": "CC BY-SA 4.0",
+   "credit": "Wikimedia Commons \u2014 Superraptor123",
+   "voff": 0,
+   "rel_start": 0.75,
+   "rel_end": 1.0,
+   "direct_url": null
   }
  ],
  "unique_files": 495
