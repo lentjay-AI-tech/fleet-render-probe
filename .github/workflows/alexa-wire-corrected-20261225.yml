@@ -30,7 +30,7 @@ jobs:
         run: |
           gh release download wire-corrected-20261225 -R lentjay-AI-tech/fleet-render-probe -p 'wire-part*.zip.enc' -D /tmp
           mkdir -p /tmp/bundle
-          for p in 1 2; do openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/wire-part$p.zip.enc -pass env:PACKET_PASS | (cd /tmp/bundle && unzip -q -o -); done
+          for p in 1 2; do openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/wire-part$p.zip.enc -out /tmp/wire-part$p.zip -pass env:PACKET_PASS && unzip -q -o /tmp/wire-part$p.zip -d /tmp/bundle; done
           ls /tmp/bundle; ls /tmp/bundle/vf
       - name: assemble ep3 ep4 voice + render ep1 ep2
         if: inputs.mode == 'render'
