@@ -2990,7 +2990,7 @@ jobs:
           path: /tmp/v5art
       - name: decrypt voice
         env:
-          ASTRA_PACKET_PASS: ${ secrets.ASTRA_PACKET_PASS }
+          ASTRA_PACKET_PASS: ${{ secrets.ASTRA_PACKET_PASS }}
         run: |
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:ASTRA_PACKET_PASS -in /tmp/v5art/ep3/voice.wav.enc -out packet-workspace/ep3/voice.wav
           test -s packet-workspace/ep3/voice.wav
