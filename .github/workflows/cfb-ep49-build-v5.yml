@@ -68,6 +68,7 @@ jobs:
             out/ep49-upload-package-with-infomercial.json
             out/ep49-captions-with-infomercial.srt
             out/ep49-hornes-thumbnail-final.jpg
+            out/shotplan.json
       - if: always()
         uses: actions/upload-artifact@v4
         with:
