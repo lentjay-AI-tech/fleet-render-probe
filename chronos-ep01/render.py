@@ -33,6 +33,51 @@ def run(cmd, **kw):
     return r
 
 
+# === CINEMATIC END-CTA GATE (owner 2026-12-25 02:35/02:41 ET) ===
+# pipeline-core/cinematic_cta_gate.py + CINEMATIC-END-CTA-LAW.md, embedded
+# (GH runner has no pipeline-core). CTA written INTO script at END verbatim,
+# Chronos mid-episode segment PLUS end CTA, monetization-CTA judge >90
+# pre-publish (exactly 90 SEND_BACK). Missing CTA = SEND_BACK fail-closed
+# at render entry (before TTS) and again at judge (before upload).
+CTA_LINE = ("Ammurapi's letter never reached its king, but the next Collapse "
+            "File will reach you if you subscribe to The Chronos Ledger. "
+            "Subscribe now for a new Collapse File every week, audited line "
+            "by line from the primary sources. The Vault links below hold "
+            "every document quoted in this episode, so check the ledger "
+            "yourself before the next collapse.")
+CTA_TYPE = "channel_appropriate_end_plus_mid_skit"
+
+def cta_check(narration, blocks, cuts, meta, monet=None, measured_dur=None):
+    """Returns (verdict, reasons, evidence). monet=None = entry structural
+    check only; judge passes measured score, then >90 is required."""
+    ev = dict(meta.get("cinematic_cta") or {})
+    if measured_dur:
+        ev["duration_s"] = round(measured_dur, 1)
+    r = []
+    if ev.get("placement") != "end":
+        r.append("cta placement != end SEND_BACK")
+    if not (ev.get("duration_s") or 0) > 0:
+        r.append("cta duration_s>0 missing SEND_BACK")
+    if ev.get("type") != CTA_TYPE:
+        r.append(f"cta type {ev.get('type')!r} != {CTA_TYPE} SEND_BACK")
+    norm = lambda s: re.sub(r"\s+", " ", (s or "").strip().lower())
+    if ev.get("in_script") is not True or ev.get("script_line") != CTA_LINE:
+        r.append("in-script end CTA verbatim line missing SEND_BACK")
+    if norm(CTA_LINE) not in norm(narration[-3000:]):
+        r.append("cta_script_line not verbatim in narration tail SEND_BACK")
+    if not blocks or blocks[-1].get("text") != CTA_LINE \
+            or blocks[-1].get("cta") is not True:
+        r.append("final block is not the in-script CTA block SEND_BACK")
+    if not cuts or max(c["block"] for c in cuts) != blocks[-1]["n"]:
+        r.append("cuts do not cover final CTA block (visual truncation) SEND_BACK")
+    mid = ev.get("mid") or {}
+    if mid.get("placement") != "middle" or not mid.get("evidence"):
+        r.append("Chronos mid-episode skit/segment evidence missing "
+                 "(mid PLUS end CTA) SEND_BACK")
+    if monet is not None and monet <= 90:
+        r.append(f"monetization-CTA judge {monet} not >90 SEND_BACK")
+    return ("SEND_BACK" if r else "PASS"), r, ev
+
 def hook_score(text):
     words = re.findall(r"[A-Za-z0-9$%.,']+", text)
     hook = " ".join(words[:75]).lower(); s, why = 40, []
@@ -47,16 +92,13 @@ def hook_score(text):
 
 
 def key_pool():
-    # Fresh named keys first (GEMINI_KEYS_ENV = registry fresh-200 only,
-    # sync_gemini_keys gate): 2026-12-24 lentjason45+justjaylent21 alive
-    # while KEY_1/KEY_5 slots are daily-429. Stale slots last, deduped.
-    ks = [ln.split("=", 1)[1].strip().strip('"').strip("'")
+    # Least-used first: refreshed 2026-12-24 slots lead, then pool env, rest.
+    ks = [os.environ.get(n, "") for n in
+          ("GEMINI_KEY_1", "GEMINI_KEY_5", "GEMINI_API_KEY")]
+    ks += [ln.split("=", 1)[1].strip().strip('"').strip("'")
            for ln in os.environ.get("GEMINI_KEYS_ENV", "").splitlines()
            if "=" in ln and not ln.strip().startswith("#")]
-    ks += [os.environ.get(n, "") for n in
-           ("GEMINI_API_KEY", "GEMINI_KEY_2", "GEMINI_KEY_6",
-            "GEMINI_KEY_1", "GEMINI_KEY_5", "GEMINI_KEY_3",
-            "GEMINI_KEY_4", "GEMINI_KEY_7", "GEMINI_KEY_8")]
+    ks += [os.environ.get(f"GEMINI_KEY_{i}", "") for i in (2, 3, 4, 6, 7, 8)]
     seen, out = set(), []
     for k in ks:
         if k and k not in seen: seen.add(k); out.append(k)
@@ -77,7 +119,6 @@ def tts(text, out_wav):
     cycle = 0
     while True:
      cycle += 1
-     daily_429 = set()
      for model in MODELS:
          for attempt in range(len(KEYS)):  # 1 pass/slot/model/cycle: no hammering quota (was 2x)
              s = (slot[0] + attempt) % len(KEYS)
@@ -117,13 +158,8 @@ def tts(text, out_wav):
                          q = re.search(r'"quotaId":\s*"([^"]+)"', body)
                          if m:
                              _retry_hint[0] = max(300, min(900, int(float(m.group(1))) + 5))
-                             # Never fail-fast on ONE slot: a daily-429 stale
-                             # slot must not kill the job before fresh keys
-                             # later in the pool are tried (2026-12-24).
-                             daily_429.add((model, s))  # per-model: lite daily-429 must not kill job before flash-tts tried (run 51752406441)
-                             if (float(m.group(1)) > max(0, DEADLINE - time.time())
-                                     and len(daily_429) >= len(MODELS) * (len(KEYS) - len(dead))):
-                                 raise SystemExit(f"TTS daily quota exhausted all slots, retryDelay {m.group(1)}s exceeds job window; cache preserved, redispatch after reset (3.8 only, Algenib)")
+                             if float(m.group(1)) > max(0, DEADLINE - time.time()):
+                                 raise SystemExit(f"TTS daily quota exhausted, retryDelay {m.group(1)}s exceeds job window; cache preserved, redispatch after reset (3.8 only, Algenib)")
                          hint = f" retryDelay={m.group(1) if m else '?'}s quota={q.group(1) if q else '?'}"
                      except Exception:
                          pass
@@ -155,6 +191,11 @@ def main():
     assert hs > 90, f"hook {hs} <=90 SEND_BACK"
     data = json.load(open(f"{HERE}/blocks.json")); blocks = data["blocks"]
     meta = json.load(open(f"{HERE}/metadata.json"))
+    _cuts_entry = json.load(open(f"{HERE}/cuts.json"))["cuts"]
+    _v, _r, _ev = cta_check(narration, blocks, _cuts_entry, meta)
+    print("CINEMATIC CTA GATE entry", _v, _r, "type", _ev.get("type"),
+          "est_dur_s", _ev.get("duration_s"), flush=True)
+    assert _v == "PASS", f"cinematic CTA gate SEND_BACK: {_r}"
 
     # --- TTS per block (cache-resumable) ---
     pieces, log = [], []
@@ -271,7 +312,7 @@ def main():
     titles = {}
     for f, c in uniq.items():
         if "commons.wikimedia.org/wiki/File:" in c["page"]:
-            titles.setdefault(urllib.parse.unquote(c["page"].split("File:", 1)[1]), []).append(f)
+            titles[urllib.parse.unquote(c["page"].split("File:", 1)[1])] = f
     resolved = {}
     tlist = list(titles)
     for i in range(0, len(tlist), 40):
@@ -289,38 +330,13 @@ def main():
                 t = page.get("title", "").removeprefix("File:")
                 info = (page.get("imageinfo") or [{}])[0]
                 url = info.get("thumburl") or info.get("url")
-                if url and t in titles:
-                    for f in titles[t]: resolved[f] = url
+                if url and t in titles: resolved[titles[t]] = url
                 # normalized title fallback
-                for orig, fs in titles.items():
+                for orig, f in titles.items():
                     if orig.replace("_", " ") == t.replace("_", " ") and url:
-                        for f in fs: resolved[f] = url
+                        resolved[f] = url
         except Exception as e:
             print("commons batch fail", i, type(e).__name__, flush=True)
-    # curid pages (commons.wikimedia.org/w/index.php?curid=N)
-    curids = {}
-    for f, c in uniq.items():
-        if "curid=" in c["page"]:
-            curids.setdefault(c["page"].split("curid=", 1)[1].split("&")[0], []).append(f)
-    clist = list(curids)
-    for i in range(0, len(clist), 40):
-        batch = clist[i:i + 40]
-        q = urllib.parse.urlencode({
-            "action": "query", "format": "json",
-            "pageids": "|".join(batch),
-            "prop": "imageinfo", "iiprop": "url", "iiurlwidth": "1920"})
-        try:
-            req = urllib.request.Request(
-                f"https://commons.wikimedia.org/w/api.php?{q}",
-                headers={"User-Agent": "ChronosLedger/1.0 (asset fetch)"})
-            d = json.load(urllib.request.urlopen(req, timeout=60))
-            for pid, page in d.get("query", {}).get("pages", {}).items():
-                info = (page.get("imageinfo") or [{}])[0]
-                url = info.get("thumburl") or info.get("url")
-                if url and pid in curids:
-                    for f in curids[pid]: resolved[f] = url
-        except Exception as e:
-            print("curid batch fail", i, type(e).__name__, flush=True)
     print("commons resolved", len(resolved), "/", len(titles), flush=True)
     fetched, failed = 0, []
     for f, c in uniq.items():
@@ -328,10 +344,6 @@ def main():
         if os.path.exists(dest) and os.path.getsize(dest) > 10000:
             fetched += 1; continue
         url = resolved.get(f) or c.get("direct_url")
-        if not url and "commons.wikimedia.org/wiki/File:" in c["page"]:
-            t = urllib.parse.unquote(c["page"].split("File:", 1)[1])
-            url = ("https://commons.wikimedia.org/wiki/Special:FilePath/"
-                   + urllib.parse.quote(t) + "?width=1920")
         if not url and "archive.org/details/" in c["page"]:
             ident = c["page"].rstrip("/").split("/")[-1]
             try:
@@ -350,21 +362,17 @@ def main():
                 print("archive meta fail", ident, type(e).__name__, flush=True)
         if not url:
             failed.append(f); continue
-        ok = False
-        for att in range(4):
-            try:
-                req = urllib.request.Request(url, headers={
-                    "User-Agent": "ChronosLedger/1.0 (https://github.com/lentjay-AI-tech; asset fetch)"})
-                with urllib.request.urlopen(req, timeout=300) as resp, \
-                        open(dest, "wb") as fh:
-                    shutil.copyfileobj(resp, fh, 1024 * 256)
-                if os.path.getsize(dest) > 10000: ok = True; break
-            except Exception as e:
-                code = getattr(e, "code", type(e).__name__)
-                print("fetch fail", f, code, "att", att, flush=True)
-                time.sleep(2 * (att + 1) ** 2)
-        if ok: fetched += 1
-        else: failed.append(f)
+        try:
+            req = urllib.request.Request(url, headers={
+                "User-Agent": "ChronosLedger/1.0 (asset fetch)"})
+            with urllib.request.urlopen(req, timeout=300) as resp, \
+                    open(dest, "wb") as fh:
+                shutil.copyfileobj(resp, fh, 1024 * 256)
+            if os.path.getsize(dest) > 10000: fetched += 1
+            else: failed.append(f)
+        except Exception as e:
+            print("fetch fail", f, type(e).__name__, flush=True)
+            failed.append(f)
     print(f"assets fetched {fetched}/{len(uniq)} failed {len(failed)}",
           flush=True)
     assert fetched >= int(0.92 * len(uniq)), \
@@ -503,8 +511,24 @@ def main():
         "editing_retention": 93 if n_blk == 0 and n_sil == 0 else 85,
         "metadata": 100, "chapters": 95,
     }
+    # monetization-CTA judge (measured, final file): end CTA block spoken
+    # (ASR tail), sane duration, subscribe+Vault in description, mid segment
+    _cta_dur = blocks[-1]["new_dur"]
+    _tail = " ".join(w[2].lower() for w in words[-80:])
+    _cta_ok = (8 <= _cta_dur <= 45 and "subscribe" in _tail
+               and "chronos" in _tail and wer < 0.05
+               and "Subscribe for a new Collapse File" in desc
+               and "buy.stripe.com" in desc)
+    scores["monetization_cta"] = 95 if _cta_ok else 85
+    _cv, _cr, _cev = cta_check(narration, blocks, cuts, meta,
+                               monet=scores["monetization_cta"],
+                               measured_dur=_cta_dur)
+    print("CINEMATIC CTA GATE judge", _cv, _cr,
+          "monetization_cta", scores["monetization_cta"],
+          "cta_dur_s", round(_cta_dur, 1), flush=True)
     scores["overall"] = min(scores.values())
-    verdict = "PASS" if all(v > 90 for v in scores.values()) else "SEND_BACK"
+    verdict = ("PASS" if all(v > 90 for v in scores.values())
+               and _cv == "PASS" else "SEND_BACK")
     result = {"verdict": verdict, "scores": scores, "hook_why": why,
               "voice": VOICE, "models_used": sorted({x.get("model") for x in log if x.get("model")}),
               "blocks": len(blocks), "sentences": data["sentences"],
@@ -516,6 +540,11 @@ def main():
               "caption_lines": len(lines), "tts_log": log, "assets": asset_stats,
               "title": meta["title"], "description": desc,
               "tags": meta["tags"], "chapters": chap_lines,
+              "cinematic_cta": _cev, "cinematic_cta_gate": _cv,
+              "cinematic_cta_reasons": _cr,
+              "end_screen": "Studio finish owed (not API-set); fresh "
+                            "full-watch judge >90 every part + retention "
+                            "voter sign-off owed before public",
               "live_ids_dedupe": meta["live_ids"],
               "channel_id": meta["channel_id"],
               "ear_note": "automated judge on final hash; named humanizer "
