@@ -1,0 +1,48 @@
+name: cfb-ep48-short-20261225
+on: {workflow_dispatch: {}}
+permissions: {contents: read, actions: read}
+concurrency: {group: cfb-ep48-short-20261225, cancel-in-progress: false}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core && pip install -q faster-whisper pillow numpy
+      - name: Fetch encrypted packet
+        env:
+          PASS: "${{ secrets.CFB_EP48_SHORT_20261225_PASS }}"
+          GH_TOKEN: "${{ github.token }}"
+        run: |
+          set -euo pipefail
+          gh release download cfb-ep48-short-20261225 -R "${{ github.repository }}" -p "packet.tar.enc" -O packet.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PASS -in packet.tar.enc -out packet.tar
+          tar -xf packet.tar && rm packet.tar packet.tar.enc && ls packet
+      - name: Build Ep48 Short + QC
+        env:
+          GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
+          GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+          GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
+          GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+          GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
+          GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
+          GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
+          GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
+          GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
+        run: python3 packet/build.py
+      - name: Evidence + encrypted final
+        if: always()
+        env:
+          PASS: "${{ secrets.CFB_EP48_SHORT_20261225_PASS }}"
+        run: |
+          mkdir -p evidence
+          cp out/evidence.json out/frames.jpg out/tts-log.json evidence/ 2>/dev/null || true
+          cp packet/thumbnail.jpg evidence/thumbnail.jpg 2>/dev/null || true
+          ls -lh evidence out 2>/dev/null || true
+          tar -cf out.tar out/ep48-short-final.mp4 out/ep48-short-final-4k.mp4 out/evidence.json out/captions.ass out/frames.jpg packet/thumbnail.jpg 2>/dev/null || tar -cf out.tar out/evidence.json
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:PASS -in out.tar -out evidence/out.tar.enc
+          ls -lh evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "cfb-ep48-short-evidence-${{ github.run_id }}", path: evidence/, retention-days: 14}
