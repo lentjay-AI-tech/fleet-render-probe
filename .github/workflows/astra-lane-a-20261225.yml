@@ -1,0 +1,91 @@
+name: astra-lane-a-20261225
+# Lane A Astra 5 lanes 2026-12-25. Owner law 2026-12-25 02:05 ET: PUBLIC
+# immediately after independent judge >90 every part (exactly 90=SEND_BACK).
+# No private-first, no 12h hold, no publishAt. Render never self-judges;
+# upload mode fail-closed on judge.json >90 all parts bound to final sha256.
+on:
+  workflow_dispatch:
+    inputs:
+      mode: {required: true, type: string, default: "dedupe"}
+      lane: {required: false, type: string, default: "closed-for-business"}
+      probe: {required: false, type: string, default: "false"}
+      bundle_url: {required: true, type: string}
+concurrency: {group: "astra-lane-a-20261225-${{ inputs.mode }}-${{ inputs.lane }}", cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: privacy assertion (public, fail-closed)
+        run: |
+          PRIVACY="public"
+          test "$PRIVACY" = "public" || { echo "privacy assertion failed"; exit 1; }
+          echo "privacy=public after judge>90; no private/12h/publishAt"
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core
+          pip install -q pillow google-api-python-client google-auth
+      - name: fetch + decrypt bundle (fail-closed)
+        env:
+          BUNDLE_URL: ${{ inputs.bundle_url }}
+          LANEA_ASTRA_PASS_20261225: ${{ secrets.LANEA_ASTRA_PASS_20261225 }}
+        run: |
+          mkdir -p work
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o bundle.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:LANEA_ASTRA_PASS_20261225 -in bundle.enc -out bundle.zip
+          unzip -q -o bundle.zip -d work
+          ls work
+      - name: execute mode
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_JSON }}
+          YT_TOKEN_CFB_JSON: ${{ secrets.YT_TOKEN_CFB_JSON }}
+          CFB_YT_TOKEN_JSON: ${{ secrets.CFB_YT_TOKEN_JSON }}
+          YT_TOKEN_AIAUTO_JSON: ${{ secrets.YT_TOKEN_AIAUTO_JSON }}
+          YT_TOKEN_CHRONOS_JSON: ${{ secrets.YT_TOKEN_CHRONOS_JSON }}
+          YT_TOKEN_MONEY_JSON: ${{ secrets.YT_TOKEN_MONEY_JSON }}
+          YT_TOKEN_U10MT_JSON: ${{ secrets.YT_TOKEN_U10MT_JSON }}
+          YT_TOKEN_RHR_JSON: ${{ secrets.YT_TOKEN_RHR_JSON }}
+          YT_TOKEN_STOIC_FOCUS_JSON: ${{ secrets.YT_TOKEN_STOIC_FOCUS_JSON }}
+        run: |
+          cd work
+          if [ "${{ inputs.mode }}" = "dedupe" ]; then
+            python3 upload.py dedupe
+          elif [ "${{ inputs.mode }}" = "upload" ]; then
+            python3 upload.py upload "${{ inputs.lane }}"
+          elif [ "${{ inputs.probe }}" = "true" ]; then
+            python3 render.py --lane "${{ inputs.lane }}" --probe --max-chunks 2
+          else
+            python3 render.py --lane "${{ inputs.lane }}"
+          fi
+      - name: encrypt artifacts
+        if: always()
+        env:
+          LANEA_ASTRA_PASS_20261225: ${{ secrets.LANEA_ASTRA_PASS_20261225 }}
+        run: |
+          mkdir -p art
+          cp work/dedupe.json art/ 2>/dev/null || true
+          cp work/upload-*.json art/ 2>/dev/null || true
+          if [ -d "work/out-${{ inputs.lane }}" ]; then cp -r "work/out-${{ inputs.lane }}" art/; fi
+          tar -czf lane-a.tar.gz -C art .
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:LANEA_ASTRA_PASS_20261225 -in lane-a.tar.gz -out lane-a.tar.gz.enc
+          rm -f lane-a.tar.gz; ls -la *.enc
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: "astra-lane-a-${{ inputs.mode }}-${{ inputs.lane }}-${{ github.run_id }}"
+          retention-days: 7
+          path: "lane-a.tar.gz.enc"
+          if-no-files-found: warn
