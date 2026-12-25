@@ -364,7 +364,7 @@ def _backoff(e, attempt):
     ra = None
     try: ra = float(e.headers.get("Retry-After"))
     except Exception: pass
-    _time.sleep(min(ra if ra else 15*(2**attempt), 120) + _random.uniform(0, 3))
+    _time.sleep(min(ra if ra else 10*(2**attempt), 45) + _random.uniform(0, 3))
 def fetch_json(u):
     for attempt in range(4):
         try:
@@ -387,6 +387,7 @@ for ch,queries in SEARCH.items():
         except Exception as e: print("commons search fail",ch,q,type(e).__name__,flush=True)
 print(f"visuals pool expanded meta {len(vis['meta'])} chapters {{k:len(v) for k,v in vis['chapters'].items()}}",flush=True)
 def thumb_variants(url):
+    url=url.split('?')[0].split('#')[0]  # bundle URLs carry ?utm_source= -> regex miss -> original -> 429
     out=[]
     m=re.match(r'(https://upload\.wikimedia\.org/wikipedia/[^/]+)/([0-9a-f]/[0-9a-f]{2}/)([^/?#]+)$', url)
     if m:
