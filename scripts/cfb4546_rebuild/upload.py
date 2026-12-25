@@ -24,7 +24,8 @@ def api(method, url, body=None, headers=None, raw=None):
 pkg = json.load(open("ev/package-fixed.json"))
 # duplicate scan: exact title, allow scheduled original only
 st,_,ch = api("GET","https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true")
-print("channel", st, flush=True)
+print("channel", st, "" if st==200 else str(ch)[:400], flush=True)
+assert st==200, f"channel read {st}"
 uploads_pl = ch["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
 ids, page = [], ""
 while True:
