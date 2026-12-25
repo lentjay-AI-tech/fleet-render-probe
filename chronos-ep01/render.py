@@ -297,6 +297,30 @@ def main():
                         for f in fs: resolved[f] = url
         except Exception as e:
             print("commons batch fail", i, type(e).__name__, flush=True)
+    # curid pages (commons.wikimedia.org/w/index.php?curid=N)
+    curids = {}
+    for f, c in uniq.items():
+        if "curid=" in c["page"]:
+            curids.setdefault(c["page"].split("curid=", 1)[1].split("&")[0], []).append(f)
+    clist = list(curids)
+    for i in range(0, len(clist), 40):
+        batch = clist[i:i + 40]
+        q = urllib.parse.urlencode({
+            "action": "query", "format": "json",
+            "pageids": "|".join(batch),
+            "prop": "imageinfo", "iiprop": "url", "iiurlwidth": "1920"})
+        try:
+            req = urllib.request.Request(
+                f"https://commons.wikimedia.org/w/api.php?{q}",
+                headers={"User-Agent": "ChronosLedger/1.0 (asset fetch)"})
+            d = json.load(urllib.request.urlopen(req, timeout=60))
+            for pid, page in d.get("query", {}).get("pages", {}).items():
+                info = (page.get("imageinfo") or [{}])[0]
+                url = info.get("thumburl") or info.get("url")
+                if url and pid in curids:
+                    for f in curids[pid]: resolved[f] = url
+        except Exception as e:
+            print("curid batch fail", i, type(e).__name__, flush=True)
     print("commons resolved", len(resolved), "/", len(titles), flush=True)
     fetched, failed = 0, []
     for f, c in uniq.items():
