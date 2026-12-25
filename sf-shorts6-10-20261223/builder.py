@@ -293,15 +293,21 @@ for ci,c in enumerate(man):
     start=1.0 if cd>d+2 else 0.0
     seg=os.path.join(segdir,f"seg{c['cue']:02d}.mp4")
     run(["ffmpeg","-v","error","-y","-stream_loop","-1","-ss",str(start),"-i",clip,"-t",str(round(d,3)),
-         "-vf","scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p",
+         "-vf","scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p,setpts=PTS-STARTPTS","-video_track_timescale","30",
          "-an","-c:v","libx264","-preset","fast","-crf","23",seg])
     segfiles.append(seg); print(f"CUE {c['cue']} {s:.2f}-{e:.2f} +gap350ms {c.get('source_title','')[:60]}",flush=True)
-lst=os.path.join(segdir,"list.txt"); open(lst,"w").write("".join(f"file '{p}'\n" for p in segfiles))
 silent=os.path.join(D,"silent.mp4")
-run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",lst,"-vf","fps=30,format=yuv420p,setpts=N/(30*TB)","-an","-c:v","libx264","-preset","fast","-crf","23",silent])
-alst=os.path.join(segdir,"alist.txt"); open(alst,"w").write("".join(f"file '{p}'\n" for p in aud_parts))
+_in=[]; 
+for p in segfiles: _in+=["-i",p]
+_fc="".join(f"[{i}:v]setpts=PTS-STARTPTS[v{i}];" for i in range(len(segfiles)))+"".join(f"[v{i}]" for i in range(len(segfiles)))+f"concat=n={len(segfiles)}:v=1:a=0,fps=30,format=yuv420p[v]"
+run(["ffmpeg","-v","error","-y"]+_in+["-filter_complex",_fc,"-map","[v]","-an","-c:v","libx264","-preset","fast","-crf","23",silent])
+print("SILENT_DUR",dur(silent),"SEG_DURS",[round(dur(p),2) for p in segfiles],flush=True)
 gapped=os.path.join(D,"narration-gapped.wav")
-run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",alst,"-ar","48000",gapped])
+_ain=[]
+for p in aud_parts: _ain+=["-i",p]
+_afc="".join(f"[{i}:a]aresample=48000,asetpts=PTS-STARTPTS[a{i}];" for i in range(len(aud_parts)))+"".join(f"[a{i}]" for i in range(len(aud_parts)))+f"concat=n={len(aud_parts)}:v=0:a=1[a]"
+run(["ffmpeg","-v","error","-y"]+_ain+["-filter_complex",_afc,"-map","[a]","-ar","48000",gapped])
+print("GAPPED_DUR",dur(gapped),"AUD_DURS",[round(dur(p),2) for p in aud_parts],flush=True)
 gdur=dur(gapped)
 bed=os.path.join(ROOT,"event-departure.mp3"); mixed=os.path.join(D,"mixed.wav")
 if os.path.exists(bed):
