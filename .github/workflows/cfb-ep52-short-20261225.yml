@@ -1,0 +1,38 @@
+name: cfb-ep52-short-20261225
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url: {description: "bundle tgz url", required: true, type: string}
+concurrency: {group: cfb-ep52-short-20261225, cancel-in-progress: false}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q faster-whisper pillow numpy
+      - name: Fetch bundle
+        env: {BUNDLE_URL: "${{ inputs.bundle_url }}"}
+        run: |
+          mkdir -p "$HOME/workspace"
+          curl -fsSL "$BUNDLE_URL" -o /tmp/bundle.tgz
+          tar -xzf /tmp/bundle.tgz -C "$HOME/workspace"
+          ls "$HOME/workspace/new-channel/shorts/ep52/D20261224"
+      - name: Build + QC + shrink + 4K
+        run: bash "$HOME/workspace/new-channel/shorts/ep52/gh_build_ep52.sh"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cfb-ep52-short-out
+          path: |
+            ~/workspace/new-channel/shorts/ep52/D20261224/final-candidate.mp4
+            ~/workspace/new-channel/shorts/ep52/D20261224/ep52-qc.json
+            ~/workspace/new-channel/shorts/ep52/D20261224/segment-qc.json
+            ~/workspace/new-channel/shorts/ep52/D20261224/captions-qc.json
+            ~/workspace/new-channel/shorts/ep52/D20261224/frame-*.jpg
+          retention-days: 3
+          if-no-files-found: warn
