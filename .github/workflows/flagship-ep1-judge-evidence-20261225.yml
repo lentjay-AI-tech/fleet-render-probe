@@ -1,0 +1,238 @@
+name: flagship-ep1-judge-evidence-20261225
+on:
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  judge-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPECTED_SHA256: 4e9c59df2dd0125f26ce4edac7d1d97ece5448870ac9bbc96b2d13cdc6cda459
+      EXPECTED_SIZE: "295467892"
+      SOURCE_RUN_ID: "51789350581"
+    steps:
+      - name: Download render artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: flagship-ep1-51789350581
+          run-id: 51789350581
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: packet
+
+      - name: Ensure ffmpeg
+        run: |
+          command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+          ffmpeg -version | head -1
+
+      - name: Decrypt final (evidence only, no upload)
+        env:
+          PACKET_PASS: ${{ secrets.FLAGSHIP_EP1_PACKET_PASS_V2 }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence work
+          find packet -type f -printf '%p %s\n' | sort > evidence/packet-files.txt
+          cat evidence/packet-files.txt
+          ENC="$(find packet -name 'final-episode.mp4.enc' -type f | head -1)"
+          test -n "$ENC"
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$ENC" -out work/final-episode.mp4 -pass env:PACKET_PASS
+          ls -l work/final-episode.mp4
+
+      - name: Collect evidence
+        run: |
+          set -uo pipefail
+          cat > work/collect.py <<'PY'
+          import json, os, re, subprocess, hashlib, glob, statistics
+
+          FINAL = "work/final-episode.mp4"
+          EV = "evidence"
+          os.makedirs(EV, exist_ok=True)
+          m = {"source_run_id": 51789350581, "checks": {}}
+
+          def run(cmd):
+              p = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+              return p.returncode, p.stdout, p.stderr
+
+          # sha256 + size
+          h = hashlib.sha256()
+          with open(FINAL, "rb") as f:
+              for chunk in iter(lambda: f.read(1 << 20), b""):
+                  h.update(chunk)
+          sha = h.hexdigest()
+          size = os.path.getsize(FINAL)
+          m["sha256"] = sha
+          m["size_bytes"] = size
+          m["checks"]["sha256_match"] = sha == os.environ["EXPECTED_SHA256"]
+          m["checks"]["size_match"] = size == int(os.environ["EXPECTED_SIZE"])
+
+          # ffprobe
+          rc, out, err = run(f"ffprobe -v error -show_format -show_streams -of json {FINAL}")
+          probe = json.loads(out) if out.strip() else {}
+          with open(f"{EV}/ffprobe.json", "w") as f:
+              json.dump(probe, f, indent=2)
+          v = next((s for s in probe.get("streams", []) if s.get("codec_type") == "video"), {})
+          a = next((s for s in probe.get("streams", []) if s.get("codec_type") == "audio"), {})
+          def fps(s):
+              r = s.get("avg_frame_rate") or s.get("r_frame_rate") or "0/1"
+              try:
+                  n, d = r.split("/"); return round(float(n) / float(d), 3) if float(d) else None
+              except Exception:
+                  return None
+          dur = float(probe.get("format", {}).get("duration") or v.get("duration") or 0)
+          m["video"] = {"width": v.get("width"), "height": v.get("height"),
+                        "codec": v.get("codec_name"), "fps": fps(v),
+                        "pix_fmt": v.get("pix_fmt"), "duration_s": round(dur, 3)}
+          m["audio_stream"] = {"codec": a.get("codec_name"), "sample_rate": a.get("sample_rate"),
+                               "channels": a.get("channels")}
+          m["format"] = {"format_name": probe.get("format", {}).get("format_name"),
+                         "bit_rate": probe.get("format", {}).get("bit_rate")}
+          m["checks"]["dims_3840x2160"] = (v.get("width"), v.get("height")) == (3840, 2160)
+
+          # full decode to null
+          rc, out, err = run(f"ffmpeg -v error -i {FINAL} -f null -")
+          m["full_decode"] = {"exit_code": rc, "stderr": err.strip()[-4000:]}
+          m["checks"]["full_decode_clean"] = rc == 0 and not err.strip()
+
+          # loudnorm measured
+          rc, out, err = run(f"ffmpeg -hide_banner -i {FINAL} -vn -af loudnorm=print_format=json -f null -")
+          loud = {}
+          blocks = re.findall(r"\{[^{}]*\"input_i\"[^{}]*\}", err, re.S)
+          if blocks:
+              try:
+                  loud = json.loads(blocks[-1])
+              except Exception:
+                  loud = {}
+          m["loudnorm_measured"] = {
+              "input_i_lufs": loud.get("input_i"), "input_tp_dbtp": loud.get("input_tp"),
+              "input_lra": loud.get("input_lra"), "input_thresh": loud.get("input_thresh")}
+          try:
+              m["checks"]["lufs_near_minus14"] = abs(float(loud["input_i"]) + 14) <= 1.0
+              m["checks"]["true_peak_below_0"] = float(loud["input_tp"]) < 0
+          except Exception:
+              m["checks"]["lufs_near_minus14"] = False
+              m["checks"]["true_peak_below_0"] = False
+
+          # silencedetect >=300ms at -50dB
+          rc, out, err = run(f"ffmpeg -hide_banner -i {FINAL} -vn -af silencedetect=noise=-50dB:d=0.3 -f null -")
+          starts = [float(x) for x in re.findall(r"silence_start:\s*([\d.]+)", err)]
+          ends = [(float(e), float(d)) for e, d in re.findall(r"silence_end:\s*([\d.]+)\s*\|\s*silence_duration:\s*([\d.]+)", err)]
+          gaps = []
+          for i, (e, d) in enumerate(ends):
+              gaps.append({"start_s": round(starts[i], 3) if i < len(starts) else round(e - d, 3),
+                           "end_s": round(e, 3), "duration_s": round(d, 3)})
+          durs = [g["duration_s"] for g in gaps]
+          m["silences_ge_300ms_minus50db"] = {
+              "count": len(gaps), "max_s": max(durs) if durs else 0,
+              "mean_s": round(statistics.mean(durs), 3) if durs else 0,
+              "total_s": round(sum(durs), 3), "gaps": gaps}
+
+          # audio stats per third (volumedetect)
+          thirds = []
+          for i in range(3):
+              start = dur * i / 3
+              rc, out, err = run(f"ffmpeg -hide_banner -ss {start:.3f} -t {dur/3:.3f} -i {FINAL} -vn -af volumedetect -f null -")
+              mean = re.search(r"mean_volume:\s*(-?[\d.]+) dB", err)
+              mx = re.search(r"max_volume:\s*(-?[\d.]+) dB", err)
+              thirds.append({"third": i + 1, "start_s": round(start, 3),
+                             "mean_volume_db": float(mean.group(1)) if mean else None,
+                             "max_volume_db": float(mx.group(1)) if mx else None})
+          m["audio_thirds"] = thirds
+          m["checks"]["audio_present_all_thirds"] = all(
+              t["mean_volume_db"] is not None and t["mean_volume_db"] > -60 for t in thirds)
+
+          # captions.ass if present, else qc info
+          ass_files = glob.glob("packet/**/*.ass", recursive=True)
+          cap = {"ass_found": bool(ass_files), "ass_path": ass_files[0] if ass_files else None}
+          if ass_files:
+              text = open(ass_files[0], encoding="utf-8", errors="replace").read()
+              lines = text.splitlines()
+              styles = [l for l in lines if l.startswith("Style:")]
+              events = [l for l in lines if l.startswith("Dialogue:")]
+              cap["style_lines"] = styles
+              cap["event_count"] = len(events)
+              def parse_t(t):
+                  hh, mm, ss = t.strip().split(":"); return int(hh) * 3600 + int(mm) * 60 + float(ss)
+              starts_t, max_chars, words = [], 0, 0
+              for ev in events:
+                  parts = ev.split(",", 9)
+                  if len(parts) < 10:
+                      continue
+                  try:
+                      starts_t.append(parse_t(parts[1]))
+                  except Exception:
+                      pass
+                  txt = re.sub(r"\{[^}]*\}", "", parts[9]).replace("\\N", " ").replace("\\n", " ")
+                  max_chars = max(max_chars, len(txt.strip()))
+                  words += len(txt.split())
+              cap["max_chars_per_line"] = max_chars
+              cap["word_count"] = words
+              cap["timing_monotonic"] = all(starts_t[i] <= starts_t[i + 1] for i in range(len(starts_t) - 1))
+              cap["first_start_s"] = starts_t[0] if starts_t else None
+              cap["last_start_s"] = starts_t[-1] if starts_t else None
+              with open(f"{EV}/captions-head.txt", "w") as f:
+                  f.write("\n".join(lines[:80]) + "\n")
+          else:
+              qc_files = [p for p in glob.glob("packet/**/*", recursive=True)
+                          if os.path.isfile(p) and not p.endswith(".enc")]
+              cap["qc_files"] = qc_files
+              head = []
+              for p in qc_files:
+                  if p.lower().endswith((".json", ".txt", ".md", ".srt", ".vtt")):
+                      try:
+                          head.append(f"== {p} ==\n" + open(p, encoding="utf-8", errors="replace").read()[:8000])
+                      except Exception:
+                          pass
+              with open(f"{EV}/captions-head.txt", "w") as f:
+                  f.write("\n".join(head)[:20000] + "\n")
+          m["captions"] = cap
+          m["checks"]["captions_present"] = bool(ass_files) or bool(cap.get("qc_files"))
+
+          # frames: 12 evenly spaced thumbs -> contact sheet 1280 wide; 3 full frames 1280
+          os.makedirs("work/thumbs", exist_ok=True)
+          frame_times = []
+          for i in range(12):
+              t = dur * (i + 0.5) / 12
+              frame_times.append(round(t, 3))
+              run(f"ffmpeg -v error -ss {t:.3f} -i {FINAL} -frames:v 1 -vf scale=320:180 -q:v 3 work/thumbs/f{i:02d}.jpg")
+          rc, out, err = run("ffmpeg -v error -i work/thumbs/f%02d.jpg -filter_complex 'tile=4x3:margin=0:padding=0' -frames:v 1 -q:v 3 evidence/contact.jpg")
+          m["contact_sheet"] = {"frames": 12, "frame_times_s": frame_times, "tile_exit_code": rc, "stderr": err.strip()[-1000:]}
+          for t in (30, 300, 560):
+              run(f"ffmpeg -v error -ss {t} -i {FINAL} -frames:v 1 -vf scale=1280:-2 -q:v 3 evidence/frame-{t}s.jpg")
+          m["full_frames_s"] = [30, 300, 560]
+          m["checks"]["contact_sheet_exists"] = os.path.exists(f"{EV}/contact.jpg") and os.path.getsize(f"{EV}/contact.jpg") > 10000
+          m["checks"]["full_frames_exist"] = all(
+              os.path.exists(f"{EV}/frame-{t}s.jpg") and os.path.getsize(f"{EV}/frame-{t}s.jpg") > 10000
+              for t in (30, 300, 560))
+
+          m["overall_pass"] = all(m["checks"].values())
+          with open(f"{EV}/metrics.json", "w") as f:
+              json.dump(m, f, indent=2)
+          print(json.dumps({k: v for k, v in m.items() if k != "silences_ge_300ms_minus50db"}, indent=2))
+          s = m["silences_ge_300ms_minus50db"]
+          print(f"silences count={s['count']} max={s['max_s']} mean={s['mean_s']} total={s['total_s']}")
+          PY
+          python3 work/collect.py
+          ls -lh evidence/
+
+      - name: Upload judge evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flagship-ep1-judge-evidence-${{ github.run_id }}
+          path: evidence/
+          if-no-files-found: error
+
+      - name: Fail-closed gate (dims + sha + decode)
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          m = json.load(open("evidence/metrics.json"))
+          hard = ["dims_3840x2160", "sha256_match", "size_match", "full_decode_clean"]
+          bad = [k for k in hard if not m["checks"].get(k)]
+          print("checks:", m["checks"])
+          print("overall_pass:", m["overall_pass"])
+          if bad:
+              print("FAIL-CLOSED:", bad); sys.exit(1)
+          print("HARD GATE PASS")
+          PY
