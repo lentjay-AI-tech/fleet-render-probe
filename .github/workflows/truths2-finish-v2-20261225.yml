@@ -1,0 +1,195 @@
+name: truths2-finish-v2-20261225
+on:
+  workflow_dispatch:
+    inputs:
+      mode: {required: true, type: string, default: finish}
+      bundle_url: {required: false, type: string, default: "https://github.com/lentjay-AI-tech/fleet-render-probe/releases/download/truths2-regen-20261225/bundle.zip.enc"}
+      source_run_id: {required: false, type: string, default: ""}
+      expected_sha256: {required: false, type: string, default: ""}
+permissions: {contents: read, actions: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PACKET_PASS: ${{ secrets.TRUTHS2_REGEN_PASS }}
+      YT_TOKEN_U10MT_JSON: ${{ secrets.YT_TOKEN_U10MT_JSON }}
+      MODE: ${{ inputs.mode }}
+      BUNDLE_URL: ${{ inputs.bundle_url }}
+      SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+      EXPECTED_SHA: ${{ inputs.expected_sha256 }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core openssl jq
+          pip install -q "faster-whisper==1.1.1" "av==13.1.0"
+      - name: finish
+        if: inputs.mode == 'finish'
+        run: |
+          curl -fsSL --retry 3 -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.bin
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.bin -out /tmp/bundle.zip -pass env:PACKET_PASS
+          mkdir -p work && unzip -q -o /tmp/bundle.zip -d work && ls -lh work
+          cat > work/description.txt <<'DESC'
+          Subscribe — Under 10 Minute Truths breaks down what Astra really did, claim vs tested, no hype.
+
+          Claim vs tested: every viral Astra experiment labelled — what was claimed, what independent tests actually showed. Unverified claims are never presented as proven.
+
+          Chapters:
+          00:00 The clip nobody argued about
+          00:41 What Astra actually is
+          01:36 Handwriting from pen motion
+          02:09 The car fault from sound
+          02:49 Party tricks, real skills
+          03:55 Strong pattern matcher, weak oracle
+          05:14 What you actually do
+
+          Sources: The Verge replication tests https://www.theverge.com/ai-artificial-intelligence/1058449/openai-gpt-astra-surveillance-machine
+          CNN shredded-document test https://www.cnn.com/2026/12/23/business/video/chatgpt-astra-test-digvid?cid=external-feeds_iluminar_meta
+
+          AI-generated cinematic visuals (NotebookLM), synthetic media disclosed.
+
+          #GPT63Astra #AstraTested #ClaimVsTested
+
+          Recommended in the description: https://amzn.to/3Wm09UF https://amzn.to/4ABhaJv https://amzn.to/4AxZL49
+          As an Amazon Associate, I earn from qualifying purchases through links in the description, at no extra cost to you.
+          DESC
+          cd work
+          ffmpeg -v error -y -i src.mp4 -vn -ac 1 -ar 16000 audio.wav
+          cat > finish_v2.py <<'PY'
+          import json, re, subprocess
+          from faster_whisper import WhisperModel
+          m = WhisperModel("small", device="cpu", compute_type="int8")
+          segs, info = m.transcribe("audio.wav", word_timestamps=True, vad_filter=True)
+          words = [[w.word.strip(), round(w.start,3), round(w.end,3)] for s in segs for w in (s.words or []) if w.word.strip()]
+          json.dump(words, open("words.json","w"))
+          open("transcript.txt","w").write(" ".join(w[0] for w in words))
+          print("WORDS", len(words), "speech_end", words[-1][2] if words else 0)
+          cues, cur = [], []
+          for w in words:
+              cur.append(w)
+              if len(cur) >= 7 or len(" ".join(x[0] for x in cur)) > 42 or cur[-1][2]-cur[0][1] > 2.8 or re.search(r"[.!?]$", w[0]):
+                  cues.append(cur); cur = []
+          if cur: cues.append(cur)
+          def ts(t, comma=False):
+              return f"{int(t//3600):02d}:{int(t%3600//60):02d}:{t%60:06.3f}".replace(".", "," if comma else ".")
+          with open("captions.srt","w") as f:
+              for i,c in enumerate(cues,1):
+                  f.write(f"{i}\n{ts(c[0][1],1)} --> {ts(max(c[-1][2],c[0][1]+0.3),1)}\n{' '.join(x[0] for x in c)}\n\n")
+          with open("captions.ass","w") as f:
+              f.write("[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\n"
+                      "Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV\n"
+                      "Style: Cap,DejaVu Sans,40,&H00FFFFFF,&H00000000,&H80000000,-1,1,3,1,2,40,40,36\n"
+                      "Style: CTA,DejaVu Sans,44,&H0000FFFF,&H00000000,&H80000000,-1,1,3,1,2,40,40,110\n\n[Events]\n"
+                      "Format: Layer, Start, End, Style, Text\n")
+              for c in cues:
+                  txt = " ".join(x[0] for x in c).replace("{","").replace("}","")
+                  f.write(f"Dialogue: 0,{ts(c[0][1])},{ts(max(c[-1][2],c[0][1]+0.3))},Cap,{txt}\n")
+              dur = words[-1][2]
+              f.write(f"Dialogue: 1,{ts(max(0,dur-8))},{ts(dur+2)},CTA,Subscribe - claim vs tested, every week\n")
+          print("CUES", len(cues))
+          def measure(path):
+              r = subprocess.run(["ffmpeg","-i",path,"-af","loudnorm=print_format=json","-f","null","-"], capture_output=True, text=True)
+              d = json.loads(re.search(r'\{\s*"input_i".*?\}', r.stderr, re.S).group(0))
+              print("MEASURE", path, d["input_i"], d["input_tp"], flush=True)
+              return d
+          ln = measure("src.mp4")
+          af = (f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={ln['input_i']}:measured_TP={ln['input_tp']}"
+                f":measured_LRA={ln['input_lra']}:measured_thresh={ln['input_thresh']}:offset=0:linear=false")
+          subprocess.run(["ffmpeg","-y","-v","error","-i","src.mp4","-vf","ass=captions.ass","-af",af,
+                          "-c:v","libx264","-preset","veryfast","-crf","23","-c:a","aac","-b:a","192k","small.mp4"], check=True)
+          for i in range(3):
+              d = measure("small.mp4"); cur = float(d["input_i"]); gain = -14.0 - cur
+              print(f"LOUD_ITER {i} cur={cur} gain={gain:.2f}")
+              if abs(gain) <= 0.4: break
+              subprocess.run(["ffmpeg","-y","-v","error","-i","small.mp4","-c:v","copy",
+                              "-af",f"volume={gain:.2f}dB,alimiter=limit=0.89:attack=5:release=50",
+                              "-c:a","aac","-b:a","192k","small2.mp4"], check=True)
+              subprocess.run(["mv","small2.mp4","small.mp4"], check=True)
+          subprocess.run(["ffmpeg","-y","-v","error","-i","small.mp4","-vf","scale=3840:2160:flags=lanczos",
+                          "-c:v","libx264","-preset","veryfast","-crf","23","-c:a","copy","final-4k.mp4"], check=True)
+          d = measure("final-4k.mp4")
+          json.dump(d, open("loudness.json","w"))
+          subprocess.run(["ffmpeg","-y","-v","error","-i","final-4k.mp4","-vf","fps=1/35,scale=480:270,tile=4x3",
+                          "-frames:v","1","sheet.jpg"], check=True)
+          r = subprocess.run(["ffprobe","-v","error","-show_entries","format=duration,size",
+                              "-show_entries","stream=width,height,codec_name","-of","json","final-4k.mp4"],
+                             capture_output=True, text=True)
+          print("PROBE", r.stdout)
+          r = subprocess.run(["sha256sum","final-4k.mp4"], capture_output=True, text=True)
+          print("SHA256", r.stdout)
+          open("sha256.txt","w").write(r.stdout)
+          print("TRANSCRIPT_BEGIN"); print(open("transcript.txt").read()); print("TRANSCRIPT_END")
+          PY
+          python3 finish_v2.py
+      - name: encrypt outputs
+        if: inputs.mode == 'finish'
+        run: |
+          mkdir -p enc-out
+          for f in work/final-4k.mp4 work/captions.srt work/transcript.txt work/words.json work/sheet.jpg work/thumb.jpg work/description.txt work/loudness.json work/sha256.txt; do
+            [ -f "$f" ] && openssl enc -aes-256-cbc -salt -pbkdf2 -in "$f" -out "enc-out/$(basename $f).enc" -pass env:PACKET_PASS
+          done
+          ls -la enc-out
+      - uses: actions/upload-artifact@v4
+        if: inputs.mode == 'finish'
+        with: {name: truths2-v2-final, path: enc-out/, retention-days: 7}
+      - name: upload
+        if: inputs.mode == 'upload'
+        run: |
+          mkdir -p work enc-out
+          gh run download "$SOURCE_RUN_ID" -R "$GITHUB_REPOSITORY" -n truths2-v2-final -D enc-out
+          for f in enc-out/*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -in "$f" -out "work/$(basename ${f%.enc})" -pass env:PACKET_PASS; done
+          ls -lh work; cat work/sha256.txt work/loudness.json; echo
+          cd work
+          ACTUAL=$(sha256sum final-4k.mp4 | cut -d' ' -f1)
+          echo "actual=$ACTUAL expected=$EXPECTED_SHA"
+          [ "$ACTUAL" = "$EXPECTED_SHA" ] || { echo SHA_MISMATCH_HOLD; exit 4; }
+          cat > upload_v2.py <<'PY'
+          import json, os, sys, urllib.request, urllib.parse
+          tok = json.loads(os.environ["YT_TOKEN_U10MT_JSON"])
+          def req(url, data=None, headers=None, method=None):
+              r = urllib.request.Request(url, data=data, headers=headers or {}, method=method or ("POST" if data else "GET"))
+              with urllib.request.urlopen(r) as resp:
+                  return resp.status, dict(resp.headers), resp.read()
+          body = urllib.parse.urlencode({k: tok[k] for k in ("client_id","client_secret","refresh_token") if k in tok} | {"grant_type":"refresh_token"}).encode()
+          _,_,raw = req(tok.get("token_uri","https://oauth2.googleapis.com/token"), body, {"Content-Type":"application/x-www-form-urlencoded"})
+          H = {"Authorization": "Bearer " + json.loads(raw)["access_token"]}
+          _,_,raw = req("https://www.googleapis.com/youtube/v3/channels?part=id,snippet&mine=true", headers=H)
+          chans = [(c["id"], c["snippet"]["title"]) for c in json.loads(raw).get("items",[])]
+          print("CHANNEL", chans)
+          assert any("Truths" in t for _,t in chans), "wrong channel hold"
+          title = "It Read My Pen. The Astra Tests That Actually Held Up"
+          q = urllib.parse.urlencode({"part":"snippet","forMine":"true","type":"video","q":title,"maxResults":10})
+          _,_,raw = req(f"https://www.googleapis.com/youtube/v3/search?{q}", headers=H)
+          for it in json.loads(raw).get("items",[]):
+              print("EXISTING", it["id"].get("videoId"), it["snippet"]["title"])
+              if it["snippet"]["title"] == title:
+                  print("DUPLICATE_HOLD"); sys.exit(3)
+          meta = {"snippet": {"title": title, "description": open("description.txt").read(),
+                              "tags": ["GPT-6.3 Astra","Astra tested","claim vs tested","AI news"], "categoryId": "28"},
+                  "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}}
+          size = os.path.getsize("final-4k.mp4")
+          _,hdrs,_ = req("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+                         json.dumps(meta).encode(),
+                         {**H,"Content-Type":"application/json","X-Upload-Content-Length":str(size),"X-Upload-Content-Type":"video/mp4"})
+          session = hdrs["Location"]; print("SESSION ok", size)
+          data = open("final-4k.mp4","rb").read()
+          _,_,raw = req(session, data, {"Content-Type":"video/mp4","Content-Length":str(size)}, method="PUT")
+          vid = json.loads(raw); vid_id = vid["id"]
+          print("VIDEO", vid_id, vid.get("status"))
+          s,_,_ = req(f"https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={vid_id}",
+                      open("thumb.jpg","rb").read(), {**H,"Content-Type":"image/jpeg"})
+          print("THUMB", s)
+          cap = {"snippet": {"videoId": vid_id, "language": "en", "name": "English", "isDraft": False}}
+          b = "----truths2v2boundary"
+          payload = (f"--{b}\r\nContent-Type: application/json\r\n\r\n".encode() + json.dumps(cap).encode() +
+                     f"\r\n--{b}\r\nContent-Type: application/octet-stream\r\n\r\n".encode() + open("captions.srt","rb").read() +
+                     f"\r\n--{b}--\r\n".encode())
+          s,_,raw = req("https://www.googleapis.com/upload/youtube/v3/captions?uploadType=multipart&part=snippet",
+                         payload, {**H,"Content-Type":f"multipart/related; boundary={b}"})
+          print("CAPTIONS", s, json.loads(raw).get("id"))
+          print("LINK https://youtu.be/" + vid_id)
+          PY
+          python3 upload_v2.py
