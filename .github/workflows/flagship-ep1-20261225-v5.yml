@@ -119,6 +119,7 @@ jobs:
             print("SEND_BACK loudness gate (encrypted final+voice+chunks already in artifact)",qc["loudness"],flush=True);return 44
            return 0''',"encrypt-before-loudness-gate")
           rep('MODELS=["gemini-3.8-flash-lite-tts","gemini-3.8-flash-tts"]','MODELS=["gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts"]',"flash-first-ep3-note")
+          rep('ORDER=["LENTJASON45",','ORDER=["LENTJASON45_FLAGSHIP1225","LENTJASON45",',"flagship1225-least-used-first")
           rep("if self.cycles>(0 if os.environ.get(\"TTS_PROBE_ONLY\")==\"1\" else 12): break","if self.cycles>(0 if os.environ.get(\"TTS_PROBE_ONLY\")==\"1\" else 1): break","fail-fast-rotate-no-hammer")
           rep(" kept=[k for k in named if k[\"norm\"] not in BENCHED]",
               " for _i in range(1,10):\n  _v=os.environ.get(f\"GEMINI_KEY_{_i}\",\"\").strip()\n  if _v: named.append({\"slot\":f\"GEMINI_KEY_{_i}\",\"norm\":f\"UNNAMED{_i}\",\"value\":_v})\n _v=os.environ.get(\"GEMINI_API_KEY\",\"\").strip()\n if _v: named.append({\"slot\":\"GEMINI_API_KEY\",\"norm\":\"UNNAMED0\",\"value\":_v})\n kept=[k for k in named if k[\"norm\"] not in BENCHED]","unnamed-keys-rotate")
@@ -145,7 +146,7 @@ jobs:
         run: |
           python3 - <<'PYEOF'
           import os,re,subprocess,sys
-          KEY_RE=re.compile(r"AIza[0-9A-Za-z_-]{20,}")
+          KEY_RE=re.compile(r"(?:AQ\.[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{20,})")
           def normalize(raw):
            if not raw: return ""
            s=raw.strip()
