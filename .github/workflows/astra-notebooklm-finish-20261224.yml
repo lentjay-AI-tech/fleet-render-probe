@@ -29,7 +29,7 @@ jobs:
         run: |
           curl -fsSL --retry 3 -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.bin
           openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.bin -out /tmp/bundle.zip -pass env:PACKET_PASS
-          mkdir -p work && unzip -q -o /tmp/bundle.zip -d work && ls -lh work/bundle
+          mkdir -p work && unzip -q -o /tmp/bundle.zip -d work && curl -fsSL https://raw.githubusercontent.com/lentjay-AI-tech/fleet-render-probe/main/astra-finish.py -o work/bundle/finish.py && ls -lh work/bundle
       - name: finish ${{ matrix.key }}
         working-directory: work/bundle
         run: python3 finish.py ${{ matrix.key }}
