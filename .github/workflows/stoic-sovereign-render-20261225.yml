@@ -1,0 +1,66 @@
+name: stoic-sovereign-render-20261225
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null && ffmpeg -version | head -1
+      - name: Download bundle from release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work && cd work
+          gh release download stoic-sovereign-astra-20261225 --repo ${{ github.repository }} --pattern 'voice.wav' --pattern 'caps.ass' --pattern 'caps.srt' --pattern 'bundle.json'
+          ls -lh
+      - name: Render 1080p then upscale 4K
+        run: |
+          cd work
+          python3 - <<'PYEOF'
+          import json, os, subprocess
+          b = json.load(open('bundle.json'))
+          for i, u in enumerate(b['footage_urls'], 1):
+              subprocess.run(['curl','-L','--retry','5','-A','Mozilla/5.0','-o',f'f{i}.mp4',u],check=True)
+              print('foot', i, os.path.getsize(f'f{i}.mp4'), flush=True)
+          seg_files = []
+          for idx, (cue, seg, off) in enumerate(b['segs']):
+              sf = f'seg{idx:02d}.mp4'; seg_files.append(sf)
+              subprocess.run(['ffmpeg','-y','-v','error','-nostdin','-stream_loop','-1','-ss',str(off),'-t',str(seg),
+               '-i',f'f{cue}.mp4','-an',
+               '-vf','scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=24,setsar=1,format=yuv420p',
+               '-c:v','libx264','-preset','veryfast','-crf','18',sf],check=True)
+              print('seg', idx, cue, round(seg,2), os.path.getsize(sf), flush=True)
+          open('segs.txt','w').write(''.join(f"file '{s}'\n" for s in seg_files))
+          subprocess.run(['ffmpeg','-y','-v','error','-nostdin','-f','concat','-safe','0','-i','segs.txt','-c','copy','concat-1080p.mp4'],check=True)
+          subprocess.run(['ffmpeg','-y','-v','error','-nostdin','-i','concat-1080p.mp4','-i','voice.wav',
+           '-vf','ass=caps.ass','-map','0:v','-map','1:a',
+           '-c:v','libx264','-preset','veryfast','-crf','20',
+           '-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart','video-1080p.mp4'],check=True)
+          print('1080p', os.path.getsize('video-1080p.mp4'), flush=True)
+          subprocess.run(['ffmpeg','-y','-v','error','-nostdin','-i','video-1080p.mp4',
+           '-vf','scale=3840:2160:flags=lanczos','-c:v','libx264','-preset','faster','-crf','20',
+           '-c:a','copy','-movflags','+faststart','video-4k.mp4'],check=True)
+          print('4k', os.path.getsize('video-4k.mp4'), flush=True)
+          PYEOF
+      - name: Evidence
+        run: |
+          cd work
+          for f in video-1080p.mp4 video-4k.mp4; do echo "== $f"; ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate -show_entries format=duration,size -of default=noprint_wrappers=1 $f; sha256sum $f; done
+          ffmpeg -i video-4k.mp4 -vn -af loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json -f null - 2>&1 | tail -15 | tee loudness.txt
+          ffmpeg -y -v error -i video-1080p.mp4 -vf "select='eq(n\,240)+eq(n\,1200)+eq(n\,2400)+eq(n\,3600)+eq(n\,4200)+eq(n\,4700)',scale=640:360,tile=3x2" -vsync vfr -frames:v 1 contact-sheet.jpg
+          ls -lh video-1080p.mp4 video-4k.mp4 contact-sheet.jpg
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: stoic-sovereign-astra-render
+          path: |
+            work/video-4k.mp4
+            work/video-1080p.mp4
+            work/contact-sheet.jpg
+            work/loudness.txt
+            work/caps.srt
+          retention-days: 7
