@@ -1,0 +1,38 @@
+name: stoic-sovereign-fix2-remux
+on:
+  workflow_dispatch:
+permissions: {contents: write, actions: read}
+jobs:
+  remux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: stoic-sovereign-fix2-video
+          run-id: 51795448787
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: out
+      - name: Audio gain to -14 LUFS remux copy video
+        env: {GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}"}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          python3 - <<'PY'
+          import json,subprocess,hashlib,os
+          def meas(f):
+           m=subprocess.run(["ffmpeg","-i",f,"-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"],capture_output=True,text=True)
+           return json.loads(m.stderr[m.stderr.rfind("{"):m.stderr.rfind("}")+1])
+          v=meas("astra-stoic-sovereign-fix2/voice.opus"); print("voice meas",v)
+          gain=-14.0-float(v["input_i"]); print("gain dB",gain)
+          subprocess.run(["ffmpeg","-y","-v","error","-i","out/video-4k.mp4","-i","astra-stoic-sovereign-fix2/voice.opus",
+           "-map","0:v","-map","1:a","-c:v","copy","-af",f"volume={gain:.2f}dB,aresample=48000,alimiter=limit=0.78",
+           "-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart","video-4k-final.mp4"],check=True)
+          f=meas("video-4k-final.mp4"); print("final meas",f)
+          assert -14.6 <= float(f["input_i"]) <= -13.4, f
+          assert float(f["input_tp"]) <= -1.0, f
+          sha=hashlib.sha256(open("video-4k-final.mp4","rb").read()).hexdigest()
+          json.dump({"duration_s":198.75,"size":os.path.getsize("video-4k-final.mp4"),"sha256":sha,
+           "loudness":f,"voice_gain_db":round(gain,2),"segments":24,"distinct_clips":24},open("render-final.json","w"),indent=1)
+          print(sha,os.path.getsize("video-4k-final.mp4"))
+          PY
+          gh release upload stoic-sovereign-fix2-20261225 video-4k-final.mp4 render-final.json -R lentjay-AI-tech/fleet-render-probe --clobber
