@@ -754,6 +754,23 @@ def _pin_opening(exclude=()):
     print("EP46 OPENING PINNED", ci, winner["window_id"], flush=True)
     return ci
 if EP=="46":
+    # loop26b: pool opening gate failed top12/28/37/44 (51760169589/
+    # 51764631863/51769308170/51773844827, all interior/document/golf).
+    # Inject proven real 1952 Thrift Drugs storefront photo (533 Liberty
+    # Ave, legible fascia) as slow pan segment, candidate #1; exact t=2
+    # gate still verifies fail-closed before vision/render.
+    _still_src=f"{B}/thrift-peak-1952.jpg"; _still_mp4=f"{W}/pool/thrift-peak-1952.mp4"
+    if os.path.exists(_still_src) and not any(p["window_id"]=="thrift-peak-1952#0" for p in pool):
+        run(["ffmpeg","-y","-v","error","-loop","1","-i",_still_src,"-t","36","-r","30",
+             "-vf","scale=2560:1920,crop=1920:1080:x='(iw-ow)/2':y='max(0,(ih-oh)/2-t*3)',format=yuv420p",
+             "-an","-c:v","libx264","-preset","veryfast","-crf","19",_still_mp4])
+        pool.append({"id":"thrift-peak-1952","path":_still_mp4,"dur":36.0,
+            "kw":keywords("thrift drug storefront pharmacy sign pittsburgh store"),
+            "query":"store","title":"Thrift Drugs Pharmacy and Luncheonette 533 Liberty Ave Pittsburgh 1952 archival photo",
+            "uses":0,"last":-99,"topic":"store","win":0,
+            "window_id":"thrift-peak-1952#0","win_start":0.0,"win_end":30.0,
+            "clip":-0.5,"clip_store":1.0})
+        print("EP46 OPENING still injected thrift-peak-1952#0",flush=True)
     _pin_opening()
 fit_n = sum(1 for x in assign if x["fit"])
 json.dump(assign, open(f"{EV}/cue-assignments.json","w"), indent=1)
