@@ -298,7 +298,7 @@ for ci,c in enumerate(man):
     segfiles.append(seg); print(f"CUE {c['cue']} {s:.2f}-{e:.2f} +gap350ms {c.get('source_title','')[:60]}",flush=True)
 lst=os.path.join(segdir,"list.txt"); open(lst,"w").write("".join(f"file '{p}'\n" for p in segfiles))
 silent=os.path.join(D,"silent.mp4")
-run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",lst,"-c","copy",silent])
+run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",lst,"-vf","fps=30,format=yuv420p,setpts=N/(30*TB)","-an","-c:v","libx264","-preset","fast","-crf","23",silent])
 alst=os.path.join(segdir,"alist.txt"); open(alst,"w").write("".join(f"file '{p}'\n" for p in aud_parts))
 gapped=os.path.join(D,"narration-gapped.wav")
 run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",alst,"-ar","48000",gapped])
@@ -344,7 +344,7 @@ inputs=[];
 for fr in frames: inputs+=["-i",fr]
 run(["ffmpeg","-v","error","-y"]+inputs+["-filter_complex","hstack=inputs=10","-frames:v","1",os.path.join(D,"contact-sheet.jpg")])
 dec=subprocess.run(["ffmpeg","-v","error","-i",final,"-f","null","-"],capture_output=True,text=True)
-visual={"pass":dec.returncode==0 and 20<fdur<60,"duration":fdur,"decode_errors":0 if dec.returncode==0 else 1,
+visual={"pass":dec.returncode==0 and 20<fdur<60 and fdur>=ndur-0.5,"duration":fdur,"decode_errors":0 if dec.returncode==0 else 1,
  "width":1080,"height":1920,"frames":10,"whisper_ratio":ratio,"gap_ms":350,"sfx_between_transitions":False,
  "sha256":sha(final),"bytes":os.path.getsize(final)}
 json.dump(visual,open(os.path.join(D,"visual-qc.json"),"w"),indent=1)
