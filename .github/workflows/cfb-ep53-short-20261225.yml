@@ -1,0 +1,43 @@
+name: cfb-ep53-short-20261225
+on: {workflow_dispatch: {}}
+permissions: {contents: read, actions: read}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core && pip install -q faster-whisper pillow numpy
+      - name: fetch packet
+        env: {PASS: "${{ secrets.CFB_EP53_SHORT_20261225_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -euo pipefail
+          gh release download cfb-ep53-short-20261225 -R "${{ github.repository }}" -p ep53packet.tar.enc -O /tmp/p.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PASS -in /tmp/p.enc -out /tmp/p.tar
+          tar -xf /tmp/p.tar -C /tmp && cp -r /tmp/home/workspace "$HOME/workspace"
+          ls "$HOME/workspace/new-channel/shorts/ep53/D20261225"
+      - name: build
+        run: python3 "$HOME/workspace/new-channel/shorts/ep53/build.py" ep53 D20261225
+      - name: qc
+        run: python3 "$HOME/workspace/new-channel/shorts/ep53/qc.py" ep53 D20261225
+      - name: shrink 4k frames evidence
+        if: always()
+        env: {PASS: "${{ secrets.CFB_EP53_SHORT_20261225_PASS }}"}
+        run: |
+          B="$HOME/workspace/new-channel/shorts/ep53"
+          cd "$HOME/workspace" && python3 - <<'PY'
+          import sys,os
+          sys.path.insert(0,os.path.expanduser('~/workspace/pipeline-core'))
+          import shrink_gate,resolution_4k_gate as r4k
+          p=os.path.expanduser('~/workspace/new-channel/shorts/ep53/ep53-short-D20261225-final.mp4')
+          ev=shrink_gate.shrink_master(p);print(ev)
+          print(r4k.ensure_4k(ev['master'],dest=p.replace('-final.mp4','-final-4k.mp4'),short=True))
+          PY
+          for t in 2 15 30 45 60 75 88; do ffmpeg -y -v error -ss $t -i "$B/ep53-short-D20261225-final.mp4" -frames:v 1 "$B/D20261225/frame-$t.jpg" || true; done
+          mkdir -p /tmp/out && tar -czf /tmp/out.tgz -C "$HOME/workspace/new-channel/shorts" ep53/ep53-short-D20261225-final.mp4 ep53/ep53-short-D20261225-final-4k.mp4 ep53/ep53-short-D20261225-thumb.jpg ep53/D20261225/segment.json ep53/D20261225/qc-results.json ep53/D20261225/captions.ass ep53/D20261225/words.json ep53/D20261225/tts-log.json ep53/D20261225/frame-2.jpg ep53/D20261225/frame-15.jpg ep53/D20261225/frame-30.jpg ep53/D20261225/frame-45.jpg ep53/D20261225/frame-60.jpg ep53/D20261225/frame-75.jpg ep53/D20261225/frame-88.jpg
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:PASS -in /tmp/out.tgz -out /tmp/out/out.tgz.enc
+          cp "$B/D20261225/qc-results.json" "$B/D20261225/segment.json" /tmp/out/ || true; ls -lh /tmp/out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "cfb-ep53-short-out-${{ github.run_id }}", path: /tmp/out/, retention-days: 7}
