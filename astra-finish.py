@@ -281,7 +281,7 @@ if KEY=="truths1":
         ("NO REPLICATION = ADVERTISEMENT FOR FEAR",50,"0xFF4040",580)],262,300)
 if KEY=="truths2":
     lenA,lenB=REORDER["lenA"],REORDER["lenB"]
-    add_card("counter_75m",280,380,600,360,[("75,000,000+ VIEWS",54,"white",80),
+    add_card("counter_75m",170,380,720,360,[("75,000,000+ VIEWS",54,"white",80),
         ("9 clips",46,"0xFFD040",200)],lenA,lenA+lenB,snap=False)
     add_card("release_lower_third",60,830,760,100,[("GPT-6.3 Astra — released Dec 11",42,"white",26)],
         lenA+1,lenA+9,snap=False)
@@ -292,7 +292,7 @@ if KEY=="truths2":
         ("6-for-6 short sentences, controlled setup",52,"white",440)],
         map_orig(50),map_orig(74))
     add_card("phone_75m",540,210,680,360,[("75M+ VIEWS",76,"white",120)],
-        map_orig(108),map_orig(132))
+        map_orig(155),map_orig(175))
     add_card("chart_exact",240,70,1440,800,[("Astra: High Performance, Low Cost",60,"white",40),
         ("Intelligence — Claude Fable 5.2: 64.8",52,"white",190),
         ("Intelligence — Astra GPT-6.3: 64.0",52,"0x40E080",280),
