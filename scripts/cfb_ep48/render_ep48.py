@@ -385,6 +385,20 @@ for ch,queries in SEARCH.items():
                 vis["meta"][title]={"url":ii["thumburl"]}
                 vis["chapters"].setdefault(str(ch),[]).append(title)
         except Exception as e: print("commons search fail",ch,q,type(e).__name__,flush=True)
+# Openverse second source (different host, avoids Wikimedia 429 ceiling)
+for ch,queries in SEARCH.items():
+    for q in queries[:2]:
+        try:
+            u="https://api.openverse.org/v1/images/?"+urllib.parse.urlencode({"q":q,"page_size":20,"size":"large","filter_dead":"false"})
+            req=urllib.request.Request(u,headers={"User-Agent":"CFB-ep48/1.0"})
+            data=json.load(urllib.request.urlopen(req,timeout=60))
+            for r in data.get("results",[]):
+                title="OV:"+str(r.get("title") or r.get("id"))[:90]
+                if title in vis["meta"] or not r.get("url"): continue
+                if (r.get("width") or 0)<800: continue
+                vis["meta"][title]={"url":r["url"]}
+                vis["chapters"].setdefault(str(ch),[]).append(title)
+        except Exception as e: print("openverse fail",ch,q,type(e).__name__,flush=True)
 print(f"visuals pool expanded meta {len(vis['meta'])} chapters {{k:len(v) for k,v in vis['chapters'].items()}}",flush=True)
 def thumb_variants(url):
     url=url.split('?')[0].split('#')[0]  # bundle URLs carry ?utm_source= -> regex miss -> original -> 429
@@ -476,7 +490,7 @@ for s, e, name in chap_bounds:
     pool = titles + [x for x in img_path if x not in titles]
     tcur, k = s, 0
     while tcur < e - 0.05:
-        d = min([8.0,9.5,11.0,8.5,10.0,9.0][k % 6], e - tcur)  # cinematic, repeats->0 with 246 pool
+        d = min([10.0,11.5,13.0,10.5,12.0,11.0][k % 6], e - tcur)  # cinematic, repeats->0 with 246 pool
         unused = [x for x in pool if x not in used_visuals]
         pick = unused[0] if unused else pool[k % len(pool)]
         used_visuals.add(pick); shot_visuals.append(pick)
