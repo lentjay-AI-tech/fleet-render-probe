@@ -1,0 +1,20 @@
+name: flagship-ep3-contact-20261225
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: flagship-ep3-fixed-51766748999
+          run-id: 51766748999
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: art
+      - run: |
+          mkdir -p out && cp art/contact-final.jpg art/contact-bottom.jpg art/ep3-qc-fix.json art/black.txt out/ && ls -lh out && cat out/ep3-qc-fix.json && grep -c black_start out/black.txt || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flagship-ep3-contact-${{ github.run_id }}
+          path: out
