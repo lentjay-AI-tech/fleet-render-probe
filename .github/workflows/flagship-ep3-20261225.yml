@@ -2986,7 +2986,7 @@ jobs:
         with:
           name: flagship-ep3-51755690335
           run-id: 51755690335
-          github-token: ${ github.token }
+          github-token: ${{ github.token }}
           path: /tmp/v5art
       - name: decrypt voice
         env:
