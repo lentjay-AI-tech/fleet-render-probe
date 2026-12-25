@@ -10,41 +10,41 @@ Style: E,DejaVu Sans,64,&H00FFFFFF,&H000000FF,&H96000000,-1,2,80,80,150,3,12,0
 [Events]
 Format: Layer,Start,End,Style,Text
 Dialogue: 0,0:00:00.00,0:00:02.12,C,A sovereign man is not the man
-Dialogue: 0,0:00:02.12,0:00:04.25,C,nobody can touch. He is the man
-Dialogue: 0,0:00:04.25,0:00:06.79,C,who decides what leaves his house. His
+Dialogue: 0,0:00:02.12,0:00:04.24,C,nobody can touch. He is the man
+Dialogue: 0,0:00:04.24,0:00:06.79,C,who decides what leaves his house. His
 Dialogue: 0,0:00:06.79,0:00:08.91,C,plans. His numbers. His anger. His private
 Dialogue: 0,0:00:08.91,0:00:11.03,C,papers. For 2,000 years that was a
 Dialogue: 0,0:00:11.03,0:00:13.78,C,matter of character. This week it became
 Dialogue: 0,0:00:13.78,0:00:15.90,C,a matter of cameras. Here is what
 Dialogue: 0,0:00:15.90,0:00:18.53,C,is actually known. GPT-6.3 Astra was released
-Dialogue: 0,0:00:18.53,0:00:20.65,C,on December 11, 2026, and it is
-Dialogue: 0,0:00:20.65,0:00:22.78,C,described as the first Astra that processes
+Dialogue: 0,0:00:18.53,0:00:20.66,C,on December 11, 2026, and it is
+Dialogue: 0,0:00:20.66,0:00:22.78,C,described as the first Astra that processes
 Dialogue: 0,0:00:22.78,0:00:24.90,C,audio and video directly, not only transcripts
 Dialogue: 0,0:00:24.90,0:00:27.02,C,and still pictures. That part is the
-Dialogue: 0,0:00:27.02,0:00:29.14,C,release claim. Everything after that needs a
-Dialogue: 0,0:00:29.14,0:00:31.27,C,label. Claim: a viral clip says shredded
+Dialogue: 0,0:00:27.02,0:00:29.15,C,release claim. Everything after that needs a
+Dialogue: 0,0:00:29.15,0:00:31.27,C,label. Claim: a viral clip says shredded
 Dialogue: 0,0:00:31.27,0:00:33.99,C,documents were rebuilt in 20 minutes. Tested
 Dialogue: 0,0:00:33.99,0:00:36.11,C,detail: laying out and scanning the pieces
 Dialogue: 0,0:00:36.11,0:00:38.68,C,took about 90 minutes first. So the
-Dialogue: 0,0:00:38.68,0:00:40.80,C,honest sentence is not magic in 20
-Dialogue: 0,0:00:40.80,0:00:42.93,C,minutes. The honest sentence is, with long
+Dialogue: 0,0:00:38.68,0:00:40.81,C,honest sentence is not magic in 20
+Dialogue: 0,0:00:40.81,0:00:42.93,C,minutes. The honest sentence is, with long
 Dialogue: 0,0:00:42.93,0:00:45.05,C,manual preparation, a reconstruction was reported. Claim:
 Dialogue: 0,0:00:45.05,0:00:47.17,C,a hidden phone PIN was found from
 Dialogue: 0,0:00:47.17,0:00:49.29,C,thumb movement, 4 times in 5 tries,
-Dialogue: 0,0:00:49.29,0:00:52.03,C,inside 10 guesses. Tested detail: another replication
-Dialogue: 0,0:00:52.03,0:00:54.16,C,did about as well as random guessing,
+Dialogue: 0,0:00:49.29,0:00:52.04,C,inside 10 guesses. Tested detail: another replication
+Dialogue: 0,0:00:52.04,0:00:54.16,C,did about as well as random guessing,
 Dialogue: 0,0:00:54.16,0:00:56.28,C,with confidence at 5 percent or less,
 Dialogue: 0,0:00:56.28,0:00:58.40,C,and the method was not published. Audio
-Dialogue: 0,0:00:58.40,0:01:00.52,C,was present in the viral setup. So
-Dialogue: 0,0:01:00.52,0:01:02.65,C,that claim is not proven. Marcus Aurelius
+Dialogue: 0,0:00:58.40,0:01:00.53,C,was present in the viral setup. So
+Dialogue: 0,0:01:00.53,0:01:02.65,C,that claim is not proven. Marcus Aurelius
 Dialogue: 0,0:01:02.65,0:01:05.16,C,wrote his Meditations for himself, not for
 Dialogue: 0,0:01:05.16,0:01:07.71,C,an audience. That is the first lesson.
 Dialogue: 0,0:01:07.71,0:01:10.22,C,Some writing is a tool for your
 Dialogue: 0,0:01:10.22,0:01:12.34,C,own mind. The moment you perform it
-Dialogue: 0,0:01:12.34,0:01:15.05,C,for strangers, it stops being yours. A
-Dialogue: 0,0:01:15.05,0:01:17.17,C,journal filmed for content is no longer
-Dialogue: 0,0:01:17.17,0:01:19.71,C,a journal. It is a product, and
-Dialogue: 0,0:01:19.71,0:01:21.83,C,products get copied. Claim: silent lip reading
+Dialogue: 0,0:01:12.34,0:01:15.04,C,for strangers, it stops being yours. A
+Dialogue: 0,0:01:15.04,0:01:17.17,C,journal filmed for content is no longer
+Dialogue: 0,0:01:17.17,0:01:19.70,C,a journal. It is a product, and
+Dialogue: 0,0:01:19.70,0:01:21.83,C,products get copied. Claim: silent lip reading
 Dialogue: 0,0:01:21.83,0:01:24.40,C,works. Tested detail: roughly 1 word in
 Dialogue: 0,0:01:24.40,0:01:27.97,C,3 in one check, and in another
 Dialogue: 0,0:01:27.97,0:01:30.52,C,test the model thought the speaker was
@@ -52,26 +52,26 @@ Dialogue: 0,0:01:30.52,0:01:33.05,C,talking about pasta. That is not a
 Dialogue: 0,0:01:33.05,0:01:35.17,C,mind reader. That is a warning about
 Dialogue: 0,0:01:35.17,0:01:37.29,C,believing a clip because it feels impossible.
 Dialogue: 0,0:01:37.29,0:01:40.24,C,What held up better: handwriting from pen
-Dialogue: 0,0:01:40.24,0:01:42.37,C,motion. Short sentences, written where the page
-Dialogue: 0,0:01:42.37,0:01:45.38,C,was hidden, were read back word for
+Dialogue: 0,0:01:40.24,0:01:42.36,C,motion. Short sentences, written where the page
+Dialogue: 0,0:01:42.36,0:01:45.38,C,was hidden, were read back word for
 Dialogue: 0,0:01:45.38,0:01:47.50,C,word in repeated tests, at high effort.
 Dialogue: 0,0:01:47.50,0:01:49.62,C,Car faults from sound also scored 5
 Dialogue: 0,0:01:49.62,0:01:51.75,C,of 6 in the brief. Notice the
 Dialogue: 0,0:01:51.75,0:01:54.39,C,pattern. The quiet, physical signals carried more
 Dialogue: 0,0:01:54.39,0:01:57.28,C,truth than the loud viral tricks. And
 Dialogue: 0,0:01:57.28,0:01:59.40,C,on December 23, CNN tested the shredder
-Dialogue: 0,0:01:59.40,0:02:02.31,C,claim itself. It failed. A fake Social
-Dialogue: 0,0:02:02.31,0:02:04.44,C,Security card came back with the default
+Dialogue: 0,0:01:59.40,0:02:02.32,C,claim itself. It failed. A fake Social
+Dialogue: 0,0:02:02.32,0:02:04.44,C,Security card came back with the default
 Dialogue: 0,0:02:04.44,0:02:07.06,C,number 123-45-6789, and a dog photo came
 Dialogue: 0,0:02:07.06,0:02:09.18,C,back wrong. A confident answer is not
 Dialogue: 0,0:02:09.18,0:02:11.31,C,a true answer. That may be the
 Dialogue: 0,0:02:11.31,0:02:13.43,C,most Stoic sentence in this whole story.
-Dialogue: 0,0:02:13.43,0:02:16.45,C,So draw 3 circles. The inner circle
-Dialogue: 0,0:02:16.45,0:02:19.10,C,never gets filmed, typed into a chat,
-Dialogue: 0,0:02:19.10,0:02:21.62,C,or read aloud near a microphone. The
-Dialogue: 0,0:02:21.62,0:02:24.14,C,middle circle is shared with people who
-Dialogue: 0,0:02:24.14,0:02:26.27,C,have earned it, face to face. The
-Dialogue: 0,0:02:26.27,0:02:28.88,C,outer circle is what you publish on
+Dialogue: 0,0:02:13.43,0:02:16.44,C,So draw 3 circles. The inner circle
+Dialogue: 0,0:02:16.44,0:02:19.09,C,never gets filmed, typed into a chat,
+Dialogue: 0,0:02:19.09,0:02:21.61,C,or read aloud near a microphone. The
+Dialogue: 0,0:02:21.61,0:02:24.13,C,middle circle is shared with people who
+Dialogue: 0,0:02:24.13,0:02:26.26,C,have earned it, face to face. The
+Dialogue: 0,0:02:26.26,0:02:28.88,C,outer circle is what you publish on
 Dialogue: 0,0:02:28.88,0:02:31.00,C,purpose, knowing it can be clipped, searched,
 Dialogue: 0,0:02:31.00,0:02:33.13,C,and rebuilt. Most men have only 1
 Dialogue: 0,0:02:33.13,0:02:35.25,C,circle, and it is the outer one.
@@ -83,26 +83,26 @@ Dialogue: 0,0:02:45.10,0:02:47.76,C,Write the private page where no lens
 Dialogue: 0,0:02:47.76,0:02:49.88,C,can learn the movement of your pen.
 Dialogue: 0,0:02:49.88,0:02:52.42,C,Then go live your life without fear.
 Dialogue: 0,0:02:52.42,0:02:54.54,C,You cannot control what the machine learns
-Dialogue: 0,0:02:54.54,0:02:57.46,C,to see. You can control what you
-Dialogue: 0,0:02:57.46,0:03:00.59,C,put in front of it. That is
-Dialogue: 0,0:03:00.59,0:03:02.71,C,not a small power. That is the
-Dialogue: 0,0:03:02.71,0:03:04.84,C,only power that was ever really yours.
-Dialogue: 0,0:03:04.84,0:03:07.36,C,Guard the gate, and the rest of
-Dialogue: 0,0:03:07.36,0:03:10.63,C,the noise can knock as loud as
+Dialogue: 0,0:02:54.54,0:02:57.47,C,to see. You can control what you
+Dialogue: 0,0:02:57.47,0:03:00.60,C,put in front of it. That is
+Dialogue: 0,0:03:00.60,0:03:02.72,C,not a small power. That is the
+Dialogue: 0,0:03:02.72,0:03:04.84,C,only power that was ever really yours.
+Dialogue: 0,0:03:04.84,0:03:07.37,C,Guard the gate, and the rest of
+Dialogue: 0,0:03:07.37,0:03:10.63,C,the noise can knock as loud as
 Dialogue: 0,0:03:10.63,0:03:13.20,C,it wants. If this helped you think
 Dialogue: 0,0:03:13.20,0:03:15.32,C,clearer, subscribe, and watch the next one
-Dialogue: 0,0:03:15.32,0:03:18.72,C,with the same rule: claim first, test second, belief last.
+Dialogue: 0,0:03:15.32,0:03:18.73,C,with the same rule: claim first, test second, belief last.
 Dialogue: 1,0:00:00.00,0:00:07.40,L,THE GATE
 Dialogue: 1,0:00:07.40,0:00:14.99,L,CAMERAS
-Dialogue: 1,0:00:14.99,0:00:22.47,L,GPT-6.3 ASTRA
-Dialogue: 1,0:00:22.47,0:00:29.45,L,AUDIO + VIDEO
+Dialogue: 1,0:00:14.99,0:00:22.48,L,GPT-6.3 ASTRA
+Dialogue: 1,0:00:22.48,0:00:29.45,L,AUDIO + VIDEO
 Dialogue: 1,0:00:29.45,0:00:35.26,L,CLAIM: SHREDDER
 Dialogue: 1,0:00:35.26,0:00:44.75,L,TESTED: 90 MIN PREP
 Dialogue: 1,0:00:44.75,0:00:51.32,L,CLAIM: HIDDEN PIN
 Dialogue: 1,0:00:51.32,0:01:02.04,L,NOT PROVEN
 Dialogue: 1,0:01:02.04,0:01:11.43,L,MARCUS AURELIUS
-Dialogue: 1,0:01:11.43,0:01:20.62,L,NOT FOR AN AUDIENCE
-Dialogue: 1,0:01:20.62,0:01:29.91,L,CLAIM: LIP READING
+Dialogue: 1,0:01:11.43,0:01:20.61,L,NOT FOR AN AUDIENCE
+Dialogue: 1,0:01:20.61,0:01:29.91,L,CLAIM: LIP READING
 Dialogue: 1,0:01:29.91,0:01:37.29,L,TESTED: 1 IN 3
 Dialogue: 1,0:01:37.29,0:01:47.50,L,HELD UP: HANDWRITING
 Dialogue: 1,0:01:47.50,0:01:56.98,L,HELD UP: CAR SOUND 5/6
@@ -115,5 +115,5 @@ Dialogue: 1,0:02:42.97,0:02:52.42,L,GUARD THE PEN
 Dialogue: 1,0:02:52.42,0:02:59.57,L,GUARD THE GATE
 Dialogue: 1,0:02:59.57,0:03:11.24,L,LIVE WITHOUT FEAR
 Dialogue: 1,0:03:11.24,0:03:15.02,L,CLAIM. TEST. BELIEF LAST.
-Dialogue: 1,0:03:15.02,0:03:18.72,L,SUBSCRIBE
-Dialogue: 2,0:03:11.24,0:03:18.72,E,SUBSCRIBE — CLAIM. TEST. BELIEF LAST.\NThe Inner Citadel Workbook: link in description
+Dialogue: 1,0:03:15.02,0:03:18.73,L,SUBSCRIBE
+Dialogue: 2,0:03:11.24,0:03:18.73,E,SUBSCRIBE — CLAIM. TEST. BELIEF LAST.\NThe Inner Citadel Workbook: link in description
