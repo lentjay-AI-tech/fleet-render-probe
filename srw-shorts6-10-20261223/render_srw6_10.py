@@ -129,19 +129,31 @@ def tail_burst(path):
         win=max(1,int(rate*0.05)); rms=[]
         for i in range(0,len(x)-win+1,win):
             seg=x[i:i+win]; rms.append(math.sqrt(sum(v*v for v in seg)/win)/32768.0)
-        quiet=0; spoke=False
-        for r in rms:
-            if r>0.02:
-                if spoke and quiet>=5 and r>0.06: return True
-                spoke=True; quiet=0
-            elif r<0.008 and spoke: quiet+=1
-            else: quiet=0
-        return False
+        # v3: clipped TTS tail-burst signature RMS 0.46/0.39/0.57 in last
+        # 15% (SHORT8 line02 + SHORT9 line06); speech tail max <=0.15.
+        # Old quiet-then-loud detector false-positived natural mid-line
+        # pauses, deleted good lines, then TTS 429 exit42 done=0/3.
+        return max(rms[int(0.85*len(rms)):],default=0)>0.30
     except Exception as e:
         print("tail_burst check error",path,e,flush=True); return False
 # Ken Burns v2 cue overrides: restored cue mp4s for these cues never reused
 CUE_OVERRIDES={("SRW-SHORT8",10):("coverr-smiling-woman-texting-in-park","https://cdn.coverr.co/videos/coverr-smiling-woman-texting-in-park/720p.mp4"),
                ("SRW-SHORT9",9):("coverr-pensive-woman-walking-in-the-city","https://cdn.coverr.co/videos/coverr-pensive-woman-walking-in-the-city/720p.mp4")}
+
+# v3 auto-fix 2026-12-25: TTS 429 exit42 twice (51763347858,51846117472)
+# done=0/3; only SHORT8 line02 + SHORT9 line06 missing. Both exist in v1
+# narration.wav (same Algenib take): extract instead of re-TTS. SHORT9
+# line06 trimmed at 28.02 to cut 28.10-28.31 tail burst; SHORT8 line02
+# trimmed at 10.30 to cut loud tail burst after 'counts.' (ends 10.22).
+LINE_FALLBACK={("SRW-SHORT8",2):(5.832,10.300),("SRW-SHORT9",6):(22.788,28.020)}
+def extract_line(sid,i,lw,sdir):
+    seg=LINE_FALLBACK.get((sid,i+1)); narr=os.path.join(sdir,"narration.wav")
+    if not seg or not os.path.exists(narr): return False
+    run(["ffmpeg","-v","error","-y","-i",narr,"-ss",str(seg[0]),"-to",str(seg[1]),
+         "-ar","24000","-ac","1",lw])
+    ok=os.path.exists(lw) and os.path.getsize(lw)>5000 and not tail_burst(lw)
+    print(sid,f"line{i+1:02d} extracted from v1 narration {seg} ok={ok}",flush=True)
+    return ok
 
 RESULTS={}
 def short_status(sid):
@@ -218,106 +230,112 @@ def main():
     model=WhisperModel("base",device="cpu",compute_type="int8")
     bed=os.path.join(PKG,"bed.mp3"); results=RESULTS
     for sid in SHORTS:
-        sdir=os.path.join(PKG,"work","shorts",sid); work=os.path.join(sdir,"render"); os.makedirs(work,exist_ok=True)
-        _fin=os.path.join(sdir,"final-candidate.mp4")
-        if os.path.exists(_fin) and os.path.getsize(_fin)>100000 and os.path.exists(os.path.join(sdir,"loudness-gate.json")) and os.path.exists(os.path.join(sdir,"captions.aligned.json")):
-            _loud=json.load(open(os.path.join(sdir,"loudness-gate.json")))
-            if _loud.get("gate")!="PASS":
-                _loud=fix_loudness(sid,_fin,work)
-                json.dump(_loud,open(os.path.join(sdir,"loudness-gate.json"),"w"),indent=1)
-            _vqc=json.load(open(os.path.join(sdir,"visual-qc.json"))) if os.path.exists(os.path.join(sdir,"visual-qc.json")) else {}
-            _vqc["sha256"]=hashlib.sha256(open(_fin,"rb").read()).hexdigest()
-            json.dump(_vqc,open(os.path.join(sdir,"visual-qc.json"),"w"),indent=1)
-            _aqc=json.load(open(os.path.join(sdir,"audio-qc.json"))) if os.path.exists(os.path.join(sdir,"audio-qc.json")) else {}
-            RESULTS[sid]={"duration_s":round(dur(_fin),2),"loudness":_loud,"visual_qc":_vqc,
-                          "audio_qc":_aqc,"restored_from_partial":True}
-            print(sid,"RESTORED DONE, skip TTS/render",json.dumps(_loud),flush=True)
+        try:
+            sdir=os.path.join(PKG,"work","shorts",sid); work=os.path.join(sdir,"render"); os.makedirs(work,exist_ok=True)
+            _fin=os.path.join(sdir,"final-candidate.mp4")
+            if os.path.exists(_fin) and os.path.getsize(_fin)>100000 and os.path.exists(os.path.join(sdir,"loudness-gate.json")) and os.path.exists(os.path.join(sdir,"captions.aligned.json")):
+                _loud=json.load(open(os.path.join(sdir,"loudness-gate.json")))
+                if _loud.get("gate")!="PASS":
+                    _loud=fix_loudness(sid,_fin,work)
+                    json.dump(_loud,open(os.path.join(sdir,"loudness-gate.json"),"w"),indent=1)
+                _vqc=json.load(open(os.path.join(sdir,"visual-qc.json"))) if os.path.exists(os.path.join(sdir,"visual-qc.json")) else {}
+                _vqc["sha256"]=hashlib.sha256(open(_fin,"rb").read()).hexdigest()
+                json.dump(_vqc,open(os.path.join(sdir,"visual-qc.json"),"w"),indent=1)
+                _aqc=json.load(open(os.path.join(sdir,"audio-qc.json"))) if os.path.exists(os.path.join(sdir,"audio-qc.json")) else {}
+                RESULTS[sid]={"duration_s":round(dur(_fin),2),"loudness":_loud,"visual_qc":_vqc,
+                              "audio_qc":_aqc,"restored_from_partial":True}
+                print(sid,"RESTORED DONE, skip TTS/render",json.dumps(_loud),flush=True)
+                write_bundle(); continue
+            meta=json.load(open(os.path.join(sdir,"short-meta.json")))
+            manifest=json.load(open(os.path.join(sdir,"director-manifest.json")))
+            # per-line TTS + 400ms silence gaps
+            bounds=[0.0]; parts=[]; models_used=[]
+            for i,line in enumerate(meta["lines"]):
+                lw=os.path.join(work,f"line{i+1:02d}.wav")
+                if not (os.path.exists(lw) and os.path.getsize(lw)>5000):
+                    if not extract_line(sid,i,lw,sdir): models_used.append(tts_line(line,lw))
+                for _bt in range(2):
+                    if not tail_burst(lw): break
+                    print(sid,f"line{i+1:02d} TAIL BURST, re-TTS {_bt+1}/2",flush=True)
+                    os.remove(lw); models_used.append(tts_line(line,lw))
+                d=dur(lw); parts.append(lw); bounds.append(bounds[-1]+d+0.4)
+            bounds[-1]-=0.4; total=bounds[-1]
+            lst=os.path.join(work,"audio-concat.txt"); entries=[]
+            sil=os.path.join(work,"sil400.wav")
+            run(["ffmpeg","-v","error","-y","-f","lavfi","-i","anullsrc=r=24000:cl=mono","-t","0.4",sil])
+            for i,p in enumerate(parts):
+                entries.append(f"file '{p}'\n")
+                if i<len(parts)-1: entries.append(f"file '{sil}'\n")
+            open(lst,"w").write("".join(entries))
+            wav=os.path.join(sdir,"narration.wav")
+            run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",lst,"-ar","24000","-ac","1",wav])
+            total=dur(wav)
+            raw=subprocess.run(["ffmpeg","-v","error","-i",wav,"-ar","16000","-ac","1","-f","s16le","-"],capture_output=True,check=True).stdout
+            audio=np.frombuffer(raw,dtype=np.int16).astype(np.float32)/32768.0
+            segs,_=model.transcribe(audio,word_timestamps=True,language="en")
+            words=[{"w":w.word.strip(),"s":round(w.start,3),"e":round(w.end,3)} for seg in segs for w in (seg.words or [])]
+            json.dump(words,open(os.path.join(sdir,"captions.words.json"),"w"),indent=1)
+            spoken=re.findall(r"[A-Za-z0-9']+",meta["script"].lower())
+            heard=re.findall(r"[a-z0-9']+"," ".join(w["w"] for w in words).lower())
+            ratio=round(len(set(spoken)&set(heard))/max(1,len(set(spoken))),4)
+            aligned=align_captions(words,meta,total)
+            json.dump(aligned,open(os.path.join(sdir,"captions.aligned.json"),"w"),indent=1)
+            ncap=captions(aligned,os.path.join(sdir,"captions.ass"))
+            segs_mp4=[]
+            for i,cue in enumerate(manifest):
+                d=max(0.6,bounds[i+1]-bounds[i]); clip=os.path.join(work,f"cue{i+1:02d}.mp4")
+                ov=CUE_OVERRIDES.get((sid,i+1))
+                if ov:
+                    cue=dict(cue,slug=ov[0],source_url=ov[1]); clip=os.path.join(work,f"cue{i+1:02d}-v2.mp4")
+                    print(sid,"cue override",i+1,ov[0],flush=True)
+                if not os.path.exists(clip): run(["curl","-fsSL","--max-time","180",cue["source_url"],"-o",clip])
+                seg=os.path.join(work,f"seg{i+1:02d}.mp4")
+                run(["ffmpeg","-v","error","-y","-stream_loop","-1","-i",clip,"-t",f"{d:.3f}","-an",
+                     "-vf","scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p",
+                     "-c:v","libx264","-preset","veryfast","-crf","20",seg]); segs_mp4.append(seg)
+            lst2=os.path.join(work,"concat.txt"); open(lst2,"w").write("".join(f"file '{s}'\n" for s in segs_mp4))
+            silent=os.path.join(work,"silent.mp4")
+            run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",lst2,"-c","copy",silent])
+            pre=os.path.join(work,"pre.mp4")
+            run(["ffmpeg","-v","error","-y","-i",silent,"-i",wav,"-stream_loop","-1","-i",bed,"-filter_complex",
+                 f"[2:a]volume=0.08,atrim=0:{total:.3f}[bed];[1:a][bed]amix=inputs=2:duration=first:normalize=0[a];"
+                 f"[0:v]ass={os.path.join(sdir,'captions.ass')}[v]","-map","[v]","-map","[a]","-t",f"{total:.3f}",
+                 "-c:v","libx264","-preset","veryfast","-crf","20","-c:a","aac","-b:a","160k",pre])
+            m=run(["ffmpeg","-i",pre,"-vn","-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"])
+            meas=json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}",m.stderr,re.S).group(0))
+            final=os.path.join(sdir,"final-candidate.mp4")
+            run(["ffmpeg","-v","error","-y","-i",pre,"-c:v","copy","-af",
+                 "loudnorm=I=-14:TP=-1.6:LRA=11:linear=false",
+                 "-c:a","aac","-b:a","160k",final])
+            loud=fix_loudness(sid,final,work)
+            lufs,tp=loud["integrated_lufs"],loud["true_peak_dbtp"]
+            json.dump(loud,open(os.path.join(sdir,"loudness-gate.json"),"w"),indent=1)
+            bd=subprocess.run(["ffmpeg","-i",final,"-vf","blackdetect=d=0.5:pix_th=0.10","-an","-f","null","-"],capture_output=True,text=True)
+            blacks=re.findall(r"black_start:([\d.]+) black_end:([\d.]+)",bd.stderr)
+            black_s=sum(float(b)-float(a) for a,b in blacks); fdur=dur(final)
+            # ear/gap check on narration: silence gaps between lines
+            sd=subprocess.run(["ffmpeg","-i",wav,"-af","silencedetect=noise=-45dB:d=0.3","-f","null","-"],capture_output=True,text=True)
+            gaps=[float(x) for x in re.findall(r"silence_duration: ([\d.]+)",sd.stderr)]
+            aqc={"whisper_word_ratio":ratio,"words_heard":len(words),"caption_events":ncap,"caption_tokens_exact":True,"script_tokens":len(aligned),
+                 "silence_gaps_s":[round(g,3) for g in gaps],"gaps_ge_350ms":sum(1 for g in gaps if g>=0.35),
+                 "expected_gaps":len(meta["lines"])-1,"no_sfx":True,"models_used":sorted(set(models_used)),
+                 "keys_used":USED,"benched_402_403":sorted(BENCHED),"rate_429":sorted(RATE)}
+            json.dump(aqc,open(os.path.join(sdir,"audio-qc.json"),"w"),indent=1)
+            vqc={"pass":bd.returncode==0 and black_s<1.0 and 20<fdur<180,"duration_s":round(fdur,3),
+                 "black_s":round(black_s,3),"decode_rc":bd.returncode,"whisper_word_ratio":ratio,
+                 "caption_events":ncap,"words_heard":len(words),
+                 "sha256":hashlib.sha256(open(final,"rb").read()).hexdigest()}
+            json.dump(vqc,open(os.path.join(sdir,"visual-qc.json"),"w"),indent=1)
+            # contact sheet 10 frames
+            run(["ffmpeg","-v","error","-y","-i",final,"-vf",f"fps=10/{fdur:.2f},scale=270:480,tile=5x2","-frames:v","1",os.path.join(sdir,"contact-sheet.jpg")])
+            results[sid]={"duration_s":round(fdur,2),"loudness":loud,"visual_qc":vqc,"audio_qc":aqc,
+                          "cue_bounds_s":[round(b,2) for b in bounds]}
+            print(sid,json.dumps(results[sid]),flush=True)
+            write_bundle()
+        except SystemExit as e:
+            if e.code!=42: raise
+            print(sid,'exit42 isolated, checkpoint + continue next short',flush=True)
             write_bundle(); continue
-        meta=json.load(open(os.path.join(sdir,"short-meta.json")))
-        manifest=json.load(open(os.path.join(sdir,"director-manifest.json")))
-        # per-line TTS + 400ms silence gaps
-        bounds=[0.0]; parts=[]; models_used=[]
-        for i,line in enumerate(meta["lines"]):
-            lw=os.path.join(work,f"line{i+1:02d}.wav")
-            if not (os.path.exists(lw) and os.path.getsize(lw)>5000): models_used.append(tts_line(line,lw))
-            for _bt in range(2):
-                if not tail_burst(lw): break
-                print(sid,f"line{i+1:02d} TAIL BURST, re-TTS {_bt+1}/2",flush=True)
-                os.remove(lw); models_used.append(tts_line(line,lw))
-            d=dur(lw); parts.append(lw); bounds.append(bounds[-1]+d+0.4)
-        bounds[-1]-=0.4; total=bounds[-1]
-        lst=os.path.join(work,"audio-concat.txt"); entries=[]
-        sil=os.path.join(work,"sil400.wav")
-        run(["ffmpeg","-v","error","-y","-f","lavfi","-i","anullsrc=r=24000:cl=mono","-t","0.4",sil])
-        for i,p in enumerate(parts):
-            entries.append(f"file '{p}'\n")
-            if i<len(parts)-1: entries.append(f"file '{sil}'\n")
-        open(lst,"w").write("".join(entries))
-        wav=os.path.join(sdir,"narration.wav")
-        run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",lst,"-ar","24000","-ac","1",wav])
-        total=dur(wav)
-        raw=subprocess.run(["ffmpeg","-v","error","-i",wav,"-ar","16000","-ac","1","-f","s16le","-"],capture_output=True,check=True).stdout
-        audio=np.frombuffer(raw,dtype=np.int16).astype(np.float32)/32768.0
-        segs,_=model.transcribe(audio,word_timestamps=True,language="en")
-        words=[{"w":w.word.strip(),"s":round(w.start,3),"e":round(w.end,3)} for seg in segs for w in (seg.words or [])]
-        json.dump(words,open(os.path.join(sdir,"captions.words.json"),"w"),indent=1)
-        spoken=re.findall(r"[A-Za-z0-9']+",meta["script"].lower())
-        heard=re.findall(r"[a-z0-9']+"," ".join(w["w"] for w in words).lower())
-        ratio=round(len(set(spoken)&set(heard))/max(1,len(set(spoken))),4)
-        aligned=align_captions(words,meta,total)
-        json.dump(aligned,open(os.path.join(sdir,"captions.aligned.json"),"w"),indent=1)
-        ncap=captions(aligned,os.path.join(sdir,"captions.ass"))
-        segs_mp4=[]
-        for i,cue in enumerate(manifest):
-            d=max(0.6,bounds[i+1]-bounds[i]); clip=os.path.join(work,f"cue{i+1:02d}.mp4")
-            ov=CUE_OVERRIDES.get((sid,i+1))
-            if ov:
-                cue=dict(cue,slug=ov[0],source_url=ov[1]); clip=os.path.join(work,f"cue{i+1:02d}-v2.mp4")
-                print(sid,"cue override",i+1,ov[0],flush=True)
-            if not os.path.exists(clip): run(["curl","-fsSL","--max-time","180",cue["source_url"],"-o",clip])
-            seg=os.path.join(work,f"seg{i+1:02d}.mp4")
-            run(["ffmpeg","-v","error","-y","-stream_loop","-1","-i",clip,"-t",f"{d:.3f}","-an",
-                 "-vf","scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p",
-                 "-c:v","libx264","-preset","veryfast","-crf","20",seg]); segs_mp4.append(seg)
-        lst2=os.path.join(work,"concat.txt"); open(lst2,"w").write("".join(f"file '{s}'\n" for s in segs_mp4))
-        silent=os.path.join(work,"silent.mp4")
-        run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",lst2,"-c","copy",silent])
-        pre=os.path.join(work,"pre.mp4")
-        run(["ffmpeg","-v","error","-y","-i",silent,"-i",wav,"-stream_loop","-1","-i",bed,"-filter_complex",
-             f"[2:a]volume=0.08,atrim=0:{total:.3f}[bed];[1:a][bed]amix=inputs=2:duration=first:normalize=0[a];"
-             f"[0:v]ass={os.path.join(sdir,'captions.ass')}[v]","-map","[v]","-map","[a]","-t",f"{total:.3f}",
-             "-c:v","libx264","-preset","veryfast","-crf","20","-c:a","aac","-b:a","160k",pre])
-        m=run(["ffmpeg","-i",pre,"-vn","-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"])
-        meas=json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}",m.stderr,re.S).group(0))
-        final=os.path.join(sdir,"final-candidate.mp4")
-        run(["ffmpeg","-v","error","-y","-i",pre,"-c:v","copy","-af",
-             "loudnorm=I=-14:TP=-1.6:LRA=11:linear=false",
-             "-c:a","aac","-b:a","160k",final])
-        loud=fix_loudness(sid,final,work)
-        lufs,tp=loud["integrated_lufs"],loud["true_peak_dbtp"]
-        json.dump(loud,open(os.path.join(sdir,"loudness-gate.json"),"w"),indent=1)
-        bd=subprocess.run(["ffmpeg","-i",final,"-vf","blackdetect=d=0.5:pix_th=0.10","-an","-f","null","-"],capture_output=True,text=True)
-        blacks=re.findall(r"black_start:([\d.]+) black_end:([\d.]+)",bd.stderr)
-        black_s=sum(float(b)-float(a) for a,b in blacks); fdur=dur(final)
-        # ear/gap check on narration: silence gaps between lines
-        sd=subprocess.run(["ffmpeg","-i",wav,"-af","silencedetect=noise=-45dB:d=0.3","-f","null","-"],capture_output=True,text=True)
-        gaps=[float(x) for x in re.findall(r"silence_duration: ([\d.]+)",sd.stderr)]
-        aqc={"whisper_word_ratio":ratio,"words_heard":len(words),"caption_events":ncap,"caption_tokens_exact":True,"script_tokens":len(aligned),
-             "silence_gaps_s":[round(g,3) for g in gaps],"gaps_ge_350ms":sum(1 for g in gaps if g>=0.35),
-             "expected_gaps":len(meta["lines"])-1,"no_sfx":True,"models_used":sorted(set(models_used)),
-             "keys_used":USED,"benched_402_403":sorted(BENCHED),"rate_429":sorted(RATE)}
-        json.dump(aqc,open(os.path.join(sdir,"audio-qc.json"),"w"),indent=1)
-        vqc={"pass":bd.returncode==0 and black_s<1.0 and 20<fdur<180,"duration_s":round(fdur,3),
-             "black_s":round(black_s,3),"decode_rc":bd.returncode,"whisper_word_ratio":ratio,
-             "caption_events":ncap,"words_heard":len(words),
-             "sha256":hashlib.sha256(open(final,"rb").read()).hexdigest()}
-        json.dump(vqc,open(os.path.join(sdir,"visual-qc.json"),"w"),indent=1)
-        # contact sheet 10 frames
-        run(["ffmpeg","-v","error","-y","-i",final,"-vf",f"fps=10/{fdur:.2f},scale=270:480,tile=5x2","-frames:v","1",os.path.join(sdir,"contact-sheet.jpg")])
-        results[sid]={"duration_s":round(fdur,2),"loudness":loud,"visual_qc":vqc,"audio_qc":aqc,
-                      "cue_bounds_s":[round(b,2) for b in bounds]}
-        print(sid,json.dumps(results[sid]),flush=True)
-        write_bundle()
     write_bundle()
 if __name__=="__main__":
     try: main()
