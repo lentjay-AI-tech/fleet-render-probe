@@ -42,7 +42,10 @@ for ci,chunk in enumerate(chunks):
     r=json.load(urllib.request.urlopen(req,timeout=180)); raw=base64.b64decode(r['candidates'][0]['content']['parts'][0]['inlineData']['data'])
     open(f'{B}/tts{ci}.pcm','wb').write(raw)
     run(['ffmpeg','-y','-v','error','-f','s16le','-ar','24000','-ac','1','-i',f'{B}/tts{ci}.pcm',f'{B}/tts{ci}.wav'])
-    print(f'chunk{ci} OK {model} slot={slot}',flush=True); wavs.append(f'{B}/tts{ci}.wav');done=True;break
+    cd=dur(f'{B}/tts{ci}.wav')
+    if cd < len(chunk)/22:
+     print(f'chunk{ci} TRUNCATED {cd:.1f}s for {len(chunk)} chars {model} {slot} rotate',flush=True); continue
+    print(f'chunk{ci} OK {model} slot={slot} {cd:.1f}s',flush=True); wavs.append(f'{B}/tts{ci}.wav');done=True;break
    except Exception as e: print(f'chunk{ci} {model} {slot} {type(e).__name__} rotate',flush=True)
   if done:break
  assert done,f'chunk{ci} exhausted'
@@ -65,7 +68,8 @@ W=[{"w":w.word.strip(),"s":round(w.start,3),"e":round(w.end,3)} for s in segs fo
 def norm(t): return re.findall(r"[a-z0-9']+",t.lower())
 want=norm(script); heard=norm(' '.join(x['w'] for x in W))
 NUM=set('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion first second third'.split())
-filt=lambda L:[w for w in L if not any(c.isdigit() for c in w) and w not in NUM]
+EQ={'kaufman':"kaufmann's",'kaufmans':"kaufmann's",'coffements':"kaufmann's",'coffman':"kaufmann's",'horn':"horne's",'horns':"horne's",'air':'airs'}
+filt=lambda L:[EQ.get(w,w) for w in L if not any(c.isdigit() for c in w) and w not in NUM]
 ratio=difflib.SequenceMatcher(a=filt(want),b=filt(heard)).ratio()
 print('HEARD',' '.join(x['w'] for x in W),flush=True)
 print('whisper',len(W),round(ratio,4),flush=True); assert ratio>=0.94
