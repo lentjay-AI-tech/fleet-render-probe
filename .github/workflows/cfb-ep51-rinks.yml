@@ -24,6 +24,7 @@ jobs:
       GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
       GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
       GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
+      CFB_SHORTS4546_GEMINI: "${{ secrets.CFB_SHORTS4546_GEMINI }}"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

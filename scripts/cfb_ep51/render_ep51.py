@@ -36,14 +36,36 @@ def run(cmd, **kw):
 def dur(path):
     return float(run(["ffprobe","-v","error","-show_entries","format=duration",
                       "-of","csv=p=0",path]).stdout.strip())
+def _norm_keys(raw):
+    """Normalize an env value to bare key(s): plain key, NAME=value,
+    or multi-line file-format (NAME=value lines / bare lines).
+    Values never logged."""
+    out = []
+    for ln in (raw or "").splitlines():
+        ln = ln.strip()
+        if not ln or ln.startswith("#"):
+            continue
+        if "=" in ln:
+            ln = ln.split("=", 1)[1].strip()
+        ln = ln.strip().strip('"').strip("'").strip()
+        if ln:
+            out.append(ln)
+    return out
 def pool():
+    # Fresh/least-used first (quota rotate $0, never wait): CFB shorts key,
+    # then GEMINI_KEY_1..8, GEMINI_API_KEY, then GEMINI_KEYS_ENV file.
+    ks = []
+    ks += _norm_keys(os.environ.get("CFB_SHORTS4546_GEMINI", ""))
+    for i in range(1, 9):
+        ks += _norm_keys(os.environ.get(f"GEMINI_KEY_{i}", ""))
+    ks += _norm_keys(os.environ.get("GEMINI_API_KEY", ""))
     named = {}
-    for ln in os.environ.get("GEMINI_KEYS_ENV","").splitlines():
+    for ln in os.environ.get("GEMINI_KEYS_ENV", "").splitlines():
         if "=" in ln and not ln.strip().startswith("#"):
             k, v = ln.split("=", 1)
             named[k.strip()] = v.strip().strip('"').strip("'")
     order = ["LENTJASON45", "JUSTJAYLENT21"]
-    ks = [named.pop(k) for k in order if named.get(k)]
+    ks += [named.pop(k) for k in order if named.get(k)]
     ks += [v for v in named.values() if v]
     return [k for k in dict.fromkeys(ks) if k]
 KEYS = pool(); print(f"tts pool keys={len(KEYS)} (values not logged)", flush=True)
@@ -69,7 +91,8 @@ for pi, p in enumerate(spoken):
 print(f"paras 39 spoken, tts chunks {len(jobs)}", flush=True)
 
 working = [None]; lock = threading.Lock(); DEAD=set()
-import time
+import random, time
+COOLDOWNS = [90, 180, 360, 720, 1200]  # between 6 rounds, +jitter; fits 350min w/ cache resume
 def tts_one(job, attempt=0):
     pi, ci, text = job
     out = f"work/tts/p{pi+1:02d}c{ci}.wav"
@@ -83,7 +106,10 @@ def tts_one(job, attempt=0):
             "generationConfig":{"responseModalities":["AUDIO"],
             "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":
             {"voiceName":"Orus"}}}}}
-    for rnd in range(2):
+    for rnd in range(6):
+        if all((m, kk) in DEAD for m in MODELS for kk in range(len(KEYS))):
+            print(f"tts p{pi+1:02d}c{ci} all slots DEAD (400/401/402/403 only)", flush=True)
+            break
         models = MODELS
         for model in models:
             for ki in range(len(KEYS)):
@@ -109,9 +135,10 @@ def tts_one(job, attempt=0):
                     code=getattr(e,'code',0)
                     if code in (400,401,402,403): DEAD.add((model,kk))
                     print(f"tts p{pi+1:02d}c{ci} fail r{rnd} {model}/{kk}:{code or type(e).__name__}", flush=True)
-                    time.sleep(6 if code==429 else 1)
-        wait = 90 * (rnd + 1)
-        print(f"tts p{pi+1:02d}c{ci} cooldown {wait}s", flush=True); time.sleep(wait)
+                    time.sleep(2 if code==429 else 1)
+        if rnd < len(COOLDOWNS):
+            wait = COOLDOWNS[rnd] + random.uniform(0, 30)
+            print(f"tts p{pi+1:02d}c{ci} cooldown {wait:.0f}s", flush=True); time.sleep(wait)
     return None
 
 first = tts_one(jobs[0])
