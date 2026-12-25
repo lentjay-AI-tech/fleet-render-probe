@@ -177,17 +177,39 @@ qc = {}
 for job in jobs:
     r = whisper_chunk(job); qc[(job[0],job[1])] = r
     print(f"asr p{job[0]+1:02d}c{job[1]} {r['match']}/{r['exp']} {r['pct']}%", flush=True)
-for rnd in range(2):
-    bad = [j for j in jobs if qc[(j[0],j[1])]["pct"] < 92]
+def _aggregate():
+    te = sum(r["exp"] for r in qc.values()); tm = sum(r["match"] for r in qc.values())
+    return tm, te, round(100*tm/max(te,1), 2)
+# Targeted keep-best re-voice: worst chunks first until aggregate clears
+# the 97 gate with margin. Gate itself unchanged. Bounded rounds/cap fit
+# the 350min job timeout with the reused TTS cache; quota rotation stays
+# inside tts_one (fresh-first pool, rotate $0, never wait-for-reset).
+ASR_TARGET = 97.2; MAX_ROUNDS = 8; PER_ROUND = 18
+for rnd in range(MAX_ROUNDS):
+    tm, te, agg = _aggregate()
+    print(f"asr aggregate before round{rnd+1}: {tm}/{te} {agg}% target {ASR_TARGET}%", flush=True)
+    if agg >= ASR_TARGET: break
+    bad = sorted((j for j in jobs if qc[(j[0],j[1])]["pct"] < 97),
+                 key=lambda j: qc[(j[0],j[1])]["pct"])[:PER_ROUND]
     if not bad: break
-    print(f"re-voice round{rnd+1} bad {len(bad)}", flush=True)
+    print(f"re-voice round{rnd+1} worst {len(bad)} "
+          f"pcts {[qc[(j[0],j[1])]['pct'] for j in bad]}", flush=True)
     for job in bad:
-        p=f"work/tts/p{job[0]+1:02d}c{job[1]}.wav"
-        if os.path.exists(p): os.remove(p)
+        key = (job[0], job[1]); old_pct = qc[key]["pct"]
+        p = f"work/tts/p{job[0]+1:02d}c{job[1]}.wav"; bak = p + ".bak"
+        if os.path.exists(p): shutil.copyfile(p, bak); os.remove(p)
+        kept = False
         if tts_one(job, attempt=rnd+1):
             r = whisper_chunk(job)
-            if r["pct"] > qc[(job[0],job[1])]["pct"]: qc[(job[0],job[1])] = r
-            print(f"asr-retry p{job[0]+1:02d}c{job[1]} {r['pct']}%", flush=True)
+            if r["pct"] > old_pct:
+                qc[key] = r; kept = True
+            print(f"asr-retry p{job[0]+1:02d}c{job[1]} {old_pct}% -> {r['pct']}% "
+                  f"{'kept' if kept else 'restored-best'}", flush=True)
+        else:
+            print(f"asr-retry p{job[0]+1:02d}c{job[1]} tts failed, restoring best", flush=True)
+        if not kept and os.path.exists(bak):
+            shutil.copyfile(bak, p)  # qc always matches the wav on disk
+        if os.path.exists(bak): os.remove(bak)
 tot_e = sum(r["exp"] for r in qc.values()); tot_m = sum(r["match"] for r in qc.values())
 asr_pct = round(100*tot_m/tot_e, 2)
 print(f"ASR ADJUDICATED {tot_m}/{tot_e} {asr_pct}%", flush=True)
