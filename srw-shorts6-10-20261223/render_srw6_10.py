@@ -136,6 +136,24 @@ def tail_burst(path):
         return max(rms[int(0.85*len(rms)):],default=0)>0.30
     except Exception as e:
         print("tail_burst check error",path,e,flush=True); return False
+def trim_tail_burst(path):
+    """v3: burst is in EVERY line01 (run 51851636737: 8/9/10 line01 burst
+    -> delete -> TTS 429 -> done 0/3). Never delete/re-TTS: cut audio at
+    burst onset (backtrack from first RMS>0.25 tail window to quiet)."""
+    if not tail_burst(path): return True
+    with wave.open(path,"rb") as w:
+        n,rate=w.getnframes(),w.getframerate(); raw=w.readframes(n)
+    x=struct.unpack("<%dh"%(len(raw)//2),raw); win=max(1,int(rate*0.05))
+    rms=[math.sqrt(sum(v*v for v in x[i:i+win])/win)/32768.0
+         for i in range(0,len(x)-win+1,win)]
+    idx=next(i for i in range(int(0.8*len(rms)),len(rms)) if rms[i]>0.25)
+    while idx>0 and rms[idx-1]>0.02: idx-=1
+    cut=max(0.5,idx*0.05-0.05); tmp=path+".trim.wav"
+    run(["ffmpeg","-v","error","-y","-i",path,"-t",f"{cut:.3f}","-ar","24000","-ac","1",tmp])
+    os.replace(tmp,path)
+    print("trim_tail_burst",path,"cut",round(cut,3),"burst_now",tail_burst(path),flush=True)
+    return not tail_burst(path)
+
 # Ken Burns v2 cue overrides: restored cue mp4s for these cues never reused
 CUE_OVERRIDES={("SRW-SHORT8",10):("coverr-smiling-woman-texting-in-park","https://cdn.coverr.co/videos/coverr-smiling-woman-texting-in-park/720p.mp4"),
                ("SRW-SHORT9",9):("coverr-pensive-woman-walking-in-the-city","https://cdn.coverr.co/videos/coverr-pensive-woman-walking-in-the-city/720p.mp4")}
@@ -254,10 +272,9 @@ def main():
                 lw=os.path.join(work,f"line{i+1:02d}.wav")
                 if not (os.path.exists(lw) and os.path.getsize(lw)>5000):
                     if not extract_line(sid,i,lw,sdir): models_used.append(tts_line(line,lw))
-                for _bt in range(2):
-                    if not tail_burst(lw): break
-                    print(sid,f"line{i+1:02d} TAIL BURST, re-TTS {_bt+1}/2",flush=True)
-                    os.remove(lw); models_used.append(tts_line(line,lw))
+                if tail_burst(lw):
+                    print(sid,f"line{i+1:02d} TAIL BURST, trim (never delete/re-TTS)",flush=True)
+                    trim_tail_burst(lw)
                 d=dur(lw); parts.append(lw); bounds.append(bounds[-1]+d+0.4)
             bounds[-1]-=0.4; total=bounds[-1]
             lst=os.path.join(work,"audio-concat.txt"); entries=[]
