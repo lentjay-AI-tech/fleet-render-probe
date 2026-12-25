@@ -1,8 +1,8 @@
 import unittest
 
-from opening_gate import (GATE_SUFFIX, T2_QUESTION, first_yes,
-                          midpoint_offset, partition_bad, rank_candidates,
-                          render_vf, t2_piece, t2_source_time)
+from opening_gate import (GATE_SUFFIX, T2_QUESTION, exterior_bonus, first_yes,
+                          midpoint_offset, offset_variants, partition_bad,
+                          rank_candidates, render_vf, t2_piece, t2_source_time)
 
 
 def win(wid, topic="store", clip=0.0, uses=0):
@@ -89,7 +89,28 @@ class OpeningGateTest(unittest.TestCase):
                   {"asset": "Y", "window_id": "Y#0"},
                   {"asset": "Z", "window_id": "Z#0"}]
         got = [p["window_id"] for p in rank_candidates(pool, 1, assign, {}, 15, 25)]
-        self.assertEqual(got, ["A#0", "A#1", "A#2", "B#0", "C#0"])
+        self.assertEqual(got, ["A#0", "A#1", "A#2", "A#3", "B#0", "C#0"])  # loop25c per_asset=4
+
+    def test_offset_variants_inside_window_not_midpoint(self):
+        offs = offset_variants(10.0, 40.0, 2.84, 200.0)
+        self.assertTrue(offs)
+        for o in offs:
+            self.assertGreaterEqual(o, 10.0)
+            self.assertLessEqual(o + 2.84, 40.0)
+            self.assertGreater(abs(o - midpoint_offset(10.0, 40.0, 2.84, 200.0)), 1.0)
+        self.assertEqual(offset_variants(10.0, 12.0, 2.84, 200.0), [])
+
+    def test_exterior_name_bonus_ranks_storefront_first(self):
+        pool = [win("Troubles1925_2#14", clip=0.05),
+                win("Artist_Paints_Empty_Storefront_Windows#0", clip=0.03)]
+        for p in pool: p["clip_store"] = p["clip"]; p["title"] = ""
+        assign = [{"asset": "X", "window_id": "X#0"},
+                  {"asset": "Y", "window_id": "Y#0"},
+                  {"asset": "Z", "window_id": "Z#0"}]
+        got = [p["window_id"] for p in rank_candidates(pool, 1, assign, {}, 15, 25)]
+        self.assertEqual(got[0], "Artist_Paints_Empty_Storefront_Windows#0")
+        self.assertGreater(exterior_bonus(pool[1]), 0)
+        self.assertEqual(exterior_bonus(pool[0]), 0.0)
 
     def test_pin_survives_generic_reassign(self):
         pinned = {1: "B#0"}
