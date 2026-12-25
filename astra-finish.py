@@ -286,21 +286,24 @@ if KEY=="truths1":
 if KEY=="truths2":
     lenA,lenB=REORDER["lenA"],REORDER["lenB"]
     add_card("counter_75m",10,130,640,320,[("75,000,000+ VIEWS",68,"white",70),
-        ("9 clips",46,"0xFFD040",190)],lenA,lenA+lenB+2,snap=False)
+        ("9 clips",46,"0xFFD040",190)],lenA,lenA+lenB,snap=False)
     add_card("release_lower_third",60,830,760,100,[("GPT-6.3 Astra — released Dec 11",42,"white",26)],
         lenA+1,lenA+9,snap=False)
-    # skeleton hand orig 42-88 -> reordered pieces via map_orig
-    for i,(o0,o1) in enumerate([(42,46),(46,88)]):
-        m0,m1=map_orig(o0),map_orig(o1)
-        add_still(f"pen_hand_{i}","truths2.mp4",335,m0,m1,
-                  [("Claim: read handwriting from pen motion alone",44,"white",34)])
-    add_card("phone_75m",620,210,520,360,[("75M+ VIEWS",84,"white",110)],
-        map_orig(132),map_orig(172))
+    # skeleton hand orig ~50-74: full card substitute (no clean pen still in bundle)
+    add_card("pen_claim_card",240,180,1440,640,[("CLAIM",54,"0xFFD040",60),
+        ("Read handwriting from pen motion alone",56,"white",170),
+        ("TESTED",54,"0x40E080",330),
+        ("6-for-6 short sentences, controlled setup",52,"white",440)],
+        map_orig(50),map_orig(74))
+    add_card("phone_75m",540,210,680,360,[("75M+ VIEWS",76,"white",120)],
+        map_orig(138),map_orig(162))
     add_card("chart_exact",240,70,1440,800,[("Astra: High Performance, Low Cost",60,"white",40),
         ("Intelligence — Claude Fable 5.2: 64.8",52,"white",190),
         ("Intelligence — Astra GPT-6.3: 64.0",52,"0x40E080",280),
         ("Terminal-Bench — Claude Fable 5.2: 65.8%",52,"white",430),
-        ("Terminal-Bench — Astra GPT-6.3: 67.3%",52,"0x40E080",520)],map_orig(192),map_orig(230))
+        ("Terminal-Bench — Astra GPT-6.3: 67.3%",52,"0x40E080",520)],map_orig(200),map_orig(228))
+    add_card("cost_exact",1140,80,720,320,[("$4.40 per task — Astra",50,"0x40E080",60),
+        ("$49.98 per task — Claude",50,"white",170)],map_orig(230),map_orig(255))
 if KEY=="money1":
     add_card("bench_card_astra",250,240,520,330,[("GPT-6.3 Astra",50,"white",36),
         ("67.3%",104,"0x40E080",112),("$4.40 per task",50,"0xFFD040",246)],0,26)
