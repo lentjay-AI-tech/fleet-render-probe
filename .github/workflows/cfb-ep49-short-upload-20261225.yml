@@ -1,0 +1,33 @@
+name: cfb-ep49-short-upload-20261225
+on:
+  workflow_dispatch:
+    inputs: {run_id: {description: build run id, required: true, type: string}}
+permissions: {contents: read, actions: read}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q pillow
+      - name: fetch packet + build artifact
+        env: {PASS: "${{ secrets.CFB_EP49_SHORT_20261225_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -euo pipefail
+          gh release download cfb-ep49-short-20261225 -R "${{ github.repository }}" -p ep49packet.tar.enc -O /tmp/p.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PASS -in /tmp/p.enc -out /tmp/p.tar
+          tar -xf /tmp/p.tar -C /tmp && cp -r /tmp/home/workspace "$HOME/workspace"
+          mkdir -p /tmp/art && gh run download "${{ inputs.run_id }}" -R "${{ github.repository }}" -n "cfb-ep49-short-out-${{ inputs.run_id }}" -D /tmp/art
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PASS -in /tmp/art/out.tgz.enc -out /tmp/out.tgz
+          tar -xzf /tmp/out.tgz -C "$HOME/workspace/new-channel/shorts"
+          ls -lh "$HOME/workspace/new-channel/shorts/ep49/"*.mp4
+      - name: upload public thumb playlist readback
+        env: {YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"}
+        run: python3 "$HOME/workspace/new-channel/shorts/ep49/upload_ep49.py"
+      - name: evidence
+        if: always()
+        run: mkdir -p /tmp/ev && cp "$HOME/workspace/new-channel/shorts/ep49/D20261224/segment.json" /tmp/ev/ 2>/dev/null || true; ls -R /tmp/ev
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "cfb-ep49-short-upload-${{ github.run_id }}", path: /tmp/ev/, retention-days: 7}
