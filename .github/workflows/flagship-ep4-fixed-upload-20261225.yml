@@ -16,10 +16,11 @@ jobs:
         run: pip install -q google-api-python-client google-auth
       - name: fetch encrypted bundle
         env:
+          GH_TOKEN: ${{ github.token }}
           BUNDLE_URL: ${{ inputs.bundle_url }}
           PACKET_PASS: ${{ secrets.FLAGSHIP_EP4_FIXED_PASS }}
         run: |
-          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.enc
+          gh release download flagship-ep4-fixed-20261225 --repo lentjay-AI-tech/fleet-render-probe --pattern 'flagship-ep4-fixed-bundle.zip.enc' --output /tmp/bundle.enc --clobber
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/bundle.enc -out /tmp/bundle.zip
           mkdir -p packet && unzip -q -o /tmp/bundle.zip -d packet
           test -s packet/final-episode.mp4 && test -s packet/thumbnail.jpg && test -s packet/meta.json && ls -la packet
