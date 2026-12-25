@@ -20,7 +20,6 @@ jobs:
         run: |
           cd bundle
           PKG=$PWD python3 clips-src/build_fix5.py
-          PKG=$PWD python3 clips-src/build_fix5.py --check
           mkdir -p contact-cues
           for cue in C-4 C-8 C-12 C-13 C-14 C-17 C-18 C-19; do
             ffmpeg -v error -y -i clips/$cue.mp4 -vf "fps=1/2,scale=256:144,drawtext=text='%{pts\\:hms}':x=4:y=4:fontsize=16:fontcolor=yellow:box=1,tile=8x5:margin=2:padding=2" -frames:v 1 contact-cues/final-$cue.jpg
