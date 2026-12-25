@@ -68,7 +68,7 @@ W=[{"w":w.word.strip(),"s":round(w.start,3),"e":round(w.end,3)} for s in segs fo
 def norm(t): return re.findall(r"[a-z0-9']+",t.lower())
 want=norm(script); heard=norm(' '.join(x['w'] for x in W))
 NUM=set('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion first second third'.split())
-EQ={'kaufman':"kaufmann's",'kaufmans':"kaufmann's",'coffements':"kaufmann's",'coffman':"kaufmann's",'horn':"horne's",'horns':"horne's",'air':'airs'}
+EQ={'kaufman':"kaufmann's",'kaufmans':"kaufmann's",'coffements':"kaufmann's",'coffman':"kaufmann's",'horn':"horne's",'horns':"horne's",'air':'airs','bot':'bought'}
 filt=lambda L:[EQ.get(w,w) for w in L if not any(c.isdigit() for c in w) and w not in NUM]
 ratio=difflib.SequenceMatcher(a=filt(want),b=filt(heard)).ratio()
 print('HEARD',' '.join(x['w'] for x in W),flush=True)
@@ -165,6 +165,9 @@ for _ in range(3):
  run(['ffmpeg','-y','-v','error','-i',outp,'-c:v','copy','-af','loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000','-c:a','aac','-b:a','160k',outp+'.tmp.mp4'])
  os.replace(outp+'.tmp.mp4',outp)
 i2,tp=loud(outp)
+if tp>-1.0:
+ run(['ffmpeg','-y','-v','error','-i',outp,'-c:v','copy','-af','volume=-1.2dB,alimiter=limit=0.84,aresample=48000','-c:a','aac','-b:a','160k',outp+'.tmp.mp4'])
+ os.replace(outp+'.tmp.mp4',outp); i2,tp=loud(outp)
 dec=subprocess.run(['ffmpeg','-v','error','-xerror','-i',outp,'-f','null','-'],capture_output=True,text=True)
 run(['ffmpeg','-y','-v','error','-i',outp,'-vf','fps=1/10,scale=270:480,tile=4x3:margin=4:padding=4',f'{B}/contact.jpg'])
 qc=dict(title=CFG['title'],duration=round(dur(outp),2),lufs=i2,true_peak=tp,whisper_ratio=round(ratio,4),
