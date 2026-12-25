@@ -165,8 +165,10 @@ for _ in range(3):
  run(['ffmpeg','-y','-v','error','-i',outp,'-c:v','copy','-af','loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000','-c:a','aac','-b:a','160k',outp+'.tmp.mp4'])
  os.replace(outp+'.tmp.mp4',outp)
 i2,tp=loud(outp)
-if tp>-1.0:
- run(['ffmpeg','-y','-v','error','-i',outp,'-c:v','copy','-af','volume=-2.2dB,alimiter=limit=0.79,aresample=48000','-c:a','aac','-b:a','160k',outp+'.tmp.mp4'])
+for _ in range(3):
+ if tp<=-1.0 and abs(i2+14)<=0.7: break
+ af='volume=-2.2dB,alimiter=limit=0.79,aresample=48000' if tp>-1.0 else f'volume={-14-i2:.2f}dB,alimiter=limit=0.84,aresample=48000'
+ run(['ffmpeg','-y','-v','error','-i',outp,'-c:v','copy','-af',af,'-c:a','aac','-b:a','160k',outp+'.tmp.mp4'])
  os.replace(outp+'.tmp.mp4',outp); i2,tp=loud(outp)
 dec=subprocess.run(['ffmpeg','-v','error','-xerror','-i',outp,'-f','null','-'],capture_output=True,text=True)
 run(['ffmpeg','-y','-v','error','-i',outp,'-vf','fps=1/10,scale=270:480,tile=4x3:margin=4:padding=4',f'{B}/contact.jpg'])
