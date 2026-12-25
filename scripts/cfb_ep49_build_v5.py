@@ -20,12 +20,13 @@ def pool():
     return [k for k in dict.fromkeys(ks) if k]
 KEYS=pool(); print("keys",len(KEYS),"voice",VOICE,flush=True)
 working=None
-def tts(text,out):
+def tts(text,out,rotate=0):
     global working
     body={"contents":[{"parts":[{"text":text}]}],"generationConfig":{"responseModalities":["AUDIO"],
       "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":VOICE}}}}}
     order=[(m,k) for m in MODELS for k in range(len(KEYS))]
     if working: order=[working]+[o for o in order if o!=working]
+    if rotate and order: order=order[rotate%len(order):]+order[:rotate%len(order)]  # para32 retry: rotate $0 keys/models, gemini-3.8 only
     for model,ki in order:
         try:
             req=urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -61,13 +62,13 @@ def fetch(a):
     except Exception as e: print("asset fail",a.get("title"),e,flush=True); return None
 with ThreadPoolExecutor(3) as ex: paths=list(ex.map(fetch,assets))  # paced bundle fetch (was 8, no pacing)
 pool_assets=[(a,p) for a,p in zip(assets,paths) if p]
-pool_assets=[(a,p) for a,p in pool_assets if not re.search(r"census|enumeration|grocery|supermarket|banana|ledger|document", (a.get("title","")+" "+a.get("tags","")).lower())]
+pool_assets=[(a,p) for a,p in pool_assets if not re.search(r"census|enumeration|grocery|supermarket|banana|ledger|document|aerial|drone view|stage|concert|mirrored|mirror image|kaleidoscope|abstract|wallpaper|texture pattern", (a.get("title","")+" "+a.get("tags","")).lower())]
 print("assets",len(pool_assets),"/",len(assets),flush=True); assert len(pool_assets)>=25
 # V4 widen pool: Wikimedia Commons historic Pittsburgh / department-store stills
 if True:
     import urllib.parse
     seen={a.get("title","").lower() for a,_ in pool_assets}
-    for q in ["Horne department store Pittsburgh","Pittsburgh department store historic","downtown Pittsburgh 1900 street","Pittsburgh steel mill historic","department store interior 1950","Pittsburgh skyline historic","Pittsburgh trolley historic","department store window display historic","Pittsburgh bridges historic","department store elevator historic","Pittsburgh Christmas tree","retail store counter historic","Pittsburgh incline historic","shopping mall 1980 interior","Macy department store historic","Lazarus department store","Federated Department Stores","Associated Dry Goods","Dillard department store","department store advertising poster vintage","department store storefront 1970","department store escalator historic","wedding dress shop vintage","christening gown vintage","Pittsburgh downtown 1970","Christmas tree lighting ceremony Pittsburgh","department store shopping bag vintage","mens suit store vintage","Pittsburgh street scene 1960"]:
+    for q in ["Horne department store Pittsburgh","Pittsburgh department store historic","downtown Pittsburgh 1900 street","Pittsburgh steel mill historic","department store interior 1950","Pittsburgh skyline historic","Pittsburgh trolley historic","department store window display historic","Pittsburgh bridges historic","department store elevator historic","Pittsburgh Christmas tree","retail store counter historic","Pittsburgh incline historic","shopping mall 1980 interior","Macy department store historic","Lazarus department store","Federated Department Stores","Associated Dry Goods","Dillard department store","department store advertising poster vintage","department store storefront 1970","department store escalator historic","wedding dress shop vintage","christening gown vintage","Pittsburgh downtown 1970","Christmas tree lighting ceremony Pittsburgh","department store shopping bag vintage","mens suit store vintage","Pittsburgh street scene 1960","department store interior historic","Pittsburgh downtown historic street","department store display window vintage","retail clerk counter vintage","Pittsburgh market historic","department store facade historic","shopping arcade historic interior","Pittsburgh department store christmas","vintage clothing store interior","department store toy department vintage","Pittsburgh union station historic","department store restaurant vintage","historic main street shops","department store catalogue vintage","Pittsburgh golden triangle historic","retail storefront vintage photograph","department store grand opening","Pittsburgh streetcar historic","women shopping vintage store","department store shoe department vintage","historic shopping district street","Pittsburgh point state park historic"]:
         try:
             api="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=50&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280&format=json&gsrsearch="+urllib.parse.quote(q+" filetype:bitmap")
             data=json.loads(fetch_bytes(api,"cfb-ep49/4.0"))
@@ -75,7 +76,7 @@ if True:
                 ii=(pg.get("imageinfo") or [{}])[0]; title=pg.get("title","")
                 if ii.get("mime")!="image/jpeg" or ii.get("width",0)<800: continue
                 if title.lower() in seen: continue
-                if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page",title.lower()): continue  # v5.2 judge SEND_BACK: 1940 census/enumeration docs filled 8/24 contact tiles
+                if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page|aerial|drone view|stage|concert|mirrored|mirror image|kaleidoscope|abstract|wallpaper|texture pattern",title.lower()): continue  # v5.2 judge SEND_BACK: 1940 census/enumeration docs filled 8/24 contact tiles
                 seen.add(title.lower())
                 a={"title":title,"url":ii.get("thumburl") or ii.get("url"),"tags":" ".join(re.findall(r"[a-z']+",title.lower()))}
                 out=f"work/assets/c{len(pool_assets):02d}.jpg"
@@ -84,9 +85,9 @@ if True:
                     run(["ffmpeg","-y","-loglevel","error","-i",out,"-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080","-frames:v","1","-update","1","-q:v","3",out+".p.jpg"])
                     os.replace(out+".p.jpg",out); pool_assets.append((a,out))
                 except Exception as e: print("commons asset fail",title[:60],e,flush=True)
-            if len(pool_assets)>=110: break
+            if len(pool_assets)>=300: break  # v5.4 unique floor: cap2 x ~600 shots
         except Exception as e: print("commons query failed (continuing)",q,e,flush=True); time.sleep(5+random.random()*3)
-print("PREFLIGHT pool widened to",len(pool_assets),flush=True); assert len(pool_assets)>=75, f"VISUAL POOL GATE pool={len(pool_assets)}<75 (v5.2 pool56 max_use7 tree/clock repeats)"
+print("PREFLIGHT pool widened to",len(pool_assets),flush=True); assert len(pool_assets)>=240, f"VISUAL POOL GATE pool={len(pool_assets)}<240 (v5.4 cap-reuse2 unique floor, judge88 unique115/387 repeats5x)"
 para_files={}
 for i,p in enumerate(paras):
     if i==PLUG: continue
@@ -149,20 +150,19 @@ for i,p in enumerate(paras):
     _a,_b=norm(p),norm(" ".join(x["w"] for x in h))
     for _t,_i1,_i2,_j1,_j2 in difflib.SequenceMatcher(a=_a,b=_b,autojunk=False).get_opcodes():
         if _t!="equal": print("  DIFF",_a[_i1:_i2],"->",_b[_j1:_j2],flush=True)
-    if r<0.94 and KEYS:  # re-voice weak para once, keep better take
-        # PREVENTION 51756820777: optional improvement re-TTS must NEVER kill build
-        # (para31 r=0.931>0.93 fault floor, pool 429/403 exhausted -> fatal). Fail-soft:
-        # keep original take; downstream <0.93 fault gate unchanged, never weakened.
-        alt=para_files[i]+".alt.wav"
+    _att=0
+    while r<0.95 and KEYS and _att<8:  # v5.4 judge88 para32 fault0.9206: retry re-TTS until whisper>=0.95, rotate keys/models
+        _att+=1; alt=para_files[i]+".alt.wav"
         try:
-            tts(p,alt); h2=transcribe(alt); r2=ratio_of(p,h2)
+            tts(p,alt,rotate=_att); h2=transcribe(alt); r2=ratio_of(p,h2)
             assert (h2[-1]["e"] if h2 else 0)<=probe(alt)+2.0, "TIMESTAMP SPAN GATE alt"
-            print(f"  re-tts para{i+1:02d} {r2:.4f} (was {r:.4f})",flush=True)
-            if r2>r: os.replace(alt,para_files[i]); heard_map[i]=(h2,r2)
+            print(f"  re-tts para{i+1:02d} att{_att} {r2:.4f} (best {r:.4f})",flush=True)
+            if r2>r: os.replace(alt,para_files[i]); heard_map[i]=(h2,r2); r=r2
             else: os.remove(alt)
         except SystemExit:
-            print(f"  re-tts para{i+1:02d} pool exhausted, keeping original r={r:.4f}",flush=True)
+            print(f"  re-tts para{i+1:02d} pool exhausted att{_att}, keeping best r={r:.4f}",flush=True)
             if os.path.exists(alt): os.remove(alt)
+            break
 tokens=[]; para_start={}; offset=0.0; tot=tw=0; faults=[]
 for i,p in enumerate(paras):
     if i==PLUG: para_start[i]=offset; offset+=INF+0.5; continue
@@ -297,24 +297,24 @@ for t in tokens:
     if cur and cur[0]["s"]<plug_s and t["s"]>=plug_s+INF: shots.append(cur); cur=[]
     cur.append(t)
     dur=cur[-1]["e"]-cur[0]["s"]
-    if (dur>=3.6 and t["w"].endswith((".","?","!"))) or dur>=6.5: shots.append(cur); cur=[]
+    if (dur>=2.8 and t["w"].endswith((".","?","!"))) or dur>=4.5: shots.append(cur); cur=[]  # v5.4 cuts avg<=5 split<=4.5
 if cur:
-    if shots and cur[-1]["e"]-cur[0]["s"]<3.6 and (shots[-1][0]["s"]<plug_s)==(cur[0]["s"]<plug_s): shots[-1]+=cur
+    if shots and cur[-1]["e"]-cur[0]["s"]<2.8 and (shots[-1][0]["s"]<plug_s)==(cur[0]["s"]<plug_s): shots[-1]+=cur
     else: shots.append(cur)
 plan=[]; recent=[]; uses={}
 def pick(text):
     words=set(re.findall(r"[a-z']+",text.lower())); best=None; bs=-10**9
     for idx,(a,p) in enumerate(pool_assets):
-        if idx in recent[-6:]: continue  # V5 adjacency ban: no same asset within 6 shots
-        if uses.get(idx,0)>=5: continue  # v5.3 cap5 (v5.2: tree 4/24 clock 4/24 tiles)  # V5 repeat cap (v4 max_use=10, same building 5+ tiles)
+        if idx in recent[-12:]: continue  # v5.4 adjacency ban 12
+        if uses.get(idx,0)>=2: continue  # v5.4 cap reuse<=2 (judge88 repeats5x unique115/387)
         sc=len(words & set(a["tags"].split()))*3+len(words & set(re.findall(r"[a-z']+",a["title"].lower())))
-        sc-=uses.get(idx,0)*6
-        if idx in recent[-40:]: sc-=60
-        if idx in recent[-12:]: sc-=100
-        if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page",a["title"].lower()): sc-=1000
+        sc-=uses.get(idx,0)*40
+        if idx in recent[-80:]: sc-=120
+        if idx in recent[-24:]: sc-=200
+        if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page|aerial|drone view|stage|concert|mirrored|mirror image|kaleidoscope|abstract|wallpaper|texture pattern",a["title"].lower()): sc-=1000
         if sc>bs: bs=sc; best=idx
     if best is None:  # pool exhausted under caps: least-used, still adjacency-banned
-        cand=[i for i in range(len(pool_assets)) if i not in recent[-6:]]
+        cand=[i for i in range(len(pool_assets)) if i not in recent[-12:] and uses.get(i,0)<2] or [i for i in range(len(pool_assets)) if i not in recent[-12:]]
         best=min(cand,key=lambda i:uses.get(i,0)); bs=-999
         print("VISUAL CAP RELAXED least-used",best,uses.get(best,0),flush=True)
     recent.append(best); uses[best]=uses.get(best,0)+1; return best,bs
@@ -329,17 +329,22 @@ for n,cur in enumerate(shots):
     plan.append((s0,e0,idx,sc," ".join(x["w"] for x in cur)[:80]))
 avg_shot=sum(e-s for s,e,_,_,_ in plan)/max(1,len(plan))
 print("shots",len(plan),"avg",round(avg_shot,2),"pool",len(pool_assets),"max_use",max(uses.values()) if uses else 0,flush=True)
-assert avg_shot>=3.4 and len(plan)<=740, "SHOT PACING GATE"
-assert max(uses.values())<=6, f"VISUAL REPEAT GATE max_use={max(uses.values())}"
-assert all(plan[i][2]!=plan[j][2] for i in range(len(plan)) for j in range(max(0,i-6),i)), "VISUAL ADJACENCY GATE"
-assert not [pool_assets[i][0]["title"] for _,_,i,_,_ in plan if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page",pool_assets[i][0]["title"].lower())], "VISUAL MISMATCH GATE banned asset in plan"
+assert 2.6<=avg_shot<=5.0 and len(plan)<=950, f"SHOT PACING GATE avg={avg_shot:.2f} shots={len(plan)} (v5.4 avg<=5)"
+assert len(pool_assets)*2>=len(plan), f"UNIQUE FLOOR GATE pool={len(pool_assets)} shots={len(plan)} cap2 impossible"
+assert max(uses.values())<=2, f"VISUAL REPEAT GATE max_use={max(uses.values())} cap2"
+assert all(plan[i][2]!=plan[j][2] for i in range(len(plan)) for j in range(max(0,i-12),i)), "VISUAL ADJACENCY GATE"
+assert not [pool_assets[i][0]["title"] for _,_,i,_,_ in plan if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page|aerial|drone view|stage|concert|mirrored|mirror image|kaleidoscope|abstract|wallpaper|texture pattern",pool_assets[i][0]["title"].lower())], "VISUAL MISMATCH GATE banned asset in plan"
 json.dump([{"s":round(s,2),"e":round(e,2),"asset":pool_assets[i][0]["title"],"score":sc,"cue":cue} for s,e,i,sc,cue in plan],open("out/shotplan.json","w"),indent=1)
 print("shots",len(plan),flush=True)
 FPS=30
 def render_seg(n):
     s,e,idx,sc,cue=plan[n]; frames=max(1,round((e-s)*FPS))
-    z="min(1.12,1+0.12*on/%d)"%frames if n%2==0 else "max(1.0,1.12-0.12*on/%d)"%frames
-    vf=f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1920x1080:fps={FPS},setsar=1"
+    _m=n%4  # v5.4 stronger motion: pan+zoom variety (judge88 static-ish stills)
+    if _m==0: z="min(1.18,1+0.18*on/%d)"%frames; x="(iw-iw/zoom)*(0.15+0.7*on/%d)"%frames; y="(ih-ih/zoom)*0.5"
+    elif _m==1: z="max(1.0,1.18-0.18*on/%d)"%frames; x="(iw-iw/zoom)*(0.85-0.7*on/%d)"%frames; y="(ih-ih/zoom)*(0.3+0.4*on/%d)"%frames
+    elif _m==2: z="min(1.15,1.03+0.12*on/%d)"%frames; x="(iw-iw/zoom)*0.5"; y="(ih-ih/zoom)*(0.85-0.7*on/%d)"%frames
+    else: z="max(1.02,1.16-0.14*on/%d)"%frames; x="(iw-iw/zoom)*(0.2+0.6*on/%d)"%frames; y="(ih-ih/zoom)*(0.8-0.6*on/%d)"%frames
+    vf=f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s=1920x1080:fps={FPS},setsar=1"
     run(["ffmpeg","-y","-loglevel","error","-threads","1","-i",pool_assets[idx][1],"-vf",vf,"-frames:v",str(frames),
          "-c:v","libx264","-crf","28","-preset","ultrafast","-pix_fmt","yuv420p",f"work/seg/shot{n:04d}.mp4"])
 pre=[n for n,(s,e,i,sc,c) in enumerate(plan) if e<=plug_s+0.01]
@@ -376,7 +381,7 @@ for _ci,_ch in enumerate(_chords):
         _inputs+=["-f","lavfi","-i",f"sine=frequency={_f}:duration=8"]
         _inputs+=["-f","lavfi","-i",f"sine=frequency={_f*2}:duration=8"]
     _fc.append("".join(f"[{i}]" for i in range(_ci*6,_ci*6+6))+f"amix=inputs=6,volume=0.5,afade=t=in:d=1.5,afade=t=out:st=6.5:d=1.5[ch{_ci}]")
-_fc.append("[ch0][ch1][ch2][ch3]concat=n=4:v=0:a=1,lowpass=f=700,tremolo=f=0.12:d=0.25,volume=0.010[pad]")
+_fc.append("[ch0][ch1][ch2][ch3]concat=n=4:v=0:a=1,lowpass=f=420,highpass=f=60,tremolo=f=0.07:d=0.10,volume=0.0045[pad]")  # v5.4 bed less synthetic: -7dB, darker
 run(["ffmpeg","-y","-loglevel","error"]+_inputs+["-filter_complex",";".join(_fc),"-map","[pad]","-t","32","-ar","48000","-ac","2","work/bed-loop.wav"])
 run(["ffmpeg","-y","-loglevel","error","-stream_loop","-1","-i","work/bed-loop.wav","-t",str(ndur),"-af",f"afade=t=in:d=3,afade=t=out:st={max(0,int(ndur)-4)}:d=4","-ar","48000","-ac","2","work/bed.wav"])
 run(["ffmpeg","-y","-loglevel","error","-i","work/narration-full.wav","-i","work/bed.wav",
@@ -418,8 +423,8 @@ qc={"duration_s":round(fdur,2),"expected_s":round(final_dur,2),"lufs":float(fm["
  "whisper_match":round(match,4),"whisper_faults":faults,"silences_gt2.5s":sil,"black_segments":blacks,
  "shots":len(plan),"assets_ok":len(pool_assets),"plug_at_s":round(plug_s,2),"chapters":ch_str,
  "caption_cues":len(cues),"srt_words":len(_srt_words),"script_words":len(_script_words),"final_cue":cues[-1][2],"caption_max_len":max(len(c[2]) for c in cues),"caption_end_s":round(cues[-1][1],2),"avg_shot_s":round(avg_shot,2),"max_asset_use":max(uses.values()) if uses else 0,"sha256":sha,"bytes":os.path.getsize("out/final-ep49-4k.mp4"),"voice":VOICE,
- "publishAt":pkg["publishAt"],"title":pkg["title"],"bed":"chord-pad-v53","end_card_burned":True}
-qc["qc_pass"]=bool(abs(fdur-final_dur)<3 and -14.6<=qc["lufs"]<=-13.4 and qc["true_peak"]<=-1.0 and match>=0.97 and not blacks and avg_shot>=3.4 and len(plan)<=740 and qc["caption_max_len"]<=34 and qc["caption_end_s"]<=fdur+0.01)
+ "publishAt":pkg["publishAt"],"title":pkg["title"],"bed":"chord-pad-v54-low","unique_assets":len(uses),"end_card_burned":True}
+qc["qc_pass"]=bool(abs(fdur-final_dur)<3 and -14.6<=qc["lufs"]<=-13.4 and qc["true_peak"]<=-1.0 and match>=0.97 and not blacks and avg_shot<=5.0 and len(plan)<=950 and max(uses.values())<=2 and qc["caption_max_len"]<=34 and qc["caption_end_s"]<=fdur+0.01)
 json.dump(qc,open("out/qc.json","w"),indent=1); print(json.dumps(qc,indent=1),flush=True)
 open("out/final-4k.sha256","w").write(sha+"  final-ep49-4k.mp4\n")
 print("BUILD DONE",qc["qc_pass"],flush=True)
