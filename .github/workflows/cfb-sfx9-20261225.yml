@@ -16,9 +16,6 @@ jobs:
           - {ep: ep38, dk: D3, mode: remux, music: event-departure.m4a, build: "", qc: qc_ep38_d3.py, tts: ""}
           - {ep: ep38, dk: D5, mode: remux, music: requiem-in-cello.m4a, build: "", qc: qc_ep38_d5.py, tts: ""}
           - {ep: ep39, dk: D2, mode: remux, music: inception.m4a, build: "", qc: qc_ep39_d2.py, tts: ""}
-          - {ep: ep39, dk: D3, mode: build, music: inception.m4a, build: build_ep39_d3.py, qc: qc_ep39_d3.py, tts: ""}
-          - {ep: ep40, dk: D1, mode: build, music: inception.m4a, build: build_ep40_d1.py, qc: qc_ep40_d1.py, tts: tts_ep40_d1.py}
-          - {ep: ep44, dk: D1, mode: build, music: inception.mp3, build: build_ep44_d1.py, qc: qc_ep44_d1.py, tts: tts_gemini.py}
           - {ep: ep45, dk: D20261221, mode: build, music: inception.m4a, build: build_ep45_patflynn.py, qc: qc_ep45_patflynn.py, tts: tts_ep45_patflynn.py}
           - {ep: ep46, dk: D1, mode: remux, music: inception.m4a, build: "", qc: qc_ep46_d1_20261221.py, tts: ""}
     env:
@@ -48,7 +45,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/cfb-sfx9.tgz.enc -out /tmp/cfb-sfx9.tgz
           tar -xzf /tmp/cfb-sfx9.tgz -C "$HOME"
           ls "$HOME/workspace/new-channel/shorts/${{ matrix.ep }}/${{ matrix.dk }}"
-          sed -i 's|/home/hatch/workspace/models/faster-whisper-base|base|g' "$HOME"/workspace/new-channel/shorts/${{ matrix.ep }}/qc_*.py
+          sed -i 's|/home/hatch/workspace/models/faster-whisper-base|small|g; s|WhisperModel("base"|WhisperModel("small"|g' "$HOME"/workspace/new-channel/shorts/${{ matrix.ep }}/qc_*.py "$HOME"/workspace/new-channel/shorts/${{ matrix.ep }}/build_*.py
       - name: Build + QC (retry fresh TTS on fail, max 3)
         run: |
           EP="${{ matrix.ep }}"; DK="${{ matrix.dk }}"; B="$HOME/workspace/new-channel/shorts/$EP/$DK"
