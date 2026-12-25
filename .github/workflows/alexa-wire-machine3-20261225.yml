@@ -1,0 +1,76 @@
+name: alexa-wire-machine3-20261225
+on:
+  workflow_dispatch:
+    inputs:
+      packet_pass:
+        type: string
+        default: ""
+jobs:
+  wire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        ep: [ep01-astra, ep02-held-up]
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q pillow
+          ffmpeg -version | head -1; nproc
+      - name: fetch bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ inputs.packet_pass }}
+        run: |
+          gh release download wire-machine-20261225b -R lentjay-AI-tech/fleet-render-probe -p 'wire-bundle2.zip.enc' -D /tmp
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/wire-bundle2.zip.enc -out /tmp/wire-bundle2.zip -pass env:PACKET_PASS
+          mkdir -p /tmp/bundle && cd /tmp/bundle && unzip -q /tmp/wire-bundle2.zip && if [ -d wireb ]; then cp -r wireb/* .; fi && ls
+      - name: render ${{ matrix.ep }}
+        run: |
+          BB=$HOME/workspace/ai-automation/bliss-breakdown
+          mkdir -p $BB/voice-fix-20261225
+          cp -r /tmp/bundle/vf/* $BB/voice-fix-20261225/
+          export WIRE_VF=$BB/voice-fix-20261225 WIRE_CLIPS=/tmp/bundle/clips WIRE_DATA=/tmp/bundle
+          python3 - <<'PY'
+          import pathlib
+          p=pathlib.Path('/tmp/bundle/render_wire.py'); s=p.read_text()
+          s=s.replace('max_workers=2','max_workers=4')
+          s=s.replace('"-preset","ultrafast","-threads","2","-crf","25"','"-preset","ultrafast","-threads","4","-crf","25"')
+          s=s.replace('"-vf","blackdetect','"-vf","scale=960:540,blackdetect')
+          s=s.replace('scale=3840:2160:flags=lanczos','scale=3840:2160:flags=bilinear')
+          old='''   run(["ffmpeg","-y","-v","error","-ss",f"{w0}","-i",str(CLIPS/f"{cid}.mp4"),"-loop","1","-i",str(p),
+              "-filter_complex",f"[0:v]trim=start=0:end={w1-w0:.3f},setpts=PTS-STARTPTS,loop=loop=-1:size=900:start=0,{zoom},fps=30,format=yuv420p[fg];[1:v]format=yuv420p[bg];[bg][fg]overlay=576:140[v]",'''
+          new='''   win=out/f"win{cid}_{w0}_{w1}.mp4"
+             run(["ffmpeg","-y","-v","error","-stream_loop","-1","-i",str(win),"-loop","1","-i",str(p),
+              "-filter_complex",f"[0:v]setpts=PTS-STARTPTS,{zoom},fps=30,format=yuv420p[fg];[1:v]format=yuv420p[bg];[bg][fg]overlay=576:140[v]",'''
+          assert old in s, "clip branch not found"
+          s=s.replace(old,new)
+          p.write_text(s); print("patched")
+          PY
+          mkdir -p $WIRE_VF/render-wire/${{ matrix.ep }}
+          python3 - <<'PY'
+          import os,sys,subprocess,pathlib
+          sys.path.insert(0,'/tmp/bundle')
+          import render_wire as R
+          ep=os.environ['EP']; out=pathlib.Path(os.environ['WIRE_VF'])/'render-wire'/ep
+          wins=sorted({(v[0],v[1],v[7]) for v in R.EPS[ep]['vis'] if v[0]>=0})
+          print('windows',len(wins),wins)
+          for cid,w0,w1 in wins:
+              dest=out/f"win{cid}_{w0}_{w1}.mp4"
+              subprocess.run(["ffmpeg","-nostdin","-y","-v","error","-ss",str(w0),"-i",f"/tmp/bundle/clips/{cid}.mp4","-t",str(w1-w0),"-an","-c:v","libx264","-preset","ultrafast","-threads","4","-crf","18","-g","15","-pix_fmt","yuv420p",str(dest)],check=True)
+              print(dest.name,dest.stat().st_size)
+          PY
+          time python3 /tmp/bundle/render_wire.py ${{ matrix.ep }}
+          mkdir -p /tmp/out/${{ matrix.ep }}
+          cp $WIRE_VF/render-wire/${{ matrix.ep }}/final-4k.mp4 $WIRE_VF/render-wire/${{ matrix.ep }}/qc.json $WIRE_VF/render-wire/${{ matrix.ep }}/manifest.json $WIRE_VF/render-wire/${{ matrix.ep }}/contact-*.jpg /tmp/out/${{ matrix.ep }}/
+          cp /tmp/bundle/metadata.json /tmp/bundle/ep1.jpg /tmp/bundle/ep2.jpg /tmp/out/
+          ls -lhR /tmp/out
+        env:
+          EP: ${{ matrix.ep }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wire-machine3-${{ matrix.ep }}
+          path: /tmp/out
+          retention-days: 7
