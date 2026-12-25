@@ -1,5 +1,5 @@
 name: astra-lane2-v3-upload-20261225
-run-name: packet-ai-automation-astra-lane2-v3-private-upload-20261225
+run-name: packet-ai-automation-astra-lane2-v3-public-upload-20261225
 on:
   workflow_dispatch:
     inputs:
@@ -51,7 +51,7 @@ jobs:
           PYEOF
           THUMB=$(find src -name "thumbnail.jpg" | head -1); cp "$THUMB" /tmp/thumbnail.jpg
           DESC=$(find src -name "description.txt" | head -1); cp "$DESC" /tmp/description.txt; cat /tmp/description.txt
-      - name: upload PRIVATE superseding copy (private dedupe via API)
+      - name: upload PUBLIC superseding copy (news public immediately) (private dedupe via API)
         env:
           YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_AIAUTO_JSON }}
         run: |
@@ -83,7 +83,7 @@ jobs:
           assert any(e[0]==SUPERSEDES for e in exact), "superseded original not found in own uploads"
           desc=open("/tmp/description.txt").read()
           body={"snippet":{"title":TITLE,"description":desc,"tags":["GPT-6.3 Astra","OpenAI","AI agents","Vending-Bench","AI news","ChatGPT Financial Services"],"categoryId":"28"},
-                "status":{"privacyStatus":"private","selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}
+                "status":{"privacyStatus":"public","selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}
           req=yt.videos().insert(part="snippet,status",body=body,media_body=MediaFileUpload("/tmp/fixed.mp4",chunksize=-1,resumable=True))
           resp=None
           while resp is None:
@@ -92,7 +92,7 @@ jobs:
           vid=resp["id"]; print("VIDEO_ID",vid); print("WATCH https://youtu.be/"+vid)
           yt.thumbnails().set(videoId=vid,media_body=MediaFileUpload("/tmp/thumbnail.jpg")).execute()
           print("THUMBNAIL_SET",vid)
-          json.dump({"video_id":vid,"watch":"https://youtu.be/"+vid,"privacy":"private","supersedes":SUPERSEDES},open("upload-result.json","w"))
+          json.dump({"video_id":vid,"watch":"https://youtu.be/"+vid,"privacy":"public","supersedes":SUPERSEDES},open("upload-result.json","w"))
           PYEOF
       - if: always()
         uses: actions/upload-artifact@v4
