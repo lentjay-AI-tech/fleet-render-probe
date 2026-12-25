@@ -345,8 +345,13 @@ print("cues", len(split_cues), flush=True)
 _heard = " ".join(norm(" ".join(w["w"] for w in words)))
 for _stale in ("wednesdays", "still being set up", "every closed sign"):
     assert _stale not in _heard, f"loop24 stale audio leaked into narration: {_stale}"
-assert _heard.count("dossier opens")+_heard.count("dossier closes") == 1, \
-    "loop24 duplicate/missing dossier CTA in narration"
+# loop27: whisper CPU variance (51794293153 del147 vs 51787419475 del55,
+# same audio) can hear opens->open / closes->close; count the CTA phrase
+# stem-tolerant, still exactly one, never zero/two.
+_dossier_cta = len(re.findall(r"\bdossier (?:opens|open|closes|close)\b", _heard))
+print("loop27 dossier CTA heard count", _dossier_cta, flush=True)
+assert _dossier_cta == 1, \
+    f"loop24 duplicate/missing dossier CTA in narration count={_dossier_cta} tail={_heard[-300:]}"
 _gaps0 = [split_cues[i+1]["s"]-split_cues[i]["e"] for i in range(len(split_cues)-1)]
 assert max(_gaps0) <= 8.0, \
     f"loop24 caption dead gap {max(_gaps0):.2f}s at cue {_gaps0.index(max(_gaps0))} (pre-render gate)"
