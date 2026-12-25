@@ -1,7 +1,7 @@
 import unittest
 
 from opening_gate import (GATE_SUFFIX, T2_QUESTION, exterior_bonus, first_yes,
-                          midpoint_offset, offset_variants, partition_bad,
+                          midpoint_offset, asset_scan_offsets, offset_variants, partition_bad,
                           rank_candidates, render_vf, t2_piece, t2_source_time)
 
 
@@ -66,7 +66,8 @@ class OpeningGateTest(unittest.TestCase):
                   {"asset": "E", "window_id": "E#0"}]
         got = rank_candidates(pool, 1, assign, {"F": 25}, cap=15,
                               asset_cap=25, exclude={"A#0"})
-        self.assertEqual([p["window_id"] for p in got], ["B#0"])
+        # loop25d cap-blind: C (window cap) + F (asset cap) stay eligible
+        self.assertEqual([p["window_id"] for p in got], ["B#0", "C#0", "F#0"])
         # current window stays eligible even at cap (uses count this cue)
         pool2 = [win("Y#0", clip=0.01, uses=15)]
         self.assertEqual(
@@ -111,6 +112,14 @@ class OpeningGateTest(unittest.TestCase):
         self.assertEqual(got[0], "Artist_Paints_Empty_Storefront_Windows#0")
         self.assertGreater(exterior_bonus(pool[1]), 0)
         self.assertEqual(exterior_bonus(pool[0]), 0.0)
+
+    def test_asset_scan_offsets_cover_duration(self):
+        offs = asset_scan_offsets(600.0, 2.84)
+        self.assertLessEqual(len(offs), 30)
+        self.assertEqual(offs[0], 0.0)
+        self.assertLessEqual(offs[-1] + 2.84, 600.0)
+        self.assertGreater(offs[-1], 500.0)
+        self.assertEqual(asset_scan_offsets(2.0, 2.84), [0.0])
 
     def test_pin_survives_generic_reassign(self):
         pinned = {1: "B#0"}
