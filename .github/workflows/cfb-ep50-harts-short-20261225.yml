@@ -1,0 +1,65 @@
+name: cfb-ep50-harts-short-20261225
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_tag: {description: "Release tag holding encrypted bundle", required: true, type: string}
+concurrency: {group: cfb-ep50-harts-short-20261225, cancel-in-progress: false}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PACKET_PASS: ${{ secrets.CFB_EP50_SHORT_PASS }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q faster-whisper pillow numpy google-auth requests
+      - name: Fetch bundle
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download "${{ inputs.bundle_tag }}" --repo "$GITHUB_REPOSITORY" --pattern 'bundle.tgz.enc' --dir /tmp
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/bundle.tgz.enc -out /tmp/bundle.tgz
+          mkdir -p "$HOME/work" && tar -xzf /tmp/bundle.tgz -C "$HOME/work"
+          ls "$HOME/work"
+      - name: TTS Algenib rotate
+        env:
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+        run: python3 "$HOME/work/tts.py"
+      - name: Build
+        run: python3 "$HOME/work/build.py"
+      - name: Thumbnail
+        run: python3 "$HOME/work/thumb.py"
+      - name: Frames
+        run: |
+          cd "$HOME/work"
+          for t in 5 30 55 80 100; do ffmpeg -y -v error -ss $t -i final-1080.mp4 -frames:v 1 frame-$t.jpg || true; done
+          ffprobe -v error -show_entries format=duration -show_entries stream=width,height,codec_type -of json final-4k.mp4
+      - name: Upload public
+        env:
+          YT_TOKEN_CFB_JSON: ${{ secrets.YT_TOKEN_CFB_JSON }}
+          CFB_YT_TOKEN_JSON: ${{ secrets.CFB_YT_TOKEN_JSON }}
+        run: python3 "$HOME/work/upload.py"
+      - name: Encrypt outputs
+        if: always()
+        run: |
+          cd "$HOME/work"
+          tar -czf /tmp/out.tgz segment.json tts-log.json captions.ass upload-result.json thumb.jpg frame-5.jpg frame-30.jpg frame-55.jpg frame-80.jpg frame-100.jpg 2>/dev/null || tar -czf /tmp/out.tgz segment.json
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/out.tgz -out /tmp/out.tgz.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cfb-ep50-harts-short-out
+          path: /tmp/out.tgz.enc
+          retention-days: 3
