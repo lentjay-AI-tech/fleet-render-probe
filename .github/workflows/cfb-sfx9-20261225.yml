@@ -44,7 +44,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/cfb-sfx9.tgz.enc -out /tmp/cfb-sfx9.tgz
           tar -xzf /tmp/cfb-sfx9.tgz -C "$HOME"
           ls "$HOME/workspace/new-channel/shorts/${{ matrix.ep }}/${{ matrix.dk }}"
-          sed -i 's|/home/hatch/workspace/models/faster-whisper-base|small|g; s|WhisperModel("base"|WhisperModel("small"|g' "$HOME"/workspace/new-channel/shorts/${{ matrix.ep }}/qc_*.py "$HOME"/workspace/new-channel/shorts/${{ matrix.ep }}/build_*.py
+          sed -i 's|/home/hatch/workspace/models/faster-whisper-base|small|g; s|WhisperModel("base"|WhisperModel("small"|g; s|HF_HUB_OFFLINE=.1.|HF_HUB_OFFLINE=.0.|g' "$HOME"/workspace/new-channel/shorts/${{ matrix.ep }}/qc_*.py "$HOME"/workspace/new-channel/shorts/${{ matrix.ep }}/build_*.py
       - name: Build + QC (retry fresh TTS on fail, max 3)
         run: |
           EP="${{ matrix.ep }}"; DK="${{ matrix.dk }}"; B="$HOME/workspace/new-channel/shorts/$EP/$DK"
