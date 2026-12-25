@@ -39,8 +39,8 @@ print("concat dur",dur(concat))
 voice_in=os.path.join(B,"voice.opus"); voice=os.path.join(W,"voice.wav")
 m=subprocess.run(["ffmpeg","-i",voice_in,"-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"],capture_output=True,text=True)
 stats=json.loads(m.stderr[m.stderr.rfind("{"):m.stderr.rfind("}")+1]); print("loudnorm in",stats)
-ln=(f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={stats['input_i']}:measured_TP={stats['input_tp']}:"
- f"measured_LRA={stats['input_lra']}:measured_thresh={stats['input_thresh']}:offset={stats['target_offset']}:linear=false,aresample=48000,alimiter=limit=0.78")
+gain=-14.0-float(stats["input_i"]); print("voice gain dB",gain)
+ln=f"volume={gain:.2f}dB,aresample=48000,alimiter=limit=0.78"
 run(["ffmpeg","-y","-v","error","-i",voice_in,"-af",ln,"-ac","2",voice])
 out1080=os.path.join(W,"video-1080p.mp4")
 run(["ffmpeg","-y","-v","error","-i",concat,"-i",voice,"-vf",f"ass={os.path.join(B,'caps.ass')}",
