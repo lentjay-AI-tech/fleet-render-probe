@@ -390,7 +390,16 @@ print("loudnorm meas",meas,flush=True)
 ln=(f"loudnorm=I=-14:TP=-2:LRA=9:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:measured_LRA={meas['input_lra']}"
     f":measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=false,"
     "volume=0.63dB,alimiter=limit=0.794:attack=5:release=50:level=false,aresample=48000")  # v5.1: dynamic loudnorm undershoots -14 by 0.63LU (v4+v5 both -14.63); gain pre-limiter, TP capped (audiofix-proven)
-run(["ffmpeg","-y","-loglevel","error","-i","work/video-full.mp4","-i","work/mix.wav","-vf","subtitles=work/captions.ass,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Next case file: Dead Retailers playlist':fontsize=44:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=16:x=80:y=64:enable='between(t,%d,%d)'"%(max(0,int(final_dur)-20),int(final_dur)+1)+",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='SUBSCRIBE - new case file nightly at 8':fontsize=44:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=16:x=w-text_w-80:y=64:enable='between(t,%d,%d)'"%(max(0,int(final_dur)-20),int(final_dur)+1),
+# ROOT FIX 2026-12-25 run51765295335: drawtext text='Next case file: ...' colon breaks ffmpeg filtergraph parse at FINAL encode after ~28min. textfile=+expansion=none: no filtergraph escaping of overlay copy ever. Prevention: 1-frame dry-parse probe of EXACT final vf+af before full render, fail in seconds.
+open("work/endcard-next.txt","w").write("Next case file: Dead Retailers playlist")
+open("work/endcard-sub.txt","w").write("SUBSCRIBE - new case file nightly at 8")
+_es,_ee=max(0,int(final_dur)-20),int(final_dur)+1
+_dt="drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:textfile=%s:expansion=none:fontsize=44:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=16:x=%s:y=64:enable='between(t,%d,%d)'"
+_vf="subtitles=work/captions.ass,"+(_dt%("work/endcard-next.txt","80",_es,_ee))+","+(_dt%("work/endcard-sub.txt","w-text_w-80",_es,_ee))
+_probe=subprocess.run(["ffmpeg","-y","-loglevel","error","-ss",str(_es+1),"-i","work/video-full.mp4","-i","work/mix.wav","-vf",_vf,"-af",ln,"-frames:v","1","-frames:a","1","-f","null","-"],capture_output=True,text=True)
+assert _probe.returncode==0, "FILTERGRAPH PROBE FAIL (pre-render gate): "+_probe.stderr[-2000:]
+print("filtergraph probe PASS (textfile end-screen, 1 frame)",flush=True)
+run(["ffmpeg","-y","-loglevel","error","-i","work/video-full.mp4","-i","work/mix.wav","-vf",_vf,
      "-af",ln,"-c:v","libx264","-crf","23","-preset","ultrafast","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-ar","48000","-t",str(final_dur),"work/final-1080.mp4"])
 run(["ffmpeg","-y","-loglevel","error","-i","work/final-1080.mp4","-vf","scale=3840:2160:flags=lanczos",
      "-c:v","libx264","-crf","30","-preset","ultrafast","-pix_fmt","yuv420p","-c:a","copy","out/final-ep49-4k.mp4"])
