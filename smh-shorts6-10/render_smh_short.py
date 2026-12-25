@@ -3,7 +3,7 @@
 whisper word timestamps force-aligned to script, FS110 middle-top captions,
 atempo 1.35 narration, bed -22dB, loudnorm -14/TP-1.5, QC + contact sheet.
 Outputs in <dir>/outputs/*.enc (plain bytes; artifact glob requires .enc)."""
-import argparse, hashlib, json, os, re, subprocess, sys, urllib.parse, urllib.request
+import argparse, hashlib, json, os, re, subprocess, sys, urllib.parse, urllib.request, urllib.error
 
 def run(cmd, **kw):
     print("+", " ".join(str(c) for c in cmd)[:300], flush=True)
@@ -156,7 +156,7 @@ def main():
     eid = meta["eid"]; work = f"{d}/renderwork"; os.makedirs(work, exist_ok=True)
     os.makedirs(f"{d}/outputs", exist_ok=True)
     if not (os.path.exists(f"{d}/narration.wav") and os.path.getsize(f"{d}/narration.wav") > 5000):
-        import base64, wave, urllib.error
+        import base64, wave
         # ONLY 3.8 models; max 1 probe/key/pass; bench 402/403/429 keys; rotate start by pos (unused-first)
         keys=[os.environ[k] for k in sorted(os.environ) if k.startswith("GEMINI_KEY_") and os.environ[k]]
         keys=list(dict.fromkeys(keys))
