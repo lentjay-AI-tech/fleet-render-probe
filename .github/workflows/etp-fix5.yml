@@ -1,0 +1,58 @@
+name: etp-fix5
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url: {required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  fix5:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - name: fetch bundle
+        env: {BUNDLE_URL: "${{ inputs.bundle_url }}"}
+        run: |
+          mkdir -p bundle && curl -fsSL --retry 3 "$BUNDLE_URL" -o /tmp/bundle.zip
+          unzip -q -o /tmp/bundle.zip -d bundle && ls bundle
+      - name: build fix5 clips
+        run: |
+          cd bundle
+          PKG=$PWD python3 clips-src/build_fix5.py
+          PKG=$PWD python3 clips-src/build_fix5.py --check
+          mkdir -p contact-cues
+          for cue in C-4 C-8 C-12 C-13 C-14 C-17 C-18 C-19; do
+            ffmpeg -v error -y -i clips/$cue.mp4 -vf "fps=1/2,scale=256:144,drawtext=text='%{pts\\:hms}':x=4:y=4:fontsize=16:fontcolor=yellow:box=1,tile=8x5:margin=2:padding=2" -frames:v 1 contact-cues/final-$cue.jpg
+          done
+          sha256sum clips/C-4.mp4 clips/C-8.mp4 clips/C-12.mp4 clips/C-13.mp4 clips/C-14.mp4 clips/C-17.mp4 clips/C-18.mp4 clips/C-19.mp4 clips-manifest.json
+      - name: render
+        run: |
+          cd bundle
+          python3 render.py P1
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 final-P1.mp4
+          D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 final-P1.mp4)
+          for f in 0.04 0.25 0.45 0.65 0.85 0.97; do t=$(python3 -c "print($D*$f)"); ffmpeg -v error -y -ss $t -i final-P1.mp4 -frames:v 1 -vf scale=426:240,format=yuvj420p frame-$f.jpg || true; done
+          ffmpeg -v error -y -i frame-0.04.jpg -i frame-0.25.jpg -i frame-0.45.jpg -i frame-0.65.jpg -i frame-0.85.jpg -i frame-0.97.jpg -filter_complex "hstack=inputs=6" contact.jpg || true
+          sha256sum final-P1.mp4
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-final-P1", path: "bundle/final-P1.mp4", retention-days: 7}
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-contact-P1", path: "bundle/contact.jpg", retention-days: 7}
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-qc-P1", path: "bundle/qc-P1.json", retention-days: 7}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: "etp-fix5-clips"
+          retention-days: 7
+          path: |
+            bundle/clips-manifest.json
+            bundle/contact-cues/*.jpg
+            bundle/clips/C-4.mp4
+            bundle/clips/C-8.mp4
+            bundle/clips/C-12.mp4
+            bundle/clips/C-13.mp4
+            bundle/clips/C-14.mp4
+            bundle/clips/C-17.mp4
+            bundle/clips/C-18.mp4
+            bundle/clips/C-19.mp4
