@@ -34,25 +34,16 @@ jobs:
           ls -lh packet-workspace/flagship/clips/
       - name: restore encrypted voice-chunk cache (retry never re-burns TTS)
         if: inputs.voice_cache_run_id != ''
-        env:
-          CACHE_RUN_ID: ${{ inputs.voice_cache_run_id }}
-          GH_TOKEN: ${{ github.token }}
+        uses: actions/download-artifact@v4
+        with:
+          name: flagship-ep1-${{ inputs.voice_cache_run_id }}
+          run-id: ${{ inputs.voice_cache_run_id }}
+          github-token: ${{ github.token }}
+          path: /tmp/voice-cache
+      - name: place voice cache chunks
+        if: inputs.voice_cache_run_id != ''
         run: |
-          python3 - <<'PYEOF'
-          import json,os,urllib.request,zipfile,pathlib,shutil
-          repo=os.environ["GITHUB_REPOSITORY"];run=os.environ["CACHE_RUN_ID"];tok=os.environ["GH_TOKEN"]
-          req=urllib.request.Request(f"https://api.github.com/repos/{repo}/actions/runs/{run}/artifacts",headers={"Authorization":f"Bearer {tok}","Accept":"application/vnd.github+json"})
-          arts=json.load(urllib.request.urlopen(req))["artifacts"]
-          art=[a for a in arts if a["name"]==f"flagship-ep1-{run}" and not a["expired"]]
-          if not art: print("VOICE_CACHE none found, continuing (missing chunks will TTS)");raise SystemExit(0)
-          req=urllib.request.Request(art[0]["archive_download_url"],headers={"Authorization":f"Bearer {tok}"})
-          pathlib.Path("/tmp/voice-cache.zip").write_bytes(urllib.request.urlopen(req).read())
-          zipfile.ZipFile("/tmp/voice-cache.zip").extractall("/tmp/voice-cache")
-          n=0
-          for f in pathlib.Path("/tmp/voice-cache").rglob("voice-*.wav.enc"):
-              shutil.copy(f,pathlib.Path("packet-workspace/flagship")/f.name);n+=1;print("VOICE_CACHE restored",f.name)
-          print(f"VOICE_CACHE restored_chunks={n} from_run={run}")
-          PYEOF
+          n=0; for f in $(find /tmp/voice-cache -name 'voice-*.wav.enc'); do cp "$f" packet-workspace/flagship/; n=$((n+1)); echo "VOICE_CACHE restored $(basename $f)"; done; echo "VOICE_CACHE restored_chunks=$n"
       - name: prevention gate patch (encrypt before loudness + chunk cache + probe)
         run: |
           python3 - <<'PYEOF'
