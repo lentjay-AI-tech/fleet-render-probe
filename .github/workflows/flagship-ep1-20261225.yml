@@ -1,0 +1,47 @@
+name: flagship-ep1-20261225
+run-name: ai-flagship-with-alexa-ep1-render
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url: {required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core
+          pip install -q "faster-whisper==1.1.1" "av==13.1.0" pillow numpy yt-dlp requests
+      - name: fetch encrypted bundle (fail-closed)
+        env:
+          BUNDLE_URL: ${{ inputs.bundle_url }}
+          PACKET_PASS: ${{ secrets.FLAGSHIP_EP1_PACKET_PASS }}
+        run: |
+          mkdir -p packet-workspace
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/bundle.enc -out /tmp/bundle.zip
+          unzip -q -o /tmp/bundle.zip -d packet-workspace
+          test -f packet-workspace/flagship/build.py || { echo "SEND_BACK bundle missing flagship/build.py"; exit 3; }
+      - name: render ep1
+        env:
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          PACKET_PASS: ${{ secrets.FLAGSHIP_EP1_PACKET_PASS }}
+        run: python3 packet-workspace/flagship/build.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: flagship-ep1-${{ github.run_id }}
+          path: |
+            packet-workspace/**/final-episode.mp4.enc
+            packet-workspace/**/voice.wav.enc
+            packet-workspace/**/contact*.jpg
+            packet-workspace/**/flagship-qc.json
+            packet-workspace/**/sourced-manifest.json
+            packet-workspace/**/thumbnail.jpg
+            packet-workspace/**/captions.ass
+          if-no-files-found: warn
