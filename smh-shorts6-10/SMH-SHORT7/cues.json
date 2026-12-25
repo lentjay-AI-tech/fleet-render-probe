@@ -25,13 +25,11 @@
  {
   "cue": 3,
   "line": "One. Carry heavy things. Farmer carries, two times a week.",
-  "query": "man carrying weights gym",
+  "query": "man lifting weights gym",
   "kind": "real_video_required",
   "must_title_any": [
-   "carrying",
    "lifting",
-   "weights",
-   "dumbbells"
+   "weights"
   ],
   "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
  },
@@ -49,36 +47,33 @@
  {
   "cue": 5,
   "line": "Three. Squeeze, pull, and hold. Dead hangs and rows count.",
-  "query": "man rowing weights gym",
+  "query": "man lifting kettlebell gym",
   "kind": "real_video_required",
   "must_title_any": [
-   "rowing",
    "lifting",
-   "weights"
+   "kettlebell"
   ],
   "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
  },
  {
   "cue": 6,
   "line": "Strong grip helps you lift, work, and stay independent longer.",
-  "query": "man lifting barbell gym",
+  "query": "man lifting weights gym",
   "kind": "real_video_required",
   "must_title_any": [
-   "lifting"
+   "lifting",
+   "weights"
   ],
   "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
  },
  {
   "cue": 7,
   "line": "You do not need fancy gear. Buckets, bags, and a bar work.",
-  "query": "man lifting dumbbells barbell gym",
+  "query": "man lifting dumbbells gym",
   "kind": "real_video_required",
   "must_title_any": [
    "lifting",
-   "dumbbells",
-   "barbell",
-   "kettlebell",
-   "weights"
+   "dumbbells"
   ],
   "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
  },
