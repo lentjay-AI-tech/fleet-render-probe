@@ -88,6 +88,30 @@ if True:
                 except Exception as e: print("commons asset fail",title[:60],e,flush=True)
             if len(pool_assets)>=340: break  # v5.4 unique floor: cap2 x ~600 shots
         except Exception as e: print("commons query failed (continuing)",q,e,flush=True); time.sleep(5+random.random()*3)
+
+# Openverse second source (Wikimedia 429 root-fix 2026-12-25 pool94<285)
+if len(pool_assets)<340:
+    import urllib.parse as _up
+    for q in ["Horne department store Pittsburgh","Pittsburgh department store historic","downtown Pittsburgh historic street","department store interior vintage","Pittsburgh steel mill historic","department store window display","Pittsburgh bridges historic","shopping mall interior vintage","Macy department store","Lazarus department store","department store escalator","Pittsburgh Christmas tree","vintage clothing store interior","department store facade","historic main street shops","Pittsburgh trolley historic","department store toy department","women shopping vintage store","Pittsburgh skyline historic","retail storefront vintage"]:
+        if len(pool_assets)>=340: break
+        try:
+            u="https://api.openverse.org/v1/images/?"+_up.urlencode({"q":q,"page_size":20,"size":"large","filter_dead":"false"})
+            data=json.loads(fetch_bytes(u,"cfb-ep49/4.0"))
+            for r in data.get("results",[]):
+                title="OV:"+str(r.get("title") or r.get("id"))[:90]
+                if not r.get("url") or (r.get("width") or 0)<800: continue
+                if title.lower() in seen: continue
+                if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page|aerial|drone view|stage|concert|mirrored|mirror image|kaleidoscope|abstract|wallpaper|texture pattern|spice|herb|dried|temple|japan|engine|motor|machinery|aircraft|airplane|catalogue|catalog|basement|pipe|statue|angel|fountain|pizza|food court|planet|floor plan|marshall field|steve|knapp|fenwick|music store|market stall|produce|vegetable|fruit stall|model of|miniature",title.lower()): continue
+                seen.add(title.lower())
+                a={"title":title,"url":r["url"],"tags":" ".join(re.findall(r"[a-z']+",title.lower()))}
+                out=f"work/assets/c{len(pool_assets):02d}.jpg"
+                try:
+                    open(out,"wb").write(fetch_bytes(a["url"],"cfb-ep49/4.0"))
+                    run(["ffmpeg","-y","-loglevel","error","-i",out,"-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080","-frames:v","1","-update","1","-q:v","3",out+".p.jpg"])
+                    os.replace(out+".p.jpg",out); pool_assets.append((a,out))
+                except Exception as e: print("openverse asset fail",title[:60],e,flush=True)
+        except Exception as e: print("openverse query failed (continuing)",q,e,flush=True); time.sleep(3)
+    print("PREFLIGHT pool after openverse",len(pool_assets),flush=True)
 print("PREFLIGHT pool widened to",len(pool_assets),flush=True); assert len(pool_assets)>=285, f"VISUAL POOL GATE pool={len(pool_assets)}<240 (v5.4 cap-reuse2 unique floor, judge88 unique115/387 repeats5x)"
 para_files={}
 for i,p in enumerate(paras):
