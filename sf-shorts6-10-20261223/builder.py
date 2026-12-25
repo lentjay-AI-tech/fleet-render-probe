@@ -299,8 +299,10 @@ for ci,c in enumerate(man):
 silent=os.path.join(D,"silent.mp4")
 _in=[]; 
 for p in segfiles: _in+=["-i",p]
-_fc="".join(f"[{i}:v]setpts=PTS-STARTPTS[v{i}];" for i in range(len(segfiles)))+"".join(f"[v{i}]" for i in range(len(segfiles)))+f"concat=n={len(segfiles)}:v=1:a=0,fps=30,format=yuv420p[v]"
+_fc="".join(f"[{i}:v]scale=1080:1920,fps=30,setsar=1,format=yuv420p,setpts=PTS-STARTPTS[v{i}];" for i in range(len(segfiles)))+"".join(f"[v{i}]" for i in range(len(segfiles)))+f"concat=n={len(segfiles)}:v=1:a=0,fps=30,format=yuv420p[v]"
+print("SEG_DURS_PRE",[round(dur(p),2) for p in segfiles],flush=True)
 run(["ffmpeg","-v","error","-y"]+_in+["-filter_complex",_fc,"-map","[v]","-an","-c:v","libx264","-preset","fast","-crf","23",silent])
+print("SEG_DURS_PRE",[round(dur(p),2) for p in segfiles],flush=True)
 print("SILENT_DUR",dur(silent),"SEG_DURS",[round(dur(p),2) for p in segfiles],flush=True)
 gapped=os.path.join(D,"narration-gapped.wav")
 _ain=[]
