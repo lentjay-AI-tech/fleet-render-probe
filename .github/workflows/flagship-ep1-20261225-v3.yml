@@ -29,7 +29,7 @@ jobs:
           unzip -q -o /tmp/bundle.zip -d packet-workspace
           test -f packet-workspace/flagship/build.py || { echo "SEND_BACK bundle missing flagship/build.py"; exit 3; }
           ls -lh packet-workspace/flagship/clips/
-      - name: patch pace+loudness (v2 defects: 513s voice, TP -0.28)
+      - name: patch pace and loudness v2 defects
         run: |
           sed -i 's/aresample=48000,apad=pad_dur=/aresample=48000,atempo=0.88,apad=pad_dur=/' packet-workspace/flagship/build.py
           sed -i 's/,volume=0.6dB,alimiter=limit=0.84/,alimiter=limit=0.79/' packet-workspace/flagship/build.py
