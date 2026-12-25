@@ -900,7 +900,7 @@ if os.environ.get("VISION_CHECK") == "1":
     fit_windows=set(); bad_windows=set(); asset_bad={}; hook_fit_windows=set()  # loop25 proven storefront windows  # loop19 proven windows; loop21 per-asset bad count (all mismatch/bad, not only bad-class strikes)
     BADCLASS46=re.compile(r"talking|interview|cartoon|animated|animation|title card|text overlay|blank|black screen|dark frame|kitchen|cooking|dining|living room|bedroom|eating|factory|machinery|industrial|grave|cemetery|map graphic|document|certificate|form graphic|abstract|classroom|chalkboard|explosion|telephone",re.I)  # loop21: explosion/telephone seen bad cues528/719 run51703324233
     pending = list(range(len(assign)))
-    for rnd in range(20):  # loop21: was 12; run51703324233 tail 3 bad at round12 break-before-reassign = guaranteed assert fail. Extra rounds only run while bad/requeue remain (tail grids are 1x25)
+    for rnd in range(32):  # loop26: was 20 (loop25 run fit981/984, 3 bad at round20 break); loop21: was 12; run51703324233 tail 3 bad at round12 break-before-reassign = guaranteed assert fail. Extra rounds only run while bad/requeue remain (tail grids are 1x25)
         VISION["rounds"] = rnd+1
         verdicts = vision_round(pending)
         bad = []; requeue = []; frame_invalid = set()
@@ -922,7 +922,7 @@ if os.environ.get("VISION_CHECK") == "1":
             verdicts[ci] = {"v":v,"seen":_seen}; assign[ci]["vision"] = v; assign[ci]["vision_seen"] = _seen
             if v=="fit":
                 fit_windows.add(assign[ci]["window_id"])  # loop19 proven-good segment
-                if EP=="46" and ci<3: hook_fit_windows.add(assign[ci]["window_id"])  # loop25
+                if EP=="46" and is_hook_storefront(_seen): hook_fit_windows.add(assign[ci]["window_id"])  # loop26: ANY cue storefront-fit proves window (was ci<3 only; cue1 starved: sole hook window asset-adjacent to cues0/2)
             elif v=="bad": bad_windows.add(assign[ci]["window_id"])  # loop19 proven bad-type segment: never reassign anyone into it
             if v == "unchecked" and _seen == "frame_invalid":
                 frame_invalid.add(ci); bad.append(ci)  # skip/reassign: this window yields no valid frame
@@ -969,7 +969,7 @@ if os.environ.get("VISION_CHECK") == "1":
                        "strike_assets_still_assigned_cues":sum(1 for a in assign if a["asset"] in banned_assets)})
         json.dump(VISION, open(f"{EV}/vision-check.json","w"), indent=1)  # loop17b interim evidence
         json.dump(assign, open(f"{EV}/cue-assignments.json","w"), indent=1)
-        if (not bad and not requeue and not _pin_reassigned) or rnd == 19: break  # loop21 rounds20; loop25 pinned recheck
+        if (not bad and not requeue and not _pin_reassigned) or rnd == 31: break  # loop26 rounds32; loop25 pinned recheck
         # reassign bad cues: next-best metadata fit, not banned, not adjacent-equal, cap-aware
         reassigned = []
         _vacated = {}; _order = list(bad)
@@ -1068,6 +1068,52 @@ if os.environ.get("VISION_CHECK") == "1":
                     score = (300 if ci<3 and p["window_id"] in hook_fit_windows else 0) + (p.get("clip_store",0)*2000 if ci<3 else 0) + overlap*9 + (30 if topic_hit else 0) + (35 if p.get("topic")==_ct and (topic_hit or overlap) else 12 if p.get("topic")==_ct else 0) - (28 if _ct in ("office","closing","counter") and p.get("topic")==_ct and not topic_hit and not overlap else 0) - p["uses"]*2.2 - asset_uses.get(p["id"],0)*2.0 + p.get("clip",0)*900 - ASSET_PRIOR46.get(p["id"],0) + (120 if p["window_id"] in fit_windows else 0) - (80 if p["window_id"] in bad_windows else 0) - (40 if p["id"] in banned_assets else 0) - asset_strikes.get(p["id"],0)*8 - min(asset_bad.get(p["id"],0),10)*10  # loop20 CLIP900/proven-fit120/bad-window-80 soft; loop21 asset bad-count penalty (Houseint1954/StoryWit1950 repeat-bad tail)
                     if _best is None or score>_best[0]: _best=(score,p,overlap,topic_hit)
                 return _best
+            def _donor_steal46():
+                # loop26 donor cap-relief steal (late tail only, caller-gated):
+                # proven-fit/storefront windows the tail needs are cap-full
+                # (window15/asset25, loop25 ev: 15 windows at15, 24 assets
+                # at25) held by fit donor cues. Move one fit donor to another
+                # proven-fit never-bad window with slack (donor rechecked next
+                # round, old window per-cue banned for donor = no ping-pong);
+                # tail takes donor slot, window/asset counts net unchanged,
+                # so cap15/cap25/adjacent0/banned gates all still hold.
+                _retail=("pharmacy","store","shelf","customer","closing","counter","sign")
+                _ck = keywords(assign[ci]["text"]); _pick=None
+                for p in pool:
+                    if p["window_id"] in banned_windows or p["window_id"] in banned_cue_windows[ci] or p["window_id"] in bad_windows: continue
+                    if ci<3:
+                        if p["window_id"] not in hook_fit_windows or p.get("topic") not in HOOK_TOPICS: continue
+                    elif p["window_id"] not in fit_windows or p.get("topic") not in _retail or p.get("clip",0) < 0: continue
+                    if p["uses"] < cap and asset_uses.get(p["id"],0) < ASSET_CAP46: continue  # steal only cap-blocked slots
+                    if ci>0 and assign[ci-1]["asset"]==p["id"]: continue
+                    if ci+1<len(assign) and assign[ci+1]["asset"]==p["id"]: continue
+                    for di in range(3,len(assign)):
+                        _d=assign[di]
+                        if di in bad or di in reassigned or di in PINNED or abs(di-ci)<=1: continue
+                        if _d.get("vision")!="fit" or _d["window_id"]!=p["window_id"]: continue
+                        _dk=keywords(_d["text"])
+                        for q in pool:
+                            if q["window_id"]==p["window_id"] or q["window_id"] not in fit_windows: continue
+                            if q["window_id"] in banned_windows or q["window_id"] in bad_windows or q["window_id"] in banned_cue_windows[di]: continue
+                            if q.get("clip",0) < 0 or (q.get("topic") not in _retail and q.get("topic")!=_d["chapter_topic"]): continue
+                            if q["uses"] >= cap: continue
+                            if asset_uses.get(q["id"],0) >= ASSET_CAP46: continue  # donor+tail net: q asset +1 (tail joins p asset, donor leaves it)
+                            if di>0 and assign[di-1]["asset"]==q["id"]: continue
+                            if di+1<len(assign) and assign[di+1]["asset"]==q["id"]: continue
+                            _score=(p.get("clip_store",0)*2000 if ci<3 else p.get("clip",0)*900)+len(_ck&p["kw"])*9+q.get("clip",0)*900+len(_dk&q["kw"])*9+(35 if q.get("topic")==_d["chapter_topic"] else 0)-q["uses"]*2.2-asset_uses.get(q["id"],0)*2.0
+                            if _pick is None or _score>_pick[0]: _pick=(_score,p,di,q)
+                if _pick is None: return None
+                _score,p,di,q=_pick; _d=assign[di]
+                p["uses"]-=1; asset_uses[p["id"]]=asset_uses.get(p["id"],1)-1  # donor out; best-handling below adds tail back (net 0)
+                q["uses"]+=1; asset_uses[q["id"]]=asset_uses.get(q["id"],0)+1
+                banned_cue_windows[di].add(p["window_id"])
+                _d.update({"asset":q["id"],"window_id":q["window_id"],"win":q["win"],"win_start":q["win_start"],"win_end":q["win_end"],
+                           "title":q["title"],"query":q["query"],"asset_topic":q.get("topic"),"fit":False,
+                           "vision":"unchecked","vision_seen":f"loop26 donor steal for cue {ci}"})
+                reassigned.append(di)  # donor rechecked next round
+                print(f"EP46 DONOR STEAL round={rnd+1} tail_cue={ci} window={p['window_id']} donor_cue={di} donor_to={q['window_id']}", flush=True)
+                _ov=len(_ck&p["kw"])
+                return (_score,p,_ov,bool(p.get("topic") and (p["topic"] in _ck or TOPIC_KW.get(p["topic"],set()) & _ck)))
             # loop20 HARD in every tier: asset<=25, window<=15, adjacent0, no
             # banned (bad-class) window, per-cue ban. Run51695865059 round2:
             # strike=39/65 assets -> non-strike capacity 26*25=650 < 983 cues;
@@ -1090,6 +1136,7 @@ if os.environ.get("VISION_CHECK") == "1":
             # Falls through to loop21 tail / loop20 tiers only if none exists.
             best = _reassign_best(ASSET_CAP46,False,True,True,True,_proven_fit_only=True,_same_topic=True,_never_bad=True) if EP=="46" else None
             if not best: best = _reassign_best(ASSET_CAP46,False,True,True,False,_tail=True) if EP=="46" and (rnd>=4 or len(bad)<=30) else None
+            if EP=="46" and not best and (rnd>=4 or len(bad)<=30): best = _donor_steal46()  # loop26 late-tail cap-relief before unproven tiers
             if not best: best = _reassign_best(ASSET_CAP46,False,False,False,True)
             if EP=="46" and not best: best = _reassign_best(ASSET_CAP46,False,False,True,False)
             if EP=="46" and not best: best = _reassign_best(ASSET_CAP46,False,True,True,False,_proven_fit_only=True)
