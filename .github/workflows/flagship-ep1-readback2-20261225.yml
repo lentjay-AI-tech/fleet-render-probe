@@ -24,9 +24,9 @@ jobs:
           out["videos_status"]=v.status_code
           if v.status_code==200 and v.json().get("items"):
               it=v.json()["items"][0]
-              out["video"]={"title":it["snippet"]["title"],"channel":it["snippet"]["channelId"],"privacy":it["status"]["privacyStatus"],"containsSyntheticMedia":it["status"].get("containsSyntheticMedia"),"thumbnail_keys":sorted(it["snippet"].get("thumbnails",{}).keys())}
+              out["video"]={"title":it["snippet"]["title"],"channel":it["snippet"]["channelId"],"privacy":it["status"]["privacyStatus"],"containsSyntheticMedia":it["status"].get("containsSyntheticMedia"),"thumbnail_keys":sorted(it["snippet"].get("thumbnails",{}).keys()),"thumbnails":it["snippet"].get("thumbnails",{})}
           pls=requests.get(B+"/playlists",params={"part":"snippet","channelId":CH,"maxResults":50},headers=h,timeout=30)
-          out["playlists_status"]=pls.status_code
+          out["playlists_status"]=pls.status_code; out["playlists_error"]=pls.json().get("error",{}) if pls.status_code!=200 else None
           if pls.status_code==200:
               titles=[i["snippet"]["title"] for i in pls.json().get("items",[])]
               out["channel_playlists"]=titles
@@ -36,7 +36,7 @@ jobs:
                       items=requests.get(B+"/playlistItems",params={"part":"snippet","playlistId":i["id"],"maxResults":50},headers=h,timeout=30)
                       out["video_in_playlist"]=items.status_code==200 and any(x["snippet"]["resourceId"]["videoId"]==VID for x in items.json().get("items",[]))
           ct=requests.get(B+"/commentThreads",params={"part":"snippet","videoId":VID,"maxResults":100},headers=h,timeout=30)
-          out["comments_status"]=ct.status_code
+          out["comments_status"]=ct.status_code; out["comments_error"]=ct.json().get("error",{}) if ct.status_code!=200 else None
           if ct.status_code==200:
               out["target_comment_present"]=any(i["snippet"]["topLevelComment"]["snippet"].get("textOriginal")==COMMENT for i in ct.json().get("items",[]))
               out["comment_count_returned"]=len(ct.json().get("items",[]))
