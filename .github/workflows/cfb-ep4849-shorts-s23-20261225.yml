@@ -1,0 +1,71 @@
+name: cfb-ep4849-shorts-s23-20261225
+# Seats: Paddy Galloway strategy, Ken Burns visuals, Agnes Varda captions,
+# Ben Burtt audio, Walter Murch editing, Saul Bass thumbnail, Thelma Schoonmaker judge
+on:
+  workflow_dispatch:
+    inputs:
+      mode: {required: true, type: string, default: build}
+      judge_min: {required: false, type: string, default: "0"}
+      build_run_id: {required: false, type: string, default: ""}
+permissions: {contents: read, actions: read}
+jobs:
+  short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {ep: ep48, dk: S2-20261225}
+          - {ep: ep48, dk: S3-20261225}
+          - {ep: ep49, dk: S2-20261225}
+          - {ep: ep49, dk: S3-20261225}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q faster-whisper pillow numpy google-auth requests
+      - name: Build standalone Short
+        if: inputs.mode == 'build'
+        env:
+          GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
+          GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+          GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
+          GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+          GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
+          GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
+          GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
+          GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
+          GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
+        run: python3 packets/cfb-ep4849-shorts-s23-20261225/build_short.py packets/cfb-ep4849-shorts-s23-20261225 ${{ matrix.ep }} ${{ matrix.dk }}
+      - name: Download build artifact (upload mode)
+        if: inputs.mode == 'upload'
+        uses: actions/download-artifact@v4
+        with:
+          name: cfb-${{ matrix.ep }}-${{ matrix.dk }}-${{ inputs.build_run_id }}
+          run-id: ${{ inputs.build_run_id }}
+          github-token: "${{ github.token }}"
+          path: dl
+      - name: Upload PUBLIC (judge>90, dedupe exact-title)
+        if: inputs.mode == 'upload'
+        env:
+          JUDGE_MIN: "${{ inputs.judge_min }}"
+          TOK1: "${{ secrets.CFB_YT_TOKEN_JSON }}"
+          TOK2: "${{ secrets.YT_TOKEN_CFB_JSON }}"
+        run: |
+          cp dl/final.mp4 packets/cfb-ep4849-shorts-s23-20261225/${{ matrix.ep }}/${{ matrix.dk }}/final.mp4
+          python3 packets/cfb-ep4849-shorts-s23-20261225/upload_short.py packets/cfb-ep4849-shorts-s23-20261225 ${{ matrix.ep }} ${{ matrix.dk }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-${{ matrix.ep }}-${{ matrix.dk }}-${{ github.run_id }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            packets/cfb-ep4849-shorts-s23-20261225/${{ matrix.ep }}/${{ matrix.dk }}/final.mp4
+            packets/cfb-ep4849-shorts-s23-20261225/${{ matrix.ep }}/${{ matrix.dk }}/qc.json
+            packets/cfb-ep4849-shorts-s23-20261225/${{ matrix.ep }}/${{ matrix.dk }}/contact.jpg
+            packets/cfb-ep4849-shorts-s23-20261225/${{ matrix.ep }}/${{ matrix.dk }}/thumbnail.jpg
+            packets/cfb-ep4849-shorts-s23-20261225/${{ matrix.ep }}/${{ matrix.dk }}/upload.json
