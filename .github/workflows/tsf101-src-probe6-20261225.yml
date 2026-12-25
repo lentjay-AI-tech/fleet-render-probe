@@ -1,0 +1,16 @@
+name: tsf101-src-probe6-20261225
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: archery pool probe
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q yt-dlp
+          echo CmltcG9ydCByZSx0aW1lLHVybGxpYi5yZXF1ZXN0LHN1YnByb2Nlc3MsanNvbgpDSFJPTUU9eyJVc2VyLUFnZW50IjoiTW96aWxsYS81LjAgKFgxMTsgTGludXggeDg2XzY0KSBBcHBsZVdlYktpdC81MzcuMzYgQ2hyb21lLzEyNCBTYWZhcmkvNTM3LjM2In0KZm9yIHZpZCBpbiBbIjQ4NzI1IiwiMzQ3MTAiLCIzMzQ1NiJdOgogICAgdXJsPWYiaHR0cHM6Ly9hc3NldHMubWl4a2l0LmNvL3ZpZGVvcy97dmlkfS97dmlkfS03MjAubXA0IgogICAgcj1zdWJwcm9jZXNzLnJ1bihbImZmcHJvYmUiLCItdiIsInF1aWV0IiwiLXByaW50X2Zvcm1hdCIsImpzb24iLCItc2hvd19mb3JtYXQiLCItc2hvd19zdHJlYW1zIix1cmxdLGNhcHR1cmVfb3V0cHV0PVRydWUsdGV4dD1UcnVlKQogICAgdHJ5OgogICAgICAgIGQ9anNvbi5sb2FkcyhyLnN0ZG91dCk7IHZzPVtzIGZvciBzIGluIGRbInN0cmVhbXMiXSBpZiBzWyJjb2RlY190eXBlIl09PSJ2aWRlbyJdWzBdCiAgICAgICAgcHJpbnQoIk1JWEtJVCIsdmlkLGRbImZvcm1hdCJdWyJkdXJhdGlvbiJdLHZzWyJ3aWR0aCJdLHZzWyJoZWlnaHQiXSxmbHVzaD1UcnVlKQogICAgZXhjZXB0IEV4Y2VwdGlvbiBhcyBlOiBwcmludCgiTUlYS0lUIix2aWQsInByb2JlIGZhaWwiLHIuc3RkZXJyWzoyMDBdLGZsdXNoPVRydWUpCmZvciBxIGluIFsiYXJjaGVyeSIsImxvbmdib3ciLCJhcmNoZXIiXToKICAgIHJlcT11cmxsaWIucmVxdWVzdC5SZXF1ZXN0KGYiaHR0cHM6Ly9jb3ZlcnIuY28vcz9xPXtxfSIsaGVhZGVycz1DSFJPTUUpCiAgICB0cnk6CiAgICAgICAgd2l0aCB1cmxsaWIucmVxdWVzdC51cmxvcGVuKHJlcSx0aW1lb3V0PTQwKSBhcyByOiBoPXIucmVhZCg0MDAwMDAwKS5kZWNvZGUoJ3V0Zi04JywnaWdub3JlJykKICAgICAgICBzbHVncz1zb3J0ZWQoc2V0KHJlLmZpbmRhbGwocicic2x1ZyI6IihbYS16MC05XC1dezUsODB9KSInLGgpKSkKICAgICAgICBtcDQ9c29ydGVkKHNldChyZS5maW5kYWxsKHInaHR0cHM6Ly9bXlxzIlwnXFxdKz9cLm1wNCcsaCkpKQogICAgICAgIHJlYWw9W20gZm9yIG0gaW4gbXA0IGlmICdhaS1nZW5lcmF0aW9uJyBub3QgaW4gbV0KICAgICAgICBwcmludCgiQ09WRVJSIixxLCJzbHVncyIsc2x1Z3NbOjE1XSwibXA0IixsZW4obXA0KSwibm9uLWFpIixsZW4ocmVhbCkscmVhbFs6NV0sZmx1c2g9VHJ1ZSkKICAgIGV4Y2VwdCBFeGNlcHRpb24gYXMgZTogcHJpbnQoIkNPVkVSUiIscSwiRVJSIixnZXRhdHRyKGUsJ2NvZGUnLCcnKSxlLGZsdXNoPVRydWUpCiAgICB0aW1lLnNsZWVwKDMpCnByaW50KCJQUk9CRTZfRE9ORSIpCg== | base64 -d > probe6.py
+          python3 probe6.py
+          echo "--- yt cc archery ---"
+          timeout 150 yt-dlp --no-warnings --flat-playlist --print "%(id)s %(title)s" "https://www.youtube.com/results?search_query=traditional+archery+longbow&sp=EgIwAQ%253D%253D" | head -15 || echo "exit $?"
