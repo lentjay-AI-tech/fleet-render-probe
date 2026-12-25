@@ -244,6 +244,7 @@ def fetch(a):
     except Exception as e: print("asset fail",a.get("title"),e,flush=True); return None
 with ThreadPoolExecutor(8) as ex: paths=list(ex.map(fetch,assets))
 pool_assets=[(a,p) for a,p in zip(assets,paths) if p]
+pool_assets=[(a,p) for a,p in pool_assets if not re.search(r"census|enumeration|grocery|supermarket|banana|ledger|document", (a.get("title","")+" "+a.get("tags","")).lower())]
 print("assets",len(pool_assets),"/",len(assets),flush=True); assert len(pool_assets)>=25
 # V4 widen pool: Wikimedia Commons historic Pittsburgh / department-store stills
 try:
@@ -257,9 +258,9 @@ try:
             ii=(pg.get("imageinfo") or [{}])[0]; title=pg.get("title","")
             if ii.get("mime")!="image/jpeg" or ii.get("width",0)<1000: continue
             if title.lower() in seen: continue
-            if re.search(r"fallingwater|ahn |medical|hospital|logo|map of|diagram",title.lower()): continue
+            if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page",title.lower()): continue  # v5.2 judge SEND_BACK: 1940 census/enumeration docs filled 8/24 contact tiles
             seen.add(title.lower())
-            a={"title":title,"url":ii.get("thumburl") or ii.get("url"),"tags":q+" "+" ".join(re.findall(r"[a-z']+",title.lower()))}
+            a={"title":title,"url":ii.get("thumburl") or ii.get("url"),"tags":" ".join(re.findall(r"[a-z']+",title.lower()))}
             out=f"work/assets/c{len(pool_assets):02d}.jpg"
             try:
                 req=urllib.request.Request(a["url"],headers={"User-Agent":"cfb-ep49/4.0"})
@@ -291,7 +292,7 @@ def pick(text):
         sc-=uses.get(idx,0)*6
         if idx in recent[-40:]: sc-=60
         if idx in recent[-12:]: sc-=100
-        if re.search(r"fallingwater|ahn |medical|hospital",a["title"].lower()): sc-=1000
+        if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page",a["title"].lower()): sc-=1000
         if sc>bs: bs=sc; best=idx
     if best is None:  # pool exhausted under caps: least-used, still adjacency-banned
         cand=[i for i in range(len(pool_assets)) if i not in recent[-6:]]
@@ -312,7 +313,8 @@ print("shots",len(plan),"avg",round(avg_shot,2),"pool",len(pool_assets),"max_use
 assert avg_shot>=3.4 and len(plan)<=740, "SHOT PACING GATE"
 assert max(uses.values())<=8, f"VISUAL REPEAT GATE max_use={max(uses.values())}"
 assert all(plan[i][2]!=plan[j][2] for i in range(len(plan)) for j in range(max(0,i-6),i)), "VISUAL ADJACENCY GATE"
-json.dump([{"s":round(s,2),"e":round(e,2),"asset":pool_assets[i][0]["title"],"score":sc,"cue":cue} for s,e,i,sc,cue in plan],open("work/shotplan.json","w"),indent=1)
+assert not [pool_assets[i][0]["title"] for _,_,i,_,_ in plan if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page",pool_assets[i][0]["title"].lower())], "VISUAL MISMATCH GATE banned asset in plan"
+json.dump([{"s":round(s,2),"e":round(e,2),"asset":pool_assets[i][0]["title"],"score":sc,"cue":cue} for s,e,i,sc,cue in plan],open("out/shotplan.json","w"),indent=1)
 print("shots",len(plan),flush=True)
 FPS=30
 def render_seg(n):
