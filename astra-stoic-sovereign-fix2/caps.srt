@@ -3,11 +3,11 @@
 A sovereign man is not the man
 
 2
-0:00:02,12 --> 0:00:04,25
+0:00:02,12 --> 0:00:04,24
 nobody can touch. He is the man
 
 3
-0:00:04,25 --> 0:00:06,79
+0:00:04,24 --> 0:00:06,79
 who decides what leaves his house. His
 
 4
@@ -31,11 +31,11 @@ a matter of cameras. Here is what
 is actually known. GPT-6.3 Astra was released
 
 9
-0:00:18,53 --> 0:00:20,65
+0:00:18,53 --> 0:00:20,66
 on December 11, 2026, and it is
 
 10
-0:00:20,65 --> 0:00:22,78
+0:00:20,66 --> 0:00:22,78
 described as the first Astra that processes
 
 11
@@ -47,11 +47,11 @@ audio and video directly, not only transcripts
 and still pictures. That part is the
 
 13
-0:00:27,02 --> 0:00:29,14
+0:00:27,02 --> 0:00:29,15
 release claim. Everything after that needs a
 
 14
-0:00:29,14 --> 0:00:31,27
+0:00:29,15 --> 0:00:31,27
 label. Claim: a viral clip says shredded
 
 15
@@ -67,11 +67,11 @@ detail: laying out and scanning the pieces
 took about 90 minutes first. So the
 
 18
-0:00:38,68 --> 0:00:40,80
+0:00:38,68 --> 0:00:40,81
 honest sentence is not magic in 20
 
 19
-0:00:40,80 --> 0:00:42,93
+0:00:40,81 --> 0:00:42,93
 minutes. The honest sentence is, with long
 
 20
@@ -87,11 +87,11 @@ a hidden phone PIN was found from
 thumb movement, 4 times in 5 tries,
 
 23
-0:00:49,29 --> 0:00:52,03
+0:00:49,29 --> 0:00:52,04
 inside 10 guesses. Tested detail: another replication
 
 24
-0:00:52,03 --> 0:00:54,16
+0:00:52,04 --> 0:00:54,16
 did about as well as random guessing,
 
 25
@@ -103,11 +103,11 @@ with confidence at 5 percent or less,
 and the method was not published. Audio
 
 27
-0:00:58,40 --> 0:01:00,52
+0:00:58,40 --> 0:01:00,53
 was present in the viral setup. So
 
 28
-0:01:00,52 --> 0:01:02,65
+0:01:00,53 --> 0:01:02,65
 that claim is not proven. Marcus Aurelius
 
 29
@@ -127,19 +127,19 @@ Some writing is a tool for your
 own mind. The moment you perform it
 
 33
-0:01:12,34 --> 0:01:15,05
+0:01:12,34 --> 0:01:15,04
 for strangers, it stops being yours. A
 
 34
-0:01:15,05 --> 0:01:17,17
+0:01:15,04 --> 0:01:17,17
 journal filmed for content is no longer
 
 35
-0:01:17,17 --> 0:01:19,71
+0:01:17,17 --> 0:01:19,70
 a journal. It is a product, and
 
 36
-0:01:19,71 --> 0:01:21,83
+0:01:19,70 --> 0:01:21,83
 products get copied. Claim: silent lip reading
 
 37
@@ -171,11 +171,11 @@ believing a clip because it feels impossible.
 What held up better: handwriting from pen
 
 44
-0:01:40,24 --> 0:01:42,37
+0:01:40,24 --> 0:01:42,36
 motion. Short sentences, written where the page
 
 45
-0:01:42,37 --> 0:01:45,38
+0:01:42,36 --> 0:01:45,38
 was hidden, were read back word for
 
 46
@@ -203,11 +203,11 @@ truth than the loud viral tricks. And
 on December 23, CNN tested the shredder
 
 52
-0:01:59,40 --> 0:02:02,31
+0:01:59,40 --> 0:02:02,32
 claim itself. It failed. A fake Social
 
 53
-0:02:02,31 --> 0:02:04,44
+0:02:02,32 --> 0:02:04,44
 Security card came back with the default
 
 54
@@ -227,27 +227,27 @@ a true answer. That may be the
 most Stoic sentence in this whole story.
 
 58
-0:02:13,43 --> 0:02:16,45
+0:02:13,43 --> 0:02:16,44
 So draw 3 circles. The inner circle
 
 59
-0:02:16,45 --> 0:02:19,10
+0:02:16,44 --> 0:02:19,09
 never gets filmed, typed into a chat,
 
 60
-0:02:19,10 --> 0:02:21,62
+0:02:19,09 --> 0:02:21,61
 or read aloud near a microphone. The
 
 61
-0:02:21,62 --> 0:02:24,14
+0:02:21,61 --> 0:02:24,13
 middle circle is shared with people who
 
 62
-0:02:24,14 --> 0:02:26,27
+0:02:24,13 --> 0:02:26,26
 have earned it, face to face. The
 
 63
-0:02:26,27 --> 0:02:28,88
+0:02:26,26 --> 0:02:28,88
 outer circle is what you publish on
 
 64
@@ -295,27 +295,27 @@ Then go live your life without fear.
 You cannot control what the machine learns
 
 75
-0:02:54,54 --> 0:02:57,46
+0:02:54,54 --> 0:02:57,47
 to see. You can control what you
 
 76
-0:02:57,46 --> 0:03:00,59
+0:02:57,47 --> 0:03:00,60
 put in front of it. That is
 
 77
-0:03:00,59 --> 0:03:02,71
+0:03:00,60 --> 0:03:02,72
 not a small power. That is the
 
 78
-0:03:02,71 --> 0:03:04,84
+0:03:02,72 --> 0:03:04,84
 only power that was ever really yours.
 
 79
-0:03:04,84 --> 0:03:07,36
+0:03:04,84 --> 0:03:07,37
 Guard the gate, and the rest of
 
 80
-0:03:07,36 --> 0:03:10,63
+0:03:07,37 --> 0:03:10,63
 the noise can knock as loud as
 
 81
@@ -327,5 +327,5 @@ it wants. If this helped you think
 clearer, subscribe, and watch the next one
 
 83
-0:03:15,32 --> 0:03:18,72
+0:03:15,32 --> 0:03:18,73
 with the same rule: claim first, test second, belief last.
