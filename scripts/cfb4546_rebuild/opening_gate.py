@@ -169,3 +169,22 @@ def partition_bad(bad, pinned):
     pinned_bad = [ci for ci in bad if ci in pinned]
     generic_bad = [ci for ci in bad if ci not in pinned]
     return pinned_bad, generic_bad
+
+
+def snap_insert(insert_at, cues, min_piece=0.4):
+    """Snap infomercial insert to a cue boundary if splitting the cue at
+    insert_at would leave a <min_piece sliver segment (51812299848:
+    cue490 piece 0.161s, seg output can never pass the >=0.3s floor).
+    All downstream audio/caption/chapter math uses the snapped value,
+    so the whole cue plays on one side of the infomercial."""
+    for ci, c in enumerate(cues):
+        s, e = c["s"], max(c["e"], c["s"] + 0.8)
+        if s < insert_at < e:
+            nxt = cues[ci + 1]["s"] if ci + 1 < len(cues) else e
+            post_end = nxt if nxt > e else e  # tl gap-fill extension
+            if insert_at - s < min_piece:
+                return round(s, 3)
+            if post_end - insert_at < min_piece:
+                return round(min(e, nxt) if nxt > insert_at else e, 3)
+            return insert_at
+    return insert_at

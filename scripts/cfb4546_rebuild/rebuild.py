@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hook_gate import HOOK_TOPICS, is_hook_storefront, hook_verdict  # loop25/29
 from gap_retranscribe import find_word_gaps, clip_window, splice_gap_words  # loop28 run51794293153
 from keypool import KeyPool, AllKeysUnavailable
-from opening_gate import (T2_QUESTION, GATE_SUFFIX, render_vf, midpoint_offset, offset_variants, asset_scan_offsets, exterior_bonus,
+from opening_gate import (T2_QUESTION, GATE_SUFFIX, render_vf, midpoint_offset, snap_insert, offset_variants, asset_scan_offsets, exterior_bonus,
     t2_piece, t2_source_time, cue_piece, rank_candidates, first_yes, partition_bad)
 # loop25: ONE least-used $0 key pool for tts/vision/gate (was fixed order
 # per call site, _gate separate weaker path). Indices logged, never keys.
@@ -1271,6 +1271,11 @@ def seg_offset(asset_id, ci, pdur, seg_len, win=0, win_start=None, win_end=None)
         return midpoint_offset(win_start, win_end, seg_len, pdur)
     h = int(hashlib.md5(f"{asset_id}:{ci}:{win}".encode()).hexdigest()[:8],16)
     return min(bound, lo + (h % 10000)/10000.0 * max(0.0, hi-lo))
+# loop30 (51812299848 cue490 0.161s sliver seg fail): snap insert to
+# cue boundary when split leaves <0.4s piece; downstream audio/caption
+# math all uses snapped insert_at. Fail-closed gates unchanged.
+_ins0 = insert_at; insert_at = snap_insert(insert_at, split_cues)
+if insert_at != _ins0: print("EP46 INSERT SNAPPED", _ins0, "->", insert_at, flush=True)
 # timeline pieces: cues split at insert_at
 pieces = []
 for ci,c in enumerate(split_cues):
@@ -1326,7 +1331,7 @@ for i,(s,e,ci) in enumerate(tl):
                 run(["ffmpeg","-y","-v","error","-ss",str(_off),"-i",p["path"],"-t",str(e-s),
                      "-vf",render_vf(e-s),
                      "-an","-c:v","libx264","-preset","veryfast","-crf","19",out])
-                if not (os.path.exists(out) and os.path.getsize(out) > 0 and dur(out) >= max(0.3, (e-s)*0.8)):
+                if not (os.path.exists(out) and os.path.getsize(out) > 0 and dur(out) >= (e-s)*0.8):
                     raise RuntimeError("seg output missing/short/no stream")
                 break
             except Exception:

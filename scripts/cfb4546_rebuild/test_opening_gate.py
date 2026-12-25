@@ -2,7 +2,7 @@ import unittest
 
 from opening_gate import (GATE_SUFFIX, T2_QUESTION, exterior_bonus, first_yes,
                           midpoint_offset, asset_scan_offsets, cue_piece, offset_variants, partition_bad,
-                          rank_candidates, render_vf, t2_piece, t2_source_time)
+                          rank_candidates, render_vf, snap_insert, t2_piece, t2_source_time)
 
 
 def win(wid, topic="store", clip=0.0, uses=0):
@@ -132,6 +132,16 @@ class OpeningGateTest(unittest.TestCase):
         pinned_bad, generic_bad = partition_bad([1, 5, 9], pinned)
         self.assertEqual(pinned_bad, [1])       # rerun candidate loop
         self.assertEqual(generic_bad, [5, 9])   # generic tiers only these
+
+    def test_snap_insert_kills_sliver_pieces(self):
+        # 51812299848: 0.161s piece at insert split -> seg fail
+        cues = [{"s": 1190.0, "e": 1196.0}, {"s": 1196.0, "e": 1199.0},
+                {"s": 1199.0, "e": 1202.0}]
+        self.assertEqual(snap_insert(1196.161, cues), 1196.0)   # pre sliver
+        cues2 = [{"s": 1193.0, "e": 1196.161}, {"s": 1196.161, "e": 1199.0}]
+        self.assertEqual(snap_insert(1196.0, cues2), 1196.161)  # post sliver
+        self.assertEqual(snap_insert(1197.5, cues), 1197.5)     # healthy split
+        self.assertEqual(snap_insert(1196.0, cues), 1196.0)     # on boundary
 
 
 if __name__ == "__main__":
