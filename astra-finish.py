@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# === 4K UPLOAD GATE (owner 2026-12-13 22:46 EST) — wired the right way: exact 3840x2160/2160x3840 ffprobe-verified, non-4K direct-converts or HOLD, never bypass. Do not remove. ===
+import os as _os4k, sys as _sys4k
+_sys4k.path.insert(0, _os4k.path.expanduser('~/workspace/pipeline-core'))
+import upload_4k_guard as _g4k; _g4k.install()
 import json, os, subprocess, sys, re, hashlib
 from datetime import datetime, timedelta, timezone
 
@@ -272,10 +276,10 @@ def add_still(name,still_src,still_t,t0,t1,lines):
     print("PATCH_STILL",name,round(s,2),round(e,2),flush=True)
 
 if KEY=="truths1":
-    add_card("gauge_le5",600,110,760,680,[("REPLICATION TEST: VISUAL PIN DECODING",38,"white",40),
-        ("≤5%",190,"0xFF4040",150),("confidence — basically random",46,"white",420),
+    add_card("gauge_le5",460,90,1000,720,[("REPLICATION TEST: VISUAL PIN DECODING",36,"white",40),
+        ("≤5%",190,"0xFF4040",150),("confidence — basically random",44,"white",420),
         ("(The Verge replication)",38,"0xCCCCCC",500)],50,105)
-    add_card("flowchart",120,60,1680,830,[("AI CLAIM DIAGNOSTIC",66,"white",40),
+    add_card("flowchart",100,45,1720,880,[("AI CLAIM DIAGNOSTIC",66,"white",40),
         ("1. Who repeated it?",58,"white",180),("2. What changed?",58,"white",300),
         ("3. What happened?",58,"white",420),
         ("NO REPLICATION = ADVERTISEMENT FOR FEAR",50,"0xFF4040",580)],262,300)
@@ -298,15 +302,15 @@ if KEY=="truths2":
         ("Terminal-Bench — Claude Fable 5.2: 65.8%",52,"white",430),
         ("Terminal-Bench — Astra GPT-6.3: 67.3%",52,"0x40E080",520)],map_orig(192),map_orig(230))
 if KEY=="money1":
-    add_card("bench_card_astra",120,150,640,440,[("GPT-6.3 Astra",54,"white",50),
-        ("67.3%",110,"0x40E080",150),("$4.40 per task",54,"0xFFD040",320)],0,30)
-    add_card("bench_card_claude",840,150,640,440,[("Claude Fable 5.2",54,"white",50),
-        ("65.8%",110,"white",150),("$49.98 per task",54,"0xFFD040",320)],0,30)
+    add_card("bench_card_astra",250,240,520,330,[("GPT-6.3 Astra",50,"white",36),
+        ("67.3%",104,"0x40E080",112),("$4.40 per task",50,"0xFFD040",246)],0,26)
+    add_card("bench_card_claude",800,240,540,330,[("Claude Fable 5.2",50,"white",36),
+        ("65.8%",104,"white",112),("$49.98 per task",50,"0xFFD040",246)],0,26)
 if KEY=="money2":
-    add_still("opaque_bowl","truths1.mp4",195,162,218,
+    add_still("opaque_bowl","truths1.mp4",195,172,208,
               [("CLAIM: die under an opaque bowl — TESTED: busted",44,"white",34)])
-    add_card("scam_redact",0,520,1040,440,[("SCAM ALERT",76,"0xFF4040",60),
-        ("never click",56,"white",190),("never enter your PIN",56,"white",280)],222,268)
+    add_card("scam_redact",0,420,1080,540,[("SCAM ALERT",76,"0xFF4040",80),
+        ("never click",56,"white",230),("never enter your PIN",56,"white",330)],230,262)
 if not CFG["money"]:
     add_card("truths_cta_lower_third",330,815,1260,105,
         [("Subscribe — claim vs tested, every week",48,"white",26)],dur-8,dur-0.1,snap=False)
