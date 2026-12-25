@@ -34,3 +34,18 @@ def is_hook_storefront(seen):
     """True only for an affirmative storefront-exterior seen, no disqualifier."""
     s = str(seen or "")
     return bool(_STOREFRONT.search(s)) and not _DISQUALIFY.search(s)
+
+
+def hook_verdict(ci, verdict, seen):
+    """Loop29 (51796893095): pinned hook cues get NO exemption.
+
+    Cue2 was pinned 97224...#19 by exact-frame preflight, generic vision
+    then called it fit / 'drugstore interior with signage', the pinned
+    exemption skipped the override, and the pre-render hook assert fired
+    only after 32 rounds. A hook fit without affirmative storefront seen
+    is bad for every cue 0-2, pinned or not; partition_bad then reruns
+    the pin loop excluding that window instead of asserting at the end.
+    """
+    if ci < 3 and verdict == "fit" and not is_hook_storefront(seen):
+        return "bad"
+    return verdict
