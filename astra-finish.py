@@ -302,9 +302,9 @@ if KEY=="truths2":
         ("$49.98 per task — Claude",46,"white",170)],map_orig(230),map_orig(255))
 if KEY=="money1":
     add_card("bench_card_astra",270,300,510,320,[("GPT-6.3 Astra",50,"white",36),
-        ("67.3%",104,"0x40E080",112),("$4.40 per task",50,"0xFFD040",246)],0,11,snap=False)
+        ("67.3%",104,"0x40E080",112),("$4.40 per task",50,"0xFFD040",246)],7,23,snap=False)
     add_card("bench_card_claude",810,300,530,320,[("Claude Fable 5.2",50,"white",36),
-        ("65.8%",104,"white",112),("$49.98 per task",50,"0xFFD040",246)],0,11,snap=False)
+        ("65.8%",104,"white",112),("$49.98 per task",50,"0xFFD040",246)],7,23,snap=False)
 if KEY=="money2":
     add_still("opaque_bowl","truths1.mp4",195,172,208,
               [("CLAIM: die under an opaque bowl — TESTED: busted",44,"white",34)])
