@@ -1,0 +1,59 @@
+name: ai-flagship-with-alexa-ep2-render
+run-name: ai-flagship-with-alexa-ep2-held-up-render
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url: {required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core
+          pip install -q pillow
+      - name: fetch encrypted bundle (fail-closed)
+        env:
+          BUNDLE_URL: ${{ inputs.bundle_url }}
+          PACKET_PASS: ${{ secrets.FLAGSHIP_EP2_PACKET_PASS }}
+        run: |
+          mkdir -p packet-workspace
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/bundle.enc -out /tmp/bundle.zip
+          unzip -q -o /tmp/bundle.zip -d packet-workspace
+          test -f packet-workspace/ep02/render/render_ep2.py || { echo "SEND_BACK bundle missing render_ep2.py"; exit 3; }
+      - name: render ep2
+        run: python3 packet-workspace/ep02/render/render_ep2.py
+      - name: qc + encrypt master
+        env:
+          PACKET_PASS: ${{ secrets.FLAGSHIP_EP2_PACKET_PASS }}
+        run: |
+          cd packet-workspace/ep02/render
+          ffprobe -v error -show_entries stream=width,height,codec_name -show_entries format=duration,size -of json final-episode.mp4 > qc-probe.json
+          cat qc-probe.json
+          ffmpeg -hide_banner -i final-episode.mp4 -af loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json -f null - 2> loud.txt; tail -20 loud.txt
+          ffmpeg -hide_banner -i final-episode.mp4 -vf "blackdetect=d=2:pix_th=0.10" -an -f null - 2> black.txt; grep black_start black.txt || echo "no black segments"
+          ffmpeg -y -v error -i final-episode.mp4 -vf "fps=36/577,scale=384:216,tile=6x6" -frames:v 1 contact-final.jpg
+          ffmpeg -y -v error -i final-episode.mp4 -vf "fps=16/577,crop=iw:ih*0.18:0:ih*0.82,scale=640:115,tile=2x8" -frames:v 1 contact-bottom.jpg
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in final-episode.mp4 -out final-episode.mp4.enc -pass env:PACKET_PASS
+          ls -lh final-episode.mp4 final-episode.mp4.enc
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: flagship-ep2-${{ github.run_id }}
+          path: |
+            packet-workspace/ep02/render/final-episode.mp4.enc
+            packet-workspace/ep02/render/contact-final.jpg
+            packet-workspace/ep02/render/contact-bottom.jpg
+            packet-workspace/ep02/render/qc-probe.json
+            packet-workspace/ep02/render/loud.txt
+            packet-workspace/ep02/render/black.txt
+            packet-workspace/ep02/render/render-meta.json
+            packet-workspace/ep02/render/captions.ass
+            packet-workspace/ep02/thumbnail.jpg
+          if-no-files-found: warn
