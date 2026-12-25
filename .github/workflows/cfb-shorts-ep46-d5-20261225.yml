@@ -1,0 +1,72 @@
+name: cfb-shorts-ep46-d5-20261225
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_tag: {description: "Release tag holding encrypted bundle", required: true, type: string}
+concurrency: {group: cfb-shorts-ep46-d5-20261225, cancel-in-progress: false}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PACKET_PASS: ${{ secrets.CFB_EP46_D5_PASS }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q faster-whisper pillow numpy google-auth requests
+      - name: Fetch + decrypt bundle
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download "${{ inputs.bundle_tag }}" --repo "$GITHUB_REPOSITORY" --pattern 'cfb-packet.tgz.enc' --dir /tmp
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/cfb-packet.tgz.enc -out /tmp/cfb-packet.tgz
+          tar -xzf /tmp/cfb-packet.tgz -C "$HOME"
+          ls "$HOME/workspace/new-channel/shorts/ep46/D5"
+      - name: TTS Algenib banked pool rotate
+        env:
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+        run: python3 "$HOME/workspace/new-channel/shorts/ep46/tts_ep46_d5_20261225.py"
+      - name: Build Ep46 D5
+        run: python3 "$HOME/workspace/new-channel/shorts/ep46/build_ep46_d5_20261225.py" ep46 D5
+      - name: QC Ep46 D5
+        run: python3 "$HOME/workspace/new-channel/shorts/ep46/qc_ep46_d5_20261225.py" ep46 D5
+      - name: Shrink + 4K
+        run: |
+          python3 - <<'PYEOF'
+          import sys, os
+          sys.path.insert(0, os.path.expanduser('~/workspace/pipeline-core'))
+          import shrink_gate, resolution_4k_gate as r4k
+          p=os.path.expanduser('~/workspace/new-channel/shorts/ep46/ep46-short-D5-final.mp4')
+          ev=shrink_gate.shrink_master(p); print(ev)
+          print(r4k.ensure_4k(ev['master'], dest=p.replace('-final.mp4','-final-4k.mp4'), short=True))
+          PYEOF
+          ls -la "$HOME/workspace/new-channel/shorts/ep46/"*D5*
+      - name: Frames for full-watch judge
+        run: |
+          cd "$HOME/workspace/new-channel/shorts/ep46"
+          for t in 3 30 60 85; do ffmpeg -y -v error -ss $t -i ep46-short-D5-final.mp4 -frames:v 1 D5/frame-$t.jpg || true; done
+          ffprobe -v error -show_entries format=duration -of csv=p=0 ep46-short-D5-final.mp4
+      - name: Encrypt outputs
+        if: always()
+        run: |
+          cd "$HOME/workspace/new-channel/shorts"
+          tar -czf /tmp/cfb-out.tgz ep46/ep46-short-D5-final.mp4 ep46/ep46-short-D5-final-4k.mp4 ep46/ep46-short-D5-thumb.jpg ep46/D5/segment.json ep46/D5/qc-results.json ep46/D5/captions.ass ep46/D5/tts-log.json ep46/D5/narration-raw.mp3 ep46/D5/words.json ep46/D5/frame-3.jpg ep46/D5/frame-30.jpg ep46/D5/frame-60.jpg ep46/D5/frame-85.jpg 2>/dev/null || tar -czf /tmp/cfb-out.tgz ep46/D5
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/cfb-out.tgz -out /tmp/cfb-out.tgz.enc
+          ls -la /tmp/cfb-out.tgz.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cfb-shorts-ep46-d5-out
+          path: /tmp/cfb-out.tgz.enc
+          retention-days: 3
