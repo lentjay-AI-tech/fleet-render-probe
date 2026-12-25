@@ -164,7 +164,7 @@ print("words", len(words), words[:5], words[-5:], flush=True)
 assert len(words) > 400, "ASR too few words SEND_BACK"
 if KEY=="money1":
     # cut incoherent banter leak: "Only in this context" .. before "That is a 20 times"
-    txt=[w[0].lower().strip(".,?") for w in words]
+    txt=[w[0].lower().strip(".,?-") for w in words]
     def find_phrase(ph,start=0):
         p=ph.split()
         for i in range(start,len(txt)-len(p)):
