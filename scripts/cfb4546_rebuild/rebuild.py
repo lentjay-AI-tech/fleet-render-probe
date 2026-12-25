@@ -720,6 +720,17 @@ if os.environ.get("VISION_CHECK") == "1":
                 _old["uses"] -= 1; asset_uses[assign[ci]["asset"]] = asset_uses.get(assign[ci]["asset"],1)-1
                 banned_cue_windows[ci].add(assign[ci]["window_id"])
                 assign[ci].update({"asset":None,"window_id":None,"win":None,"win_start":None,"win_end":None})
+            # loop23 counter resync (run51724871556): recount asset/window uses
+            # from assign itself after vacate, so no increment path can drift
+            # from the assignments the pre-render gate recounts.
+            asset_uses.clear()
+            for p in pool: p["uses"] = 0
+            for a in assign:
+                if a["asset"] is None: continue
+                asset_uses[a["asset"]] = asset_uses.get(a["asset"],0)+1
+                pool_by_window(a)["uses"] += 1
+            assert all(v <= ASSET_CAP46 for v in asset_uses.values()), f"asset cap exceeded after vacate round {rnd+1}: {sorted(asset_uses.items(),key=lambda x:-x[1])[:3]}"
+            assert all(p["uses"] <= cap for p in pool), f"window cap exceeded after vacate round {rnd+1}"
             # loop22 capacity proof after vacate (necessary condition, fail-closed):
             # bad cues can only land in non-banned windows under window cap15 and
             # asset cap25; adjacent0/per-cue bans only shrink this further.
@@ -747,9 +758,14 @@ if os.environ.get("VISION_CHECK") == "1":
             # loop18: hook cues reassign too (hook criteria in _reassign_best topic filter ci<15)
             _cur = _vacated.get(ci, assign[ci]); _cur_asset = _cur["asset"]; _cur_window = _cur["window_id"]
             _old = pool_by_window(_cur)
-            if rnd < 2 and _cur_asset not in banned_assets and not BADCLASS46.search(str(_cur.get("vision_seen",""))) and (_cur_window not in banned_windows or ci in frame_invalid):
+            if rnd < 2 and _cur_asset not in banned_assets and not BADCLASS46.search(str(_cur.get("vision_seen",""))) and (_cur_window not in banned_windows or ci in frame_invalid) and (EP!="46" or ci not in _vacated or asset_uses.get(_cur_asset,0) < ASSET_CAP46):
                 # segment-window deepen: same asset, different distinct window, cap-aware;
                 # loop22 never-bad + CLIP>=0 only (midpoint frame is the judged frame)
+                # loop23 asset-cap gate (run51724871556 root cause): vacate-all
+                # freed this asset's bad slots, hardest-first tiers refilled it
+                # to cap25, then this same-asset tier incremented unchecked to
+                # 29 (Shopping1957) / 26 / 26 and died pre-render after vision
+                # 983/983. At cap, fall through to capped _reassign_best tiers.
                 _alt = [p for p in pool if p["id"]==_cur_asset and p["window_id"]!=_cur_window
                         and p["window_id"] not in banned_windows and p["window_id"] not in bad_windows
                         and p["window_id"] not in banned_cue_windows[ci] and p["uses"] < cap and p.get("clip",0) >= 0]
@@ -820,6 +836,18 @@ if os.environ.get("VISION_CHECK") == "1":
                                    "title":p["title"],"query":p["query"],"overlap":overlap,
                                    "asset_topic":p.get("topic"),"metadata_fit":overlap>=1 or topic_hit or p.get("topic")==assign[ci]["chapter_topic"],"fit":False})
                 reassigned.append(ci)
+        if EP=="46" and bad:
+            # loop23 prevention gate: recount final assignments this round and
+            # require counters to match exactly; fail in-round, never after
+            # vision/infomercial at the pre-render assert (run51724871556).
+            from collections import Counter as _C23
+            _ac23=_C23(a["asset"] for a in assign if a["asset"] is not None)
+            _wc23=_C23(a["window_id"] for a in assign if a["window_id"] is not None)
+            assert max(_ac23.values()) <= ASSET_CAP46, f"asset cap exceeded round {rnd+1}: {_ac23.most_common(3)} > {ASSET_CAP46}"
+            assert max(_wc23.values()) <= cap, f"window cap exceeded round {rnd+1}: {_wc23.most_common(3)} > {cap}"
+            assert {k:v for k,v in asset_uses.items() if v} == dict(_ac23), f"asset_uses drift round {rnd+1}"
+            assert all(p["uses"] == _wc23.get(p["window_id"],0) for p in pool), f"window uses drift round {rnd+1}"
+            print(f"EP46 CAP PROOF round={rnd+1} reassigned={len(reassigned)} max_per_asset={max(_ac23.values())}/{ASSET_CAP46} max_per_window={max(_wc23.values())}/{cap} counters=recount", flush=True)
         # only reassigned cues + unchecked requeues go to next round; unreassigned
         # bad (forced opening / exhausted) stays as its verdict for the gate below
         pending = list(dict.fromkeys(reassigned + requeue))
