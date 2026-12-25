@@ -65,6 +65,13 @@ def t2_piece(cues, t=T2):
     raise ValueError(f"no cue piece contains t={t}")
 
 
+def cue_piece(cues, ci):
+    """(piece_start, piece_end) rendered for cue ci (loop27 hook pin)."""
+    start = 0.0 if ci == 0 else cues[ci]["s"]
+    end = cues[ci + 1]["s"] if ci + 1 < len(cues) else max(cues[ci]["e"], cues[ci]["s"] + 0.8)
+    return start, end
+
+
 def t2_source_time(win_start, win_end, pdur, piece_start, piece_end, t=T2):
     """Source timestamp of the exact frame rendered at timeline t."""
     seg_len = piece_end - piece_start
