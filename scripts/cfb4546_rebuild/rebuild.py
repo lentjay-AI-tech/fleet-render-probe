@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hook_gate import HOOK_TOPICS, is_hook_storefront  # loop25 run51743615775
 from keypool import KeyPool, AllKeysUnavailable
 from opening_gate import (T2_QUESTION, GATE_SUFFIX, render_vf, midpoint_offset, offset_variants, asset_scan_offsets, exterior_bonus,
-    t2_piece, t2_source_time, rank_candidates, first_yes, partition_bad)
+    t2_piece, t2_source_time, cue_piece, rank_candidates, first_yes, partition_bad)
 # loop25: ONE least-used $0 key pool for tts/vision/gate (was fixed order
 # per call site, _gate separate weaker path). Indices logged, never keys.
 KEYPOOL = KeyPool([os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)]
@@ -655,9 +655,13 @@ if EP=="46":
 # BEFORE vision/render. Hook cues were CLIP-only generic, vision judged a
 # midpoint squash, pin evaporated in reassign, t2 gate fired post-render.
 PINNED = {}; _pin_excluded = set(); PINNED_OFFSET = {}; _OPENING_SEEN = {}  # loop25c/d
-def _opening_ask(p, ci, piece_start, piece_end, offset=None):
+def _opening_ask(p, ci, piece_start, piece_end, offset=None, t_ask=2.0):  # loop27
     import base64 as _b64o
-    src_t = (offset + (2.0 - piece_start)) if offset is not None else t2_source_time(p["win_start"], p["win_end"], p["dur"], piece_start, piece_end)  # loop25c
+    if offset is not None:
+        src_t = offset + (t_ask - piece_start)
+    else:
+        _off = midpoint_offset(p["win_start"], p["win_end"], piece_end - piece_start, p["dur"])
+        src_t = _off + (t_ask - piece_start)  # loop27 exact frame at t_ask
     fp = f"{EV}/opening-{p['window_id'].replace('/','_').replace('#','_')}.jpg"
     # exact rendered frame: same scale/crop/eq chain as render, gate downscale
     r = subprocess.run(["ffmpeg","-y","-v","error","-ss",str(round(src_t,3)),"-i",p["path"],
@@ -677,19 +681,30 @@ def _opening_ask(p, ci, piece_start, piece_end, offset=None):
     print("opening candidate", p["window_id"], "src_t", round(src_t,2),
           "yes", bool(v.get("yes")), str(v.get("seen",""))[:60], flush=True)
     return bool(v.get("yes"))
-def _pin_opening(exclude=()):
-    ci, ps, pe = t2_piece(split_cues)
+def _pin_opening(exclude=(), target_ci=None):
+    # loop27 (51787419475 fit983/985 cues0/2 banned): pin ALL hook cues
+    # 0/1/2 exact-frame pre-vision, not only t=2 cue. Non-t2 hook cues
+    # must pass at vision-midpoint AND piece-midpoint frames.
+    _t2ci, _t2ps, _t2pe = t2_piece(split_cues)
+    ci = _t2ci if target_ci is None else target_ci
+    ps, pe = cue_piece(split_cues, ci)
     PINNED_OFFSET.pop(ci, None)  # loop25c rerun clears stale pin
+    _other_pinned = {w for j, w in PINNED.items() if j != ci}
     cands = rank_candidates(pool, ci, assign, asset_uses, cap, ASSET_CAP46,
-                            exclude=set(exclude) | _pin_excluded, limit=96)  # loop25c deepen+union (51764631863 top28 all interior)
+                            exclude=set(exclude) | _pin_excluded | _other_pinned, limit=96)
+    _seg = max(0.8, assign[ci]["e"] - assign[ci]["s"])
+    _t_asks = [2.0] if ci == _t2ci else sorted({round(ps + min(pe - ps, _seg) / 2, 3),
+                                                 round((ps + pe) / 2, 3)})
+    def _ask_hook(p, offset=None):
+        return all(_opening_ask(p, ci, ps, pe, offset=offset, t_ask=_t) for _t in _t_asks)
     print(f"EP46 OPENING preflight cue={ci} piece={ps:.2f}-{pe:.2f} candidates={[c['window_id'] for c in cands]}", flush=True)
-    winner = first_yes(cands, lambda p: _opening_ask(p, ci, ps, pe))
+    winner = first_yes(cands, lambda p: _ask_hook(p))  # loop27
     _win_offset = None
     if winner is None:  # loop25c pass2: offset variants, top48, exact gate
         for _p in cands[:48]:
             for _off in offset_variants(_p["win_start"], _p["win_end"], pe - ps, _p["dur"]):
                 print("opening variant", _p["window_id"], "offset", _off, flush=True)
-                if _opening_ask(_p, ci, ps, pe, offset=_off):
+                if _ask_hook(_p, offset=_off):
                     winner, _win_offset = _p, _off; break
             if winner is not None: break
     if winner is None:  # loop25d pass3: full-asset scan, close/named first
@@ -707,13 +722,13 @@ def _pin_opening(exclude=()):
             for _off in asset_scan_offsets(_p["dur"], pe - ps):
                 if _asks >= 240: break
                 _asks += 1
-                if _opening_ask(_p, ci, ps, pe, offset=_off):
+                if _ask_hook(_p, offset=_off):
                     winner, _win_offset = _p, _off; break
             if winner is not None or _asks >= 240: break
         print(f"EP46 OPENING pass3 asks={_asks} winner={winner['window_id'] if winner else None}", flush=True)
     if winner is None:
         raise SystemExit(f"OPENING GATE FAIL FAST cue {ci}: no hook candidate passed "
-                         f"exact t=2 storefront gate in top {len(cands)} CLIP order "
+                         f"exact hook storefront gate t={_t_asks} in top {len(cands)} CLIP order "
                          f"(excluded={sorted(_pin_excluded)}) - no vision/render burn")
     if assign[ci]["window_id"] != winner["window_id"]:
         _old = next(x for x in pool if x["window_id"]==assign[ci]["window_id"])
@@ -771,7 +786,7 @@ if EP=="46":
             "window_id":"thrift-peak-1952#0","win_start":0.0,"win_end":30.0,
             "clip":-0.5,"clip_store":1.0})
         print("EP46 OPENING still injected thrift-peak-1952#0",flush=True)
-    _pin_opening()
+    _pin_opening(); _pin_opening(target_ci=0); _pin_opening(target_ci=2)  # loop27 all hook cues
 fit_n = sum(1 for x in assign if x["fit"])
 json.dump(assign, open(f"{EV}/cue-assignments.json","w"), indent=1)
 print(f"FIT {fit_n}/{len(assign)}", flush=True)
@@ -951,7 +966,7 @@ if os.environ.get("VISION_CHECK") == "1":
         for ci in _pinned_bad:
             _pin_excluded.add(PINNED[ci]); banned_windows.add(PINNED[ci])
             print(f"EP46 PINNED cue {ci} vision-bad {PINNED[ci]}: rerun opening loop excl {sorted(_pin_excluded)}", flush=True)
-            _pin_opening()
+            _pin_opening(target_ci=ci)  # loop27
             assign[ci]["vision"] = "unchecked"; assign[ci]["vision_seen"] = "pinned rerun"
             _pin_reassigned.append(ci)
         if EP=="46": print(f"EP46 REASSIGN CAPACITY strike_assets={len(banned_assets)} fit_windows={len(fit_windows)} bad_windows={len(bad_windows)} banned_windows={len(banned_windows)}", flush=True)  # loop19
