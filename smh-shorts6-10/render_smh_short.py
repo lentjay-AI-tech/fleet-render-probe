@@ -52,7 +52,7 @@ def coverr(query, used):
     return {"id": f"coverr-{slug}", "url": f"https://{host}/videos/{slug}/720p.mp4",
             "page": f"https://coverr.co/videos/{slug}", "w": 1280, "h": 720, "title": title, "match_score": score}
 
-def coverr_api(query, used, must=None):
+def coverr_api(query, used, must=None, must_all=None, ban_title=None):
     import time as _t
     SYN={"breathing":["breath","meditating","meditation"],"rowing":["rows","row"],"sleeping":["sleep","waking","nap","bed"],"carrying":["carry","carries"],"carry":["carrying","carries"],"gripping":["grip","gripping"],"hanging":["hang","hanging","pull"],"showering":["shower"],"preparing":["preparing","cooking","meal"],"stretching":["stretching","stretch"],"sunlight":["sunlight","sunrise","sun"],"cloudy":["cloudy","clouds","overcast"],"water":["shower","showering"],"deadlift":["lifting","weights","barbell"],"eating":["eating","meal"]}
     if must:
@@ -81,8 +81,10 @@ def coverr_api(query, used, must=None):
             slug=h.get("base_filename") or ""
             if not slug or f"coverr-{slug}" in used or "premium" in slug or "-ai-" in slug or "temp-" in slug or "watermark" in slug: continue
             blob=(h.get("title","")+" "+" ".join(h.get("tags") or [])).lower()
-            if re.search(r"\b(woman|girl|female|baby|child|shirtless|topless|shirt off|takes his shirt|mom|mother|daughter|cat|dog|hammock|snow|snowy|coat|camera|glasses|pouring|pours|buffalo|rooftop|panda|costume|pride|rainbow|kite|girlfriend|skateboard|skateboarder|airport|hourglass|delivery rider|goat|goats|pigeon|pigeons|painter|paint|hosepipe|watering|shrubs|bird|birds|animal|putting on a shirt|cow|cows|cattle|horse|sheep|pig|pigs|toilet|surfboard|surfboards|surfer|surfers|laundry|vinyl|euro|couple|loving|exercise bike|canoe|turkey|gnocchi|pasta|thanksgiving|street food|beach|bucket list|notebook|pages|reading|writing)\b",(h.get("title","")+" "+" ".join(h.get("tags") or [])).lower()): continue
-            if must and not any(__import__("re").search(r"\b"+__import__("re").escape(m)+r"\b",h.get("title","").lower()) for m in must): continue  # must_title gate word-boundary
+            if re.search(r"\b(woman|girl|female|baby|child|shirtless|topless|shirt off|takes his shirt|mom|mother|daughter|cat|dog|hammock|snow|snowy|coat|camera|glasses|pouring|pours|buffalo|rooftop|panda|costume|pride|rainbow|kite|girlfriend|skateboard|skateboarder|airport|hourglass|delivery rider|goat|goats|pigeon|pigeons|painter|paint|hosepipe|watering|shrubs|bird|birds|animal|putting on a shirt|cow|cows|cattle|horse|sheep|pig|pigs|toilet|surfboard|surfboards|surfer|surfers|laundry|vinyl|euro|couple|loving|exercise bike|canoe|turkey|gnocchi|pasta|thanksgiving|street food|beach|bucket list|notebook|pages|reading|writing|iphone|phone|talking|smartphone)\b",(h.get("title","")+" "+" ".join(h.get("tags") or [])).lower()): continue
+            if must and not any(__import__("re").search(r"\b"+__import__("re").escape(m)+r"\b",h.get("title","").lower()) for m in must): continue
+            if must_all and not all(__import__("re").search(r"\b"+__import__("re").escape(m)+r"\b",h.get("title","").lower()) for m in must_all): continue
+            if ban_title and any(__import__("re").search(r"\b"+__import__("re").escape(m)+r"\b",h.get("title","").lower()) for m in ban_title): continue
             btoks={stem(w) for w in re.findall(r"[a-z]+",blob)}
             score=len(qt & btoks)
             ctx=bool(btoks & {"gym","weight","dumbbell","kettlebell","barbell","man","men","muscle","strength","training","workout","exercise","kitchen","plate","meal","food","protein","egg","chicken","steak","pan","cook"})
@@ -289,7 +291,7 @@ def main():
         span = max(0.35, e-s)
         clip = None
         for src in (coverr_api, pexels, pixabay):
-            try: clip = src(cue["query"], used, cue.get("must_title_any")) if src is coverr_api else src(cue["query"], used)
+            try: clip = src(cue["query"], used, cue.get("must_title_any"), cue.get("must_all_title"), cue.get("ban_title")) if src is coverr_api else src(cue["query"], used)
             except Exception as ex: print("fetch err", src.__name__, ex, flush=True)
             if clip: break
         if not clip:
