@@ -1,0 +1,45 @@
+name: truths2-regen-finish-20261225
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url: {required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  finish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PACKET_PASS: ${{ secrets.TRUTHS2_REGEN_PASS }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core openssl
+          pip install -q faster-whisper
+      - name: fetch bundle
+        env:
+          BUNDLE_URL: ${{ inputs.bundle_url }}
+        run: |
+          curl -fsSL --retry 3 -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.bin
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.bin -out /tmp/bundle.zip -pass env:PACKET_PASS
+          mkdir -p work && unzip -q -o /tmp/bundle.zip -d work && ls -lh work
+      - name: finish
+        working-directory: work
+        run: |
+          ffmpeg -v error -y -i src.mp4 -vn -ac 1 -ar 16000 audio.wav
+          python3 finish_local.py
+      - name: encrypt outputs
+        if: always()
+        run: |
+          mkdir -p enc-out
+          for f in work/final-4k.mp4 work/captions.srt work/transcript.txt work/words.json work/sheet.jpg work/thumb.jpg; do
+            [ -f "$f" ] && openssl enc -aes-256-cbc -salt -pbkdf2 -in "$f" -out "enc-out/$(basename $f).enc" -pass env:PACKET_PASS
+          done
+          ls -la enc-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: truths2-regen-final
+          path: enc-out/
+          retention-days: 7
