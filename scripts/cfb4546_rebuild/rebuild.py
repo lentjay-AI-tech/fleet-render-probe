@@ -668,7 +668,7 @@ def _opening_ask(p, ci, piece_start, piece_end):
 def _pin_opening(exclude=()):
     ci, ps, pe = t2_piece(split_cues)
     cands = rank_candidates(pool, ci, assign, asset_uses, cap, ASSET_CAP46,
-                            exclude=set(exclude) | _pin_excluded, limit=12)
+                            exclude=set(exclude) | _pin_excluded, limit=48)  # loop25b deepen (51760169589 top12 all interior)
     print(f"EP46 OPENING preflight cue={ci} piece={ps:.2f}-{pe:.2f} candidates={[c['window_id'] for c in cands]}", flush=True)
     winner = first_yes(cands, lambda p: _opening_ask(p, ci, ps, pe))
     if winner is None:

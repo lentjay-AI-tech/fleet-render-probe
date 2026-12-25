@@ -82,6 +82,15 @@ class OpeningGateTest(unittest.TestCase):
         self.assertEqual(asked, ["A#0", "B#0"])  # stops at first yes
         self.assertIsNone(first_yes(cands, lambda p: False))
 
+    def test_rank_per_asset_cap_deepens_past_crowding(self):
+        pool = [win(f"A#{i}", clip=0.9 - i * 0.01) for i in range(6)]
+        pool += [win("B#0", clip=0.1), win("C#0", clip=0.05)]
+        assign = [{"asset": "X", "window_id": "X#0"},
+                  {"asset": "Y", "window_id": "Y#0"},
+                  {"asset": "Z", "window_id": "Z#0"}]
+        got = [p["window_id"] for p in rank_candidates(pool, 1, assign, {}, 15, 25)]
+        self.assertEqual(got, ["A#0", "A#1", "A#2", "B#0", "C#0"])
+
     def test_pin_survives_generic_reassign(self):
         pinned = {1: "B#0"}
         pinned_bad, generic_bad = partition_bad([1, 5, 9], pinned)

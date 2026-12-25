@@ -61,7 +61,7 @@ def t2_source_time(win_start, win_end, pdur, piece_start, piece_end, t=T2):
 
 
 def rank_candidates(pool, ci, assign, asset_uses, cap, asset_cap,
-                    exclude=(), limit=12):
+                    exclude=(), limit=48, per_asset=3):
     """Hook-eligible windows, CLIP desc, caps + adjacency respected.
 
     The cue's current window stays eligible (its uses already count
@@ -87,7 +87,18 @@ def rank_candidates(pool, ci, assign, asset_uses, cap, asset_cap,
         cand.append(p)
     cand.sort(key=lambda p: (-p.get("clip_store", p.get("clip", 0)), -p.get("clip", 0), p["uses"],
                              asset_uses.get(p["id"], 0), p["window_id"]))
-    return cand[:limit]
+    # run51760169589: top12 crowded by one asset (Troubles1925_2 x6), all
+    # interiors, fail-fast. Cap windows per asset + deepen: a real
+    # storefront deeper in CLIP order must be reachable.
+    out, per = [], {}
+    for p in cand:
+        if per.get(p["id"], 0) >= per_asset:
+            continue
+        per[p["id"]] = per.get(p["id"], 0) + 1
+        out.append(p)
+        if len(out) >= limit:
+            break
+    return out
 
 
 def first_yes(candidates, ask):
