@@ -30,6 +30,14 @@ jobs:
       - name: rebuild audio + render (Ben Burtt/Walter Murch/humanizers gates inside)
         env:
           GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
         run: cd work && python3 build_fix.py
       - name: upload corrected PUBLIC immediately (podcast law, old untouched)
         env:
