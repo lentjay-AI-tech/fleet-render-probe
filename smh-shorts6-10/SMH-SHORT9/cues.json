@@ -62,15 +62,13 @@
  {
   "cue": 7,
   "line": "No protein, no progress. That is not harsh. That is math.",
-  "query": "man eating snack workout",
+  "query": "barbecued meat",
   "kind": "real_video_required",
   "must_title_any": [
-   "eating"
+   "barbecued",
+   "meat"
   ],
-  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery",
-  "ban_title": [
-   "topless"
-  ]
+  "fit_gate": "clip title must contain must_title_any; no FIT = SEND_BACK rewrite/requery"
  },
  {
   "cue": 8,
