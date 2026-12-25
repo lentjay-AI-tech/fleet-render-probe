@@ -49,7 +49,7 @@ def fetch_bytes(url,ua):
             code=getattr(e,"code",None)
             wait=(8*(2**attempt) if code==429 else 2*(2**attempt))+random.random()*2
             print("fetch retry",attempt,code,url[:80],"wait",round(wait,1),flush=True)
-            if attempt==4: raise
+            if attempt==4 or (code==429 and attempt>=1): raise  # 51756820777: 5x128s/asset burned 36min; skip asset, widen continues, pool>=75 gate kept
             time.sleep(wait)
 assets=json.load(open("bundle/assets.json"))
 def fetch(a):
@@ -69,7 +69,7 @@ if True:
     seen={a.get("title","").lower() for a,_ in pool_assets}
     for q in ["Horne department store Pittsburgh","Pittsburgh department store historic","downtown Pittsburgh 1900 street","Pittsburgh steel mill historic","department store interior 1950","Pittsburgh skyline historic","Pittsburgh trolley historic","department store window display historic","Pittsburgh bridges historic","department store elevator historic","Pittsburgh Christmas tree","retail store counter historic","Pittsburgh incline historic","shopping mall 1980 interior","Macy department store historic","Lazarus department store","Federated Department Stores","Associated Dry Goods","Dillard department store","department store advertising poster vintage","department store storefront 1970","department store escalator historic","wedding dress shop vintage","christening gown vintage","Pittsburgh downtown 1970","Christmas tree lighting ceremony Pittsburgh","department store shopping bag vintage","mens suit store vintage","Pittsburgh street scene 1960"]:
         try:
-            api="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=50&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1920&format=json&gsrsearch="+urllib.parse.quote(q+" filetype:bitmap")
+            api="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=50&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280&format=json&gsrsearch="+urllib.parse.quote(q+" filetype:bitmap")
             data=json.loads(fetch_bytes(api,"cfb-ep49/4.0"))
             for pg in (data.get("query",{}).get("pages",{}) or {}).values():
                 ii=(pg.get("imageinfo") or [{}])[0]; title=pg.get("title","")
@@ -150,11 +150,19 @@ for i,p in enumerate(paras):
     for _t,_i1,_i2,_j1,_j2 in difflib.SequenceMatcher(a=_a,b=_b,autojunk=False).get_opcodes():
         if _t!="equal": print("  DIFF",_a[_i1:_i2],"->",_b[_j1:_j2],flush=True)
     if r<0.94 and KEYS:  # re-voice weak para once, keep better take
-        alt=para_files[i]+".alt.wav"; tts(p,alt); h2=transcribe(alt); r2=ratio_of(p,h2)
-        assert (h2[-1]["e"] if h2 else 0)<=probe(alt)+2.0, "TIMESTAMP SPAN GATE alt"
-        print(f"  re-tts para{i+1:02d} {r2:.4f} (was {r:.4f})",flush=True)
-        if r2>r: os.replace(alt,para_files[i]); heard_map[i]=(h2,r2)
-        else: os.remove(alt)
+        # PREVENTION 51756820777: optional improvement re-TTS must NEVER kill build
+        # (para31 r=0.931>0.93 fault floor, pool 429/403 exhausted -> fatal). Fail-soft:
+        # keep original take; downstream <0.93 fault gate unchanged, never weakened.
+        alt=para_files[i]+".alt.wav"
+        try:
+            tts(p,alt); h2=transcribe(alt); r2=ratio_of(p,h2)
+            assert (h2[-1]["e"] if h2 else 0)<=probe(alt)+2.0, "TIMESTAMP SPAN GATE alt"
+            print(f"  re-tts para{i+1:02d} {r2:.4f} (was {r:.4f})",flush=True)
+            if r2>r: os.replace(alt,para_files[i]); heard_map[i]=(h2,r2)
+            else: os.remove(alt)
+        except SystemExit:
+            print(f"  re-tts para{i+1:02d} pool exhausted, keeping original r={r:.4f}",flush=True)
+            if os.path.exists(alt): os.remove(alt)
 tokens=[]; para_start={}; offset=0.0; tot=tw=0; faults=[]
 for i,p in enumerate(paras):
     if i==PLUG: para_start[i]=offset; offset+=INF+0.5; continue
