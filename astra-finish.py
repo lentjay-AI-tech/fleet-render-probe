@@ -301,10 +301,14 @@ if KEY=="truths2":
     add_card("cost_exact",1060,110,820,320,[("$4.40 per task — Astra",46,"0x40E080",60),
         ("$49.98 per task — Claude",46,"white",170)],map_orig(230),map_orig(255))
 if KEY=="money1":
-    add_card("bench_card_astra",270,300,510,320,[("GPT-6.3 Astra",50,"white",36),
-        ("67.3%",104,"0x40E080",112),("$4.40 per task",50,"0xFFD040",246)],7,23,snap=False)
-    add_card("bench_card_claude",810,300,530,320,[("Claude Fable 5.2",50,"white",36),
-        ("65.8%",104,"white",112),("$49.98 per task",50,"0xFFD040",246)],7,23,snap=False)
+    # Full-scene clean infographic (judge3: inset cards offset inside the
+    # source blank outlines). Covers the whole matrix scene, scene-aligned
+    # 12.6-29.9 (cuts at 13/30, matrix narration 13.2-29.5), caption zone
+    # below y=920 left clear. Exact numbers only.
+    add_card("bench_full_scene",0,0,1920,920,[("TERMINAL-BENCH: PERFORMANCE & COST",62,"white",70),
+        ("GPT-6.3 Astra",72,"0x40E080",210),("67.3%  —  $4.40 per task",96,"0x40E080",310),
+        ("Claude Fable 5.2",72,"white",480),("65.8%  —  $49.98 per task",96,"white",580),
+        ("$49.98 / $4.40 = about 11x cheaper",64,"0xFFD040",750)],12.6,29.9,snap=False)
 if KEY=="money2":
     add_still("opaque_bowl","truths1.mp4",195,172,208,
               [("CLAIM: die under an opaque bowl — TESTED: busted",44,"white",34)])
@@ -318,10 +322,14 @@ transcript = " ".join(w[0] for w in words)
 open(f"{KEY}-transcript.txt","w").write(transcript)
 json.dump(words, open(f"{KEY}-words.json","w"))
 
-# Reginald CTA words (known lines, timing.json gaps) appended for money captions
+# Reginald CTA words (known lines, timing.json gaps) appended for money captions.
+# money1 retention fix (judge3 89, CTA 18.6% of runtime): tighten tail at
+# 1.15x video+audio together (lip-sync preserved, no CTA words cut, gaps
+# shrink proportionally, no SFX). money2 retention already 91: untouched.
+CTA_SPEED = 1.15 if KEY=="money1" else 1.0
 cta_dur = 0.0
 if CFG["money"]:
-    cta_dur = probe_dur("pig-cta.mp4")
+    cta_dur = probe_dur("pig-cta.mp4")/CTA_SPEED
     # transcribe CTA too for word-for-word captions
     subprocess.run(["ffmpeg","-y","-loglevel","error","-i","pig-cta.mp4","-vn","-ac","1","-ar","16000","cta.wav"],check=True)
     segs,_ = model.transcribe("cta.wav", word_timestamps=True, language="en", vad_filter=True)
@@ -329,7 +337,7 @@ if CFG["money"]:
     for s in segs:
         for w in (s.words or []):
             t=w.word.strip()
-            if t: words.append((t, round(w.start+off,3), round(w.end+off,3)))
+            if t: words.append((t, round(w.start/CTA_SPEED+off,3), round(w.end/CTA_SPEED+off,3)))
     print("words_with_cta", len(words), flush=True)
 
 # ASS captions 1-line bottom60, max 42 chars / 7 words, populate as spoken
@@ -380,8 +388,8 @@ for item in PATCH_FILTERS:
         chain.append(f"[{cur}]{item}[p{n}]"); cur=f"p{n}"; n+=1
 chain.append(f"[{cur}]subtitles={KEY}.ass,scale=3840:2160:flags=lanczos,fps=30,format=yuv420p[v0]")
 if CFG["money"]:
-    fc=";".join(chain+[f"[{cta_idx}:v]scale=3840:2160:flags=lanczos,fps=30,format=yuv420p[v1]",
-          f"[0:a]aresample=48000,apad=pad_dur=0.5[a0];[{cta_idx}:a]aresample=48000[a1]",
+    fc=";".join(chain+[f"[{cta_idx}:v]setpts=PTS/{CTA_SPEED},scale=3840:2160:flags=lanczos,fps=30,format=yuv420p[v1]",
+          f"[0:a]aresample=48000,apad=pad_dur=0.5[a0];[{cta_idx}:a]aresample=48000,atempo={CTA_SPEED}[a1]",
           f"[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a];[a]{loud}[aout]"])
 else:
     fc=";".join(chain)+f";[0:a]{loud}[aout]"; fc=fc.replace("[v0]","[v]",1)
@@ -433,6 +441,8 @@ result = dict(chapters=chapters,chapter_proof=chapter_proof,description=desc,tag
               cta_plan=(dict(applied=True,route="Reginald END concat") if CFG["money"] else TRUTHS_CTA_PLAN),
               patch_proof=PATCH_PROOF,scene_cuts_1fps=CUTS,reorder=REORDER,
               key=KEY,title=CFG["title"],thumb_score=CFG["thumb_score"],src_dur=dur,final_dur=fdur,
+              cta_speed=CTA_SPEED,cta_dur=round(cta_dur,2),
+              cta_share_pct=round(100*cta_dur/fdur,1) if cta_dur else 0,
               lufs=lufs,tp=tp,words=len(words),raw_words=raw_word_count,cues=len(cues),sha256=sha,transcript_head=transcript[:600])
 
 # dedupe + upload private+12h
