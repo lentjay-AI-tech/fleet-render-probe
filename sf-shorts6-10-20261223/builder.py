@@ -308,7 +308,7 @@ gapped=os.path.join(D,"narration-gapped.wav")
 _ain=[]
 for p in aud_parts: _ain+=["-i",p]
 _afc="".join(f"[{i}:a]aresample=48000,asetpts=PTS-STARTPTS[a{i}];" for i in range(len(aud_parts)))+"".join(f"[a{i}]" for i in range(len(aud_parts)))+f"concat=n={len(aud_parts)}:v=0:a=1[a]"
-run(["ffmpeg","-v","error","-y"]+_ain+["-filter_complex",_afc,"-map","[a]","-ar","48000",gapped])
+run(["ffmpeg","-v","error","-y"]+_ain+["-filter_complex",_afc,"-map","[a]","-c:a","pcm_s16le","-ar","48000",gapped])
 print("GAPPED_DUR",dur(gapped),"AUD_DURS",[round(dur(p),2) for p in aud_parts],flush=True)
 gdur=dur(gapped)
 bed=os.path.join(ROOT,"event-departure.mp3"); mixed=os.path.join(D,"mixed.wav")
