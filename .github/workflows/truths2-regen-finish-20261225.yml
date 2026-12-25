@@ -23,7 +23,7 @@ jobs:
         run: |
           curl -fsSL --retry 3 -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.bin
           openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.bin -out /tmp/bundle.zip -pass env:PACKET_PASS
-          mkdir -p work && unzip -q -o /tmp/bundle.zip -d work && ls -lh work
+          mkdir -p work && unzip -q -o /tmp/bundle.zip -d work && curl -fsSL -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/lentjay-AI-tech/fleet-render-probe/contents/truths2-finish-local.py?ref=main" -o work/finish_local.py && ls -lh work
       - name: finish
         working-directory: work
         run: |
