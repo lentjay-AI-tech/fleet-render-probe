@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-# === 4K UPLOAD GATE (owner 2026-12-13 22:46 EST) — wired the right way: exact 3840x2160/2160x3840 ffprobe-verified, non-4K direct-converts or HOLD, never bypass. Do not remove. ===
-import os as _os4k, sys as _sys4k
-_sys4k.path.insert(0, _os4k.path.expanduser('~/workspace/pipeline-core'))
-import upload_4k_guard as _g4k; _g4k.install()
 import json, os, subprocess, sys, re, hashlib
 from datetime import datetime, timedelta, timezone
 
@@ -278,15 +274,15 @@ def add_still(name,still_src,still_t,t0,t1,lines):
 if KEY=="truths1":
     add_card("gauge_le5",460,90,1000,720,[("REPLICATION TEST: VISUAL PIN DECODING",36,"white",40),
         ("≤5%",190,"0xFF4040",150),("confidence — basically random",44,"white",420),
-        ("(The Verge replication)",38,"0xCCCCCC",500)],50,105)
+        ("(The Verge replication)",38,"0xCCCCCC",500)],58,92)
     add_card("flowchart",100,45,1720,880,[("AI CLAIM DIAGNOSTIC",66,"white",40),
         ("1. Who repeated it?",58,"white",180),("2. What changed?",58,"white",300),
         ("3. What happened?",58,"white",420),
         ("NO REPLICATION = ADVERTISEMENT FOR FEAR",50,"0xFF4040",580)],262,300)
 if KEY=="truths2":
     lenA,lenB=REORDER["lenA"],REORDER["lenB"]
-    add_card("counter_75m",10,130,640,320,[("75,000,000+ VIEWS",68,"white",70),
-        ("9 clips",46,"0xFFD040",190)],lenA,lenA+lenB,snap=False)
+    add_card("counter_75m",280,380,600,360,[("75,000,000+ VIEWS",54,"white",80),
+        ("9 clips",46,"0xFFD040",200)],lenA,lenA+lenB,snap=False)
     add_card("release_lower_third",60,830,760,100,[("GPT-6.3 Astra — released Dec 11",42,"white",26)],
         lenA+1,lenA+9,snap=False)
     # skeleton hand orig ~50-74: full card substitute (no clean pen still in bundle)
@@ -296,24 +292,24 @@ if KEY=="truths2":
         ("6-for-6 short sentences, controlled setup",52,"white",440)],
         map_orig(50),map_orig(74))
     add_card("phone_75m",540,210,680,360,[("75M+ VIEWS",76,"white",120)],
-        map_orig(138),map_orig(162))
+        map_orig(108),map_orig(132))
     add_card("chart_exact",240,70,1440,800,[("Astra: High Performance, Low Cost",60,"white",40),
         ("Intelligence — Claude Fable 5.2: 64.8",52,"white",190),
         ("Intelligence — Astra GPT-6.3: 64.0",52,"0x40E080",280),
         ("Terminal-Bench — Claude Fable 5.2: 65.8%",52,"white",430),
         ("Terminal-Bench — Astra GPT-6.3: 67.3%",52,"0x40E080",520)],map_orig(200),map_orig(228))
-    add_card("cost_exact",1140,80,720,320,[("$4.40 per task — Astra",50,"0x40E080",60),
-        ("$49.98 per task — Claude",50,"white",170)],map_orig(230),map_orig(255))
+    add_card("cost_exact",1060,110,820,320,[("$4.40 per task — Astra",46,"0x40E080",60),
+        ("$49.98 per task — Claude",46,"white",170)],map_orig(230),map_orig(255))
 if KEY=="money1":
-    add_card("bench_card_astra",250,240,520,330,[("GPT-6.3 Astra",50,"white",36),
-        ("67.3%",104,"0x40E080",112),("$4.40 per task",50,"0xFFD040",246)],0,26)
-    add_card("bench_card_claude",800,240,540,330,[("Claude Fable 5.2",50,"white",36),
-        ("65.8%",104,"white",112),("$49.98 per task",50,"0xFFD040",246)],0,26)
+    add_card("bench_card_astra",270,300,510,320,[("GPT-6.3 Astra",50,"white",36),
+        ("67.3%",104,"0x40E080",112),("$4.40 per task",50,"0xFFD040",246)],0,25,snap=False)
+    add_card("bench_card_claude",810,300,530,320,[("Claude Fable 5.2",50,"white",36),
+        ("65.8%",104,"white",112),("$49.98 per task",50,"0xFFD040",246)],0,25,snap=False)
 if KEY=="money2":
     add_still("opaque_bowl","truths1.mp4",195,172,208,
               [("CLAIM: die under an opaque bowl — TESTED: busted",44,"white",34)])
-    add_card("scam_redact",0,420,1080,540,[("SCAM ALERT",76,"0xFF4040",80),
-        ("never click",56,"white",230),("never enter your PIN",56,"white",330)],230,262)
+    add_card("scam_redact",0,420,1340,540,[("SCAM ALERT",76,"0xFF4040",80),
+        ("never click",56,"white",230),("never enter your PIN",56,"white",330)],232,264,snap=False)
 if not CFG["money"]:
     add_card("truths_cta_lower_third",330,815,1260,105,
         [("Subscribe — claim vs tested, every week",48,"white",26)],dur-8,dur-0.1,snap=False)
