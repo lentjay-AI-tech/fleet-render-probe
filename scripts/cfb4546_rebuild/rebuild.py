@@ -7,6 +7,20 @@ populate-as-spoken from whisper word timings, -14 LUFS."""
 import os, re, json, sys, subprocess, difflib, hashlib, math, urllib.request, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hook_gate import HOOK_TOPICS, is_hook_storefront  # loop25 run51743615775
+from keypool import KeyPool, AllKeysUnavailable
+from opening_gate import (T2_QUESTION, GATE_SUFFIX, render_vf, midpoint_offset,
+    t2_piece, t2_source_time, rank_candidates, first_yes, partition_bad)
+# loop25: ONE least-used $0 key pool for tts/vision/gate (was fixed order
+# per call site, _gate separate weaker path). Indices logged, never keys.
+KEYPOOL = KeyPool([os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)]
+                  + [os.environ.get("GEMINI_API_KEY","")])
+def gemini_call(model, body):
+    def _call(_i, k):
+        req = urllib.request.Request(
+          f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key="+k,
+          data=body, headers={"Content-Type":"application/json"})
+        return json.load(urllib.request.urlopen(req, timeout=180))
+    return KEYPOOL.run(_call)
 EP = os.environ["EP"]; B = f"scripts/cfb4546_rebuild/bundle{EP}"; W = "work"; EV = "ev"
 os.makedirs(W, exist_ok=True); os.makedirs(EV, exist_ok=True)
 def run(cmd, **kw):
@@ -149,26 +163,19 @@ REVOICE = {
         ("cta", "The Thrift Drug dossier opens Collapse Case Files, Volume Ten, twenty-nine dollars. The Boardroom Blunders checklist is nineteen, and the bundle is thirty-nine. Every buy link is live in the description right now. Next time on Closed for Business: Phar-Mor, the Youngstown drug giant that sold it cheaper than anyone, because the books were cooked. New episodes every night at eight o'clock, Eastern. Subscribe, and I will see you at eight.")],
 }
 def tts(text, out):
-    keys = [os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)] + [os.environ.get("GEMINI_API_KEY","")]
-    keys = [k for k in keys if k]
     body = json.dumps({"contents":[{"parts":[{"text": text}]}],
         "generationConfig":{"responseModalities":["AUDIO"],
         "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Algenib"}}}}}).encode()
     import base64
-    for k in keys:
-        try:
-            req = urllib.request.Request(
-              "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key="+k,
-              data=body, headers={"Content-Type":"application/json"})
-            r = json.load(urllib.request.urlopen(req, timeout=120))
-            pcm = base64.b64decode(r["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
-            open(out+".pcm","wb").write(pcm)
-            run(["ffmpeg","-y","-v","error","-f","s16le","-ar","24000","-ac","1","-i",out+".pcm",
-                 "-af","aresample=48000,atempo=0.97","-c:a","pcm_s16le",out])
-            print("tts ok", out, round(dur(out),1), flush=True); return
-        except Exception as ex:
-            print("tts key fail", str(ex)[:160], flush=True)
-    raise SystemExit("TTS failed all keys")
+    try:
+        r = gemini_call("gemini-2.5-flash-preview-tts", body)
+    except Exception as ex:
+        raise SystemExit(f"TTS failed all keys (least-used pool): {str(ex)[:160]}")
+    pcm = base64.b64decode(r["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
+    open(out+".pcm","wb").write(pcm)
+    run(["ffmpeg","-y","-v","error","-f","s16le","-ar","24000","-ac","1","-i",out+".pcm",
+         "-af","aresample=48000,atempo=0.97","-c:a","pcm_s16le",out])
+    print("tts ok", out, round(dur(out),1), flush=True)
 rv = {}
 for name, text in REVOICE[EP]:
     rv[name] = f"{W}/rv-{name}.wav"
@@ -633,6 +640,55 @@ if EP=="46":
     assert all(assign[i]["asset"]!=assign[i+1]["asset"] for i in range(len(assign)-1)), "adjacent repeat pre-vision"
     assert not any(a["asset"] in BAN46 for a in assign), "banned asset assigned"
     print(f"EP46 CAP PROOF pre-vision cues={len(assign)} distinct_windows={len(_wc)} max_per_window={max(_wc.values())} window_cap=15 max_per_asset={max(_ac0.values())} asset_cap={ASSET_CAP46} adjacent=0", flush=True)
+# ---------- loop25 opening-FIT preflight (Burns/Murch): exact t=2 frame,
+# BEFORE vision/render. Hook cues were CLIP-only generic, vision judged a
+# midpoint squash, pin evaporated in reassign, t2 gate fired post-render.
+PINNED = {}; _pin_excluded = set()
+def _opening_ask(p, ci, piece_start, piece_end):
+    import base64 as _b64o
+    src_t = t2_source_time(p["win_start"], p["win_end"], p["dur"], piece_start, piece_end)
+    fp = f"{EV}/opening-{p['window_id'].replace('/','_').replace('#','_')}.jpg"
+    # exact rendered frame: same scale/crop/eq chain as render, gate downscale
+    r = subprocess.run(["ffmpeg","-y","-v","error","-ss",str(round(src_t,3)),"-i",p["path"],
+                        "-an","-vf",render_vf(piece_end-piece_start)+",scale=768:432",
+                        "-frames:v","1","-q:v","4",fp], capture_output=True)
+    if r.returncode != 0 or not (os.path.exists(fp) and os.path.getsize(fp) > 0):
+        print("opening frame invalid", p["window_id"], round(src_t,2), flush=True); return False
+    body = json.dumps({"contents":[{"parts":[{"text":T2_QUESTION+GATE_SUFFIX},
+        {"inlineData":{"mimeType":"image/jpeg","data":_b64o.b64encode(open(fp,"rb").read()).decode()}}]}],
+        "generationConfig":{"temperature":0,"responseMimeType":"application/json"}}).encode()
+    try:
+        resp = gemini_call("gemini-3.5-flash-lite", body)
+        v = json.loads(resp["candidates"][0]["content"]["parts"][0]["text"])
+    except AllKeysUnavailable as ex:
+        raise SystemExit(f"opening preflight vision unavailable (fail-closed): {ex}")
+    print("opening candidate", p["window_id"], "src_t", round(src_t,2),
+          "yes", bool(v.get("yes")), str(v.get("seen",""))[:60], flush=True)
+    return bool(v.get("yes"))
+def _pin_opening(exclude=()):
+    ci, ps, pe = t2_piece(split_cues)
+    cands = rank_candidates(pool, ci, assign, asset_uses, cap, ASSET_CAP46,
+                            exclude=set(exclude) | _pin_excluded, limit=12)
+    print(f"EP46 OPENING preflight cue={ci} piece={ps:.2f}-{pe:.2f} candidates={[c['window_id'] for c in cands]}", flush=True)
+    winner = first_yes(cands, lambda p: _opening_ask(p, ci, ps, pe))
+    if winner is None:
+        raise SystemExit(f"OPENING GATE FAIL FAST cue {ci}: no hook candidate passed "
+                         f"exact t=2 storefront gate in top {len(cands)} CLIP order "
+                         f"(excluded={sorted(_pin_excluded)}) - no vision/render burn")
+    if assign[ci]["window_id"] != winner["window_id"]:
+        _old = next(x for x in pool if x["window_id"]==assign[ci]["window_id"])
+        _old["uses"] -= 1; asset_uses[_old["id"]] = asset_uses.get(_old["id"],1)-1
+        winner["uses"] += 1; asset_uses[winner["id"]] = asset_uses.get(winner["id"],0)+1
+        assign[ci].update({"asset":winner["id"],"window_id":winner["window_id"],"win":winner["win"],
+            "win_start":winner["win_start"],"win_end":winner["win_end"],"title":winner["title"],
+            "query":winner["query"],"asset_topic":winner.get("topic"),"fit":True,"metadata_fit":True})
+    assign[ci]["pinned_opening"] = True; PINNED[ci] = winner["window_id"]
+    assert assign[ci-1]["asset"] != assign[ci]["asset"] if ci else True
+    assert assign[ci]["asset"] != assign[ci+1]["asset"]
+    print("EP46 OPENING PINNED", ci, winner["window_id"], flush=True)
+    return ci
+if EP=="46":
+    _pin_opening()
 fit_n = sum(1 for x in assign if x["fit"])
 json.dump(assign, open(f"{EV}/cue-assignments.json","w"), indent=1)
 print(f"FIT {fit_n}/{len(assign)}", flush=True)
@@ -647,12 +703,9 @@ def seg_offset(asset_id, ci, pdur, seg_len, win=0, win_start=None, win_end=None)
         lo = pdur*0.12; hi = pdur*0.85 - seg_len
     lo = min(max(lo, 0.0), bound); hi = min(max(hi, lo), bound)
     if EP=="46" and win_start is not None and win_end is not None:
-        # loop22 deterministic midpoint segment per window: segment is centred
-        # on the window midpoint for every cue, so CLIP frame (mid-window) ==
-        # vision frame (offset+seg/2) == render segment centre. Same window =
-        # same segment in every round; a verdict is about the rendered frame.
-        _mid = (float(win_start)+float(win_end))/2
-        return min(max(_mid-seg_len/2, lo), hi)
+        # loop22 midpoint segment; loop25 math lives in opening_gate so the
+        # t=2 preflight frame == rendered frame by construction.
+        return midpoint_offset(win_start, win_end, seg_len, pdur)
     h = int(hashlib.md5(f"{asset_id}:{ci}:{win}".encode()).hexdigest()[:8],16)
     return min(bound, lo + (h % 10000)/10000.0 * max(0.0, hi-lo))
 # ---------- vision frame-check per cue (Burns footage seat, Ep46 loop6) ----------
@@ -689,12 +742,7 @@ if os.environ.get("VISION_CHECK") == "1":
         except OSError: pass
         print("vframe invalid cue", ci, p["id"], "dur", round(pdur,2), "tried", cands, flush=True)
         return None
-    _vision_dead_keys = set(); _vision_key_cooldown = {}
     def gemini_grid(grid_path, items):
-        keys = [os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)] + [os.environ.get("GEMINI_API_KEY","")]
-        keys = [k for k in dict.fromkeys(keys) if k and k not in _vision_dead_keys]
-        if not keys:
-            print("vision: no live keys (all dead/402-skipped)", flush=True); return None
         listing = "\n".join(f"{n}. cue {ci}: \"{assign[ci]['text']}\" (chapter topic: {assign[ci]['chapter_topic']})"
                             for n,ci in enumerate(items))
         prompt = ("You are a strict footage QC judge for a documentary about a Pittsburgh drugstore chain. "
@@ -714,49 +762,24 @@ if os.environ.get("VISION_CHECK") == "1":
         body = json.dumps({"contents":[{"parts":[{"text":prompt},
             {"inlineData":{"mimeType":"image/jpeg","data":base64.b64encode(open(grid_path,"rb").read()).decode()}}]}],
             "generationConfig":{"temperature":0,"responseMimeType":"application/json"}}).encode()
-        for attempt in range(3):  # loop14 provider hard-stop: no 429 hammering
-            retryable = False
-            for k in list(keys):
-                if k in _vision_dead_keys: continue
-                _cool = _vision_key_cooldown.get(k, 0) - time.time()
-                if _cool > 0 and any(x not in _vision_dead_keys and _vision_key_cooldown.get(x,0) <= time.time() for x in keys):
-                    continue  # rotate to a ready key instead of hammering a 429/503 key
-                if _cool > 0: time.sleep(min(_cool, 30))
-                try:
-                    req = urllib.request.Request(
-                      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key="+k,
-                      data=body, headers={"Content-Type":"application/json"})
-                    r = json.load(urllib.request.urlopen(req, timeout=180))
-                    txt = r["candidates"][0]["content"]["parts"][0]["text"]
-                    parsed = json.loads(txt)
-                    if isinstance(parsed, dict):
-                        parsed = next((v for v in parsed.values() if isinstance(v, list)), [parsed])
-                    out = {}
-                    for x in parsed if isinstance(parsed, list) else []:
-                        if not isinstance(x, dict): continue
-                        try: _i = int(x.get("i"))
-                        except (TypeError, ValueError): continue
-                        if 0 <= _i < len(items) and x.get("v") is not None:
-                            out[_i] = {"v": x.get("v"), "seen": str(x.get("seen",""))}
-                    if out: return out  # partial verdicts OK: caller requeues missing/unchecked
-                    print("vision empty/malformed verdicts, retrying", flush=True); retryable = True
-                except Exception as ex:
-                    code = getattr(ex, "code", None)
-                    if code is None:
-                        _m = re.search(r"\b(400|401|402|403|429|500|502|503|504)\b", str(ex)); code = int(_m.group(1)) if _m else None
-                    print("vision key fail", code, str(ex)[:100], flush=True)
-                    if code in (400, 401, 402, 403):
-                        _vision_dead_keys.add(k)  # 402/no-credit or bad key: skip for rest of run, rotate
-                        if k in keys: keys.remove(k)
-                    elif code in (429, 500, 502, 503, 504) or code is None:
-                        retryable = True  # transient: cooldown this key, rotate, retry with backoff
-                        _vision_key_cooldown[k] = time.time() + min(90, 5*(2**attempt)) + attempt
-                    else:
-                        retryable = True
-            if not keys: break
-            if retryable and attempt < 2:
-                _wait = min(60, 5*(2**attempt)); print("vision backoff", _wait, "attempt", attempt+1, flush=True); time.sleep(_wait)
-        return None
+        # loop25 shared least-used pool: rotate on 429/dead, all cooling =
+        # return None -> cues requeue unchecked, never hammer, never ban.
+        try:
+            r = gemini_call("gemini-3.5-flash-lite", body)
+            txt = r["candidates"][0]["content"]["parts"][0]["text"]
+            parsed = json.loads(txt)
+        except Exception as ex:
+            print("vision grid unavailable", str(ex)[:140], flush=True); return None
+        if isinstance(parsed, dict):
+            parsed = next((v for v in parsed.values() if isinstance(v, list)), [parsed])
+        out = {}
+        for x in parsed if isinstance(parsed, list) else []:
+            if not isinstance(x, dict): continue
+            try: _i = int(x.get("i"))
+            except (TypeError, ValueError): continue
+            if 0 <= _i < len(items) and x.get("v") is not None:
+                out[_i] = {"v": x.get("v"), "seen": str(x.get("seen",""))}
+        return out or None
     def vision_round(cue_ids):
         from PIL import Image, ImageDraw
         with ThreadPoolExecutor(max_workers=8) as ex: frames = list(ex.map(cue_frame, cue_ids))
@@ -808,7 +831,7 @@ if os.environ.get("VISION_CHECK") == "1":
             # BADCLASS only fired on mismatch/bad, so the storefront gate
             # failed only AFTER render. Hook fit requires affirmative
             # storefront seen; anything else is bad + window-banned below.
-            if EP=="46" and ci<3 and v=="fit" and not is_hook_storefront(_seen):
+            if EP=="46" and ci<3 and ci not in PINNED and v=="fit" and not is_hook_storefront(_seen):  # loop25 pinned = exact t2 gate passed
                 print(f"EP46 HOOK OVERRIDE cue {ci} fit->bad seen={_seen!r} window={assign[ci]['window_id']}", flush=True)
                 v="bad"
             verdicts[ci] = {"v":v,"seen":_seen}; assign[ci]["vision"] = v; assign[ci]["vision_seen"] = _seen
@@ -836,6 +859,16 @@ if os.environ.get("VISION_CHECK") == "1":
         if _fit_sharers:
             print(f"EP46 banned-window fit sharers stay {len(_fit_sharers)} cues {_fit_sharers[:20]} (banned = no new assignments)", flush=True)
         print(f"vision round {rnd+1}: checked {len(pending)} bad {len(bad)} requeue_unchecked {len(requeue)} frame_invalid {len(frame_invalid)}", flush=True)
+        # loop25 pin protection: pinned opening cue never enters generic
+        # reassign tiers; rerun exact-t2 candidate loop excluding it.
+        _pinned_bad, bad = partition_bad(bad, PINNED)
+        _pin_reassigned = []
+        for ci in _pinned_bad:
+            _pin_excluded.add(PINNED[ci]); banned_windows.add(PINNED[ci])
+            print(f"EP46 PINNED cue {ci} vision-bad {PINNED[ci]}: rerun opening loop excl {sorted(_pin_excluded)}", flush=True)
+            _pin_opening()
+            assign[ci]["vision"] = "unchecked"; assign[ci]["vision_seen"] = "pinned rerun"
+            _pin_reassigned.append(ci)
         if EP=="46": print(f"EP46 REASSIGN CAPACITY strike_assets={len(banned_assets)} fit_windows={len(fit_windows)} bad_windows={len(bad_windows)} banned_windows={len(banned_windows)}", flush=True)  # loop19
         VISION.update({"checked":sum(1 for a in assign if a.get("vision") in ("fit","mismatch","bad")),
                        "fit":sum(1 for a in assign if a.get("vision")=="fit"),"rounds":rnd+1,
@@ -851,7 +884,7 @@ if os.environ.get("VISION_CHECK") == "1":
                        "strike_assets_still_assigned_cues":sum(1 for a in assign if a["asset"] in banned_assets)})
         json.dump(VISION, open(f"{EV}/vision-check.json","w"), indent=1)  # loop17b interim evidence
         json.dump(assign, open(f"{EV}/cue-assignments.json","w"), indent=1)
-        if (not bad and not requeue) or rnd == 19: break  # loop21 rounds20
+        if (not bad and not requeue and not _pin_reassigned) or rnd == 19: break  # loop21 rounds20; loop25 pinned recheck
         # reassign bad cues: next-best metadata fit, not banned, not adjacent-equal, cap-aware
         reassigned = []
         _vacated = {}; _order = list(bad)
@@ -998,7 +1031,7 @@ if os.environ.get("VISION_CHECK") == "1":
             print(f"EP46 CAP PROOF round={rnd+1} reassigned={len(reassigned)} max_per_asset={max(_ac23.values())}/{ASSET_CAP46} max_per_window={max(_wc23.values())}/{cap} counters=recount", flush=True)
         # only reassigned cues + unchecked requeues go to next round; unreassigned
         # bad (forced opening / exhausted) stays as its verdict for the gate below
-        pending = list(dict.fromkeys(reassigned + requeue))
+        pending = list(dict.fromkeys(reassigned + _pin_reassigned + requeue))
         if not pending: break
     VISION["checked"] = sum(1 for a in assign if a.get("vision") in ("fit","mismatch","bad"))
     VISION["fit"] = sum(1 for a in assign if a.get("vision")=="fit")
@@ -1060,12 +1093,9 @@ def seg_offset(asset_id, ci, pdur, seg_len, win=0, win_start=None, win_end=None)
         lo = pdur*0.12; hi = pdur*0.85 - seg_len
     lo = min(max(lo, 0.0), bound); hi = min(max(hi, lo), bound)
     if EP=="46" and win_start is not None and win_end is not None:
-        # loop22 deterministic midpoint segment per window: segment is centred
-        # on the window midpoint for every cue, so CLIP frame (mid-window) ==
-        # vision frame (offset+seg/2) == render segment centre. Same window =
-        # same segment in every round; a verdict is about the rendered frame.
-        _mid = (float(win_start)+float(win_end))/2
-        return min(max(_mid-seg_len/2, lo), hi)
+        # loop22 midpoint segment; loop25 math lives in opening_gate so the
+        # t=2 preflight frame == rendered frame by construction.
+        return midpoint_offset(win_start, win_end, seg_len, pdur)
     h = int(hashlib.md5(f"{asset_id}:{ci}:{win}".encode()).hexdigest()[:8],16)
     return min(bound, lo + (h % 10000)/10000.0 * max(0.0, hi-lo))
 # timeline pieces: cues split at insert_at
@@ -1121,7 +1151,7 @@ for i,(s,e,ci) in enumerate(tl):
         for _off in _cands:
             try:
                 run(["ffmpeg","-y","-v","error","-ss",str(_off),"-i",p["path"],"-t",str(e-s),
-                     "-vf",f"scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,eq=brightness=0.07:contrast=0.96,tpad=stop_mode=clone:stop_duration={e-s:.3f},format=yuv420p",
+                     "-vf",render_vf(e-s),
                      "-an","-c:v","libx264","-preset","veryfast","-crf","19",out])
                 if not (os.path.exists(out) and os.path.getsize(out) > 0 and dur(out) >= max(0.3, (e-s)*0.8)):
                     raise RuntimeError("seg output missing/short/no stream")
@@ -1246,27 +1276,18 @@ if EP=="46":
         subprocess.run(["ffmpeg","-y","-v","error","-ss",str(t),"-i",f"{W}/visuals.mp4",
                         "-vf","scale=768:432","-frames:v","1","-q:v","4",fp],check=False)
         assert os.path.exists(fp), f"gate frame missing {label} t={t}"
-        keys=[os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)]+[os.environ.get("GEMINI_API_KEY","")]
-        keys=[k for k in keys if k]
-        assert keys, "gate vision: no Gemini key (fail-closed)"
-        body=json.dumps({"contents":[{"parts":[{"text":question+
-            ' Return ONLY JSON {"yes":true|false,"seen":"3-6 words"}. When unsure, yes=false.'},
+        body=json.dumps({"contents":[{"parts":[{"text":question+GATE_SUFFIX},
             {"inlineData":{"mimeType":"image/jpeg","data":_b64.b64encode(open(fp,"rb").read()).decode()}}]}],
             "generationConfig":{"temperature":0,"responseMimeType":"application/json"}}).encode()
-        last=None
-        for k in keys:
-            try:
-                req=urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key="+k,
-                    data=body,headers={"Content-Type":"application/json"})
-                r=json.load(urllib.request.urlopen(req,timeout=180))
-                v=json.loads(r["candidates"][0]["content"]["parts"][0]["text"])
-                GATE_VISION[label]={"t":round(t,1),"yes":bool(v.get("yes")),"seen":str(v.get("seen",""))[:60]}
-                assert GATE_VISION[label]["yes"], f"GATE FAIL {label} t={t} seen={GATE_VISION[label]['seen']}"
-                print("GATE PASS",label,t,GATE_VISION[label]["seen"],flush=True); return
-            except AssertionError: raise
-            except Exception as ex: last=ex; print("gate key fail",label,str(ex)[:120],flush=True)
-        raise SystemExit(f"gate vision unavailable {label} (fail-closed): {last}")
-    _gate(2.0,"t2-storefront","Does this frame clearly show a level, legible storefront or drugstore/store frontage filling the frame? Answer no if tilted/Dutch-angle, dominated by cars/street traffic, soft/unreadable signage, blank, cartoon, title card, or unrelated closeup.")
+        try:
+            r=gemini_call("gemini-3.5-flash-lite", body)  # loop25 shared pool, gate not weakened
+            v=json.loads(r["candidates"][0]["content"]["parts"][0]["text"])
+        except AllKeysUnavailable as ex:
+            raise SystemExit(f"gate vision unavailable {label} (fail-closed): {ex}")
+        GATE_VISION[label]={"t":round(t,1),"yes":bool(v.get("yes")),"seen":str(v.get("seen",""))[:60]}
+        assert GATE_VISION[label]["yes"], f"GATE FAIL {label} t={t} seen={GATE_VISION[label]['seen']}"
+        print("GATE PASS",label,t,GATE_VISION[label]["seen"],flush=True)
+    _gate(2.0,"t2-storefront",T2_QUESTION)  # loop25 identical question preflight+post-render
     _gate(insert_at+2,"inf-owner","Is a human presenter visibly on screen in the scene AND does the top-left banner read FREE COLLAPSE SCORECARD with no dollar price anywhere in the banner? Answer no if no person, or banner shows $49 or any price.")
     json.dump(GATE_VISION,open(f"{EV}/gate-vision.json","w"),indent=1)
 

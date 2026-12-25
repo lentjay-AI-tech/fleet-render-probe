@@ -1,0 +1,105 @@
+"""Opening-FIT preflight helpers (Ep46 loop25, Burns footage/Murch edit).
+
+Root: hook cues 0-2 were CLIP-only generic picks; vision judged a
+midpoint full-frame squash, hook protection evaporated in the vision
+reassign tiers, and the t=2 storefront gate only fired post-render
+(~47min burn per failure). Fix: before vision/render, extract the
+exact t=2 rendered frame (same scale/crop/eq filter chain as render)
+for hook-eligible candidates in CLIP order, ask the identical t2 gate
+question, pin the first yes to the t=2 cue. None pass = fail fast.
+The pin survives vision reassign; if vision later judges it bad, the
+candidate loop reruns excluding it instead of generic reassign.
+"""
+
+# Verbatim t2-storefront gate question (post-render _gate, unchanged).
+T2_QUESTION = ("Does this frame clearly show a level, legible storefront or "
+  "drugstore/store frontage filling the frame? Answer no if tilted/Dutch-angle, "
+  "dominated by cars/street traffic, soft/unreadable signage, blank, cartoon, "
+  "title card, or unrelated closeup.")
+GATE_SUFFIX = ' Return ONLY JSON {"yes":true|false,"seen":"3-6 words"}. When unsure, yes=false.'
+HOOK_TOPICS = ("pharmacy", "store", "closing", "shelf")
+T2 = 2.0
+
+
+def render_vf(seg_len):
+    """Exact render filter chain for one cue segment (single source)."""
+    return (f"scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,"
+            f"fps=30,eq=brightness=0.07:contrast=0.96,"
+            f"tpad=stop_mode=clone:stop_duration={seg_len:.3f},format=yuv420p")
+
+
+def midpoint_offset(win_start, win_end, seg_len, pdur):
+    """Deterministic EP46 segment offset: centred on window midpoint."""
+    pdur = max(0.1, float(pdur or 0.1))
+    seg_len = max(0.1, min(float(seg_len or 0.1), pdur))
+    bound = max(0.0, pdur - seg_len)
+    lo = min(max(float(win_start), 0.0), bound)
+    hi = min(max(float(win_end) - seg_len, lo), bound)
+    mid = (float(win_start) + float(win_end)) / 2
+    return min(max(mid - seg_len / 2, lo), hi)
+
+
+def t2_piece(cues, t=T2):
+    """(cue_index, piece_start, piece_end) for the piece rendered at t.
+
+    Timeline pieces extend each cue to the next cue's start; piece 0
+    starts at 0. cues: sequence of dicts with s/e.
+    """
+    for ci, c in enumerate(cues):
+        start = 0.0 if ci == 0 else c["s"]
+        end = cues[ci + 1]["s"] if ci + 1 < len(cues) else max(c["e"], c["s"] + 0.8)
+        if start <= t < end:
+            return ci, start, end
+    raise ValueError(f"no cue piece contains t={t}")
+
+
+def t2_source_time(win_start, win_end, pdur, piece_start, piece_end, t=T2):
+    """Source timestamp of the exact frame rendered at timeline t."""
+    seg_len = piece_end - piece_start
+    off = midpoint_offset(win_start, win_end, seg_len, pdur)
+    return off + (t - piece_start)
+
+
+def rank_candidates(pool, ci, assign, asset_uses, cap, asset_cap,
+                    exclude=(), limit=12):
+    """Hook-eligible windows, CLIP desc, caps + adjacency respected.
+
+    The cue's current window stays eligible (its uses already count
+    this cue); neighbours' assets are excluded (adjacent-repeat gate).
+    """
+    exclude = set(exclude)
+    cur = assign[ci].get("window_id")
+    neigh = {assign[j]["asset"] for j in (ci - 1, ci + 1)
+             if 0 <= j < len(assign) and assign[j].get("asset")}
+    cand = []
+    for p in pool:
+        if p.get("topic") not in HOOK_TOPICS:
+            continue
+        if p["window_id"] in exclude:
+            continue
+        if p["id"] in neigh:
+            continue
+        if p["window_id"] != cur:
+            if p["uses"] >= cap:
+                continue
+            if asset_uses.get(p["id"], 0) >= asset_cap:
+                continue
+        cand.append(p)
+    cand.sort(key=lambda p: (-p.get("clip_store", p.get("clip", 0)), -p.get("clip", 0), p["uses"],
+                             asset_uses.get(p["id"], 0), p["window_id"]))
+    return cand[:limit]
+
+
+def first_yes(candidates, ask):
+    """First candidate ask(p) approves; None if none (caller fails fast)."""
+    for p in candidates:
+        if ask(p):
+            return p
+    return None
+
+
+def partition_bad(bad, pinned):
+    """Split vision-bad cues: pinned (rerun candidate loop) vs generic."""
+    pinned_bad = [ci for ci in bad if ci in pinned]
+    generic_bad = [ci for ci in bad if ci not in pinned]
+    return pinned_bad, generic_bad
