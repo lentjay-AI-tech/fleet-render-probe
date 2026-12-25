@@ -25,5 +25,20 @@
  "contains_synthetic_media": true,
  "delete_old_after_public_verify": "KW8IbMAfllc",
  "final_release_tag": "rhr-final-KW8IbMAfllc",
- "chapters": "0:00 Imagine like going to sleep tonight. You\n4:34 Right. Or citing research papers that literally\n9:04 So it's spending all its brain power\n13:33 It's huge. The AI cannot just summarize\n18:00 Bot, your fear would be 100% justified\n22:32 It is the amount of information the\n27:07 Now they just upload a picture of\n31:39 And they all need to be cross\n36:05 Cool. Effectively, AI Studio makes every user\n40:33 It throws out the noise. It's making\n45:04 They will have hundreds, perhaps thousands, of\n49:34 Policy. It makes the AI a trusted\n54:02 It ensures that the multi-agent loops stay"
+ "chapters": "0:00 Imagine like going to sleep tonight. You\n4:34 Right. Or citing research papers that literally\n9:04 So it's spending all its brain power\n13:33 It's huge. The AI cannot just summarize\n18:00 Bot, your fear would be 100% justified\n22:32 It is the amount of information the\n27:07 Now they just upload a picture of\n31:39 And they all need to be cross\n36:05 Cool. Effectively, AI Studio makes every user\n40:33 It throws out the noise. It's making\n45:04 They will have hundreds, perhaps thousands, of\n49:34 Policy. It makes the AI a trusted\n54:02 It ensures that the multi-agent loops stay",
+ "end_screen": {
+  "clickable": true,
+  "placement": "final_20s",
+  "window_s": 20,
+  "ours": true,
+  "elements": [
+   {
+    "element": "playlist",
+    "playlist_id": "PLRrqBeS5I4TY",
+    "clickable": true,
+    "ours": true
+   }
+  ]
+ },
+ "auto_chapters_disabled": true
 }
