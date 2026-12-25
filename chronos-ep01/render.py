@@ -33,6 +33,53 @@ def run(cmd, **kw):
     return r
 
 
+def cap_silence(path, max_s=0.9, thresh_db=-40.0):
+    """Prevention gate (run 51764324766 SEND_BACK audio/editing 85):
+    1 silence run >1.2s (TTS internal pause + 700ms block gap) failed
+    audio_voice+editing_retention. Cap every sub-threshold run to max_s
+    in the assembled narration BEFORE ASR so captions stay aligned.
+    Cached TTS pieces untouched. Returns (runs_capped, seconds_removed,
+    longest_remaining_s)."""
+    import array as _array
+    with wave.open(path, "rb") as w:
+        nch, sw, fr, n = (w.getnchannels(), w.getsampwidth(),
+                          w.getframerate(), w.getnframes())
+        raw = w.readframes(n)
+    assert sw == 2, f"cap_silence expects pcm16, got sampwidth {sw}"
+    a = _array.array("h"); a.frombytes(raw)
+    if sys.byteorder == "big":
+        a.byteswap()
+    lim = int(32768 * 10 ** (thresh_db / 20.0))
+    frame = nch
+    max_frames = int(max_s * fr)
+    out = _array.array("h")
+    capped = removed = longest = 0
+    i, total_frames = 0, len(a) // frame
+    while i < total_frames:
+        j = i
+        while j < total_frames and all(
+                abs(a[j * frame + c]) <= lim for c in range(frame)):
+            j += 1
+        run_len = j - i
+        if run_len:
+            keep = min(run_len, max_frames)
+            longest = max(longest, keep)
+            if run_len > max_frames:
+                capped += 1; removed += run_len - max_frames
+            out.extend(a[i * frame:(i + keep) * frame])
+            i = j
+        else:
+            out.extend(a[i * frame:(i + 1) * frame]); i += 1
+    if sys.byteorder == "big":
+        out.byteswap()
+    tmp = path + ".capped.wav"
+    with wave.open(tmp, "wb") as w:
+        w.setnchannels(nch); w.setsampwidth(sw); w.setframerate(fr)
+        w.writeframes(out.tobytes())
+    shutil.move(tmp, path)
+    return capped, round(removed / fr, 2), round(longest / fr, 3)
+
+
 # === CINEMATIC END-CTA GATE (owner 2026-12-25 02:35/02:41 ET) ===
 # pipeline-core/cinematic_cta_gate.py + CINEMATIC-END-CTA-LAW.md, embedded
 # (GH runner has no pipeline-core). CTA written INTO script at END verbatim,
@@ -158,8 +205,8 @@ def tts(text, out_wav):
                          q = re.search(r'"quotaId":\s*"([^"]+)"', body)
                          if m:
                              _retry_hint[0] = max(300, min(900, int(float(m.group(1))) + 5))
-                             if float(m.group(1)) > max(0, DEADLINE - time.time()):
-                                 raise SystemExit(f"TTS daily quota exhausted, retryDelay {m.group(1)}s exceeds job window; cache preserved, redispatch after reset (3.8 only, Algenib)")
+                             if float(m.group(1)) > 3600:
+                                 dead.add(s)  # QUOTA NEVER STOPS: rotate slots, never kill job on first 429 (run 51780399514)
                          hint = f" retryDelay={m.group(1) if m else '?'}s quota={q.group(1) if q else '?'}"
                      except Exception:
                          pass
@@ -171,6 +218,8 @@ def tts(text, out_wav):
              except Exception as e:
                  print("TTS rotate", model, "slot", s, type(e).__name__, flush=True)
                  time.sleep(3)
+     if len(dead) >= len(KEYS):
+         raise SystemExit("TTS all slots quota/auth-dead; rotate fresh 3.8 keys, cache preserved, redispatch (Algenib only)")
      if time.time() > DEADLINE:
          raise SystemExit(f"TTS exhausted after quota-wait (3.8 only, Algenib): {text[:60]}")
      wait = _retry_hint[0]
@@ -228,24 +277,14 @@ def main():
         else:
             log.append({"block": b["n"], "cached": True})
         b["new_dur"] = wav_dur(piece); pieces.append(piece)
-    # silence compression per block: cap internal+gap silence ~0.6s
-    # (judge SEND_BACK run 51764324766: silence>1.2s holes, editing 85)
-    comp_pieces = []
-    for b, piece in zip(blocks, pieces):
-        comp = piece.replace(".wav", "-comp.wav")
-        run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", piece, "-af",
-             "silenceremove=stop_periods=-1:stop_duration=0.6:"
-             "stop_threshold=-42dB", "-c:a", "pcm_s16le", comp])
-        if os.path.exists(comp) and wav_dur(comp) > 1:
-            b["new_dur"] = wav_dur(comp); comp_pieces.append(comp)
-        else:
-            comp_pieces.append(piece)
-    pieces = comp_pieces
     with open(f"{WORK}/concat-audio.txt", "w") as f:
         for p in pieces: f.write(f"file '{p}'\n")
     run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0",
          "-i", f"{WORK}/concat-audio.txt", "-c:a", "pcm_s16le",
          f"{WORK}/narration.wav"])
+    _cap = cap_silence(f"{WORK}/narration.wav")
+    print("SILENCE CAP gate runs_capped/removed_s/longest_s", _cap, flush=True)
+    assert _cap[2] < 1.2, f"silence cap failed longest {_cap[2]}s SEND_BACK"
     total = wav_dur(f"{WORK}/narration.wav")
     print("narration total s", round(total, 1), "wpm",
           round(data["words"] / total * 60), flush=True)
@@ -467,7 +506,7 @@ def main():
         if abs(_gain) <= 0.3: break
         run(["ffmpeg", "-nostdin", "-v", "error", "-y",
              "-i", f"{WORK}/audio-final.wav", "-af",
-             f"volume={_gain:.2f}dB,alimiter=limit=0.79",
+             f"volume={_gain:.2f}dB,alimiter=limit=0.79:level=false",
              "-ar", "48000", "-c:a", "pcm_s16le", f"{WORK}/audio-corr.wav"])
         shutil.move(f"{WORK}/audio-corr.wav", f"{WORK}/audio-final.wav")
 
