@@ -326,6 +326,65 @@ cues = [(l[0]["s"],l[-1]["e"]," ".join(x["w"] for x in l),l) for l in group(pre_
 for s,e,txt in inf_cues: cues += split_inf(s,e,txt)
 cues += [(l[0]["s"],l[-1]["e"]," ".join(x["w"] for x in l),l) for l in group(post_t)]
 cues.sort(key=lambda c:c[0])
+# --- CAPTION ROOT FIX (Agnès Varda, 2026-12-25): fail-closed coherence gate.
+# Repair deterministically BEFORE SRT/ASS write + final encode: clamp cue end
+# to next cue start (overlaps==0), merge/extend cues <0.4s (merge into prev
+# when <=34 chars, else extend end and push next start; final cue extends
+# into tail silence), max 34 chars, 1-line burn. Gate FAIL = render fails.
+def repair_cues(cues_in, total_dur=None):
+    def stats(cs):
+        return (sum(1 for i in range(len(cs)-1) if cs[i][1] > cs[i+1][0] + 1e-9),
+                sum(1 for s, e, *_ in cs if e - s < 0.4 - 1e-9),
+                sum(len(c[2].split()) for c in cs))
+    before = stats(cues_in)
+    out = []
+    for s, e, txt, toks in sorted(cues_in, key=lambda c: c[0]):
+        txt = " ".join(txt.split())
+        toks = list(toks) if toks else None
+        if out and s < out[-1][1] - 1e-9:
+            ps, pe, ptxt, ptoks = out[-1]
+            if s - ps >= 0.4:
+                out[-1] = (ps, s, ptxt, ptoks)  # clamp prev end to this start
+            else:
+                out[-1] = (ps, ps + 0.4, ptxt, ptoks); s = ps + 0.4
+        if e - s < 0.4 - 1e-9 and out and s - out[-1][1] <= 1.0 and len(out[-1][2]) + 1 + len(txt) <= 34:
+            ps, pe, ptxt, ptoks = out[-1]  # merge short cue into previous
+            mtoks = (ptoks + toks) if (ptoks and toks) else None
+            out[-1] = (ps, max(pe, e, ps + 0.4), ptxt + " " + txt, mtoks)
+            continue
+        if e < s + 0.4:
+            e = s + 0.4  # extend; next cue clamps/pushes, final uses tail
+        out.append((s, e, txt, toks))
+    if out and total_dur and out[-1][1] > total_dur:
+        s, e, txt, toks = out[-1]
+        s = min(s, max(total_dur - 0.4, out[-2][1] if len(out) > 1 else 0.0))
+        out[-1] = (s, max(total_dur, s + 0.4), txt, toks)
+    # Clamp word tokens inside their (repaired) cue, monotonic, for ASS burn.
+    fixed = []
+    for s, e, txt, toks in out:
+        if toks:
+            nt, last = [], s
+            for tk in toks:
+                ts = min(max(tk["s"], last), max(s, e - 0.04))
+                nt.append({"w": tk["w"], "s": ts, "e": min(max(tk["e"], ts), e)})
+                last = ts
+            toks = nt
+        fixed.append((s, e, txt, toks))
+    after = stats(fixed)
+    print(f"caption repair before overlaps={before[0]} short={before[1]} "
+          f"words={before[2]} -> after overlaps={after[0]} short={after[1]} "
+          f"words={after[2]} cues {len(cues_in)}->{len(fixed)} "
+          f"final_dur={fixed[-1][1]-fixed[-1][0]:.2f}", flush=True)
+    assert after[0] == 0, f"SEND_BACK captions overlaps {after[0]}"
+    assert after[1] == 0, f"SEND_BACK captions cues<0.4s {after[1]}"
+    assert after[2] == before[2], f"SEND_BACK captions words {before[2]}->{after[2]}"
+    assert fixed[-1][1] - fixed[-1][0] >= 0.4 - 1e-9, "SEND_BACK final cue <0.4s"
+    assert all(len(c[2]) <= 34 and "\n" not in c[2] for c in fixed), \
+        "SEND_BACK captions >34 chars / multiline"
+    assert all(fixed[i][0] < fixed[i][1] <= fixed[i+1][0] + 1e-9
+               for i in range(len(fixed)-1)), "SEND_BACK captions order"
+    return fixed
+cues = repair_cues(cues, total_dur=total)
 def srt_t(x):
     ms = int(round(x*1000))
     return f"{ms//3600000:02d}:{ms//60000%60:02d}:{ms//1000%60:02d},{ms%1000:03d}"
@@ -345,18 +404,51 @@ with open("work/captions.ass","w") as f:
             "&H00000000,-1,0,0,0,100,100,0,0,1,1,0,2,40,40,24,1\n\n[Events]\n"
             "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     for s,e,txt,toks in cues:
+        # 1-line burn: {\q2} no-wrap + repaired non-overlapping cues (no stacks)
         if toks:
+            starts = []
             for k in range(len(toks)):
-                st = toks[k]["s"]; en = toks[k+1]["s"] if k+1 < len(toks) else e
-                if en <= st: en = st+0.04
+                st = max(s, min(toks[k]["s"], e - 0.04))
+                if starts and st <= starts[-1][0]:
+                    starts[-1] = (starts[-1][0], k)  # same instant: show together
+                else:
+                    starts.append((st, k))
+            for j,(st,k) in enumerate(starts):
+                en = starts[j+1][0] if j+1 < len(starts) else e
+                assert en > st, (st, en, txt)
                 f.write(f"Dialogue: 0,{ass_t(st)},{ass_t(en)},Default,,0,0,0,,"
-                        f"{' '.join(x['w'] for x in toks[:k+1])}\n")
+                        f"{{\\q2}}{' '.join(x['w'] for x in toks[:k+1])}\n")
         else:
-            f.write(f"Dialogue: 0,{ass_t(s)},{ass_t(e)},Default,,0,0,0,,{txt}\n")
+            f.write(f"Dialogue: 0,{ass_t(s)},{ass_t(e)},Default,,0,0,0,,{{\\q2}}{txt}\n")
 cap_max=max(len(c[2]) for c in cues); print(f"captions cues {len(cues)} maxchars {cap_max} last {cues[-1][1]:.1f} total {total:.1f}", flush=True); assert cap_max<=34, cap_max
 
 from PIL import Image, ImageFilter
 vis = json.load(open(f"{B}/visuals.json"))
+# --- VISUAL GATE (Ken Burns, 2026-12-25): black/logo cards banned outright;
+# wrong-brand images banned unless THIS chapter's narration names the brand
+# (Kaufmann's = subject, always allowed; Macy's/May/Gimbels/etc. chapter-only).
+_BRANDS = {"nordstrom":["nordstrom"],"marshall field":["marshall field"],
+ "lazarus":["lazarus"],"maycompany":["may company"],"may company":["may company"],
+ "macy":["macy"],"gimbel":["gimbel"],"horne":["horne"],"strouss":["strouss"],
+ "sibley":["sibley"],"filene":["filene"],"federated":["federated"],
+ "bloomingdale":["bloomingdale"],"saks":["saks"],"neiman":["neiman"],
+ "jcpenney":["penney"],"jc penney":["penney"],"sears":["sears"],
+ "montgomery ward":["montgomery ward"],"woolworth":["woolworth"],
+ "dillard":["dillard"],"belk":["belk"],"boscov":["boscov"],"bon-ton":["bon-ton","bon ton"],
+ "carson pirie":["carson pirie"],"dior":["dior"]}
+def _chap_text(idx):  # idx 1-based chapter; paras from CH starts, excl. infomercial para 22
+    a = CH[idx-1][1]-1; b = (CH[idx][1]-1) if idx < len(CH) else len(paras)
+    return " ".join(paras[i] for i in range(a,b) if i != 21).lower()
+CHAP_TEXT = {i+1:_chap_text(i+1) for i in range(len(CH))}
+def visual_banned(title, chap_idx=None):
+    t = title.lower().replace("_"," ").replace("-"," ")
+    if "logo" in t or "wordmark" in t or "logotype" in t or t.endswith(".svg"):
+        return "logo-card"
+    txt = CHAP_TEXT.get(chap_idx, "")
+    for brand, terms in _BRANDS.items():
+        if brand in t and not any(x in txt for x in terms):
+            return f"wrong-brand:{brand}"
+    return None
 # Expand pool: Commons search (real subject/topic), dedupe by title.
 import urllib.parse
 SEARCH={1:["Kaufmann's clock Pittsburgh","Fifth Avenue Pittsburgh department store"],2:["Carson Street Pittsburgh","Pittsburgh steel mill 1900","streetcar Pittsburgh"],3:["Kaufmann's department store Pittsburgh","department store interior 1900","Smithfield Street Pittsburgh"],4:["Kaufmann's clock","bronze clock Pittsburgh","Kaufmann clock Fifth Avenue Smithfield","Pittsburgh street clock"],5:["Edgar Kaufmann","Frank Lloyd Wright office"],6:["Fallingwater","Kaufmann House Palm Springs"],7:["department store Christmas windows","Pittsburgh downtown 1950"],8:["May Department Stores","department store merger"],9:["Gimbels Pittsburgh","Horne's Pittsburgh department store"],10:["shopping mall Pittsburgh","department store closing","Pittsburgh shopping mall interior","retail decline department store"],11:["Macy's department store","retail store interior"],12:["Federated Department Stores","Macy's store"],13:["closed department store","empty department store"],14:["Kaufmann's clock Macy's","Pittsburgh Fifth Avenue","Kaufmann's Building Pittsburgh","Smithfield Street Pittsburgh","downtown Pittsburgh department store","Macy's Pittsburgh Kaufmann's"],15:["Fallingwater","Kaufmann's Pittsburgh"]}
@@ -401,6 +493,22 @@ for ch,queries in SEARCH.items():
                 vis["chapters"].setdefault(str(ch),[]).append(title)
         except Exception as e: print("openverse fail",ch,q,type(e).__name__,flush=True)
 print(f"visuals pool expanded meta {len(vis['meta'])} chapters {{k:len(v) for k,v in vis['chapters'].items()}}",flush=True)
+for ch in range(1, len(CH)+1):  # widen query before failing a thin chapter
+    usable = [t for t in vis["chapters"].get(str(ch),[]) if not visual_banned(t, ch)]
+    print(f"visual gate chapter {ch} usable {len(usable)}/{len(vis['chapters'].get(str(ch),[]))}", flush=True)
+    if len(usable) >= 12: continue
+    for q in ["Kaufmann's Pittsburgh","Pittsburgh department store","Fifth Avenue Pittsburgh"]:
+        try:
+            u="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":q+" filetype:bitmap","gsrnamespace":6,"gsrlimit":12,"prop":"imageinfo","iiprop":"url|size","iiurlwidth":1280,"format":"json"})
+            data=fetch_json(u)
+            for pg in (data.get("query",{}).get("pages",{}) or {}).values():
+                title=pg.get("title",""); ii=(pg.get("imageinfo") or [{}])[0]
+                if not title or title in vis["meta"] or not ii.get("thumburl"): continue
+                if ii.get("width",0)<800 or title.lower().endswith((".svg",".gif",".tif")): continue
+                if visual_banned(title, ch): continue
+                vis["meta"][title]={"url":ii["thumburl"]}
+                vis["chapters"].setdefault(str(ch),[]).append(title)
+        except Exception as e: print("widen fail",ch,q,type(e).__name__,flush=True)
 def thumb_variants(url):
     url=url.split('?')[0].split('#')[0]  # bundle URLs carry ?utm_source= -> regex miss -> original -> 429
     out=[]
@@ -438,8 +546,11 @@ for _ch,_ts in vis["chapters"].items():
 _items=sorted(vis["meta"].items(),
     key=lambda kv: min((len(vis["chapters"][c]) for c in _chap_of.get(kv[0],[])), default=99))
 _cache_hits=0
+_pillarbox = 0
 for title, m in _items:
     if not m.get("url"): continue
+    if visual_banned(title) == "logo-card":
+        print("VISUAL BAN logo-card", title[:80], flush=True); continue
     h = hashlib.md5(title.encode()).hexdigest()[:10]
     raw = f"work/img/{h}.raw"; outp = f"work/img/{h}.jpg"
     if os.path.exists(outp) and os.path.getsize(outp)>10000:
@@ -449,27 +560,18 @@ for title, m in _items:
         im = Image.open(raw).convert("RGBA")
     except Exception as e:
         print("IMG FAIL", title, e, flush=True); continue
-    is_logo = ("logo" in title.lower() or title.lower().endswith(".svg")
-               or "Strouss" in title)
-    if is_logo:
-        canvas = Image.new("RGB",(2560,1440),(18,16,14))
-        im.thumbnail((2000,900))
-        canvas.paste(im, ((2560-im.width)//2,(1440-im.height)//2), im)
-    elif im.width >= im.height:
-        im = im.convert("RGB")
-        scale = max(2560/im.width, 1440/im.height)
-        im = im.resize((int(im.width*scale)+1, int(im.height*scale)+1), Image.LANCZOS)
-        x = (im.width-2560)//2; y = (im.height-1440)//2
-        canvas = im.crop((x,y,x+2560,y+1440))
-    else:
-        bg = im.convert("RGB").resize((2560,1440)).filter(ImageFilter.GaussianBlur(40))
-        fg = im.convert("RGB"); fg.thumbnail((1440,1440))
-        bg.paste(fg, ((2560-fg.width)//2, 0)); canvas = bg
+    # Crop-fill every source (portrait too): blurred pillarbox share = 0.
+    im = im.convert("RGB")
+    scale = max(2560/im.width, 1440/im.height)
+    im = im.resize((int(im.width*scale)+1, int(im.height*scale)+1), Image.LANCZOS)
+    x = (im.width-2560)//2
+    y = (im.height-1440)//3 if im.height > 2560 else (im.height-1440)//2
+    canvas = im.crop((x,y,x+2560,y+1440))
     canvas.save(outp, quality=88); img_path[title] = outp
     os.remove(raw)
 print(f"visuals ready {len(img_path)}/{len(vis['meta'])} cache_hits {_cache_hits}", flush=True)
 for ch, titles in vis["chapters"].items():
-    ok = [x for x in titles if x in img_path]
+    ok = [x for x in titles if x in img_path and not visual_banned(x, int(ch))]
     print(f"chapter {ch} visuals {len(ok)}/{len(titles)}", flush=True)
     assert len(ok) >= 4, f"SEND_BACK visuals chapter {ch}"
 
@@ -486,14 +588,19 @@ for s, e, name in chap_bounds:
                    "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p",
              "-an","-c:v","libx264","-preset","veryfast","-crf","20","-r","24",seg])
         shot_files.append(seg); continue
-    titles = [x for x in vis["chapters"][str(name2idx[name])] if x in img_path]
-    # FIT: chapter pool first, then global pool; never repeat until all used
-    pool = titles + [x for x in img_path if x not in titles]
+    _ci = name2idx[name]
+    titles = [x for x in vis["chapters"][str(_ci)]
+              if x in img_path and not visual_banned(x, _ci)]
+    # FIT: chapter pool first, then global pool (same brand gate); no repeats
+    pool = titles + [x for x in img_path if x not in titles and not visual_banned(x, _ci)]
+    assert pool, f"SEND_BACK visuals no FIT pool {name}"
     tcur, k = s, 0
     while tcur < e - 0.05:
         d = min([10.0,11.5,13.0,10.5,12.0,11.0][k % 6], e - tcur)  # cinematic, repeats->0 with 246 pool
         unused = [x for x in pool if x not in used_visuals]
-        pick = unused[0] if unused else pool[k % len(pool)]
+        assert unused, f"SEND_BACK visuals pool exhausted (repeat would occur) {name}"
+        pick = unused[0]
+        assert not visual_banned(pick, _ci), f"SEND_BACK visual banned {pick}"
         used_visuals.add(pick); shot_visuals.append(pick)
         img = img_path[pick]
         px, py = PANS[(k + name2idx[name]) % len(PANS)]
@@ -513,7 +620,7 @@ lst = "work/shots.txt"
 open(lst,"w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in shot_files))
 run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",lst,
      "-c","copy","work/video-1080.mp4"])
-import collections as _c; _rep=sum(v-1 for v in _c.Counter(shot_visuals).values()); print(f"visuals shots {len(shot_visuals)} unique {len(set(shot_visuals))} repeats {_rep}",flush=True); print(f"video1080 dur {dur('work/video-1080.mp4'):.1f} vs timeline {total:.1f}", flush=True)
+import collections as _c; _rep=sum(v-1 for v in _c.Counter(shot_visuals).values()); print(f"visuals shots {len(shot_visuals)} unique {len(set(shot_visuals))} repeats {_rep} pillarbox {_pillarbox}",flush=True); assert _rep == 0 and _pillarbox == 0, "SEND_BACK visual repeats/pillarbox"; print(f"video1080 dur {dur('work/video-1080.mp4'):.1f} vs timeline {total:.1f}", flush=True)
 
 run(["ffmpeg","-y","-loglevel","error","-i","work/video-1080.mp4",
      "-i","work/final-audio.wav","-filter_complex",
@@ -557,15 +664,34 @@ pkg["title"]="135 Years of Kaufmann's Erased — The Clock Still Stands"
 _lines=pkg["description"].splitlines()
 pkg["description"]="Closed for Business — subscribe for a new dead-company case file every night at 8 o'clock.\n"+"\n".join(_lines)
 pkg["blockers"] = []
-json.dump(pkg, open(f"{OUT}/ep48-upload-package-with-infomercial.json","w"), indent=1)
 import shutil; _thumb="scripts/cfb_ep48/ep48-kaufmanns-thumbnail-final.jpg"
-shutil.copy(_thumb if os.path.exists(_thumb) else f"{B}/ep48-kaufmanns-thumbnail-final.jpg",
-            f"{OUT}/ep48-kaufmanns-thumbnail-final.jpg")
+_thumb_src = _thumb if os.path.exists(_thumb) else f"{B}/ep48-kaufmanns-thumbnail-final.jpg"
+shutil.copy(_thumb_src, f"{OUT}/ep48-kaufmanns-thumbnail-final.jpg")
+_thumb_sha = hashlib.sha256(open(_thumb_src,"rb").read()).hexdigest()
+pkg["thumbnail_sha256"] = _thumb_sha
+pkg["thumbnail_bytes"] = os.path.getsize(_thumb_src)
+pkg["video_file"] = "final-ep48-4k.mp4"; pkg["video_sha256"] = sha
+pkg["duration_s"] = float(probe["format"]["duration"])
+pkg["captions_file"] = "ep48-captions-with-infomercial.srt"
+pkg["publishAt_note"] = ("null by law: PRIVATE 12h checker hold; owner exact go "
+                         "before scheduling 20:00 ET slot or any swap/delete")
+if isinstance(pkg.get("infomercial"), dict):
+    pkg["infomercial"].update({"status":"rendered_spliced",
+        "splice_at_s":round(para_start[21],2),"duration_s":round(inf_dur,3)})
+if isinstance(pkg.get("end_screen"), dict):
+    pkg["end_screen"].update({"status":"studio_plan_explicit_apply_in_private_hold",
+        "plan":("In YouTube Studio during PRIVATE 12h hold: final 20s end screen = "
+                "Dead Retailers playlist PLT41D7aO35xQ + subscribe; verify applied "
+                "before any public/schedule step; hold_if_missing stays true")})
+_pkg_s = json.dumps(pkg)
+assert "not yet rendered" not in _pkg_s and "splice_specified_not_rendered" not in _pkg_s
+assert pkg["publishAt"] is None and pkg["privacy"] == "private"
+json.dump(pkg, open(f"{OUT}/ep48-upload-package-with-infomercial.json","w"), indent=1)
 qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "size":os.path.getsize(final),"asr_pct":asr_pct,
           "loudnorm_input_i":loud["input_i"],"loudnorm_input_tp":loud["input_tp"],
           "chapters":chap_str,"infomercial_at_s":round(para_start[21],2),
-          "caption_cues":len(cues),"caption_max_chars":cap_max,"shots":shot_n,"visual_unique":len(set(shot_visuals)),"visual_repeats":_rep,"thumb_sha256":hashlib.sha256(open(f"{OUT}/ep48-kaufmanns-thumbnail-final.jpg","rb").read()).hexdigest(),
+          "caption_cues":len(cues),"caption_max_chars":cap_max,"shots":shot_n,"visual_unique":len(set(shot_visuals)),"visual_repeats":_rep,"thumb_sha256":_thumb_sha,"caption_overlaps":0,"caption_short":0,"pillarbox":_pillarbox,
           "visuals":len(img_path),"tts_model":(working[0][0] if working[0] else "cached-algenib"),
           "streams":[(s["codec_type"],s.get("width"),s.get("height"))
                      for s in probe["streams"]]}
