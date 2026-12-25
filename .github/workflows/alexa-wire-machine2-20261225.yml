@@ -1,0 +1,49 @@
+name: alexa-wire-machine2-20261225
+on:
+  workflow_dispatch:
+    inputs:
+      packet_pass:
+        type: string
+        default: ""
+jobs:
+  wire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        ep: [ep01-astra, ep02-held-up]
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q pillow
+          ffmpeg -version | head -1; nproc
+      - name: fetch bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ inputs.packet_pass }}
+        run: |
+          gh release download wire-machine-20261225b -R lentjay-AI-tech/fleet-render-probe -p 'wire-bundle2.zip.enc' -D /tmp
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/wire-bundle2.zip.enc -out /tmp/wire-bundle2.zip -pass env:PACKET_PASS
+          mkdir -p /tmp/bundle && cd /tmp/bundle && unzip -q /tmp/wire-bundle2.zip && if [ -d wireb ]; then cp -r wireb/* .; fi && ls
+      - name: render ${{ matrix.ep }}
+        run: |
+          BB=$HOME/workspace/ai-automation/bliss-breakdown
+          mkdir -p $BB/voice-fix-20261225
+          cp -r /tmp/bundle/vf/* $BB/voice-fix-20261225/
+          sed -i 's/max_workers=2/max_workers=4/' /tmp/bundle/render_wire.py
+          sed -i 's/"-preset","ultrafast","-threads","2","-crf","25"/"-preset","ultrafast","-threads","4","-crf","25"/' /tmp/bundle/render_wire.py
+          sed -i 's/"-vf","blackdetect/"-vf","scale=960:540,blackdetect/' /tmp/bundle/render_wire.py
+          grep -n "max_workers\|threads\",\"4\|blackdetect" /tmp/bundle/render_wire.py
+          export WIRE_VF=$BB/voice-fix-20261225 WIRE_CLIPS=/tmp/bundle/clips WIRE_DATA=/tmp/bundle
+          time python3 /tmp/bundle/render_wire.py ${{ matrix.ep }}
+          mkdir -p /tmp/out/${{ matrix.ep }}
+          cp $WIRE_VF/render-wire/${{ matrix.ep }}/final-4k.mp4 $WIRE_VF/render-wire/${{ matrix.ep }}/qc.json $WIRE_VF/render-wire/${{ matrix.ep }}/manifest.json $WIRE_VF/render-wire/${{ matrix.ep }}/contact-*.jpg /tmp/out/${{ matrix.ep }}/
+          cp /tmp/bundle/metadata.json /tmp/bundle/ep1.jpg /tmp/bundle/ep2.jpg /tmp/out/
+          ls -lhR /tmp/out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wire-machine-${{ matrix.ep }}
+          path: /tmp/out
+          retention-days: 7
