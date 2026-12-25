@@ -103,8 +103,14 @@ def build_chapters(words,key,main_dur,money):
     norm=[_norm(w[0]) for w in words]; proof=[]; start_idx=0; prev_t=-10
     for label,phrase in CHAPTER_ANCHORS[key]:
         seq=[_norm(x) for x in phrase.split()]; hit=None
-        for i in range(start_idx,len(norm)-len(seq)+1):
-            if norm[i:i+len(seq)]==seq and words[i][1]<main_dur: hit=i; break
+        for seq_try in (seq,seq[1:],seq[-3:]):
+            if len(seq_try)<2: continue
+            for lo in (start_idx,0):
+                for i in range(lo,len(norm)-len(seq_try)+1):
+                    if norm[i:i+len(seq_try)]==seq_try and words[i][1]<main_dur and (not proof or words[i][1]>prev_t+5):
+                        hit=i; break
+                if hit is not None: break
+            if hit is not None: break
         if hit is None: raise AssertionError(f"chapter anchor not in ASR SEND_BACK: {key} {label!r} {phrase!r}")
         t=0 if not proof else int(words[hit][1])
         if proof and t-prev_t<10: raise AssertionError(f"chapter <10s after previous SEND_BACK: {key} {label} {t} prev {prev_t}")
@@ -228,10 +234,10 @@ def scene_cuts(f):
     return sorted(float(x) for x in re.findall(r"pts_time:([0-9.]+)",r.stderr))
 CUTS=scene_cuts(src); print("scene_cuts_1fps",len(CUTS),CUTS,flush=True)
 def snap_start(t):
-    cand=[c for c in CUTS if t-15<=c<=t+2]
+    cand=[c for c in CUTS if t-8<=c<=t+2]
     return max(cand) if cand else max(0.0,t)
 def snap_end(t):
-    cand=[c for c in CUTS if t-2<=c<=t+15]
+    cand=[c for c in CUTS if t-2<=c<=t+8]
     return min(cand) if cand else t
 FONT="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 _patch_n=[0]
@@ -272,7 +278,7 @@ if KEY=="truths1":
     add_card("flowchart",120,60,1680,830,[("AI CLAIM DIAGNOSTIC",66,"white",40),
         ("1. Who repeated it?",58,"white",180),("2. What changed?",58,"white",300),
         ("3. What happened?",58,"white",420),
-        ("NO REPLICATION = ADVERTISEMENT FOR FEAR",50,"0xFF4040",580)],258,312)
+        ("NO REPLICATION = ADVERTISEMENT FOR FEAR",50,"0xFF4040",580)],262,300)
 if KEY=="truths2":
     lenA,lenB=REORDER["lenA"],REORDER["lenB"]
     add_card("counter_75m",10,130,640,320,[("75,000,000+ VIEWS",68,"white",70),
