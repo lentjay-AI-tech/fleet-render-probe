@@ -22,7 +22,7 @@ jobs:
           mkdir -p packet-workspace
           curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.enc
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:SADIE_PASS -in /tmp/bundle.enc -out /tmp/bundle.zip
-          unzip -q -o /tmp/bundle.zip -d packet-workspace
+          python3 -c "import zipfile;zipfile.ZipFile('/tmp/bundle.zip').extractall('packet-workspace')"
       - name: render sadie (privacy public after judge; render+QC only here)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
