@@ -32,6 +32,12 @@ jobs:
           ev=shrink_gate.shrink_master(p);print(ev)
           print(r4k.ensure_4k(ev['master'],dest=p.replace('-final.mp4','-final-4k.mp4'),short=True))
           PY
+      - name: only 4k candidate
+        run: |
+          B="$HOME/workspace/new-channel/shorts/ep49"
+          python3 -c "import json;f='$B/D20261224/segment.json';d=json.load(open(f));d['file']='$B/ep49-short-D20261224-final-4k.mp4';json.dump(d,open(f,'w'),indent=1)"
+          rm -f "$B/ep49-short-D20261224-final.mp4" "$B/ep49-short-D20261224-final-shrunk.mp4"
+          ls -lh "$B"/*.mp4
       - name: upload public thumb playlist readback
         env: {YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"}
         run: python3 "$HOME/workspace/new-channel/shorts/ep49/upload_ep49.py"
