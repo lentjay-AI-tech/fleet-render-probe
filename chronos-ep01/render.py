@@ -169,7 +169,7 @@ def tts(text, out_wav):
      for model in MODELS:
          for attempt in range(len(KEYS)):  # 1 pass/slot/model/cycle: no hammering quota (was 2x)
              s = (slot[0] + attempt) % len(KEYS)
-             if s in dead: continue
+             if (model, s) in dead: continue
              body = {"contents": [{"parts": [{"text": text}]}],
                      "generationConfig": {"responseModalities": ["AUDIO"],
                       "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig":
@@ -206,19 +206,20 @@ def tts(text, out_wav):
                          if m:
                              _retry_hint[0] = max(300, min(900, int(float(m.group(1))) + 5))
                              if float(m.group(1)) > 3600:
-                                 dead.add(s)  # QUOTA NEVER STOPS: rotate slots, never kill job on first 429 (run 51780399514)
+                                 dead.add((model, s))  # per-model quota: lite-dead slot may live on flash (run 51781366730)
                          hint = f" retryDelay={m.group(1) if m else '?'}s quota={q.group(1) if q else '?'}"
                      except Exception:
                          pass
                  print("TTS rotate", model, "slot", s, e.code, hint, flush=True)
-                 if e.code in (401, 402, 403): dead.add(s)  # $0: never billing
+                 if e.code in (401, 402, 403):
+                     for _m in MODELS: dead.add((_m, s))  # $0: never billing
                  elif e.code == 429: time.sleep(2)
                  elif e.code in (400, 404, 422): break  # bad model -> next
                  else: time.sleep(3)
              except Exception as e:
                  print("TTS rotate", model, "slot", s, type(e).__name__, flush=True)
                  time.sleep(3)
-     if len(dead) >= len(KEYS):
+     if len(dead) >= len(MODELS) * len(KEYS):
          raise SystemExit("TTS all slots quota/auth-dead; rotate fresh 3.8 keys, cache preserved, redispatch (Algenib only)")
      if time.time() > DEADLINE:
          raise SystemExit(f"TTS exhausted after quota-wait (3.8 only, Algenib): {text[:60]}")
