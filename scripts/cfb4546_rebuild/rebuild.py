@@ -488,6 +488,7 @@ if EP=="46":
 # Score 1 mid-window frame per pool window vs good/bad scene prompts; assignment
 # prefers windows whose actual frame looks like retail/pharmacy/street/office and
 # avoids talking-head/cartoon/title-card/kitchen/factory frames. Fail-open.
+OPENING_POOL = None  # loop27
 if EP == "46":
     try:
         import torch
@@ -554,6 +555,7 @@ if EP == "46":
         print(f"CLIP scored {len(_scored)}/{len(pool)} keep_pos {len(_keep_pos)} keep {len(_keep)} capacity_pos {_cap46(_keep_pos)} capacity_keep {_cap46(_keep)} cues {len(split_cues)}", flush=True)
         # loop22: CLIP keep>0 only if >=200 windows survive AND asset25/window15
         # capacity proof still covers every cue; else loop18 keep, else full pool
+        OPENING_POOL = list(pool)  # loop27 run51764631863: generic-CLIP prune left only 28 hook-eligible windows, none storefront; opening search uses full scored pool
         if len(_keep_pos) >= 200 and _cap46(_keep_pos) >= len(split_cues): pool = _keep_pos
         elif len(_keep) >= 120 and _cap46(_keep) >= len(split_cues): pool = _keep
         assert _cap46(pool) >= len(split_cues), f"capacity proof FAIL post-clip capacity {_cap46(pool)} < cues {len(split_cues)} windows={len(pool)}"
@@ -667,14 +669,18 @@ def _opening_ask(p, ci, piece_start, piece_end):
     return bool(v.get("yes"))
 def _pin_opening(exclude=()):
     ci, ps, pe = t2_piece(split_cues)
-    cands = rank_candidates(pool, ci, assign, asset_uses, cap, ASSET_CAP46,
-                            exclude=set(exclude) | _pin_excluded, limit=48)  # loop25b deepen (51760169589 top12 all interior)
+    _src = [p for p in (OPENING_POOL or pool)
+            if not any(x in p["title"].lower() for x in BLOCK)]  # loop27 full-pool opening source
+    cands = rank_candidates(_src, ci, assign, asset_uses, cap, ASSET_CAP46,
+                            exclude=set(exclude) | _pin_excluded, limit=96)  # loop27 deepen past pruned 28
+    print(f"EP46 OPENING source={len(_src)} candidates={len(cands)}", flush=True)
     print(f"EP46 OPENING preflight cue={ci} piece={ps:.2f}-{pe:.2f} candidates={[c['window_id'] for c in cands]}", flush=True)
     winner = first_yes(cands, lambda p: _opening_ask(p, ci, ps, pe))
     if winner is None:
         raise SystemExit(f"OPENING GATE FAIL FAST cue {ci}: no hook candidate passed "
                          f"exact t=2 storefront gate in top {len(cands)} CLIP order "
                          f"(excluded={sorted(_pin_excluded)}) - no vision/render burn")
+    if winner not in pool: pool.append(winner)  # loop27 winner may come from pre-prune pool; render/vision lookups need it in pool
     if assign[ci]["window_id"] != winner["window_id"]:
         _old = next(x for x in pool if x["window_id"]==assign[ci]["window_id"])
         _old["uses"] -= 1; asset_uses[_old["id"]] = asset_uses.get(_old["id"],1)-1
