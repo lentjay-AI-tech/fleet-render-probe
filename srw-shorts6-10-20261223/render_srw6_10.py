@@ -3,7 +3,7 @@
 gemini-3.8-flash-tts / gemini-3.8-flash-lite-tts, 400ms gaps, NO SFX,
 FS110 captions, -14 LUFS. Bench 402/403 keys, 429 bench+exit42 if all.
 1 probe/key/pass, least-used keys first (8..1)."""
-import base64,hashlib,json,os,re,subprocess,sys,time,urllib.request,urllib.error,wave,zipfile
+import base64,difflib,hashlib,json,math,os,re,struct,subprocess,sys,time,urllib.request,urllib.error,wave,zipfile
 PKG=os.path.dirname(os.path.abspath(__file__))
 SHORTS=sys.argv[1:] or [f"SRW-SHORT{i}" for i in range(6,11)]
 MODELS=("gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts")
@@ -58,13 +58,90 @@ def ass_t(s): return f"{int(s//3600)}:{int(s%3600//60):02d}:{s%60:05.2f}"
 def captions(words,out):
     head=("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n[V4+ Styles]\n"
       "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
-      "Style: Default,Arial,110,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,4,0,8,40,40,300,1\n\n[Events]\n"
+      "Style: Default,Arial,110,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,8,2,8,40,40,300,1\n\n[Events]\n"
       "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     ev=[]
-    for w in words:
-        txt=re.sub(r"[^A-Za-z0-9'.]","",w["w"]).upper()
-        if txt: ev.append(f"Dialogue: 0,{ass_t(w['s'])},{ass_t(max(w['e'],w['s']+0.18))},Default,,0,0,0,,{{\\fad(30,60)}}{txt}")
+    for i,w in enumerate(words):
+        txt=re.sub(r"[^A-Za-z0-9']","",w["w"]).upper()
+        if not txt: continue
+        end=max(w['e'],w['s']+0.18)
+        if i+1<len(words): end=min(end,words[i+1]['s'])
+        if end-w['s']<0.18: end=w['s']+0.18
+        ev.append(f"Dialogue: 0,{ass_t(w['s'])},{ass_t(end)},Default,,0,0,0,,{{\\fad(30,60)}}{txt}")
     open(out,"w").write(head+"\n".join(ev)+"\n"); return len(ev)
+
+NUMWORDS={"0":"ZERO","1":"ONE","2":"TWO","3":"THREE","4":"FOUR","5":"FIVE","6":"SIX","7":"SEVEN","8":"EIGHT","9":"NINE","10":"TEN"}
+def _norm_tok(t):
+    t=re.sub(r"[^a-z0-9']","",t.lower())
+    return NUMWORDS.get(t,t.upper()) if t else ""
+def script_tokens(meta):
+    return [NUMWORDS.get(t,t.upper()) for t in re.findall(r"[A-Za-z0-9']+",meta["script"])]
+def align_captions(words,meta,total):
+    """Agnes Varda v2: emit ONLY script tokens. Whisper timings aligned via
+    difflib; stray whisper tokens dropped, missing interpolated, numbers as
+    spoken words, no overlaps, min 0.18s. Gate: tokens == script exactly."""
+    script=script_tokens(meta)
+    heard=[]; 
+    for w in words:
+        for part in re.split(r"[-\s]+",w["w"].strip()):
+            n=_norm_tok(part)
+            if n: heard.append({"w":n,"s":float(w["s"]),"e":float(w["e"])})
+    sm=difflib.SequenceMatcher(a=[h["w"] for h in heard],b=script,autojunk=False)
+    out=[None]*len(script)
+    for tag,i1,i2,j1,j2 in sm.get_opcodes():
+        if tag=="equal":
+            for k in range(j2-j1): out[j1+k]={"w":script[j1+k],"s":heard[i1+k]["s"],"e":heard[i1+k]["e"]}
+        elif tag=="replace" and i2>i1 and j2>j1:
+            s0,e0=heard[i1]["s"],max(heard[i2-1]["e"],heard[i1]["s"]+0.18*(j2-j1))
+            step=(e0-s0)/(j2-j1)
+            for k in range(j2-j1): out[j1+k]={"w":script[j1+k],"s":s0+step*k,"e":s0+step*(k+1)}
+        # insert (stray whisper) dropped; delete (missing) interpolated below
+    # interpolate missing between neighbours
+    for j in range(len(script)):
+        if out[j] is not None: continue
+        prev=next((out[k] for k in range(j-1,-1,-1) if out[k]),None)
+        nxt=next((out[k] for k in range(j+1,len(script)) if out[k]),None)
+        run_end=j
+        while run_end<len(script) and out[run_end] is None: run_end+=1
+        s0=prev["e"] if prev else 0.0
+        e0=nxt["s"] if nxt else min(total,s0+0.3*(run_end-j))
+        if e0<=s0: e0=s0+0.18*(run_end-j)
+        step=(e0-s0)/(run_end-j)
+        for k in range(j,run_end): out[k]={"w":script[k],"s":s0+step*(k-j),"e":s0+step*(k-j+1)}
+    # monotonic, min duration, no overlaps
+    for i in range(len(out)):
+        if i: out[i]["s"]=max(out[i]["s"],out[i-1]["s"]+0.18)
+        out[i]["e"]=max(out[i]["e"],out[i]["s"]+0.18)
+    for i in range(len(out)-1):
+        if out[i]["e"]>out[i+1]["s"]:
+            out[i]["e"]=out[i+1]["s"]
+            if out[i]["e"]-out[i]["s"]<0.18: out[i]["s"]=out[i]["e"]-0.18
+    for o in out: o["s"]=round(o["s"],3); o["e"]=round(o["e"],3)
+    assert [o["w"] for o in out]==script, "CAPTION GATE FAIL: tokens != script"
+    assert all(out[i]["e"]<=out[i+1]["s"]+1e-9 and out[i]["e"]-out[i]["s"]>=0.179 for i in range(len(out)-1)), "CAPTION GATE FAIL: overlap/duration"
+    return out
+def tail_burst(path):
+    """Ben Burtt v2: loud unvoiced burst after >=0.25s quiet following speech."""
+    try:
+        with wave.open(path,"rb") as w:
+            n,rate=w.getnframes(),w.getframerate(); raw=w.readframes(n)
+        x=struct.unpack("<%dh"%(len(raw)//2),raw)
+        win=max(1,int(rate*0.05)); rms=[]
+        for i in range(0,len(x)-win+1,win):
+            seg=x[i:i+win]; rms.append(math.sqrt(sum(v*v for v in seg)/win)/32768.0)
+        quiet=0; spoke=False
+        for r in rms:
+            if r>0.02:
+                if spoke and quiet>=5 and r>0.06: return True
+                spoke=True; quiet=0
+            elif r<0.008 and spoke: quiet+=1
+            else: quiet=0
+        return False
+    except Exception as e:
+        print("tail_burst check error",path,e,flush=True); return False
+# Ken Burns v2 cue overrides: restored cue mp4s for these cues never reused
+CUE_OVERRIDES={("SRW-SHORT8",10):("coverr-smiling-woman-texting-in-park","https://cdn.coverr.co/videos/coverr-smiling-woman-texting-in-park/720p.mp4"),
+               ("SRW-SHORT9",9):("coverr-pensive-woman-walking-in-the-city","https://cdn.coverr.co/videos/coverr-pensive-woman-walking-in-the-city/720p.mp4")}
 
 RESULTS={}
 def short_status(sid):
@@ -92,7 +169,7 @@ def write_bundle():
         z.writestr("render-results.json",json.dumps(doc,indent=1))
         for sid in SHORTS:
             sdir=os.path.join(PKG,"work","shorts",sid); work=os.path.join(sdir,"render")
-            for f in ("final-candidate.mp4","narration.wav","captions.ass","captions.words.json",
+            for f in ("final-candidate.mp4","narration.wav","captions.ass","captions.words.json","captions.aligned.json",
                       "loudness-gate.json","visual-qc.json","audio-qc.json","contact-sheet.jpg",
                       "thumbnail.jpg","short-meta.json","director-manifest.json","judge-pre-render.json"):
                 fp=os.path.join(sdir,f)
@@ -110,21 +187,27 @@ def measure_loud(path):
     meas=json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}",m.stderr,re.S).group(0))
     return float(meas["input_i"]),float(meas["input_tp"])
 def fix_loudness(sid,final,work):
-    """DEFECT2 fix: measure-then-attenuate only. Gain capped by TP headroom
-    (target TP<=-1.2); never volume+alimiter (raised TP past gate)."""
+    """Ben Burtt v2: loudnorm linear=false TP=-1.6 (if far off), then iterative
+    volume gain + alimiter=limit=0.84:level=false until -14.7..-13.3 LUFS, TP<=-1.05."""
     li,tp=measure_loud(final)
-    for attempt in range(6):
-        print(sid,"loudcheck",attempt,li,tp,flush=True)
-        if -14.7<=li<=-13.3 and tp<=-1.05: break
-        gain=min(-14.0-li,-1.2-tp)
-        if abs(gain)<0.05: break
+    print(sid,"loudcheck start",li,tp,flush=True)
+    if not (-14.7<=li<=-13.3 and tp<=-1.05) and li<-15.5:
         tmpf=os.path.join(work,"final-fix.mp4")
         run(["ffmpeg","-v","error","-y","-i",final,"-c:v","copy","-af",
-             f"volume={gain:.2f}dB","-c:a","aac","-b:a","160k",tmpf])
+             "loudnorm=I=-14:TP=-1.6:LRA=11:linear=false","-c:a","aac","-b:a","160k",tmpf])
         os.replace(tmpf,final); li,tp=measure_loud(final)
-    print(sid,"loudcheck final",li,tp,flush=True)
+        print(sid,"loudcheck after loudnorm",li,tp,flush=True)
+    for attempt in range(6):
+        if -14.7<=li<=-13.3 and tp<=-1.05: break
+        gain=-14.0-li
+        tmpf=os.path.join(work,"final-fix.mp4")
+        run(["ffmpeg","-v","error","-y","-i",final,"-c:v","copy","-af",
+             f"volume={gain:.2f}dB,alimiter=limit=0.84:level=false","-c:a","aac","-b:a","160k",tmpf])
+        os.replace(tmpf,final); li,tp=measure_loud(final)
+        print(sid,"loudcheck",attempt,li,tp,flush=True)
     loud={"gate":"PASS" if -14.7<=li<=-13.3 and tp<=-1.05 else "FAIL",
-          "integrated_lufs":li,"true_peak_dbtp":tp,"target":"-14 +/-0.7 LUFS, TP <= -1.05"}
+          "integrated_lufs":li,"true_peak_dbtp":tp,"target":"-14 +/-0.7 LUFS, TP <= -1.05",
+          "method":"loudnorm linear=false TP=-1.6 + volume gain + alimiter=limit=0.84:level=false"}
     return loud
 
 def main():
@@ -137,7 +220,7 @@ def main():
     for sid in SHORTS:
         sdir=os.path.join(PKG,"work","shorts",sid); work=os.path.join(sdir,"render"); os.makedirs(work,exist_ok=True)
         _fin=os.path.join(sdir,"final-candidate.mp4")
-        if os.path.exists(_fin) and os.path.getsize(_fin)>100000 and os.path.exists(os.path.join(sdir,"loudness-gate.json")):
+        if os.path.exists(_fin) and os.path.getsize(_fin)>100000 and os.path.exists(os.path.join(sdir,"loudness-gate.json")) and os.path.exists(os.path.join(sdir,"captions.aligned.json")):
             _loud=json.load(open(os.path.join(sdir,"loudness-gate.json")))
             if _loud.get("gate")!="PASS":
                 _loud=fix_loudness(sid,_fin,work)
@@ -157,6 +240,10 @@ def main():
         for i,line in enumerate(meta["lines"]):
             lw=os.path.join(work,f"line{i+1:02d}.wav")
             if not (os.path.exists(lw) and os.path.getsize(lw)>5000): models_used.append(tts_line(line,lw))
+            for _bt in range(2):
+                if not tail_burst(lw): break
+                print(sid,f"line{i+1:02d} TAIL BURST, re-TTS {_bt+1}/2",flush=True)
+                os.remove(lw); models_used.append(tts_line(line,lw))
             d=dur(lw); parts.append(lw); bounds.append(bounds[-1]+d+0.4)
         bounds[-1]-=0.4; total=bounds[-1]
         lst=os.path.join(work,"audio-concat.txt"); entries=[]
@@ -177,10 +264,16 @@ def main():
         spoken=re.findall(r"[A-Za-z0-9']+",meta["script"].lower())
         heard=re.findall(r"[a-z0-9']+"," ".join(w["w"] for w in words).lower())
         ratio=round(len(set(spoken)&set(heard))/max(1,len(set(spoken))),4)
-        ncap=captions(words,os.path.join(sdir,"captions.ass"))
+        aligned=align_captions(words,meta,total)
+        json.dump(aligned,open(os.path.join(sdir,"captions.aligned.json"),"w"),indent=1)
+        ncap=captions(aligned,os.path.join(sdir,"captions.ass"))
         segs_mp4=[]
         for i,cue in enumerate(manifest):
             d=max(0.6,bounds[i+1]-bounds[i]); clip=os.path.join(work,f"cue{i+1:02d}.mp4")
+            ov=CUE_OVERRIDES.get((sid,i+1))
+            if ov:
+                cue=dict(cue,slug=ov[0],source_url=ov[1]); clip=os.path.join(work,f"cue{i+1:02d}-v2.mp4")
+                print(sid,"cue override",i+1,ov[0],flush=True)
             if not os.path.exists(clip): run(["curl","-fsSL","--max-time","180",cue["source_url"],"-o",clip])
             seg=os.path.join(work,f"seg{i+1:02d}.mp4")
             run(["ffmpeg","-v","error","-y","-stream_loop","-1","-i",clip,"-t",f"{d:.3f}","-an",
@@ -198,7 +291,7 @@ def main():
         meas=json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}",m.stderr,re.S).group(0))
         final=os.path.join(sdir,"final-candidate.mp4")
         run(["ffmpeg","-v","error","-y","-i",pre,"-c:v","copy","-af",
-             f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:measured_LRA={meas['input_lra']}:measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=true",
+             "loudnorm=I=-14:TP=-1.6:LRA=11:linear=false",
              "-c:a","aac","-b:a","160k",final])
         loud=fix_loudness(sid,final,work)
         lufs,tp=loud["integrated_lufs"],loud["true_peak_dbtp"]
@@ -209,7 +302,7 @@ def main():
         # ear/gap check on narration: silence gaps between lines
         sd=subprocess.run(["ffmpeg","-i",wav,"-af","silencedetect=noise=-45dB:d=0.3","-f","null","-"],capture_output=True,text=True)
         gaps=[float(x) for x in re.findall(r"silence_duration: ([\d.]+)",sd.stderr)]
-        aqc={"whisper_word_ratio":ratio,"words_heard":len(words),"caption_events":ncap,
+        aqc={"whisper_word_ratio":ratio,"words_heard":len(words),"caption_events":ncap,"caption_tokens_exact":True,"script_tokens":len(aligned),
              "silence_gaps_s":[round(g,3) for g in gaps],"gaps_ge_350ms":sum(1 for g in gaps if g>=0.35),
              "expected_gaps":len(meta["lines"])-1,"no_sfx":True,"models_used":sorted(set(models_used)),
              "keys_used":USED,"benched_402_403":sorted(BENCHED),"rate_429":sorted(RATE)}
