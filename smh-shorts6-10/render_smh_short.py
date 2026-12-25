@@ -159,6 +159,7 @@ def main():
         import base64, wave
         # ONLY 3.8 models; max 1 probe/key/pass; bench 402/403/429 keys; rotate start by pos (unused-first)
         keys=[os.environ[k] for k in sorted(os.environ) if k.startswith("GEMINI_KEY_") and os.environ[k]]
+        keys+=[t.strip(chr(34)+chr(39)) for t in re.split(r"[\s,;]+",os.environ.get("GEMINI_KEYS_ENV","")) if len(t.strip())>20 and "=" not in t]
         keys=list(dict.fromkeys(keys))
         if keys:
             off=(meta.get("pos",6)-6)%len(keys); keys=keys[off:]+keys[:off]
