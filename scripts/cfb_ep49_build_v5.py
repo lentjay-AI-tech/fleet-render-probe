@@ -69,7 +69,7 @@ print("assets",len(pool_assets),"/",len(assets),flush=True); assert len(pool_ass
 if True:
     import urllib.parse
     seen={a.get("title","").lower() for a,_ in pool_assets}
-    for q in ["Horne department store Pittsburgh","Pittsburgh department store historic","downtown Pittsburgh 1900 street","Pittsburgh steel mill historic","department store interior 1950","Pittsburgh skyline historic","Pittsburgh trolley historic","department store window display historic","Pittsburgh bridges historic","department store elevator historic","Pittsburgh Christmas tree","retail store counter historic","Pittsburgh incline historic","shopping mall 1980 interior","Macy department store historic","Lazarus department store","Federated Department Stores","Associated Dry Goods","Dillard department store","department store advertising poster vintage","department store storefront 1970","department store escalator historic","wedding dress shop vintage","christening gown vintage","Pittsburgh downtown 1970","Christmas tree lighting ceremony Pittsburgh","department store shopping bag vintage","mens suit store vintage","Pittsburgh street scene 1960","department store interior historic","Pittsburgh downtown historic street","department store display window vintage","retail clerk counter vintage","Pittsburgh market historic","department store facade historic","shopping arcade historic interior","Pittsburgh department store christmas","vintage clothing store interior","department store toy department vintage","Pittsburgh union station historic","department store restaurant vintage","historic main street shops","department store catalogue vintage","Pittsburgh golden triangle historic","retail storefront vintage photograph","department store grand opening","Pittsburgh streetcar historic","women shopping vintage store","department store shoe department vintage","historic shopping district street","Pittsburgh point state park historic","department store perfume counter vintage","historic hotel lobby Pittsburgh","department store bridal salon vintage","Pittsburgh riverfront historic photograph","vintage toy store interior","department store book department vintage","historic theater marquee Pittsburgh","department store furniture floor vintage","Pittsburgh courthouse historic","vintage menswear store interior"]:
+    for q in ["Horne department store Pittsburgh","Pittsburgh department store historic","downtown Pittsburgh 1900 street","Pittsburgh steel mill historic","department store interior 1950","Pittsburgh skyline historic","Pittsburgh trolley historic","department store window display historic","Pittsburgh bridges historic","department store elevator historic","Pittsburgh Christmas tree","retail store counter historic","Pittsburgh incline historic","shopping mall 1980 interior","Macy department store historic","Lazarus department store","Federated Department Stores","Associated Dry Goods","Dillard department store","department store advertising poster vintage","department store storefront 1970","department store escalator historic","wedding dress shop vintage","christening gown vintage","Pittsburgh downtown 1970","Christmas tree lighting ceremony Pittsburgh","department store shopping bag vintage","mens suit store vintage","Pittsburgh street scene 1960","department store interior historic","Pittsburgh downtown historic street","department store display window vintage","retail clerk counter vintage","Pittsburgh market historic","department store facade historic","shopping arcade historic interior","Pittsburgh department store christmas","vintage clothing store interior","department store toy department vintage","Pittsburgh union station historic","department store restaurant vintage","historic main street shops","Pittsburgh golden triangle historic","retail storefront vintage photograph","department store grand opening","Pittsburgh streetcar historic","women shopping vintage store","department store shoe department vintage","historic shopping district street","Pittsburgh point state park historic","department store perfume counter vintage","historic hotel lobby Pittsburgh","department store bridal salon vintage","Pittsburgh riverfront historic photograph","vintage toy store interior","department store book department vintage","historic theater marquee Pittsburgh","department store furniture floor vintage","Pittsburgh courthouse historic","vintage menswear store interior"]:
         try:
             api="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=50&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280&format=json&gsrsearch="+urllib.parse.quote(q+" filetype:bitmap")
             data=json.loads(fetch_bytes(api,"cfb-ep49/4.0"))
@@ -77,7 +77,7 @@ if True:
                 ii=(pg.get("imageinfo") or [{}])[0]; title=pg.get("title","")
                 if ii.get("mime")!="image/jpeg" or ii.get("width",0)<800: continue
                 if title.lower() in seen: continue
-                if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page|aerial|drone view|stage|concert|mirrored|mirror image|kaleidoscope|abstract|wallpaper|texture pattern",title.lower()): continue  # v5.2 judge SEND_BACK: 1940 census/enumeration docs filled 8/24 contact tiles
+                if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page|aerial|drone view|stage|concert|mirrored|mirror image|kaleidoscope|abstract|wallpaper|texture pattern|spice|herb|dried|temple|japan|engine|motor|machinery|aircraft|airplane|catalogue|catalog|basement|pipe|statue|angel|fountain|pizza|food court|planet|floor plan|marshall field|steve|knapp|fenwick|music store|market stall|produce|vegetable|fruit stall|model of|miniature",title.lower()): continue  # v5.2 judge SEND_BACK: 1940 census/enumeration docs filled 8/24 contact tiles
                 seen.add(title.lower())
                 a={"title":title,"url":ii.get("thumburl") or ii.get("url"),"tags":" ".join(re.findall(r"[a-z']+",title.lower()))}
                 out=f"work/assets/c{len(pool_assets):02d}.jpg"
@@ -231,11 +231,16 @@ for s,e,txt,toks in split:
 cues.sort(key=lambda c:c[0])
 fixed=[]
 for s,e,txt,toks in cues:
-    if fixed and s<fixed[-1][1]+0.02: s=fixed[-1][1]+0.02
-    if e-s<0.08: e=s+0.08
+    if fixed and s<fixed[-1][1]: s=fixed[-1][1]
+    if e-s<0.4 and fixed and len(fixed[-1][2])+1+len(txt)<=34 and (fixed[-1][3] is None)==(toks is None):
+        ps,pe,ptxt,ptoks=fixed[-1]
+        fixed[-1]=(ps,max(pe,e,ps+0.4),ptxt+" "+txt,(ptoks+toks) if (ptoks and toks) else None)
+        continue
+    if e-s<0.4: e=s+0.4
     if e>final_dur: e=final_dur
-    if e-s>=0.05: fixed.append((s,e,txt,toks))
+    if e-s>=0.39: fixed.append((s,e,txt,toks))
 cues=fixed
+assert all(c[1]-c[0]>=0.39 for c in cues), "CAPTION MIN-DUR GATE <0.4s"
 assert all(len(c[2])<=34 for c in cues), "CAPTION LEN GATE"
 assert all(cues[i+1][0]>=cues[i][1] for i in range(len(cues)-1)), "CAPTION OVERLAP GATE"
 assert all(c[1]-c[0]>=0.05 for c in cues), "CAPTION ZERO-DUR GATE"
@@ -313,7 +318,7 @@ def pick(text):
         sc-=uses.get(idx,0)*40
         if idx in recent[-80:]: sc-=120
         if idx in recent[-24:]: sc-=200
-        if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page|aerial|drone view|stage|concert|mirrored|mirror image|kaleidoscope|abstract|wallpaper|texture pattern",a["title"].lower()): sc-=1000
+        if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page|aerial|drone view|stage|concert|mirrored|mirror image|kaleidoscope|abstract|wallpaper|texture pattern|spice|herb|dried|temple|japan|engine|motor|machinery|aircraft|airplane|catalogue|catalog|basement|pipe|statue|angel|fountain|pizza|food court|planet|floor plan|marshall field|steve|knapp|fenwick|music store|market stall|produce|vegetable|fruit stall|model of|miniature",a["title"].lower()): sc-=1000
         if sc>bs: bs=sc; best=idx
     if best is None:  # pool exhausted under caps: least-used, still adjacency-banned
         cand=[i for i in range(len(pool_assets)) if i not in recent[-12:] and uses.get(i,0)<2] or [i for i in range(len(pool_assets)) if i not in recent[-12:]]
@@ -335,7 +340,7 @@ assert 2.6<=avg_shot<=5.0 and len(plan)<=950, f"SHOT PACING GATE avg={avg_shot:.
 assert len(pool_assets)*2>=len(plan), f"UNIQUE FLOOR GATE pool={len(pool_assets)} shots={len(plan)} cap2 impossible"
 assert max(uses.values())<=2, f"VISUAL REPEAT GATE max_use={max(uses.values())} cap2"
 assert all(plan[i][2]!=plan[j][2] for i in range(len(plan)) for j in range(max(0,i-12),i)), "VISUAL ADJACENCY GATE"
-assert not [pool_assets[i][0]["title"] for _,_,i,_,_ in plan if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page|aerial|drone view|stage|concert|mirrored|mirror image|kaleidoscope|abstract|wallpaper|texture pattern",pool_assets[i][0]["title"].lower())], "VISUAL MISMATCH GATE banned asset in plan"
+assert not [pool_assets[i][0]["title"] for _,_,i,_,_ in plan if re.search(r"census|enumeration|district|fallingwater|ahn |medical|hospital|logo|map of|diagram|grocery|supermarket|banana|document|ledger|record book|page of|book page|aerial|drone view|stage|concert|mirrored|mirror image|kaleidoscope|abstract|wallpaper|texture pattern|spice|herb|dried|temple|japan|engine|motor|machinery|aircraft|airplane|catalogue|catalog|basement|pipe|statue|angel|fountain|pizza|food court|planet|floor plan|marshall field|steve|knapp|fenwick|music store|market stall|produce|vegetable|fruit stall|model of|miniature",pool_assets[i][0]["title"].lower())], "VISUAL MISMATCH GATE banned asset in plan"
 json.dump([{"s":round(s,2),"e":round(e,2),"asset":pool_assets[i][0]["title"],"score":sc,"cue":cue} for s,e,i,sc,cue in plan],open("out/shotplan.json","w"),indent=1)
 print("shots",len(plan),flush=True)
 FPS=30
