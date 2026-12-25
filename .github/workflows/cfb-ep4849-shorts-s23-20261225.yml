@@ -7,9 +7,11 @@ on:
       mode: {required: true, type: string, default: build}
       judge_min: {required: false, type: string, default: "0"}
       build_run_id: {required: false, type: string, default: ""}
+      only: {required: false, type: string, default: ""}
 permissions: {contents: read, actions: read}
 jobs:
   short:
+    if: inputs.only == '' || startsWith(format('{0}-{1}', matrix.ep, matrix.dk), inputs.only)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
