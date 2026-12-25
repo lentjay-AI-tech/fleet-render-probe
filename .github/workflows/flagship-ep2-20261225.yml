@@ -41,13 +41,15 @@ jobs:
           ffmpeg -y -v error -i final-episode.mp4 -vf "fps=16/577,crop=iw:ih*0.18:0:ih*0.82,scale=640:115,tile=2x8" -frames:v 1 contact-bottom.jpg
           openssl enc -aes-256-cbc -pbkdf2 -salt -in final-episode.mp4 -out final-episode.mp4.enc -pass env:PACKET_PASS
           ls -lh final-episode.mp4 final-episode.mp4.enc
+          split -b 35M final-episode.mp4.enc part-
+          ls -lh part-*
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           retention-days: 7
           name: flagship-ep2-${{ github.run_id }}
           path: |
-            packet-workspace/ep02/render/final-episode.mp4.enc
+            packet-workspace/ep02/render/part-*
             packet-workspace/ep02/render/contact-final.jpg
             packet-workspace/ep02/render/contact-bottom.jpg
             packet-workspace/ep02/render/qc-probe.json
