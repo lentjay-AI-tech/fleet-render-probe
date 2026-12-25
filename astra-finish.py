@@ -312,10 +312,18 @@ if KEY=="money1":
     # source blank outlines). Covers the whole matrix scene, scene-aligned
     # 12.6-29.9 (cuts at 13/30, matrix narration 13.2-29.5), caption zone
     # below y=920 left clear. Exact numbers only.
-    add_card("bench_full_scene",0,0,1920,920,[("TERMINAL-BENCH: PERFORMANCE & COST",62,"white",70),
+    # Staged build-in synced to narration (fresh judge: static 17.3s hold
+    # dragged retention): title -> Astra row (18.8s) -> Claude row + math
+    # (23.4s). Each stage full-scene, caption zone below y=920 clear.
+    add_card("bench_stage1_title",0,0,1920,920,[("TERMINAL-BENCH: PERFORMANCE & COST",62,"white",70),
+        ("tested numbers, real tasks",56,"0xCCCCCC",260)],12.6,18.8,snap=False)
+    add_card("bench_stage2_astra",0,0,1920,920,[("TERMINAL-BENCH: PERFORMANCE & COST",62,"white",70),
+        ("GPT-6.3 Astra",72,"0x40E080",210),("67.3%  —  $4.40 per task",96,"0x40E080",310)],
+        18.8,23.4,snap=False)
+    add_card("bench_stage3_full",0,0,1920,920,[("TERMINAL-BENCH: PERFORMANCE & COST",62,"white",70),
         ("GPT-6.3 Astra",72,"0x40E080",210),("67.3%  —  $4.40 per task",96,"0x40E080",310),
         ("Claude Fable 5.2",72,"white",480),("65.8%  —  $49.98 per task",96,"white",580),
-        ("$49.98 / $4.40 = about 11x cheaper",64,"0xFFD040",750)],12.6,29.9,snap=False)
+        ("$49.98 / $4.40 = about 11x cheaper",64,"0xFFD040",750)],23.4,29.9,snap=False)
 if KEY=="money2":
     add_still("opaque_bowl","truths1.mp4",195,172,208,
               [("CLAIM: die under an opaque bowl — TESTED: busted",44,"white",34)])
@@ -331,9 +339,9 @@ json.dump(words, open(f"{KEY}-words.json","w"))
 
 # Reginald CTA words (known lines, timing.json gaps) appended for money captions.
 # money1 retention fix (judge3 89, CTA 18.6% of runtime): tighten tail at
-# 1.15x video+audio together (lip-sync preserved, no CTA words cut, gaps
+# 1.22x video+audio together (lip-sync preserved, no CTA words cut, gaps
 # shrink proportionally, no SFX). money2 retention already 91: untouched.
-CTA_SPEED = 1.15 if KEY=="money1" else 1.0
+CTA_SPEED = 1.22 if KEY=="money1" else 1.0
 cta_dur = 0.0
 if CFG["money"]:
     cta_dur = probe_dur("pig-cta.mp4")/CTA_SPEED
