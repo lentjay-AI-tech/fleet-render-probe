@@ -365,7 +365,7 @@ def main():
     titles = {}
     for f, c in uniq.items():
         if "commons.wikimedia.org/wiki/File:" in c["page"]:
-            titles[urllib.parse.unquote(c["page"].split("File:", 1)[1])] = f
+            titles.setdefault(urllib.parse.unquote(c["page"].split("File:", 1)[1]), []).append(f)
     resolved = {}
     tlist = list(titles)
     for i in range(0, len(tlist), 40):
@@ -383,13 +383,35 @@ def main():
                 t = page.get("title", "").removeprefix("File:")
                 info = (page.get("imageinfo") or [{}])[0]
                 url = info.get("thumburl") or info.get("url")
-                if url and t in titles: resolved[titles[t]] = url
-                # normalized title fallback
-                for orig, f in titles.items():
+                if url and t in titles:
+                    for f in titles[t]: resolved[f] = url
+                for orig, fs in titles.items():
                     if orig.replace("_", " ") == t.replace("_", " ") and url:
-                        resolved[f] = url
+                        for f in fs: resolved[f] = url
         except Exception as e:
             print("commons batch fail", i, type(e).__name__, flush=True)
+    curids = {}
+    for f, c in uniq.items():
+        if "curid=" in c["page"]:
+            curids.setdefault(c["page"].split("curid=", 1)[1].split("&")[0], []).append(f)
+    clist = list(curids)
+    for i in range(0, len(clist), 40):
+        batch = clist[i:i + 40]
+        q = urllib.parse.urlencode({"action": "query", "format": "json",
+            "pageids": "|".join(batch), "prop": "imageinfo",
+            "iiprop": "url", "iiurlwidth": "1920"})
+        try:
+            req = urllib.request.Request(
+                f"https://commons.wikimedia.org/w/api.php?{q}",
+                headers={"User-Agent": "ChronosLedger/1.0 (asset fetch)"})
+            d = json.load(urllib.request.urlopen(req, timeout=60))
+            for pid, page in d.get("query", {}).get("pages", {}).items():
+                info = (page.get("imageinfo") or [{}])[0]
+                url = info.get("thumburl") or info.get("url")
+                if url and pid in curids:
+                    for f in curids[pid]: resolved[f] = url
+        except Exception as e:
+            print("curid batch fail", i, type(e).__name__, flush=True)
     print("commons resolved", len(resolved), "/", len(titles), flush=True)
     fetched, failed = 0, []
     for f, c in uniq.items():
@@ -397,6 +419,10 @@ def main():
         if os.path.exists(dest) and os.path.getsize(dest) > 10000:
             fetched += 1; continue
         url = resolved.get(f) or c.get("direct_url")
+        if not url and "commons.wikimedia.org/wiki/File:" in c["page"]:
+            t = urllib.parse.unquote(c["page"].split("File:", 1)[1])
+            url = ("https://commons.wikimedia.org/wiki/Special:FilePath/"
+                   + urllib.parse.quote(t) + "?width=1920")
         if not url and "archive.org/details/" in c["page"]:
             ident = c["page"].rstrip("/").split("/")[-1]
             try:
@@ -415,17 +441,20 @@ def main():
                 print("archive meta fail", ident, type(e).__name__, flush=True)
         if not url:
             failed.append(f); continue
-        try:
-            req = urllib.request.Request(url, headers={
-                "User-Agent": "ChronosLedger/1.0 (asset fetch)"})
-            with urllib.request.urlopen(req, timeout=300) as resp, \
-                    open(dest, "wb") as fh:
-                shutil.copyfileobj(resp, fh, 1024 * 256)
-            if os.path.getsize(dest) > 10000: fetched += 1
-            else: failed.append(f)
-        except Exception as e:
-            print("fetch fail", f, type(e).__name__, flush=True)
-            failed.append(f)
+        ok = False
+        for att in range(4):
+            try:
+                req = urllib.request.Request(url, headers={
+                    "User-Agent": "ChronosLedger/1.0 (https://github.com/lentjay-AI-tech; asset fetch)"})
+                with urllib.request.urlopen(req, timeout=300) as resp, \
+                        open(dest, "wb") as fh:
+                    shutil.copyfileobj(resp, fh, 1024 * 256)
+                if os.path.getsize(dest) > 10000: ok = True; break
+            except Exception as e:
+                print("fetch fail", f, getattr(e, "code", type(e).__name__), "att", att, flush=True)
+                time.sleep(2 * (att + 1) ** 2)
+        if ok: fetched += 1
+        else: failed.append(f)
     print(f"assets fetched {fetched}/{len(uniq)} failed {len(failed)}",
           flush=True)
     assert fetched >= int(0.92 * len(uniq)), \
