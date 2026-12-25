@@ -1,0 +1,53 @@
+name: tsf101-src-probe2-20261225
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: probe mixkit structure + pool slugs + coverr
+        run: |
+          python3 - << 'PY'
+          import urllib.request, re, time, json
+          CHROME={"User-Agent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36"}
+          def get(url):
+              for i in range(3):
+                  try:
+                      req=urllib.request.Request(url,headers=CHROME)
+                      with urllib.request.urlopen(req,timeout=40) as r:
+                          return r.status, r.read(4000000).decode('utf-8','ignore')
+                  except Exception as e:
+                      print("ERR",getattr(e,'code',''),url,"try",i,flush=True); time.sleep(20)
+              return 0,""
+          slugs=["rome","italy","aerial-city","drone-city","old-town","city-aerial","river-city",
+                 "market","sheep","farm","crowd-street","italy-street","village",
+                 "desk","man-desk","thinking","laptop-desk","email","office-desk",
+                 "writing","notebook","journal","fountain-pen","writing-notebook","candle",
+                 "night-window","bedroom","lamp","clock","house-night","man-bed","window-night",
+                 "archery","bow","arrow","longbow",
+                 "texting","walking-street","man-walking","ledger","phone-hand",
+                 "sunrise","morning-city","sunrise-rooftops"]
+          for slug in slugs:
+              st,h=get(f"https://mixkit.co/free-stock-video/{slug}/")
+              ids=sorted(set(re.findall(r'assets\.mixkit\.co/(?:videos|active_storage/video_items)/(\d+)/',h)))
+              mp4=sorted(set(re.findall(r'https://assets\.mixkit\.co/[^\s"\'\\]+?\.mp4',h)))
+              print(f"SLUG {slug} HTTP{st} ids={len(ids)} mp4={len(mp4)}",flush=True)
+              if slug=="writing" and h:
+                  links=sorted(set(re.findall(r'href="(/free-stock-video/[^"]+)"',h)))
+                  print("LINKS",[l for l in links if any(ch.isdigit() for ch in l)][:25],flush=True)
+                  alts=re.findall(r'alt="([^"]{5,100})"',h)
+                  print("ALTS",alts[:25],flush=True)
+                  i=h.find("assets.mixkit.co")
+                  print("CTX",re.sub(r'\s+',' ',h[max(0,i-1200):i+300]),flush=True)
+              time.sleep(4)
+          st,h=get("https://mixkit.co/license/")
+          print("LICENSE HTTP",st,re.sub(r'<[^>]+>',' ',h)[:2000].replace("\n"," "),flush=True)
+          st,h=get("https://coverr.co/s?q=writing+notebook")
+          print("COVERR HTTP",st,"bytes",len(h),flush=True)
+          titles=re.findall(r'"title":"([^"]{3,90})"',h)
+          print("COVERR titles",titles[:20],flush=True)
+          slugs_c=re.findall(r'"slug":"([^"]{3,90})"',h)
+          print("COVERR slugs",slugs_c[:20],flush=True)
+          ai=len(re.findall(r'user-ai-generation',h)); print("COVERR ai-gen refs",ai,flush=True)
+          PY
