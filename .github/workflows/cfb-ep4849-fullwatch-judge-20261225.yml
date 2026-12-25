@@ -1,0 +1,97 @@
+name: cfb-ep4849-fullwatch-judge-20261225
+# Seats (one job each): Thelma Schoonmaker=judge, Agnes Varda=captions, Ken Burns=visuals,
+# Ben Burtt=audio, Walter Murch=editing/retention, Saul Bass=thumbnail, Derral Eves=metadata
+on:
+  workflow_dispatch:
+    inputs:
+      ep: {required: true, type: string}
+      artifact_id: {required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip openssl tesseract-ocr jq
+      - name: Download artifact + decrypt final (GitHub-side only)
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"
+          EP: "${{ inputs.ep }}"
+          AID: "${{ inputs.artifact_id }}"
+        run: |
+          set -euo pipefail
+          mkdir -p work/a packet
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/$AID/zip" -o work/a.zip
+          unzip -q -o work/a.zip -d work/a && rm work/a.zip
+          ls -lh work/a/
+          ENC=$(ls work/a/final-ep$EP-4k.mp4.enc)
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in "$ENC" -out work/final.mp4
+          rm "$ENC"
+          sha256sum work/final.mp4 | tee packet/final.sha256
+          cat work/a/qc.json | tee packet/qc.json
+          cp work/a/*captions*.srt packet/ 2>/dev/null || true
+          cp work/a/*upload-package*.json packet/ 2>/dev/null || true
+          cp work/a/*thumbnail*.jpg packet/ 2>/dev/null || true
+          cp work/a/contact*.jpg packet/ 2>/dev/null || true
+          cp work/a/asr-qc.json packet/ 2>/dev/null || true
+          cp work/a/shotplan.json packet/ 2>/dev/null || true
+      - name: Full-watch decode metrics (every second timeline + full audio)
+        run: |
+          set -x
+          ffprobe -v error -show_format -show_streams -of json work/final.mp4 > packet/ffprobe.json
+          DUR=$(jq -r .format.duration packet/ffprobe.json); echo "DUR=$DUR"
+          ffmpeg -v info -i work/final.mp4 -vf "fps=2,scale=640:-2,blackdetect=d=0.5:pix_th=0.10,freezedetect=n=-60dB:d=3" -an -f null - 2> packet/video-detect.log || true
+          grep -E "black_start|freeze_start" packet/video-detect.log > packet/video-detect.txt || true
+          wc -l packet/video-detect.txt; head -n 50 packet/video-detect.txt
+          ffmpeg -v info -i work/final.mp4 -vn -af "silencedetect=noise=-45dB:d=0.35,loudnorm=print_format=json" -f null - 2> packet/audio.log || true
+          grep -E "silence_(start|end)" packet/audio.log > packet/silences.txt || true
+          tail -n 20 packet/audio.log
+          ffmpeg -v error -i work/final.mp4 -vf "fps=1/30,scale=480:-2" packet/f-%04d.jpg
+          ls packet/f-*.jpg | wc -l
+          ffmpeg -v error -i work/final.mp4 -vf "fps=1/30,scale=320:-2,tile=6x5:margin=4:padding=4" packet/sheet-%02d.jpg
+          ffmpeg -v error -t 60 -i work/final.mp4 -vf "fps=1/5,scale=480:-2,tile=4x3:margin=4:padding=4" packet/hook-sheet.jpg
+          ffmpeg -v error -sseof -60 -i work/final.mp4 -vf "fps=1/5,scale=480:-2,tile=4x3:margin=4:padding=4" packet/end-sheet.jpg
+          for f in packet/f-*.jpg; do echo "== $f"; tesseract "$f" stdout 2>/dev/null | tr '\n' ' '; echo; done > packet/ocr.txt
+          grep -iE "nordstrom|marshall field|bloomingdale|neiman|saks|jcpenney|sears|kmart|target|walmart|dillard|lazarus|macy" packet/ocr.txt | head -n 60 || true
+      - name: Caption + package audit
+        run: |
+          python3 - <<'PY'
+          import glob,re,json,os
+          out={}
+          for path in glob.glob('packet/*captions*.srt'):
+              txt=open(path,errors='ignore').read().strip()
+              cues=[]
+              for b in re.split(r'\n\s*\n',txt):
+                  l=b.strip().split('\n')
+                  if len(l)<2: continue
+                  m=re.match(r'(\d+):(\d+):([\d,]+)\s*-->\s*(\d+):(\d+):([\d,]+)',l[1] if l[0].strip().isdigit() else l[0])
+                  if not m: continue
+                  g=m.groups(); t=lambda a,b,c:int(a)*3600+int(b)*60+float(c.replace(',','.'))
+                  cues.append((t(*g[:3]),t(*g[3:]),' '.join(l[2:] if l[0].strip().isdigit() else l[1:])))
+              out['srt']={'file':path,'cues':len(cues),
+                'overlaps':sum(1 for i in range(1,len(cues)) if cues[i][0]<cues[i-1][1]-0.001),
+                'under_0.4s':sum(1 for c in cues if c[1]-c[0]<0.4),
+                'max_len':max((len(c[2]) for c in cues),default=0),
+                'words':sum(len(c[2].split()) for c in cues),
+                'first':cues[:2],'last':cues[-2:],
+                'gaps_over_2s':sum(1 for i in range(1,len(cues)) if cues[i][0]-cues[i-1][1]>2)}
+          sil=[]
+          try:
+              starts=[float(x) for x in re.findall(r'silence_start: ([\d.]+)',open('packet/silences.txt').read())]
+              ends=[float(x) for x in re.findall(r'silence_end: ([\d.]+) \| silence_duration: ([\d.]+)',open('packet/silences.txt').read())]
+              durs=[float(d) for _,d in re.findall(r'silence_end: ([\d.]+) \| silence_duration: ([\d.]+)',open('packet/silences.txt').read())]
+              out['silences']={'count':len(durs),'max_s':max(durs,default=0),'over_1s':sum(1 for d in durs if d>1),'over_2.5s':sum(1 for d in durs if d>2.5)}
+          except Exception as e: out['silences']={'err':str(e)}
+          vd=open('packet/video-detect.txt',errors='ignore').read() if os.path.exists('packet/video-detect.txt') else ''
+          out['black_segments']=vd.count('black_start'); out['freeze_segments']=vd.count('freeze_start')
+          print(json.dumps(out,indent=1)); json.dump(out,open('packet/metrics.json','w'),indent=1)
+          PY
+          ls -lh packet/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep${{ inputs.ep }}-fullwatch-judge-${{ github.run_id }}
+          retention-days: 7
+          path: packet/
