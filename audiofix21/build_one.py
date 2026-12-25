@@ -169,10 +169,10 @@ m = re.search(r'\{\s*"input_i".*?\}', r.stderr, re.S)
 ln = None
 if m:
     j = json.loads(m.group(0))
-    ln = (f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:"
+    ln = (f"loudnorm=I=-14:TP=-3.0:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:"
           f"measured_LRA={j['input_lra']}:measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true")
 ev["loudnorm_measured"] = bool(ln)
-r = run(["ffmpeg","-nostdin","-y","-i",cut_a,"-af",(ln+",alimiter=limit=0.75:level=false") if ln else "loudnorm=I=-14:TP=-2,alimiter=limit=0.75:level=false",
+r = run(["ffmpeg","-nostdin","-y","-i",cut_a,"-af",(ln+",alimiter=limit=0.70:level=false") if ln else "loudnorm=I=-14:TP=-3,alimiter=limit=0.70:level=false",
          "-ar","48000","-c:a","aac","-b:a","192k",f"out/{VID}-fixed.m4a"])
 ev["fixed_audio_rc"] = r.returncode
 # verify fixed audio
