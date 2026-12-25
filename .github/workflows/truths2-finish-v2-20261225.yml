@@ -25,7 +25,7 @@ jobs:
       - name: deps
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core openssl jq
-          pip install -q "faster-whisper==1.1.1" "av==13.1.0"
+          pip install -q "faster-whisper==1.1.1" "av==13.1.0" requests tokenizers huggingface-hub onnxruntime ctranslate2
       - name: finish
         if: inputs.mode == 'finish'
         run: |
