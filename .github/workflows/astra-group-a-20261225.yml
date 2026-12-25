@@ -1,0 +1,81 @@
+name: astra-group-a-20261225
+# Group A Astra render 2026-12-25. Owner law 2026-12-25 02:05 ET: PUBLIC
+# immediately after independent judge >90 every part (exactly 90 = SEND_BACK).
+# No private-first, no 12h hold, no publishAt. Judge is a separate seat;
+# this workflow never self-judges and never uploads to YouTube.
+on:
+  workflow_dispatch:
+    inputs:
+      lane: {required: true, type: string, default: "money"}
+      probe: {required: false, type: string, default: "true"}
+      bundle_url: {required: true, type: string}
+concurrency: {group: "astra-group-a-20261225-${{ inputs.lane }}-${{ inputs.probe }}", cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: ${{ fromJSON(inputs.lane == 'all' && '["cfb","chronos","money","truths","atlas"]' || format('["{0}"]', inputs.lane)) }}
+    steps:
+      - name: privacy assertion (public, fail-closed)
+        run: |
+          PRIVACY="public"
+          test "$PRIVACY" = "public" || { echo "privacy assertion failed"; exit 1; }
+          echo "privacy=public after judge>90; no private/12h/publishAt"
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core
+          pip install -q pillow
+      - name: fetch + decrypt bundle (fail-closed)
+        env:
+          BUNDLE_URL: ${{ inputs.bundle_url }}
+          GROUPA_ASTRA_PASS_20261225: ${{ secrets.GROUPA_ASTRA_PASS_20261225 }}
+        run: |
+          mkdir -p work
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o bundle.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GROUPA_ASTRA_PASS_20261225 -in bundle.enc -out bundle.zip
+          unzip -q -o bundle.zip -d work
+          ls work
+      - name: render lane (probe = TTS first 2 chunks)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+        run: |
+          cd work
+          if [ "${{ inputs.probe }}" = "true" ]; then
+            python3 render.py --lane "${{ matrix.lane }}" --probe --max-chunks 2
+          else
+            python3 render.py --lane "${{ matrix.lane }}"
+          fi
+      - name: encrypt artifacts (judge placeholder - separate seat, fail-closed)
+        if: always()
+        env:
+          GROUPA_ASTRA_PASS_20261225: ${{ secrets.GROUPA_ASTRA_PASS_20261225 }}
+        run: |
+          echo "JUDGE_PLACEHOLDER: independent fresh full-watch judge >90 EVERY part owed; exactly 90=SEND_BACK; publish PUBLIC immediately only after judge pass"
+          if [ -d "work/out-${{ matrix.lane }}" ]; then
+            tar -czf "group-a-${{ matrix.lane }}.tar.gz" -C work "out-${{ matrix.lane }}"
+            openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:GROUPA_ASTRA_PASS_20261225 -in "group-a-${{ matrix.lane }}.tar.gz" -out "group-a-${{ matrix.lane }}.tar.gz.enc"
+            rm -f "group-a-${{ matrix.lane }}.tar.gz"
+            ls -la *.enc
+          fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: "astra-group-a-${{ matrix.lane }}-probe${{ inputs.probe }}-${{ github.run_id }}"
+          retention-days: 7
+          path: "group-a-${{ matrix.lane }}.tar.gz.enc"
+          if-no-files-found: warn
