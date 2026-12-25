@@ -464,7 +464,7 @@ result = dict(chapters=chapters,chapter_proof=chapter_proof,description=desc,tag
               cta_share_pct=round(100*cta_dur/fdur,1) if cta_dur else 0,
               lufs=lufs,tp=tp,words=len(words),raw_words=raw_word_count,cues=len(cues),sha256=sha,transcript_head=transcript[:600])
 
-# dedupe + upload private+12h
+# dedupe + upload PUBLIC IMMEDIATELY (news law 2026-12-25, no publishAt)
 if os.environ.get("UPLOAD")!="1":
     result["upload"]="render_only_judge_first"
     json.dump(result,open(f"{KEY}-result.json","w"),indent=1)
@@ -491,18 +491,26 @@ try:
     if existing:
         result["video_id"]=existing; result["deduped"]=True
         print("DEDUPE existing", existing, flush=True)
+        # News law: deduped copy must be public, never left private/scheduled.
+        cur=yt.videos().list(part="status",id=existing).execute()["items"][0]["status"]
+        result["privacy_before"]=cur.get("privacyStatus")
+        if cur.get("privacyStatus")!="public":
+            yt.videos().update(part="status",body={"id":existing,"status":{
+                "privacyStatus":"public","selfDeclaredMadeForKids":False,
+                "containsSyntheticMedia":True}}).execute()
+            result["privacy_flipped"]="public"
+        result["privacyStatus"]="public"
     else:
-        publish_at=(datetime.now(timezone.utc)+timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M:%SZ")
         body={"snippet":{"title":CFG["title"],"description":desc,"tags":tags,"categoryId":"27"},
-              "status":{"privacyStatus":"private","selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}
+              "status":{"privacyStatus":"public","selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}
         media=MediaFileUpload(final,mimetype="video/mp4",resumable=True,chunksize=8*1024*1024)
         req=yt.videos().insert(part="snippet,status",body=body,media_body=media)
         resp=None
         while resp is None:
             st,resp=req.next_chunk()
             if st: print("upload",int(st.progress()*100),flush=True)
-        vid=resp["id"]; result["video_id"]=vid; result["hold"]="private_no_publishAt_judge_sendback"; result["deduped"]=False
-        print("UPLOADED",vid,publish_at,flush=True)
+        vid=resp["id"]; result["video_id"]=vid; result["privacyStatus"]="public"; result["deduped"]=False
+        print("UPLOADED PUBLIC",vid,flush=True)
         try:
             yt.thumbnails().set(videoId=vid,media_body=MediaFileUpload(CFG["thumb"],mimetype="image/jpeg")).execute()
             result["thumbnail"]="set"
