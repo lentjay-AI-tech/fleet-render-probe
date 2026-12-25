@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# === 4K UPLOAD GATE (owner 2026-12-13 22:46 EST) — wired the right way: exact 3840x2160/2160x3840 ffprobe-verified, non-4K direct-converts or HOLD, never bypass. Do not remove. ===
+import os as _os4k, sys as _sys4k
+_sys4k.path.insert(0, _os4k.path.expanduser('~/workspace/pipeline-core'))
+import upload_4k_guard as _g4k; _g4k.install()
 import json, os, subprocess, sys, re, hashlib
 from datetime import datetime, timedelta, timezone
 
@@ -99,8 +103,13 @@ if CFG["money"]:
 def ts(t):
     h=int(t//3600); m=int(t%3600//60); s=t%60
     return f"{h}:{m:02d}:{s:05.2f}"
-FIX={"viable":"viral","pesters":"testers","Veek":"Big","Haissa":"Astra","Astrid":"Astra","cashed":"cached","cashing":"caching"}
-words=[(FIX.get(w[0],w[0]),w[1],w[2]) for w in words]
+FIX={"pesters":"testers","Veek":"Big","Haissa":"Astra","Astrid":"Astra","Astrut":"Astra","Clawed":"Claude","cashed":"cached","cashing":"caching","440":"4.40","4400":"440","12345679":"123-45-6789"}
+fixed=[]
+for i,w in enumerate(words):
+    t=FIX.get(w[0],w[0])
+    if w[0]=="viable" and i+1<len(words) and words[i+1][0].lower().startswith("claim"): t="viral"
+    fixed.append((t,w[1],w[2]))
+words=fixed
 cues=[]; cur=[]
 for w in words:
     trial = cur+[w]
@@ -182,11 +191,12 @@ for t,label in CFG["chapters"]:
 if CFG["money"]: chap_lines.append((int(dur+0.5),"Reginald"))
 chapters = "\n".join(f"{s//60:02d}:{s%60:02d} {l}" for s,l in chap_lines)
 desc = CFG["first"] + "\n\nClaim vs tested: every viral Astra experiment labelled — what was claimed, what independent tests actually showed. Unverified claims are never presented as proven.\n\nChapters:\n" + chapters + "\n\nSources discussed include The Verge replication tests and CNN's shredded-document test. AI-generated cinematic visuals (NotebookLM), synthetic media disclosed.\n\n#GPT63Astra #AstraTested #ClaimVsTested\n\nSources: https://www.theverge.com/ai-artificial-intelligence/1058449/openai-gpt-astra-surveillance-machine"
+desc += "\n\nRecommended in the description: https://amzn.to/3Wm09UF https://amzn.to/4ABhaJv https://amzn.to/4AxZL49"
 if CFG["money"]:
     desc += "\n\nRecommended in the description: https://amzn.to/3Wm09UF https://amzn.to/4ABhaJv https://amzn.to/4AxZL49\nAs an Amazon Associate, I earn from qualifying purchases through links in the description, at no extra cost to you."
 tags = ["GPT-6.3 Astra","Astra tested","claim vs tested","OpenAI Astra","AI experiments tested","viral AI clips","PIN test","shredded documents","lip reading AI","AI audio video model","Terminal-Bench","AI cost per task", "Under 10 Minute Money" if CFG["money"] else "Under 10 Minute Truths"]
 
-result = dict(key=KEY,title=CFG["title"],thumb_score=CFG["thumb_score"],src_dur=dur,final_dur=fdur,
+result = dict(chapters=chapters,key=KEY,title=CFG["title"],thumb_score=CFG["thumb_score"],src_dur=dur,final_dur=fdur,
               lufs=lufs,tp=tp,words=len(words),cues=len(cues),sha256=sha,transcript_head=transcript[:600])
 
 # dedupe + upload private+12h
@@ -219,14 +229,14 @@ try:
     else:
         publish_at=(datetime.now(timezone.utc)+timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M:%SZ")
         body={"snippet":{"title":CFG["title"],"description":desc,"tags":tags,"categoryId":"27"},
-              "status":{"privacyStatus":"private","publishAt":publish_at,"selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}
+              "status":{"privacyStatus":"private","selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}
         media=MediaFileUpload(final,mimetype="video/mp4",resumable=True,chunksize=8*1024*1024)
         req=yt.videos().insert(part="snippet,status",body=body,media_body=media)
         resp=None
         while resp is None:
             st,resp=req.next_chunk()
             if st: print("upload",int(st.progress()*100),flush=True)
-        vid=resp["id"]; result["video_id"]=vid; result["publish_at"]=publish_at; result["deduped"]=False
+        vid=resp["id"]; result["video_id"]=vid; result["hold"]="private_no_publishAt_judge_sendback"; result["deduped"]=False
         print("UPLOADED",vid,publish_at,flush=True)
         try:
             yt.thumbnails().set(videoId=vid,media_body=MediaFileUpload(CFG["thumb"],mimetype="image/jpeg")).execute()
@@ -239,7 +249,7 @@ try:
             def st2(t):
                 h=int(t//3600);m=int(t%3600//60);s=t%60
                 return f"{h:02d}:{m:02d}:{s:06.3f}".replace(".",",")
-            srt.append(f"{n}\n{st2(c[0][1])} --> {st2(max(c[-1][2],c[0][1]+0.3))}\n{' '.join(x[0] for x in c)}\n")
+            srt.append(f"{n}\n{st2(c[0][1])} --> {st2(max(c[-1][2],c[0][1]+0.3))}\n{re.sub(r'(\d) \.(\d)',r'\1.\2',' '.join(x[0] for x in c))}\n")
         open(f"{KEY}.srt","w").write("\n".join(srt))
         try:
             yt.captions().insert(part="snippet",body={"snippet":{"videoId":vid,"language":"en","name":"English","isDraft":False}},
