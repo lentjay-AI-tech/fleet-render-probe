@@ -49,6 +49,31 @@ for s in segs:
         if t: words.append((t, round(w.start,3), round(w.end,3)))
 print("words", len(words), words[:5], words[-5:], flush=True)
 assert len(words) > 400, "ASR too few words SEND_BACK"
+if KEY=="money1":
+    # cut incoherent banter leak: "Only in this context" .. before "That is a 20 times"
+    txt=[w[0].lower().strip(".,?") for w in words]
+    def find_phrase(ph,start=0):
+        p=ph.split()
+        for i in range(start,len(txt)-len(p)):
+            if txt[i:i+len(p)]==p: return i
+        return None
+    a=find_phrase("only in this context"); b=find_phrase("that is a 20 times")
+    print("banter cut idx",a,b,flush=True)
+    if a and b and b>a:
+        t0,t1=words[a][1],words[b][1]
+        run(["ffmpeg","-y","-loglevel","error","-i",src,"-filter_complex",
+             f"[0:v]trim=0:{t0},setpts=PTS-STARTPTS[v0];[0:v]trim={t1},setpts=PTS-STARTPTS[v1];"
+             f"[0:a]atrim=0:{t0},asetpts=PTS-STARTPTS[a0];[0:a]atrim={t1},asetpts=PTS-STARTPTS[a1];"
+             "[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]","-map","[v]","-map","[a]",
+             "-c:v","libx264","-preset","veryfast","-crf","18","-c:a","aac","-b:a","192k","money1-cut.mp4"])
+        src="money1-cut.mp4"; dur=probe_dur(src)
+        subprocess.run(["ffmpeg","-y","-loglevel","error","-i",src,"-vn","-ac","1","-ar","16000","asr.wav"],check=True)
+        segs,_=model.transcribe("asr.wav",word_timestamps=True,language="en",vad_filter=True)
+        words=[]
+        for sg in segs:
+            for w in (sg.words or []):
+                if w.word.strip(): words.append((w.word.strip(),round(w.start,3),round(w.end,3)))
+        print("after cut dur",dur,"words",len(words),flush=True)
 transcript = " ".join(w[0] for w in words)
 open(f"{KEY}-transcript.txt","w").write(transcript)
 json.dump(words, open(f"{KEY}-words.json","w"))
@@ -71,6 +96,8 @@ if CFG["money"]:
 def ts(t):
     h=int(t//3600); m=int(t%3600//60); s=t%60
     return f"{h}:{m:02d}:{s:05.2f}"
+FIX={"viable":"viral","pesters":"testers","Veek":"Big","Haissa":"Astra","Astrid":"Astra","cashed":"cached","cashing":"caching"}
+words=[(FIX.get(w[0],w[0]),w[1],w[2]) for w in words]
 cues=[]; cur=[]
 for w in words:
     trial = cur+[w]
@@ -87,7 +114,7 @@ ass = ["[Script Info]","ScriptType: v4.00+","PlayResX: 1920","PlayResY: 1080",""
 "Style: Cap,DejaVu Sans,60,&H00FFFFFF,&H0000FFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,4,1,2,60,60,36,1","",
 "[Events]","Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
 for c in cues:
-    text = " ".join(x[0] for x in c).replace("{","").replace("}","")
+    text = re.sub(r"(\d) \.(\d)",r"\1.\2"," ".join(x[0] for x in c)).replace("{","").replace("}","")
     ass.append(f"Dialogue: 0,{ts(c[0][1])},{ts(max(c[-1][2],c[0][1]+0.3))},Cap,,0,0,0,,{text}")
 open(f"{KEY}.ass","w").write("\n".join(ass))
 print("cues", len(cues), flush=True)
@@ -128,23 +155,41 @@ run(["ffmpeg","-y","-loglevel","error","-i",final,"-vf","fps=1/30,scale=480:270,
 sha = hashlib.sha256(open(final,'rb').read()).hexdigest()
 
 # chapters scaled to actual main duration
-scale = dur / CFG["est"]
-chap_lines=[]
+# chapters anchored to ASR word timestamps by keyword
+ANCHOR={"Seventy five million views":"75","What Astra actually is":"December","Claim one, the PIN":"pin",
+"Claim two, the shredded documents":"shredded","Lip reading and the hidden die":"lip","The pattern":"pattern",
+"The numbers":"64","Label everything":"claim","The clip nobody argued about":"December",
+"Handwriting from pen motion":"pen","The car fault from sound":"car","Party tricks, real skills":"die",
+"Strong pattern matcher, weak oracle":"pattern","What you actually do":"tested",
+"Eleven times cheaper":"11","Tested Terminal-Bench math":"terminal","API pricing and caching":"caching",
+"Claim vs tested experiments":"claim","The move":"verify","Can it read your PIN":"pin",
+"PIN claim vs tested":"verge","Shredded docs and the CNN fail":"shredded","Privacy money rules":"guard",
+"Cheap tasks, real risk":"cheap"}
+chap_lines=[]; used=0
 for t,label in CFG["chapters"]:
-    st=int(t*scale)
-    if chap_lines and st - chap_lines[-1][0] < 10: continue
-    chap_lines.append((st,label))
+    kw=ANCHOR.get(label,"").lower(); st=None
+    for w in words:
+        if w[1]>=used and kw and kw in w[0].lower().strip(".,?"):
+            st=int(w[1]); break
+    if st is None: st=int(t*dur/CFG["est"])
+    if chap_lines and st-chap_lines[-1][0]<10: continue
+    if not chap_lines: st=0
+    chap_lines.append((st,label)); used=st+10
 if CFG["money"]: chap_lines.append((int(dur+0.5),"Reginald"))
 chapters = "\n".join(f"{s//60:02d}:{s%60:02d} {l}" for s,l in chap_lines)
-desc = CFG["first"] + "\n\nClaim vs tested: every viral Astra experiment labelled — what was claimed, what independent tests actually showed. Unverified claims are never presented as proven.\n\nChapters:\n" + chapters + "\n\nSources discussed include The Verge replication tests and CNN's shredded-document test. AI-generated cinematic visuals (NotebookLM), synthetic media disclosed.\n\n#GPT63Astra #AstraTested #ClaimVsTested"
+desc = CFG["first"] + "\n\nClaim vs tested: every viral Astra experiment labelled — what was claimed, what independent tests actually showed. Unverified claims are never presented as proven.\n\nChapters:\n" + chapters + "\n\nSources discussed include The Verge replication tests and CNN's shredded-document test. AI-generated cinematic visuals (NotebookLM), synthetic media disclosed.\n\n#GPT63Astra #AstraTested #ClaimVsTested\n\nSources: https://www.theverge.com/ai-artificial-intelligence/1058449/openai-gpt-astra-surveillance-machine"
 if CFG["money"]:
-    desc += "\n\nAs an Amazon Associate, I earn from qualifying purchases through links in the description, at no extra cost to you."
-tags = ["GPT-6.3 Astra","Astra tested","claim vs tested", "Under 10 Minute Money" if CFG["money"] else "Under 10 Minute Truths"]
+    desc += "\n\nRecommended in the description: https://amzn.to/3Wm09UF https://amzn.to/4ABhaJv https://amzn.to/4AxZL49\nAs an Amazon Associate, I earn from qualifying purchases through links in the description, at no extra cost to you."
+tags = ["GPT-6.3 Astra","Astra tested","claim vs tested","OpenAI Astra","AI experiments tested","viral AI clips","PIN test","shredded documents","lip reading AI","AI audio video model","Terminal-Bench","AI cost per task", "Under 10 Minute Money" if CFG["money"] else "Under 10 Minute Truths"]
 
 result = dict(key=KEY,title=CFG["title"],thumb_score=CFG["thumb_score"],src_dur=dur,final_dur=fdur,
               lufs=lufs,tp=tp,words=len(words),cues=len(cues),sha256=sha,transcript_head=transcript[:600])
 
 # dedupe + upload private+12h
+if os.environ.get("UPLOAD")!="1":
+    result["upload"]="render_only_judge_first"
+    json.dump(result,open(f"{KEY}-result.json","w"),indent=1)
+    print("RENDER_ONLY",json.dumps(result),flush=True); sys.exit(0)
 try:
     tok = json.loads(os.environ[CFG["token_env"]])
     from google.oauth2.credentials import Credentials
