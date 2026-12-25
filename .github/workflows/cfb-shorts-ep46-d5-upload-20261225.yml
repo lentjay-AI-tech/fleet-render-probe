@@ -1,0 +1,52 @@
+name: cfb-shorts-ep46-d5-upload-20261225
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_tag: {description: "Release tag holding encrypted bundle", required: true, type: string}
+      build_run: {description: "Build run id with artifact", required: true, type: string}
+concurrency: {group: cfb-shorts-ep46-d5-upload-20261225, cancel-in-progress: false}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PACKET_PASS: ${{ secrets.CFB_EP46_D5_PASS }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q pillow numpy google-auth requests
+      - name: Fetch bundle + build artifact
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download "${{ inputs.bundle_tag }}" --repo "$GITHUB_REPOSITORY" --pattern 'cfb-packet.tgz.enc' --dir /tmp
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/cfb-packet.tgz.enc -out /tmp/cfb-packet.tgz
+          tar -xzf /tmp/cfb-packet.tgz -C "$HOME"
+          mkdir -p /tmp/art && gh run download "${{ inputs.build_run }}" --repo "$GITHUB_REPOSITORY" -n cfb-shorts-ep46-d5-out -D /tmp/art
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/art/cfb-out.tgz.enc -out /tmp/cfb-out.tgz
+          mkdir -p /tmp/x && tar -xzf /tmp/cfb-out.tgz -C /tmp/x
+          cp /tmp/x/ep46/ep46-short-D5-final.mp4 /tmp/x/ep46/ep46-short-D5-final-4k.mp4 "$HOME/workspace/new-channel/shorts/ep46/"
+          cp /tmp/x/ep46/D5/segment.json /tmp/x/ep46/D5/qc-results.json /tmp/x/ep46/D5/captions.ass /tmp/x/ep46/D5/tts-log.json "$HOME/workspace/new-channel/shorts/ep46/D5/"
+          ls -la "$HOME/workspace/new-channel/shorts/ep46/"*D5* "$HOME/workspace/new-channel/shorts/ep46/D5/"
+          cat "$HOME/workspace/new-channel/shorts/ep46/D5/qc-results.json"
+          cat "$HOME/workspace/new-channel/shorts/ep46/D5/tts-log.json"
+      - name: Inject judge + likeness
+        run: python3 "$HOME/workspace/new-channel/shorts/ep46/inject_judge_d5.py"
+      - name: Upload PUBLIC + thumb + playlist
+        env: {YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"}
+        run: python3 "$HOME/workspace/new-channel/shorts/ep46/upload_ep46_d5_20261225.py" ep46 D5
+      - name: Encrypt result
+        if: always()
+        run: |
+          cd "$HOME/workspace/new-channel/shorts"
+          tar -czf /tmp/result.tgz ep46/D5/segment.json ep46/D5/qc-results.json ep46/D5/judge-2026-12-25.json ep46/D5/tts-log.json 2>/dev/null || tar -czf /tmp/result.tgz ep46/D5
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/result.tgz -out /tmp/result.tgz.enc
+          ls -la /tmp/result.tgz.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cfb-shorts-ep46-d5-result
+          path: /tmp/result.tgz.enc
+          retention-days: 3
