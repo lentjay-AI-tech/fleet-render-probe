@@ -1,0 +1,118 @@
+name: truths2-visual-patch-20261225
+on:
+  workflow_dispatch:
+permissions: {contents: read, actions: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PACKET_PASS: ${{ secrets.TRUTHS2_REGEN_PASS }}
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core openssl
+          pip install -q pillow
+      - name: patch
+        run: |
+          curl -fsSL --retry 3 -H "Accept: application/octet-stream" "https://github.com/lentjay-AI-tech/fleet-render-probe/releases/download/truths2-regen-20261225/bundle.zip.enc" -o /tmp/bundle.bin
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.bin -out /tmp/bundle.zip -pass env:PACKET_PASS
+          mkdir -p work && unzip -q -o /tmp/bundle.zip -d work && ls -lh work/src.mp4
+          cat > work/make_cards.py <<'CARDS'
+          from PIL import Image,ImageDraw,ImageFont
+          import subprocess,math,os
+          W,H,FPS=1280,720,12
+          OUT="/tmp/cards_patch"; os.makedirs(OUT,exist_ok=True)
+          def F(s,b=True):
+           return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans%s.ttf"%("-Bold" if b else ""),s)
+          BG=(13,18,32);CARD=(22,30,52);TEAL=(45,212,191);RED=(248,113,113);AMB=(251,191,36);WH=(245,247,250);MUT=(160,174,200);BLUE=(147,197,253)
+          def base(title,sub,t,acc):
+           im=Image.new('RGB',(W,H),BG);d=ImageDraw.Draw(im)
+           for i in range(28):
+            x=(i*173+int(t*18))%W;y=(i*97)%H;d.ellipse([x,y,x+5,y+5],fill=(35,48,80))
+           d.rounded_rectangle([70,55,W-70,H-55],28,fill=CARD,outline=acc,width=4)
+           d.text((110,85),title,font=F(50),fill=WH);d.text((112,150),sub,font=F(27,False),fill=MUT)
+           d.rectangle([110,195,260,203],fill=acc);return im,d
+          def ease(x): return 1-(1-min(max(x,0),1))**3
+          def bars(d,t,items,money,maxv):
+           for i,(lab,a,c) in enumerate(items):
+            y=250+i*190;d.text((110,y),lab,font=F(32),fill=WH)
+            for j,(name,val,col) in enumerate([("ASTRA",a,RED),("CLAUDE FABLE 5.2",c,BLUE)]):
+             yy=y+52+j*58;d.text((110,yy),name,font=F(21),fill=MUT)
+             p=ease(t/2.2-i*0.2-j*0.15);bw=int(600*(val/maxv)*p)
+             d.rounded_rectangle([380,yy,980,yy+34],8,fill=(35,48,80))
+             if bw>10:d.rounded_rectangle([380,yy,380+bw,yy+34],8,fill=col)
+             d.text((1000,yy-2),("$%.2f"%(val*p)) if money else ("%.1f"%(val*p)),font=F(30),fill=WH)
+          def seg(name,dur,draw):
+           for attempt in range(10):
+            p=subprocess.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-c:v','libx264','-preset','ultrafast','-threads','1','-crf','20','-pix_fmt','yuv420p',os.path.join(OUT,name)],stdin=subprocess.PIPE,stderr=subprocess.DEVNULL)
+            try:
+             for n in range(int(dur*FPS)): p.stdin.write(draw(n/FPS).tobytes())
+             p.stdin.close()
+            except BrokenPipeError:
+             p.wait();print(name,'retry',attempt,flush=True);continue
+            rc=p.wait();print(name,rc,flush=True)
+            if rc==0: return
+           raise SystemExit('failed '+name)
+          def d1(t):
+           im,d=base("SAME LEAGUE. REAL NUMBERS.","Raw intelligence + Terminal-Bench 4.1 - claim vs tested",t,TEAL)
+           bars(d,t,[("RAW INTELLIGENCE",64.0,64.8),("TERMINAL-BENCH 4.1",67.3,65.8)],False,80)
+           if t>4:d.text((110,640),"Close scores - not magic. A pattern matcher, measured.",font=F(28),fill=AMB)
+           return im
+          def d2(t):
+           im,d=base("THE COST GAP IS THE STORY","Cost per task - same work, wildly different bill",t,AMB)
+           bars(d,t,[("COST PER TASK",4.40,49.98)],True,55)
+           if t>3.5:
+            d.rounded_rectangle([110,470,1170,610],18,fill=(45,35,10),outline=AMB,width=3)
+            d.text((150,500),"11x CHEAPER PER TASK",font=F(54),fill=AMB)
+            d.text((150,565),"Cheap is why everyone will use it - and test its limits.",font=F(27,False),fill=WH)
+           return im
+          def d3(t):
+           phase=int(t//6)%4
+           titles=[("BUT THE RISK NUMBER","Compliance check - read this one slowly",RED),("79.2% VULNERABLE","That is the headline nobody should skip",RED),("ONLY 20.8% COMPLIANT","Cheap + capable + exposed = high risk",AMB),("LOW COST. HIGH RISK.","Use it like a tool. Guard it like a liability.",TEAL)]
+           title,sub,acc=titles[phase];im,d=base(title,sub,t,acc);p=ease((t-phase*6)/1.8)
+           d.pieslice([180,250,560,630],start=-90,end=-90+360*0.792*p,fill=RED)
+           d.pieslice([180,250,560,630],start=-90+360*0.792,end=270,fill=TEAL)
+           d.ellipse([270,340,470,540],fill=CARD);d.text((300,395),"79.2%",font=F(54),fill=WH);d.text((315,455),"vulnerable",font=F(24,False),fill=MUT)
+           d.rounded_rectangle([640,280,1140,380],16,fill=(60,25,30),outline=RED,width=3);d.text((675,305),"79.2%  VULNERABLE",font=F(36),fill=RED)
+           d.rounded_rectangle([640,410,1140,510],16,fill=(15,50,48),outline=TEAL,width=3);d.text((675,435),"20.8%  COMPLIANT",font=F(36),fill=TEAL)
+           d.text((640,545),"Panel %d of 4 - same data, no hiding it."%(phase+1),font=F(24,False),fill=MUT);return im
+          def d4(t):
+           im,d=base("PRIVATE DATA STAYS PRIVATE","The test that matters: locked, checked, verified",t,TEAL)
+           d.rounded_rectangle([300,250,980,560],22,fill=(10,14,26),outline=BLUE,width=5)
+           d.rectangle([590,560,690,600],fill=BLUE);d.rectangle([500,600,780,618],fill=BLUE)
+           for i,(s,c) in enumerate([("PRIVATE DATA",WH),("ACCESS: LOCKED",AMB),("CHECK: VERIFIED",TEAL)]):
+            if t>i*0.8:d.text((380,300+i*80),s,font=F(42),fill=c)
+           return im
+          seg('card1.mp4',20,d1);seg('card2.mp4',12,d2)
+          for ph in range(4): seg(f'card3{ph}.mp4',6.558,lambda t,ph=ph: d3(t+ph*6))
+          seg('card4.mp4',6.8,d4)
+          CARDS
+          cat > work/build_patch.sh <<'BUILD'
+          #!/bin/bash
+          set -e
+          W=$PWD/work; C=/tmp/cards_patch; mkdir -p $C; cd $W
+          python3 make_cards.py
+          ffmpeg -y -v error -i $C/card1.mp4 -i $C/card2.mp4 -i $C/card30.mp4 -i $C/card31.mp4 -i $C/card32.mp4 -i $C/card33.mp4 -ss 240.067 -t 58.233 -i src.mp4 -filter_complex "[0:v][1:v][2:v][3:v][4:v][5:v]concat=n=6:v=1:a=0,fps=30,format=yuv420p[v]" -map "[v]" -map 6:a -t 58.233 -c:v libx264 -preset veryfast -crf 24 -profile:v high -level 3.1 -g 60 -c:a aac -b:a 128k -ar 44100 -ac 1 $C/cards58.mp4
+          ffmpeg -y -v error -i $C/card4.mp4 -ss 302.533 -t 6.8 -i src.mp4 -filter_complex "[0:v]fps=30,format=yuv420p[v]" -map "[v]" -map 1:a -t 6.8 -c:v libx264 -preset veryfast -crf 24 -profile:v high -level 3.1 -g 60 -c:a aac -b:a 128k -ar 44100 -ac 1 $C/card4seg.mp4
+          ffmpeg -y -v error -i src.mp4 -t 240.067 -c copy $C/partA.mp4
+          ffmpeg -y -v error -ss 298.300 -i src.mp4 -t 4.233 -c copy $C/partB.mp4
+          ffmpeg -y -v error -ss 309.333 -i src.mp4 -c copy $C/partC.mp4
+          printf "file '%s'\n" $C/partA.mp4 $C/cards58.mp4 $C/partB.mp4 $C/card4seg.mp4 $C/partC.mp4 > $C/list.txt
+          ffmpeg -y -v error -f concat -safe 0 -i $C/list.txt -c copy $C/spliced.mp4
+          ffmpeg -y -v error -i $C/spliced.mp4 -vf scale=1280:720,fps=30 -c:v libx264 -preset veryfast -crf 29 -maxrate 900k -bufsize 1800k -profile:v high -level 3.1 -pix_fmt yuv420p -c:a aac -b:a 96k -ar 44100 -ac 1 -movflags +faststart patched.mp4
+          ffmpeg -y -v error -i patched.mp4 -vf "fps=1/18,scale=384:216,tile=6x4" -frames:v 1 contact_patched.jpg
+          for t in 245 255 268 280 290 296 305; do ffmpeg -y -v error -ss $t -i patched.mp4 -frames:v 1 -vf scale=384:216 $C/d_$t.jpg; done
+          ffmpeg -y -v error -i "$C/d_%d.jpg" -filter_complex tile=4x2 -frames:v 1 contact_defects.jpg || true
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,avg_frame_rate -of default=noprint_wrappers=1 patched.mp4
+          sha256sum patched.mp4; echo BUILD_OK
+          BUILD
+          bash work/build_patch.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: truths2-patched
+          path: |
+            work/patched.mp4
+            work/contact_patched.jpg
+            work/contact_defects.jpg
+          retention-days: 3
