@@ -125,7 +125,7 @@ def centered(text,size,y,fill=(255,255,255)):
  for ln in lines:
   w=d.textbbox((0,0),ln,font=f)[2]; d.text(((1080-w)/2,y),ln,font=f,fill=fill); y+=int(size*1.35)
  return y
-y=centered(CFG['company'].upper(),110,560); y=centered("New episodes every night at 8 o'clock",60,y+110)
+y=centered(CFG['company'].upper(),110,980); y=centered("New episodes every night at 8 o'clock",60,y+110)
 y=centered('Like · Subscribe · Share',56,y+110,(220,220,220)); centered('on Closed for Business',50,y+80,(180,180,180))
 img.save(f'{B}/endcard.png')
 os.makedirs(f'{B}/clips',exist_ok=True)
