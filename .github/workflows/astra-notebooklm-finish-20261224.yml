@@ -4,6 +4,7 @@ on:
     inputs:
       bundle_url: {required: true, type: string}
       upload: {required: false, default: "0", type: string}
+      keys: {required: false, default: '["truths1","truths2","money1","money2"]', type: string}
 permissions: {contents: read, actions: read}
 jobs:
   finish:
@@ -12,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        key: [truths1, truths2, money1, money2]
+        key: ${{ fromJSON(inputs.keys) }}
     env:
       PACKET_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
       YT_TOKEN_U10MT_JSON: ${{ secrets.YT_TOKEN_U10MT_JSON }}
@@ -31,7 +32,7 @@ jobs:
         run: |
           curl -fsSL --retry 3 -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.bin
           openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.bin -out /tmp/bundle.zip -pass env:PACKET_PASS
-          mkdir -p work && unzip -q -o /tmp/bundle.zip -d work && curl -fsSL -H 'Accept: application/vnd.github.raw' https://api.github.com/repos/lentjay-AI-tech/fleet-render-probe/contents/astra-finish.py -o work/bundle/finish.py && grep -c banter work/bundle/finish.py && ls -lh work/bundle
+          mkdir -p work && unzip -q -o /tmp/bundle.zip -d work && curl -fsSL --retry 5 --retry-delay 10 https://raw.githubusercontent.com/lentjay-AI-tech/fleet-render-probe/main/astra-finish.py -o work/bundle/finish.py && grep -c banter work/bundle/finish.py && ls -lh work/bundle
       - name: finish ${{ matrix.key }}
         working-directory: work/bundle
         run: python3 finish.py ${{ matrix.key }}
