@@ -22,7 +22,7 @@ jobs:
         run: |
           gh release download wire-machine-20261225b -R lentjay-AI-tech/fleet-render-probe -p 'wire-bundle2.zip.enc' -D /tmp
           openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/wire-bundle2.zip.enc -out /tmp/wire-bundle2.zip -pass env:PACKET_PASS
-          mkdir -p /tmp/bundle && cd /tmp/bundle && unzip -q /tmp/wire-bundle2.zip && ls -R | head -30
+          mkdir -p /tmp/bundle && cd /tmp/bundle && unzip -q /tmp/wire-bundle2.zip && if [ -d wireb ]; then cp -r wireb/* .; fi && ls -R | head -30
       - name: render ep1 ep2 parallel
         run: |
           BB=$HOME/workspace/ai-automation/bliss-breakdown
