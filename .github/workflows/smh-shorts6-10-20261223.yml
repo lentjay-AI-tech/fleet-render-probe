@@ -28,6 +28,7 @@ jobs:
       GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
       GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
       GEMINI_KEY_9: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
     steps:
       - uses: actions/checkout@v4
         with:
