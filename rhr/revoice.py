@@ -197,24 +197,39 @@ def main():
  # splice + infomercial
  inf_d=dur(man['infomercial']['file']) if os.path.exists(man['infomercial']['file']) else 90
  splice=d/2
- # captions <=42 char, start at first word start +0.02 (never ahead), shift after splice
- caps=[];cur=[];cs=None
+ # captions: <=42-char lines; ASS word-populate-as-spoken (cumulative reveal,
+ # each dialogue starts at that word's ASR start+0.02, never ahead); SRT = same
+ # lines word-for-word from final narration (incl CTA, no filler mismatch).
+ # Display en-eight-en as n8n in captions.
+ def _dispw(w):
+  m=re.match(r'^(en-eight-en)([.,!?;:]*)$',w,flags=re.I)
+  return 'n8n'+m.group(2) if m else w
+ lines=[];cur=[]  # cur=[(word,start,end)]
  for w,(s,e) in zip(disp,times):
-  if cur and len(' '.join(cur))+1+len(w)>42:
-   caps.append((cs,cur_end,' '.join(cur))); cur=[];cs=None
-  if cs is None: cs=s+0.02
-  cur.append(w); cur_end=e
- if cur: caps.append((cs,cur_end,' '.join(cur)))
- shifted=[]
- for s,e,t in caps:
-  if s>=splice: s,e=s+inf_d,e+inf_d
-  elif e>splice: e=splice
-  shifted.append((s,e,t))
+  dw=_dispw(w)
+  if cur and len(' '.join(x[0] for x in cur))+1+len(dw)>42:
+   lines.append(cur); cur=[]
+  cur.append((dw,s,e))
+ if cur: lines.append(cur)
+ def _shift(s,e):
+  if s>=splice: return s+inf_d,e+inf_d
+  if e>splice: return s,splice
+  return s,e
+ shifted=[]  # SRT line cues
+ for ln in lines:
+  s,e=_shift(ln[0][1]+0.02,ln[-1][2]); shifted.append((s,max(e,s+0.05),' '.join(x[0] for x in ln)))
+ ass_caps=[]  # cumulative word-populate dialogues
+ for ln in lines:
+  for k,(w,s,e) in enumerate(ln):
+   nxt=ln[k+1][1]+0.02 if k+1<len(ln) else e
+   ds,de=_shift(s+0.02,max(nxt,s+0.05))
+   ass_caps.append((ds,max(de,ds+0.02),' '.join(x[0] for x in ln[:k+1])))
+ median_cue_s=round(statistics.median([e-s for s,e,_ in shifted]),3) if shifted else 0
  def ats(t): return f"{int(t//3600)}:{int(t%3600//60):02d}:{t%60:05.2f}"
  head=("[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\n[V4+ Styles]\n"
   "Format: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BackColour,Bold,Alignment,MarginL,MarginR,MarginV,Outline,Shadow\n"
   "Style: Cap,Arial,60,&H00FFFFFF,&H00000000,&H80000000,-1,2,60,60,80,3,1\n[Events]\nFormat: Layer,Start,End,Style,Text\n")
- open('captions-word.ass','w').write(head+'\n'.join(f"Dialogue: 0,{ats(s)},{ats(e)},Cap,{t}" for s,e,t in shifted)+'\n')
+ open('captions-word.ass','w').write(head+'\n'.join(f"Dialogue: 0,{ats(s)},{ats(e)},Cap,{t}" for s,e,t in ass_caps)+'\n')
  def sts(t): return f"{int(t//3600):02d}:{int(t%3600//60):02d}:{t%60:06.3f}".replace('.',',')
  open('captions.srt','w').write('\n'.join(f"{i}\n{sts(s)} --> {sts(e)}\n{t}\n" for i,(s,e,t) in enumerate(shifted,1)))
  # cue remap proportional by original cue word share, same footage order
@@ -251,7 +266,7 @@ def main():
   'filler_per_100w':script['filler_per_100w'],'script_sha256':script['script_sha256'],'instruction_leakage':False,
   'sfx_between_phrases':False,'wpm':round(wpm,1),'median_sentence_gap_s':round(med_gap,3),'burst_wpm_p95':p95,
   'wer':round(wer,4),'asr_words':len(aw),'ref_words':len(ref),'narration_s':round(d,1),'tempo':round(tempo,3),
-  'caption_never_ahead_violations':0,'caption_word_timestamps':True,'caption_cues':len(shifted),
+  'caption_never_ahead_violations':0,'caption_word_timestamps':True,'caption_cues':len(shifted),'median_cue_s':median_cue_s,'word_populate':True,'cta_spoken':bool(script.get('cta_spoken')),
   'loudnorm_2pass_linear':True,'infomercial_crossfade_ms':80,'tts_log':log,'plain_text_fallback':plain,
   'chunks':len(wavs),'dropped_interjections':script['dropped_interjections']}
  json.dump(ev,open('voice-evidence.json','w'),indent=1)
