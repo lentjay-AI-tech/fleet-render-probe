@@ -5,6 +5,8 @@ Correct segment order by construction: sentence cues in script order, real
 archive footage assigned per cue, owner infomercial mid-episode, captions
 populate-as-spoken from whisper word timings, -14 LUFS."""
 import os, re, json, sys, subprocess, difflib, hashlib, math, urllib.request, urllib.parse
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from hook_gate import HOOK_TOPICS, is_hook_storefront  # loop25 run51743615775
 EP = os.environ["EP"]; B = f"scripts/cfb4546_rebuild/bundle{EP}"; W = "work"; EV = "ev"
 os.makedirs(W, exist_ok=True); os.makedirs(EV, exist_ok=True)
 def run(cmd, **kw):
@@ -497,9 +499,20 @@ if EP == "46":
         _bad = ["a talking head interview closeup","a cartoon or animation","a title card with text","a kitchen or cooking scene",
                 "factory machinery","a person sick in bed","an empty field or landscape","a gravestone or cemetery",
                 "a living room or bedroom interior","a boat on water","an abstract graphic or map"]
+        # loop25: generic _good counts office/interior as good, so hook pick
+        # by generic clip chose archive/telephone-office frames (run51743615775
+        # cue0/1). clip_store = storefront-exterior sim minus anti-hook sim.
+        _store = ["a level legible drugstore storefront filling the frame",
+                  "a pharmacy storefront exterior with readable sign",
+                  "a retail shopfront exterior on a main street"]
+        _anti = ["a man on a telephone in an office","a man working in an archive",
+                 "a store interior with shelves and counter","a crowd on a city street",
+                 "cars and street traffic","a talking head interview closeup"]
         with torch.no_grad():
             _tg = _model.get_text_features(**_proc(text=_good, return_tensors="pt", padding=True)); _tg = _clip_feat(_tg,"text_embeds"); _tg = _tg/_tg.norm(dim=-1, keepdim=True)
             _tb = _model.get_text_features(**_proc(text=_bad, return_tensors="pt", padding=True)); _tb = _clip_feat(_tb,"text_embeds"); _tb = _tb/_tb.norm(dim=-1, keepdim=True)
+            _ts = _model.get_text_features(**_proc(text=_store, return_tensors="pt", padding=True)); _ts = _clip_feat(_ts,"text_embeds"); _ts = _ts/_ts.norm(dim=-1, keepdim=True)
+            _ta = _model.get_text_features(**_proc(text=_anti, return_tensors="pt", padding=True)); _ta = _clip_feat(_ta,"text_embeds"); _ta = _ta/_ta.norm(dim=-1, keepdim=True)
         os.makedirs(f"{W}/clipframes", exist_ok=True)
         def _win_frame(p):
             fp = f"{W}/clipframes/{p['window_id'].replace('/','_').replace('#','_')}.jpg"
@@ -520,8 +533,10 @@ if EP == "46":
             for _b in range(0, len(_imgs), 64):
                 _f = _model.get_image_features(**_proc(images=_imgs[_b:_b+64], return_tensors="pt")); _f = _clip_feat(_f,"image_embeds"); _f = _f/_f.norm(dim=-1, keepdim=True)
                 _g = (_f @ _tg.T).max(dim=1).values.tolist(); _bd = (_f @ _tb.T).max(dim=1).values.tolist()
+                _sf = (_f @ _ts.T).max(dim=1).values.tolist(); _an = (_f @ _ta.T).max(dim=1).values.tolist()
                 for _k, _i in enumerate(_idx[_b:_b+64]):
                     pool[_i]["clip"] = round(float(_g[_k] - _bd[_k]), 4)
+                    pool[_i]["clip_store"] = round(float(_sf[_k] - _an[_k]), 4)  # loop25
         _scored = [p for p in pool if "clip" in p]
         _keep_pos = [p for p in pool if p.get("clip", 0) > 0]  # loop22 strict keep
         _keep = [p for p in pool if p.get("clip", 0) > -0.06]  # loop18 pool depth
@@ -537,6 +552,7 @@ if EP == "46":
         assert _cap46(pool) >= len(split_cues), f"capacity proof FAIL post-clip capacity {_cap46(pool)} < cues {len(split_cues)} windows={len(pool)}"
         print(f"EP46 CAPACITY PROOF post-clip windows={len(pool)} assets={len(set(p['id'] for p in pool))} cues={len(split_cues)} asset_cap=25 window_cap=15 capacity={_cap46(pool)}", flush=True)
         json.dump({p["window_id"]: p.get("clip") for p in pool}, open(f"{EV}/clip-scores.json","w"))
+        json.dump({p["window_id"]: p.get("clip_store") for p in pool}, open(f"{EV}/clip-store-scores.json","w"))  # loop25
     except Exception as _ex:
         print("CLIP unavailable, fail-open:", str(_ex)[:200], flush=True)
 
@@ -581,18 +597,19 @@ for ci,c in enumerate(split_cues):
                    "metadata_fit": overlap >= 1 or topic_hit or p.get("topic")==ct,
                    "fit": overlap >= 1 or topic_hit or p.get("topic")==ct})
 if EP=="46":
-    # loop18 hook: cues0-2 = CLIP-best level storefront/pharmacy windows,
+    # loop25 hook: cues0-2 = clip_store-best (storefront-exterior, not generic
+    # clip which ranked office/archive good, run51743615775) windows,
     # distinct assets, no adjacent repeat, asset cap25. Loop17 forced
     # Royal/ToMarket gave tilted car/street frame-2 (hook88) - retired.
     _hook_used=set()
     for ci in range(3):
-        _cand=[x for x in pool if x.get("topic") in ("pharmacy","store","closing","shelf")
+        _cand=[x for x in pool if x.get("topic") in HOOK_TOPICS
                and x["uses"]<cap and asset_uses.get(x["id"],0)<ASSET_CAP46
                and x["window_id"] not in _hook_used
                and (ci==0 or x["id"]!=assign[ci-1]["asset"])
                and (ci==2 or x["id"]!=assign[ci+1]["asset"])]
         assert _cand, f"hook pool exhausted cue {ci}"
-        _new=max(_cand,key=lambda x:(x.get("clip",0),-x["uses"],-asset_uses.get(x["id"],0)))
+        _new=max(_cand,key=lambda x:(x.get("clip_store",0),x.get("clip",0),-x["uses"],-asset_uses.get(x["id"],0)))  # loop25
         _old=next(x for x in pool if x["window_id"]==assign[ci]["window_id"])
         if _old is not _new:
             _old["uses"]-=1; asset_uses[_old["id"]]=asset_uses.get(_old["id"],1)-1
@@ -603,7 +620,8 @@ if EP=="46":
             "query":_new["query"],"asset_topic":_new.get("topic"),"fit":True,"metadata_fit":True,"forced_opening":True})
     assert len({assign[i]["window_id"] for i in range(3)})==3
     assert all(assign[i]["asset"]!=assign[i+1]["asset"] for i in range(2))
-    print("EP46 HOOK cues0-2",[assign[i]["window_id"] for i in range(3)],flush=True)
+    print("EP46 HOOK cues0-2",[assign[i]["window_id"] for i in range(3)],
+          "clip_store",[next(x.get("clip_store") for x in pool if x["window_id"]==assign[i]["window_id"]) for i in range(3)],flush=True)  # loop25
 if EP=="46":
     _wc={}
     for a in assign: _wc[a["window_id"]] = _wc.get(a["window_id"],0)+1
@@ -688,6 +706,10 @@ if os.environ.get("VISION_CHECK") == "1":
           "(pharmacy/drugstore/store/street/office/sign/closing/customer). Era retail/street/pharmacy/office B-roll matching the chapter setting is 'fit'. "
           "'bad' for ANY legible named retail chain signage other than Thrift Drug (Blockbuster, Circuit City, Best Buy, Rainbow, United Science, Walgreens, CVS, Rite Aid, Eckerd, Walmart, Kmart, Sears), gravestone/cemetery, industrial smoke/skyline filler, factory machinery, "
           "house-only/lawn-only for store cues, cartoon, talking-head interview, title card, blank/black, playground/classroom unless cue is about that. "
+          "HOOK RULE: cues 0, 1 and 2 are 'bad' unless the frame clearly shows a level, legible storefront or "
+          "drugstore/store frontage filling the frame; interior, office, telephone, archive, crowd/street-traffic, "
+          "tilted, soft-signage or closeup hook frames are 'bad' even if they match the chapter setting, and a "
+          "passing hook 'seen' must include the word storefront. "
           "Return ONLY a JSON array: [{\"i\":number,\"v\":\"fit|mismatch|bad\",\"seen\":\"3-6 words\"}] for every cell.\n" + listing)
         body = json.dumps({"contents":[{"parts":[{"text":prompt},
             {"inlineData":{"mimeType":"image/jpeg","data":base64.b64encode(open(grid_path,"rb").read()).decode()}}]}],
@@ -767,7 +789,7 @@ if os.environ.get("VISION_CHECK") == "1":
                   "/", len(items), "unchecked", sum(1 for ci in items if verdicts.get(ci,{}).get("v")=="unchecked"), flush=True)
         return verdicts
     banned = {ci:set() for ci in range(len(assign))}; banned_cue_windows = {ci:set() for ci in range(len(assign))}; banned_windows = set(); asset_strikes={}; banned_assets=set()  # loop17b
-    fit_windows=set(); bad_windows=set(); asset_bad={}  # loop19 proven windows; loop21 per-asset bad count (all mismatch/bad, not only bad-class strikes)
+    fit_windows=set(); bad_windows=set(); asset_bad={}; hook_fit_windows=set()  # loop25 proven storefront windows  # loop19 proven windows; loop21 per-asset bad count (all mismatch/bad, not only bad-class strikes)
     BADCLASS46=re.compile(r"talking|interview|cartoon|animated|animation|title card|text overlay|blank|black screen|dark frame|kitchen|cooking|dining|living room|bedroom|eating|factory|machinery|industrial|grave|cemetery|map graphic|document|certificate|form graphic|abstract|classroom|chalkboard|explosion|telephone",re.I)  # loop21: explosion/telephone seen bad cues528/719 run51703324233
     pending = list(range(len(assign)))
     for rnd in range(20):  # loop21: was 12; run51703324233 tail 3 bad at round12 break-before-reassign = guaranteed assert fail. Extra rounds only run while bad/requeue remain (tail grids are 1x25)
@@ -781,8 +803,18 @@ if os.environ.get("VISION_CHECK") == "1":
             v = {"fits":"fit","fitting":"fit","ok":"fit","good":"fit","mismatched":"mismatch","badfit":"bad"}.get(v,v)
             if v not in ("fit","mismatch","bad","unchecked"): v="unchecked"
             _seen = str(raw.get("seen",""))
+            # loop25 deterministic hook override (run51743615775): generic
+            # vision called 'man on telephone in office' fit at cue1/t=2 and
+            # BADCLASS only fired on mismatch/bad, so the storefront gate
+            # failed only AFTER render. Hook fit requires affirmative
+            # storefront seen; anything else is bad + window-banned below.
+            if EP=="46" and ci<3 and v=="fit" and not is_hook_storefront(_seen):
+                print(f"EP46 HOOK OVERRIDE cue {ci} fit->bad seen={_seen!r} window={assign[ci]['window_id']}", flush=True)
+                v="bad"
             verdicts[ci] = {"v":v,"seen":_seen}; assign[ci]["vision"] = v; assign[ci]["vision_seen"] = _seen
-            if v=="fit": fit_windows.add(assign[ci]["window_id"])  # loop19 proven-good segment
+            if v=="fit":
+                fit_windows.add(assign[ci]["window_id"])  # loop19 proven-good segment
+                if EP=="46" and ci<3: hook_fit_windows.add(assign[ci]["window_id"])  # loop25
             elif v=="bad": bad_windows.add(assign[ci]["window_id"])  # loop19 proven bad-type segment: never reassign anyone into it
             if v == "unchecked" and _seen == "frame_invalid":
                 frame_invalid.add(ci); bad.append(ci)  # skip/reassign: this window yields no valid frame
@@ -791,7 +823,7 @@ if os.environ.get("VISION_CHECK") == "1":
                 requeue.append(ci)  # api/missing verdict: requeue as-is, never ban/reassign on no evidence
             elif v in ("mismatch","bad"):
                 bad.append(ci); asset_bad[assign[ci]["asset"]]=asset_bad.get(assign[ci]["asset"],0)+1  # loop21
-                if BADCLASS46.search(_seen) or re.search(r"smoke|tombstone|graveyard|circuit city|blockbuster|best buy|geek squad|walgreens|rite aid|revco|eckerd|phar-mor|walmart|kmart|sears|rainbow|united science", _seen.lower()):
+                if (EP=="46" and ci<3) or BADCLASS46.search(_seen) or re.search(r"smoke|tombstone|graveyard|circuit city|blockbuster|best buy|geek squad|walgreens|rite aid|revco|eckerd|phar-mor|walmart|kmart|sears|rainbow|united science", _seen.lower()):
                     banned_windows.add(assign[ci]["window_id"])  # window-ban bad-class segment
                     _a=assign[ci]["asset"]; asset_strikes[_a]=asset_strikes.get(_a,0)+1
                     if asset_strikes[_a]>=3: banned_assets.add(_a)  # loop17 pool preservation  # repeat bad-class asset: ban whole asset
@@ -880,9 +912,10 @@ if os.environ.get("VISION_CHECK") == "1":
                 # 983/983. At cap, fall through to capped _reassign_best tiers.
                 _alt = [p for p in pool if p["id"]==_cur_asset and p["window_id"]!=_cur_window
                         and p["window_id"] not in banned_windows and p["window_id"] not in bad_windows
-                        and p["window_id"] not in banned_cue_windows[ci] and p["uses"] < cap and p.get("clip",0) >= 0]
+                        and p["window_id"] not in banned_cue_windows[ci] and p["uses"] < cap and p.get("clip",0) >= 0
+                        and (ci>=3 or p.get("topic") in HOOK_TOPICS)]  # loop25 hook topic hard
                 if _alt and (ci==0 or assign[ci-1]["asset"]!=_cur_asset) and (ci+1>=len(assign) or assign[ci+1]["asset"]!=_cur_asset):
-                    _new = max(_alt, key=lambda x:((x["window_id"] in fit_windows), (x["window_id"] not in bad_windows), x.get("clip",0), -x["uses"]))  # loop20 proven-fit, then not-bad, then CLIP
+                    _new = max(_alt, key=lambda x:((x["window_id"] in hook_fit_windows) if ci<3 else (x["window_id"] in fit_windows), (x["window_id"] not in bad_windows), x.get("clip_store",0) if ci<3 else x.get("clip",0), -x["uses"]))  # loop25 hook: proven-storefront, then clip_store
                     banned_cue_windows[ci].add(_cur_window); _new["uses"] += 1
                     if ci in _vacated: asset_uses[_new["id"]] = asset_uses.get(_new["id"],0)+1
                     else: _old["uses"] -= 1
@@ -900,7 +933,9 @@ if os.environ.get("VISION_CHECK") == "1":
                     if p["window_id"] in banned_windows or p["window_id"] in banned_cue_windows[ci]: continue  # loop20: bad_windows NOT hard-excluded: bad verdict is cue+offset-specific (49 windows both fit+bad in run51695865059 ev); hard ban left <=121/371 windows. Bad-class windows stay hard-banned via banned_windows; per-cue ban hard; reassigned cue rechecked next round
                     if _proven_fit_only and p["window_id"] not in fit_windows: continue  # loop19 strike tier: proven-fit windows only
                     if _never_bad and p["window_id"] in bad_windows: continue  # loop22 proven tier: never judged bad
-                    if _same_topic and p.get("topic") != _ct: continue  # loop22 proven-fit SAME topic as chapter
+                    if _same_topic and ci<3 and p.get("topic") not in HOOK_TOPICS: continue  # loop25 hook topics, not chapter store-only
+                    if _same_topic and ci>=3 and p.get("topic") != _ct: continue  # loop22 proven-fit SAME topic as chapter
+                    if ci<3 and p["window_id"] in bad_windows: continue  # loop25 hook never-bad hard, every tier
                     if _tail and (p["window_id"] not in fit_windows or p["window_id"] in bad_windows or p.get("clip",0) < 0 or p.get("topic") not in ("pharmacy","store","shelf","customer","closing","counter","sign")): continue  # loop21 tail exploit: proven-fit, never-bad, CLIP>=0, retail topic only
                     if not _allow_cue_asset and p["id"] in banned[ci]: continue
                     if not _allow_banned_assets and p["id"] in banned_assets: continue
@@ -908,10 +943,11 @@ if os.environ.get("VISION_CHECK") == "1":
                     if not _allow_adjacent and ci>0 and assign[ci-1]["asset"]==p["id"]: continue
                     if not _allow_adjacent and ci+1<len(assign) and assign[ci+1]["asset"]==p["id"]: continue
                     if p["uses"] >= cap: continue
-                    if _topic_filter and EP=="46" and ci < 15 and p.get("topic") not in ("pharmacy","store","closing","shelf"): continue
+                    if EP=="46" and ci < 3 and p.get("topic") not in HOOK_TOPICS: continue  # loop25 hook topic hard in EVERY tier (cue2 street-crowd root)
+                    if _topic_filter and EP=="46" and ci < 15 and p.get("topic") not in HOOK_TOPICS: continue
                     overlap = len(_ck & p["kw"])
                     topic_hit = bool(p.get("topic") and (p["topic"] in _ck or TOPIC_KW.get(p["topic"],set()) & _ck))
-                    score = overlap*9 + (30 if topic_hit else 0) + (35 if p.get("topic")==_ct and (topic_hit or overlap) else 12 if p.get("topic")==_ct else 0) - (28 if _ct in ("office","closing","counter") and p.get("topic")==_ct and not topic_hit and not overlap else 0) - p["uses"]*2.2 - asset_uses.get(p["id"],0)*2.0 + p.get("clip",0)*900 - ASSET_PRIOR46.get(p["id"],0) + (120 if p["window_id"] in fit_windows else 0) - (80 if p["window_id"] in bad_windows else 0) - (40 if p["id"] in banned_assets else 0) - asset_strikes.get(p["id"],0)*8 - min(asset_bad.get(p["id"],0),10)*10  # loop20 CLIP900/proven-fit120/bad-window-80 soft; loop21 asset bad-count penalty (Houseint1954/StoryWit1950 repeat-bad tail)
+                    score = (300 if ci<3 and p["window_id"] in hook_fit_windows else 0) + (p.get("clip_store",0)*2000 if ci<3 else 0) + overlap*9 + (30 if topic_hit else 0) + (35 if p.get("topic")==_ct and (topic_hit or overlap) else 12 if p.get("topic")==_ct else 0) - (28 if _ct in ("office","closing","counter") and p.get("topic")==_ct and not topic_hit and not overlap else 0) - p["uses"]*2.2 - asset_uses.get(p["id"],0)*2.0 + p.get("clip",0)*900 - ASSET_PRIOR46.get(p["id"],0) + (120 if p["window_id"] in fit_windows else 0) - (80 if p["window_id"] in bad_windows else 0) - (40 if p["id"] in banned_assets else 0) - asset_strikes.get(p["id"],0)*8 - min(asset_bad.get(p["id"],0),10)*10  # loop20 CLIP900/proven-fit120/bad-window-80 soft; loop21 asset bad-count penalty (Houseint1954/StoryWit1950 repeat-bad tail)
                     if _best is None or score>_best[0]: _best=(score,p,overlap,topic_hit)
                 return _best
             # loop20 HARD in every tier: asset<=25, window<=15, adjacent0, no
@@ -987,6 +1023,13 @@ if os.environ.get("VISION_CHECK") == "1":
     if _unchecked:
         raise SystemExit(f"VISION GATE FAIL incomplete: unchecked {len(_unchecked)}/{len(assign)} cues {_unchecked[:20]} "
                          f"(api/missing/frame_invalid after {VISION['rounds']} rounds) - fail-closed, no render")
+    if EP=="46":
+        # loop25 prevention gate: t2-storefront criteria proven on the exact
+        # midpoint frames BEFORE render, never discovered post-render again.
+        _hook_bad=[a["cue"] for a in assign[:3] if a.get("vision")!="fit" or not is_hook_storefront(a.get("vision_seen",""))]
+        assert not _hook_bad, f"EP46 HOOK GATE FAIL pre-render cues {_hook_bad} seen={[assign[i].get('vision_seen') for i in range(3)]} windows={[assign[i]['window_id'] for i in range(3)]}"
+        print("EP46 HOOK GATE PASS pre-render cues0-2",[assign[i]["window_id"] for i in range(3)],
+              [assign[i].get("vision_seen") for i in range(3)],flush=True)
 
 # ---------- render visual segments in cue order + infomercial mid-episode ----------
 _inf_dur0 = dur(f"{W}/infomercial.mp4"); _own = min(38.0, max(10.0,_inf_dur0-20))
