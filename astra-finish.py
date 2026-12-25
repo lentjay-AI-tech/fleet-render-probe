@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# === 4K UPLOAD GATE (owner 2026-12-13 22:46 EST) — wired the right way: exact 3840x2160/2160x3840 ffprobe-verified, non-4K direct-converts or HOLD, never bypass. Do not remove. ===
+import os as _os4k, sys as _sys4k
+_sys4k.path.insert(0, _os4k.path.expanduser('~/workspace/pipeline-core'))
+import upload_4k_guard as _g4k; _g4k.install()
 import json, os, subprocess, sys, re, hashlib
 from datetime import datetime, timedelta, timezone
 
