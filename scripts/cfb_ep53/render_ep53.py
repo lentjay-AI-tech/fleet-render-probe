@@ -87,6 +87,12 @@ for pi, p in enumerate(spoken):
 print(f"paras 43 spoken, tts chunks {len(jobs)}", flush=True)
 
 working = [None]; lock = threading.Lock(); cool_until = {}
+# Prevention 2026-12-25 (51797455691 350-min burn): 403/401/400 dead-key
+# slots are excluded permanently (slot6 403 x850 never cooled before);
+# pool-wide 429 with zero successes fail-fasts instead of 6 cooldown
+# rounds x 2 workers burning the whole workflow timeout. Cache artifact
+# still uploads via workflow always() step, so rerun reuses landed chunks.
+dead_slots = set(); consec_fails = [0]; any_ok = [False]
 import time
 def tts_one(job, attempt=0):
     pi, ci, text = job
@@ -101,11 +107,12 @@ def tts_one(job, attempt=0):
             "generationConfig":{"responseModalities":["AUDIO"],
             "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":
             {"voiceName":"Orus"}}}}}
-    for rnd in range(6):
+    for rnd in range(3):
         models = MODELS
         for model in models:
             for ki in range(len(KEYS)):
                 slot = (ki+attempt+rnd) % len(KEYS)
+                if slot in dead_slots: continue
                 if cool_until.get((model,slot),0) > time.time(): continue
                 req = urllib.request.Request(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -120,15 +127,24 @@ def tts_one(job, attempt=0):
                             wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(24000)
                             wf.writeframes(raw)
                     if dur(out) < 1.0: raise ValueError("short")
-                    with lock: working[0] = (model, slot)
+                    with lock: working[0] = (model, slot); any_ok[0] = True; consec_fails[0] = 0
                     print(f"tts p{pi+1:02d}c{ci} ok {model} slot{slot} {dur(out):.1f}s", flush=True)
                     return out
                 except Exception as e:
                     code = getattr(e,'code',type(e).__name__)
-                    if code in (429,503):
-                        with lock: cool_until[(model,slot)] = time.time() + 180
+                    with lock:
+                        consec_fails[0] += 1
+                        if code in (400,401,403):
+                            dead_slots.add(slot)
+                            print(f"tts slot{slot} EXCLUDED dead-key HTTP{code}", flush=True)
+                        elif code in (429,503):
+                            cool_until[(model,slot)] = time.time() + 180
+                    if len(dead_slots) >= len(KEYS):
+                        print("SEND_BACK tts pool all slots dead-key excluded, fail-fast", flush=True); return None
+                    if consec_fails[0] >= 60:
+                        print(f"SEND_BACK tts pool exhausted {consec_fails[0]} consecutive fails since last ok, fail-fast (no 350-min burn)", flush=True); return None
                     print(f"tts p{pi+1:02d}c{ci} fail r{rnd} {model}/{slot}:{code}", flush=True)
-        wait = min(45 * (2 ** rnd), 300)
+        wait = min(30 * (2 ** rnd), 90)
         print(f"tts p{pi+1:02d}c{ci} cooldown {wait}s", flush=True); time.sleep(wait)
     return None
 
