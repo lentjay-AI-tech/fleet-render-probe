@@ -1,0 +1,47 @@
+name: astra-lane-d-chronos-20261225
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url: {required: true, type: string}
+      mode: {required: false, default: "tts", type: string}
+concurrency: {group: "astra-lane-d-chronos-20261225", cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  chronos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core
+          pip install -q "faster-whisper==1.1.1" "av==13.1.0" pillow
+      - name: fetch encrypted bundle (fail-closed)
+        env: {BUNDLE_URL: "${{ inputs.bundle_url }}", PACKET_PASS: "${{ secrets.ASTRA_LANEC_PACKET_PASS }}"}
+        run: |
+          mkdir -p packet-workspace
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in /tmp/bundle.enc -out /tmp/bundle.zip
+          unzip -q -o /tmp/bundle.zip -d packet-workspace
+          ls -la packet-workspace/chronos/
+      - name: chronos seat
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+        run: python3 packet-workspace/chronos/render.py "${{ inputs.mode }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: "astra-lane-d-chronos-${{ inputs.mode }}-${{ github.run_id }}"
+          retention-days: 7
+          path: |
+            packet-workspace/chronos/tts-qc.json
+            packet-workspace/chronos/qc.json
+            packet-workspace/chronos/chapters.json
+            packet-workspace/chronos/footage-manifest.json
+            packet-workspace/chronos/contact.jpg
+            packet-workspace/chronos/final.mp4
+            packet-workspace/chronos/voice.opus
+            packet-workspace/chronos/chunks/*.wav
+          if-no-files-found: warn
