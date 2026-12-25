@@ -1,0 +1,19 @@
+name: stoic-sovereign-fix2-release
+on:
+  workflow_dispatch:
+permissions: {contents: write, actions: read}
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: stoic-sovereign-fix2-video
+          run-id: 51795448787
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: out
+      - name: Release asset
+        env: {GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}"}
+        run: |
+          ls -lh out
+          gh release create stoic-sovereign-fix2-20261225 out/video-4k.mp4 out/contact-sheet.jpg out/render.json out/caps.srt -R lentjay-AI-tech/fleet-render-probe -t "stoic sovereign fix2" -n "render artifact" || gh release upload stoic-sovereign-fix2-20261225 out/video-4k.mp4 out/contact-sheet.jpg out/render.json out/caps.srt -R lentjay-AI-tech/fleet-render-probe --clobber
