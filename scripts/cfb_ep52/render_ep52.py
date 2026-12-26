@@ -13,7 +13,11 @@ from concurrent.futures import ThreadPoolExecutor
 B = "work/bundle"; OUT = "out-ep52"; os.makedirs(OUT, exist_ok=True)
 os.makedirs("work/tts", exist_ok=True); os.makedirs("work/img", exist_ok=True)
 os.makedirs("work/shots", exist_ok=True)
-MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
+# Fallback chain proven Ep53 2026-12-26 (3.8 pool 429/403 exhausted,
+# 2.5-flash-preview HTTP200; Ep51 51981487285 SEND_BACK 71/72 p20c0 3.8-only).
+MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts",
+          "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts",
+          "gemini-3.1-flash-tts-preview"]
 CH = [("Cold Open",1),("The Clerk From Coalton",3),
       ("The Dance Hall Store",6),("Inventing the Supermarket",9),
       ("The Weekly Ritual",12),("Two Doors, One Car Park",15),
