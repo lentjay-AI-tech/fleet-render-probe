@@ -1,0 +1,50 @@
+name: alexa-wire-ep08-rerender-20261226
+on:
+  workflow_dispatch:
+    inputs:
+      packet_pass: {required: true, type: string}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip zip > /dev/null
+          pip install -q "faster-whisper==1.1.1" "av==13.1.0" numpy
+      - name: fetch bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKET_PASS: ${{ inputs.packet_pass }}
+        run: |
+          gh release download alexa-wire-ep08-rerender-20261226 -R lentjay-AI-tech/fleet-render-probe -p 'ep08-rerender-bundle.zip.enc' -D /tmp
+          mkdir -p /tmp/bundle
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/ep08-rerender-bundle.zip.enc -out /tmp/ep08-rerender-bundle.zip -pass env:PACKET_PASS
+          unzip -q -o /tmp/ep08-rerender-bundle.zip -d /tmp/bundle
+          ls -lh /tmp/bundle /tmp/bundle/segments
+      - name: align captions to bundled voice
+        run: |
+          cd /tmp/bundle && python3 align_rerender.py
+          ls -lh captions-aligned.ass alignment.json
+      - name: render exact 3840x2160 -14 LUFS
+        env:
+          PACKET_PASS: ${{ inputs.packet_pass }}
+        run: |
+          cd /tmp/bundle && python3 render_final.py
+          ls -lh final-3840x2160.mp4 render-qc.json
+          cat render-qc.json
+          zip -qr /tmp/ep08-rerender-final.zip final-3840x2160.mp4 render-qc.json alignment.json captions-aligned.ass frames thumbnail.jpg METADATA.md manifest.json
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/ep08-rerender-final.zip -out /tmp/ep08-rerender-final.zip.enc -pass env:PACKET_PASS
+          ls -lh /tmp/ep08-rerender-final.zip.enc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alexa-wire-ep08-rerender-final
+          path: |
+            /tmp/ep08-rerender-final.zip.enc
+            /tmp/bundle/render-qc.json
+            /tmp/bundle/alignment.json
+            /tmp/bundle/frames
+          retention-days: 7
+          if-no-files-found: error
