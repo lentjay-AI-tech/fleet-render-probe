@@ -24,6 +24,13 @@ jobs:
           gh release download circuit-ep03-eta-in -R lentjay-AI-tech/fleet-render-probe -p 'bundle2.zip.enc' -D /tmp && mv /tmp/bundle2.zip.enc /tmp/bundle.zip.enc
           openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.zip.enc -out /tmp/bundle.zip -pass env:PACKET_PASS
           unzip -q -o /tmp/bundle.zip -d /tmp/work && ls /tmp/work/bundle
+          python3 - <<'PYEOF'
+          import pathlib
+          p=pathlib.Path('/tmp/work/bundle/build_ep03.py'); s=p.read_text()
+          s=s.replace('"-t",f"{dur:.3f}","-vf",vf,','"-t",f"{dur:.3f}","-frames:v",str(int(round(dur*30)) ),"-vf",vf,')
+          assert 'frames:v' in s
+          p.write_text(s); print('frames cure applied')
+          PYEOF
       - name: prevention gate
         run: python3 /tmp/work/bundle/gate_v9.py /tmp/work/bundle/build_ep03.py
       - name: render segments + finalize
