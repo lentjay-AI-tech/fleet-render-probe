@@ -13,9 +13,13 @@ on:
 permissions: {contents: read, actions: write}
 jobs:
   run:
+    environment: truths-walmart-lane
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
+      - name: mask packet pass
+        env: {TRUTHS_WALMART_PASS: "${{ secrets.TRUTHS_WALMART_PASS }}"}
+        run: echo "::add-mask::$TRUTHS_WALMART_PASS"
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
@@ -112,11 +116,11 @@ jobs:
       - name: encrypt outputs (public repo)
         if: inputs.mode != 'upload' && inputs.mode != 'sanitize-probe' && steps.preflight.outputs.working == '1'
         env:
-          TRUTHS_PACKET_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
+          TRUTHS_WALMART_PASS: ${{ secrets.TRUTHS_WALMART_PASS }}
         run: |
           mkdir -p enc-out
           for f in $(find packet-workspace -type f \( -name "final*.mp4" -o -name "contact*.jpg" -o -name "truths-qc.json" -o -name "sourced-manifest.json" -o -name "line-starts.json" -o -name "thumbnail-4k.jpg" -o -name "*voice*.wav" -o -name "bg-*" -o -name "*bg*.jpg" \)); do
-            openssl enc -aes-256-cbc -salt -pbkdf2 -in "$f" -out "enc-out/$(basename $f).enc" -pass env:TRUTHS_PACKET_PASS
+            openssl enc -aes-256-cbc -salt -pbkdf2 -in "$f" -out "enc-out/$(basename $f).enc" -pass env:TRUTHS_WALMART_PASS
           done
           ls -la enc-out
       - name: download render artifact
@@ -134,10 +138,10 @@ jobs:
           YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_U10MT_JSON }}
           VIDEO_NAME: ${{ inputs.video_name }}
           THUMB_NAME: ${{ inputs.thumb_name }}
-          TRUTHS_PACKET_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
+          TRUTHS_WALMART_PASS: ${{ secrets.TRUTHS_WALMART_PASS }}
         run: |
           mkdir -p dec
-          find src -type f | head -30; for f in $(find src -name "*.enc"); do openssl enc -d -aes-256-cbc -pbkdf2 -in "$f" -out "dec/$(basename ${f%.enc})" -pass env:TRUTHS_PACKET_PASS; done
+          find src -type f | head -30; for f in $(find src -name "*.enc"); do openssl enc -d -aes-256-cbc -pbkdf2 -in "$f" -out "dec/$(basename ${f%.enc})" -pass env:TRUTHS_WALMART_PASS; done
           ls -la dec
           META_JSON=$(python3 -c "import json,os,re; m=json.loads(os.environ['META_JSON']); san=lambda t: re.sub(r'[ \t]{2,}',' ',__import__('functools').reduce(lambda a,p: re.sub(p[0],p[1],a),[(r'\s*->\s*',' to '),(r'\s*>=\s*',' at least '),(r'\s*<=\s*',' at most '),(r'>\s*(\d)',r'above \1'),(r'<\s*(\d)',r'below \1'),(r'>','above'),(r'<','below')],str(t or ''))).strip(); m['title']=san(m['title'])[:100]; m['description']=san(m['description'])[:5000]; m['tags']=[san(t) for t in m.get('tags',[])]; assert '<' not in m['title']+m['description']+''.join(m['tags']) and '>' not in m['title']+m['description']+''.join(m['tags']); print(json.dumps(m))")
           export META_JSON
