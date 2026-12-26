@@ -1,0 +1,63 @@
+name: chronos-ep01-sfxfree-fix-20261226
+on: {workflow_dispatch: {}}
+permissions: {contents: write}
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q numpy
+      - name: fetch sfxfree final + decrypt
+        env: {PACKET_PASS: "${{ secrets.CHRONOS_EP01_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p work out && cd work
+          gh release download chronos-ep01-sfxfree-final-20261226 -R "$GITHUB_REPOSITORY" -p 'final.tar.enc.part-*'
+          cat final.tar.enc.part-* > final.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in final.tar.enc -out final.tar
+          tar -xf final.tar && ls -lh
+      - name: second gate pass + loudness fix, video copy
+        run: |
+          cd work
+          python3 ../chronos-sfxfree/clean_gate.py chronos-ep01-1177bc-sfxfree-4k.mp4 | tee ../out/gate-before-fix.txt
+          python3 ../chronos-sfxfree/apply_env.py chronos-ep01-1177bc-sfxfree-4k.mp4
+          ffmpeg -i clean48.wav -af loudnorm=I=-14:TP=-2:LRA=11:print_format=json -f null - 2> loud1.txt; grep -A3 input_i loud1.txt | head
+          MI=$(grep -o '"input_i" : "[^"]*"' loud1.txt | grep -o '\-[0-9.]*'); GAIN=$(python3 -c "print(round(-14.2-($MI),2))"); echo measured $MI gain $GAIN
+          ffmpeg -v error -y -i chronos-ep01-1177bc-sfxfree-4k.mp4 -i clean48.wav -map 0:v -map 1:a -c:v copy \
+            -af "volume=${GAIN}dB,alimiter=limit=0.70:level=false" -c:a aac -b:a 192k -ar 48000 -ac 1 \
+            -movflags +faststart -shortest ../out/chronos-ep01-1177bc-sfxfree-4k.mp4
+          ffprobe -v error -show_streams -show_format ../out/chronos-ep01-1177bc-sfxfree-4k.mp4 > ../out/final-probe.txt
+          grep -E 'width|height|duration=' ../out/final-probe.txt | head
+          sha256sum ../out/chronos-ep01-1177bc-sfxfree-4k.mp4 | tee ../out/sha256.txt; ls -lh ../out/
+      - name: verify
+        run: |
+          cd work
+          python3 ../chronos-sfxfree/clean_gate.py ../out/chronos-ep01-1177bc-sfxfree-4k.mp4 > ../out/verify-gate.txt; cat ../out/verify-gate.txt
+          ffmpeg -i ../out/chronos-ep01-1177bc-sfxfree-4k.mp4 -vn -af loudnorm=print_format=json -f null - 2> ../out/loud-final.txt
+          grep -E 'input_i|input_tp' ../out/loud-final.txt
+          cp captions.srt ../out/ 2>/dev/null || true
+      - name: store encrypted release v2 (NO youtube, NO swap/delete qMfrv3Cd1kg)
+        env: {PACKET_PASS: "${{ secrets.CHRONOS_EP01_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          cd out
+          tar -cf /tmp/final.tar chronos-ep01-1177bc-sfxfree-4k.mp4 captions.srt sha256.txt final-probe.txt verify-gate.txt loud-final.txt gate-before-fix.txt
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/final.tar -out /tmp/final.tar.enc
+          split -b 900M /tmp/final.tar.enc /tmp/final.tar.enc.part-
+          TAG="chronos-ep01-sfxfree-final-v2-20261226"
+          gh release delete "$TAG" -R "$GITHUB_REPOSITORY" -y --cleanup-tag || true
+          gh release create "$TAG" /tmp/final.tar.enc.part-* -R "$GITHUB_REPOSITORY" -t "Chronos Ep01 SFX-free 4K final v2 (encrypted)" -n "Gate-cleaned x2, -14 LUFS, exact 3840x2160. Private Studio only; do NOT delete/swap qMfrv3Cd1kg."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chronos-ep01-sfxfree-v2-result
+          path: |
+            out/sha256.txt
+            out/final-probe.txt
+            out/verify-gate.txt
+            out/loud-final.txt
+            out/gate-before-fix.txt
+            out/captions.srt
+          retention-days: 90
+          if-no-files-found: ignore
