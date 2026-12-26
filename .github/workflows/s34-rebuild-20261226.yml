@@ -1,0 +1,41 @@
+name: s34-rebuild-20261226
+on:
+  workflow_dispatch:
+permissions: {contents: read, actions: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core
+          pip install -q "faster-whisper==1.1.1" "av==13.1.0" pillow
+      - name: fetch bundle
+        run: |
+          mkdir -p packet-workspace
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/lentjay-AI-tech/fleet-render-probe/releases/assets/945379268" -o /tmp/bundle.zip
+          unzip -q -o /tmp/bundle.zip -d packet-workspace
+          test -f packet-workspace/rebuild_clean.py
+      - name: rebuild short3 short4 audio-clean
+        env:
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 packet-workspace/rebuild_clean.py short3 short4
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: s34-rebuild-${{ github.run_id }}
+          path: |
+            packet-workspace/short3/rebuild-clean/final-2160x3840.mp4
+            packet-workspace/short3/rebuild-clean/thumbnail.jpg
+            packet-workspace/short3/rebuild-clean/metadata.json
+            packet-workspace/short3/rebuild-clean/audio-qc.json
+            packet-workspace/short4/rebuild-clean/final-2160x3840.mp4
+            packet-workspace/short4/rebuild-clean/thumbnail.jpg
+            packet-workspace/short4/rebuild-clean/metadata.json
+            packet-workspace/short4/rebuild-clean/audio-qc.json
+          if-no-files-found: warn
