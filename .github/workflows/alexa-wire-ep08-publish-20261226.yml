@@ -49,8 +49,8 @@ jobs:
           from google.auth.transport.requests import AuthorizedSession
           TITLE="BREAKING: Tencent's Draft Model Claims 3.15x Faster AI"
           meta=pathlib.Path('/tmp/final/METADATA.md').read_text()
-          desc=meta.split('## Description')[1].split('## Pinned comment')[0].strip()
-          pin=meta.split('## Pinned comment')[1].split('## Tags')[0].strip()
+          desc=meta.split('## Description')[1].split('## Pinned comment')[0].strip().replace('>','to').replace('<','')
+          pin=meta.split('## Pinned comment')[1].split('## Tags')[0].strip().replace('>','to').replace('<','')
           pathlib.Path('/tmp/yt.json').write_text(os.environ['YT_TOKEN_JSON'])
           creds=Credentials.from_authorized_user_file('/tmp/yt.json')
           s=AuthorizedSession(creds)
