@@ -8,10 +8,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
       - name: deps
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip > /dev/null
-          pip install -q faster-whisper pillow numpy
+          pip install -q "faster-whisper==1.1.1" "av==13.1.0" pillow numpy
       - name: fetch bundle
         env:
           GH_TOKEN: ${{ github.token }}
