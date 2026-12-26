@@ -1,0 +1,16 @@
+name: cfb-ep4849-mains-finish
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  mains:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q google-auth requests
+      - env:
+          TOK1: "${{ secrets.CFB_YT_TOKEN_JSON }}"
+          TOK2: "${{ secrets.YT_TOKEN_CFB_JSON }}"
+        run: python3 packets/cfb-ep4849-shorts-s23-20261225/mains_finish.py
