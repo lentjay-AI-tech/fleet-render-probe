@@ -1,0 +1,43 @@
+name: alexa-wire-next-20261226
+on:
+  workflow_dispatch:
+jobs:
+  render:
+    environment: alexa-wire-next
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip zip > /dev/null
+      - name: fetch bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ secrets.NEXT_PACKET_PASS }}
+        run: |
+          echo "::add-mask::$PACKET_PASS"
+          gh release download alexa-wire-next-20261226 -R lentjay-AI-tech/fleet-render-probe -p 'next-bundle.zip.enc' -D /tmp
+          mkdir -p /tmp/bundle
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/next-bundle.zip.enc -out /tmp/next-bundle.zip -pass env:PACKET_PASS
+          unzip -q -o /tmp/next-bundle.zip -d /tmp/bundle
+          ls -lh /tmp/bundle /tmp/bundle/segments
+      - name: render exact 3840x2160 -14 LUFS
+        env:
+          PACKET_PASS: ${{ secrets.NEXT_PACKET_PASS }}
+        run: |
+          echo "::add-mask::$PACKET_PASS"
+          cd /tmp/bundle && python3 render_final.py
+          ls -lh final-3840x2160.mp4 render-qc.json
+          cat render-qc.json
+          zip -qr /tmp/next-final.zip final-3840x2160.mp4 render-qc.json frames thumbnail.jpg METADATA.md manifest.json SEGMENT-PLAN.json captions.ass
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/next-final.zip -out /tmp/next-final.zip.enc -pass env:PACKET_PASS
+          ls -lh /tmp/next-final.zip.enc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alexa-wire-next-final
+          path: |
+            /tmp/next-final.zip.enc
+            /tmp/bundle/render-qc.json
+            /tmp/bundle/frames
+          retention-days: 7
+          if-no-files-found: error
