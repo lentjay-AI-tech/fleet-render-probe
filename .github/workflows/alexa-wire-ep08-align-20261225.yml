@@ -1,0 +1,40 @@
+name: alexa-wire-ep08-align-20261225
+on:
+  workflow_dispatch:
+    inputs:
+      packet_pass: {required: true, type: string}
+jobs:
+  align:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip zip > /dev/null
+          pip install -q faster-whisper
+      - name: fetch bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ inputs.packet_pass }}
+        run: |
+          gh release download alexa-wire-ep08-align-20261225 -R lentjay-AI-tech/fleet-render-probe -p 'ep08-align-bundle.zip.enc' -D /tmp
+          mkdir -p /tmp/bundle
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/ep08-align-bundle.zip.enc -out /tmp/ep08-align-bundle.zip -pass env:PACKET_PASS
+          unzip -q -o /tmp/ep08-align-bundle.zip -d /tmp/bundle
+          ls -lh /tmp/bundle
+      - name: whisper align
+        env:
+          PACKET_PASS: ${{ inputs.packet_pass }}
+        run: |
+          cd /tmp/bundle && python3 align.py
+          ls -lh captions-aligned.ass alignment.json
+          zip -qr /tmp/ep08-aligned.zip captions-aligned.ass alignment.json
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/ep08-aligned.zip -out /tmp/ep08-aligned.zip.enc -pass env:PACKET_PASS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alexa-wire-ep08-align
+          path: /tmp/ep08-aligned.zip.enc
+          retention-days: 7
+          if-no-files-found: error
