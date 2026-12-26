@@ -10,7 +10,7 @@ m=re.search(r'\{\s*"input_i".*?\}',p.stderr,re.S); meas=json.loads(m.group(0)); 
 ln=(f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:"
     f"measured_LRA={meas['input_lra']}:measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=true,aresample=48000")
 cmd=['ffmpeg','-y','-v','error','-stats']
-for s in plan: cmd+=['-loop','1','-t',str(s['dur']),'-i',s['file']]
+for s in plan: cmd+=['-i',s['file']]
 cmd+=['-i','narration.mp3']
 fc=[]
 for i,s in enumerate(plan):
