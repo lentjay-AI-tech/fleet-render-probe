@@ -25,6 +25,7 @@ jobs:
           mkdir -p packet && cp art/thumbnail.jpg art/ep45-captions-loop17.srt art/upload-package-loop17.json packet/ && ls -lh final.mp4 packet
       - name: 4K convert gate
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
           ffmpeg -nostdin -v error -y -i final.mp4 -vf scale=3840:2160:flags=lanczos -c:v libx264 -preset faster -crf 20 -c:a copy final-4k.mp4
           ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 final-4k.mp4 | grep -qx '3840,2160'
           mv final-4k.mp4 final.mp4; ls -lh final.mp4
