@@ -195,7 +195,7 @@ def render(m,out):
            # Final audio preserves 2-pass loudnorm I=-14 TP=-2 prebuild (2026-12-26 fix:
            # was volume/limiter stack + loudnorm I=-11.4 defeating -14, QC -14±1.5 fail risk).
            # Limiter 0.79 (-2.04dB) only caps AAC overshoot; no SFX/music added, footage muted.
-           '-filter_complex',f'[0:v]ass={ass},scale=3840:2160:flags=bilinear[vout];[1:a]aresample=48000,alimiter=limit=0.60:attack=1:release=50:level=false[aout]','-map','[vout]','-map','[aout]','-c:v','libx264','-preset','ultrafast','-crf','27',
+           '-filter_complex',f'[0:v]ass={ass},scale=3840:2160:flags=bilinear[vout];[1:a]aresample=48000,volume=0.4dB,alimiter=limit=0.70:attack=1:release=50:level=false[aout]','-map','[vout]','-map','[aout]','-c:v','libx264','-preset','ultrafast','-crf','27',
            '-c:a','aac','-b:a','192k','-movflags','+faststart',out],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     tail=[]
     for line in p.stdout:
