@@ -295,13 +295,13 @@ run(["ffmpeg","-y","-loglevel","error","-i","work/narr-full.wav","-i","work/bed.
      "-filter_complex",f"[1:a]{bed_f}[bed];[0:a][bed]amix=inputs=2:duration=first:normalize=0[mix]",
      "-map","[mix]","-c:a","pcm_s16le","work/mix.wav"])
 r = run(["ffmpeg","-i","work/mix.wav","-af",
-         "loudnorm=I=-14:TP=-1.0:LRA=11:print_format=json","-f","null","-"])
+         "loudnorm=I=-14:TP=-2.0:LRA=11:print_format=json","-f","null","-"])
 meas = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}")+1])
 print("loudnorm meas", meas, flush=True)
 run(["ffmpeg","-y","-loglevel","error","-i","work/mix.wav","-af",
-     f"loudnorm=I=-14:TP=-1.0:LRA=11:measured_I={meas['input_i']}:"
+     f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={meas['input_i']}:"
      f"measured_TP={meas['input_tp']}:measured_LRA={meas['input_lra']}:"
-     f"measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=false,alimiter=limit=0.89:level=false",
+     f"measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=false,aresample=192000,alimiter=limit=0.794:level=false:attack=5:release=50,aresample=48000",
      "-ar","48000","-c:a","pcm_s16le","work/final-audio.wav"])
 
 tokens = []
@@ -473,6 +473,22 @@ probe = json.loads(run(["ffprobe","-v","error","-show_format","-show_streams",
 r = run(["ffmpeg","-i",final,"-af","loudnorm=I=-14:TP=-1:print_format=json",
          "-f","null","-"])
 loud = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}")+1])
+# Bob Katz TP guard (2026-12-26): AAC encode overshoot pushed TP to -0.24 vs
+# -0.9 gate. Ceiling now -2.0 loudnorm + oversampled limiter; this loop is
+# the prevention gate: re-encode audio-only with exact cut if TP still hot.
+for _tp_try in range(2):
+    if float(loud["input_tp"]) <= -0.9: break
+    _cut = -1.3 - float(loud["input_tp"])
+    print(f"TP FIX cut {_cut:.2f}dB tp={loud['input_tp']}", flush=True)
+    run(["ffmpeg","-y","-loglevel","error","-i",final,"-map","0:v","-map","0:a",
+         "-c:v","copy","-af",f"volume={_cut:.2f}dB,aresample=192000,alimiter=limit=0.794:level=false:attack=5:release=50,aresample=48000",
+         "-c:a","aac","-b:a","192k","-ar","48000","-movflags","+faststart",final+".tpfix.mp4"])
+    os.replace(final+".tpfix.mp4", final)
+    sha = hashlib.sha256(open(final,"rb").read()).hexdigest()
+    probe = json.loads(run(["ffprobe","-v","error","-show_format","-show_streams","-of","json",final]).stdout)
+    r = run(["ffmpeg","-i",final,"-af","loudnorm=I=-14:TP=-1:print_format=json","-f","null","-"])
+    loud = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}")+1])
+    print("TP FIXED", sha, loud, flush=True)
 print("FINAL", sha, probe["format"]["duration"], loud, flush=True)
 os.makedirs("work/frames", exist_ok=True)
 run(["ffmpeg","-y","-loglevel","error","-i",final,"-vf",
