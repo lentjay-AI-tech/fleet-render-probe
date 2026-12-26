@@ -38,7 +38,14 @@ else:
     probe=json.loads(run(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-show_entries','format=duration,size','-of','json',a.final]).stdout)
     res['width']=probe['streams'][0]['width']; res['height']=probe['streams'][0]['height']
     res['duration_s']=float(probe['format']['duration']); res['size_bytes']=int(probe['format']['size'])
-    expected=dur(m['source_audio'])+dur(m['infomercial']['file']); res['expected_duration_s']=round(expected,1)
+    # 2026-12-26 hole cure: expected uses TRIMMED infomercial (mirror inf_trim)
+    _id=dur(m['infomercial']['file']); _st,_en=0.0,_id
+    _r=run(['ffmpeg','-nostdin','-i',m['infomercial']['file'],'-vn','-af','silencedetect=noise=-45dB:d=0.8','-f','null','-'])
+    for _a,_b in re.findall(r'silence_end: ([0-9.]+) \| silence_duration: ([0-9.]+)',_r.stderr):
+        _e,_dd=float(_a),float(_b)
+        if _e-_dd<0.1 and _dd>1.0: _st=max(0.0,_e-0.3)
+        if abs(_e-_id)<0.6 and _dd>1.0: _en=min(_id,_e-_dd+0.3)
+    expected=dur(m['source_audio'])+(_en-_st); res['expected_duration_s']=round(expected,1)
     # contact sheet (12 frames across full runtime) for human judge
     run(['ffmpeg','-y','-v','error','-i',a.final,'-vf',f"fps=12/{res['duration_s']:.0f},scale=384:216,format=yuvj420p,tile=4x3",'-frames:v','1','sheet.jpg'])
     # silence/hole + tail sweep (owner 2026-12-22: 8.0s tail, holes unproven)
