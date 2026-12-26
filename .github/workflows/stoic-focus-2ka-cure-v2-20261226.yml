@@ -44,7 +44,7 @@ jobs:
           cd work
           ffprobe -v error -show_streams -show_format out/stoic-focus-2Ka-SoAXksI-cure-v2-4k.mp4 > out/final-probe.txt; cat out/final-probe.txt
           sha256sum out/stoic-focus-2Ka-SoAXksI-cure-v2-4k.mp4 | tee out/sha256.txt
-          for t in 2 6 20 102 200 355 420 435; do ffmpeg -y -v error -ss $t -i out/stoic-focus-2Ka-SoAXksI-cure-v2-4k.mp4 -frames:v 1 -vf scale=960:540 out/frame-$t.jpg; done
+          for t in 2 6 20 102 200 355 420 435; do ffmpeg -y -v error -ss $t -i out/stoic-focus-2Ka-SoAXksI-cure-v2-4k.mp4 -frames:v 1 -vf scale=960:540,format=yuvj420p out/frame-$t.jpg; done
           ffmpeg -i out/stoic-focus-2Ka-SoAXksI-cure-v2-4k.mp4 -vn -af loudnorm=print_format=json -f null - 2> out/loud-final.txt; tail -15 out/loud-final.txt
           cp cure-audio/captions-populate60.ass cure-assets/credits.txt metadata/metadata.json thumbnail/thumbnail-1280x720.jpg out/
       - name: store encrypted final release (NO youtube upload/delete)
