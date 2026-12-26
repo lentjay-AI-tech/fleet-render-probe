@@ -71,7 +71,7 @@ jobs:
           video=pathlib.Path('/tmp/final/final-3840x2160.mp4');size=video.stat().st_size
           body={'snippet':{'title':TITLE,'description':desc,'tags':['breaking AI news','AI news today','THE ALEXA WIRE','ep08'],'categoryId':'28','defaultLanguage':'en'},'status':{'privacyStatus':'public','selfDeclaredMadeForKids':False,'containsSyntheticMedia':True}}
           r=s.post('https://www.googleapis.com/upload/youtube/v3/videos',params={'uploadType':'resumable','part':'snippet,status'},headers={'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Length':str(size),'X-Upload-Content-Type':'video/mp4'},data=json.dumps(body))
-          print('session',r.status_code,flush=True);r.raise_for_status();loc=r.headers['Location'];vid=None;offset=0
+          print('session',r.status_code,r.text[:1000],flush=True);r.raise_for_status();loc=r.headers['Location'];vid=None;offset=0
           with open(video,'rb') as f:
            while offset<size:
             data=f.read(8*1024*1024);end=offset+len(data)-1
