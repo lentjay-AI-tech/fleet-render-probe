@@ -28,15 +28,12 @@ jobs:
           import pathlib
           p=pathlib.Path('/tmp/work/bundle/build_ep03.py'); s=p.read_text()
           s=s.replace('"-t",f"{dur:.3f}","-vf",vf,','"-t",f"{dur:.3f}","-frames:v",str(int(round(dur*30)) ),"-vf",vf,')
-          assert 'frames:v' in s
-          # root fix 2026-12-26: src-og4c1urBoqA keyframe gap 74.7-106.8s; C01/C03/C09 offsets 75/90/105 inside gap -> empty segments
-          for a,b in [('"C01":("src-og4c1urBoqA.mp4",75,','"C01":("src-og4c1urBoqA.mp4",58,'),
-                      ('"C03":("src-og4c1urBoqA.mp4",90,','"C03":("src-og4c1urBoqA.mp4",112.5,'),
-                      ('"C09":("src-og4c1urBoqA.mp4",105,','"C09":("src-og4c1urBoqA.mp4",32,'),
-                      ('trim=start=6:end=12.8','trim=start=6:end=13.4')]:
-              assert a in s, a; s=s.replace(a,b)
-          p.write_text(s); print('frames+keyframe-gap cure applied')
-          g=pathlib.Path('/tmp/work/bundle/gate_v9.py'); gs=g.read_text().replace('trim=start=6:end=12.8','trim=start=6:end=13.4'); g.write_text(gs)
+          # og4 source timestamp gaps ss82-105 zero-frame: move C01/C03/C09 starts
+          s=s.replace('"C01":("src-og4c1urBoqA.mp4",75,"Stephen James RLBench"','"C01":("src-efeS9AczbTk.mp4",45,"Yuke Zhu SURREAL"')
+          s=s.replace('"C03":("src-og4c1urBoqA.mp4",90,','"C03":("src-og4c1urBoqA.mp4",122,')
+          s=s.replace('"C09":("src-og4c1urBoqA.mp4",105,','"C09":("src-og4c1urBoqA.mp4",138,')
+          assert 'frames:v' in s and '"C03":("src-og4c1urBoqA.mp4",122,' in s
+          p.write_text(s); print('frames+starts cure applied')
           PYEOF
       - name: prevention gate
         run: python3 /tmp/work/bundle/gate_v9.py /tmp/work/bundle/build_ep03.py
