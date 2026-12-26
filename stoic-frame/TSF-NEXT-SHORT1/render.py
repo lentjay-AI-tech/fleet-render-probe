@@ -5,9 +5,9 @@ plan=json.load(open('visual-plan.json'))
 def run(cmd):
     print('+',' '.join(cmd),flush=True); return subprocess.run(cmd,check=True,capture_output=True,text=True)
 # pass1 loudnorm measure
-p=subprocess.run(['ffmpeg','-i','narration.mp3','-af','loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json','-f','null','-'],capture_output=True,text=True)
+p=subprocess.run(['ffmpeg','-i','narration.mp3','-af','loudnorm=I=-13.4:TP=-1.5:LRA=11:print_format=json','-f','null','-'],capture_output=True,text=True)
 m=re.search(r'\{\s*"input_i".*?\}',p.stderr,re.S); meas=json.loads(m.group(0)); print('MEASURED',meas)
-ln=(f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:"
+ln=(f"loudnorm=I=-13.4:TP=-1.5:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:"
     f"measured_LRA={meas['input_lra']}:measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=true,aresample=48000")
 cmd=['ffmpeg','-y','-v','error','-stats']
 for s in plan: cmd+=['-i',s['file']]
