@@ -171,6 +171,12 @@ def render(m,out):
     r=run(['ffmpeg','-nostdin','-y','-v','error','-i',resolve(m['source_audio']),'-i',inf_f,
            '-filter_complex',afc,'-map','[aout]','-c:a','pcm_s16le',joined])
     if r.returncode: raise SystemExit('audio join failed: '+r.stderr[-400:])
+    # 2026-12-26 crest cure: narration PLR too high for linear loudnorm I=-14/TP=-2
+    # (q6v4 -15.04/TP-1.03). Compress+limit BEFORE loudnorm measure so linear mode holds.
+    joined_c=f'{work}/joined_c.wav'
+    r=run(['ffmpeg','-nostdin','-y','-v','error','-i',joined,'-af','acompressor=threshold=0.125:ratio=4:attack=5:release=200,alimiter=limit=0.70:attack=1:release=50:level=false,aresample=48000','-c:a','pcm_s16le',joined_c])
+    if r.returncode: raise SystemExit('audio compress failed: '+r.stderr[-400:])
+    joined=joined_c
     r=run(['ffmpeg','-i',joined,'-vn','-af','loudnorm=I=-14:TP=-2.0:LRA=11:print_format=json','-f','null','-'])
     import re as _re
     mm={k:_re.search(rf'"{k}"\s*:\s*"(-?[0-9.]+)"',r.stderr) for k in ('input_i','input_tp','input_lra','input_thresh','target_offset')}
