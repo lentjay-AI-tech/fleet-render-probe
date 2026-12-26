@@ -99,10 +99,10 @@ working = [None]; lock = threading.Lock(); cool_until = {}
 # still uploads via workflow always() step, so rerun reuses landed chunks.
 dead_slots = set(); consec_fails = [0]; any_ok = [False]
 import time
-def tts_one(job, attempt=0):
+def tts_one(job, attempt=0, force=False):
     pi, ci, text = job
     out = f"work/tts/p{pi+1:02d}c{ci}.wav"
-    if os.path.exists(out) and os.path.getsize(out) > 10000:
+    if not force and os.path.exists(out) and os.path.getsize(out) > 10000:
         try:
             if dur(out) > 1.0:
                 print(f"tts p{pi+1:02d}c{ci} cached {dur(out):.1f}s", flush=True)
@@ -158,7 +158,7 @@ assert first, "SEND_BACK tts first chunk all models/keys failed"
 with ThreadPoolExecutor(max_workers=2) as ex:
     results = list(ex.map(tts_one, jobs[1:]))
 assert all(results), f"SEND_BACK tts {sum(bool(r) for r in results)+1}/{len(jobs)}"
-print(f"TTS DONE {len(jobs)}/{len(jobs)} model={working[0][0]}", flush=True)
+print(f"TTS DONE {len(jobs)}/{len(jobs)} model={working[0][0] if working[0] else 'cached'}", flush=True)
 
 from faster_whisper import WhisperModel
 wm = WhisperModel("small", device="cpu", compute_type="int8")
@@ -189,15 +189,30 @@ qc = {}
 for job in jobs:
     r = whisper_chunk(job); qc[(job[0],job[1])] = r
     print(f"asr p{job[0]+1:02d}c{job[1]} {r['match']}/{r['exp']} {r['pct']}%", flush=True)
-for rnd in range(2):
-    bad = [j for j in jobs if qc[(j[0],j[1])]["pct"] < 92]
+# Re-voice fix 2026-12-26 (51896744472 ASR 95.89<97): old loop called
+# tts_one() which returned the CACHED wav, so bad chunks never changed.
+# Force-regen worst-first (<97), keep-best with backup restore, stop at
+# projected >=97.2. Gate unchanged.
+for rnd in range(3):
+    tot_e0 = sum(r["exp"] for r in qc.values()); tot_m0 = sum(r["match"] for r in qc.values())
+    if 100*tot_m0/max(tot_e0,1) >= 97.2: break
+    bad = sorted([j for j in jobs if qc[(j[0],j[1])]["pct"] < 97],
+                 key=lambda j: qc[(j[0],j[1])]["pct"])[:16]
     if not bad: break
-    print(f"re-voice round{rnd+1} bad {len(bad)}", flush=True)
+    print(f"re-voice round{rnd+1} bad {len(bad)} proj {100*tot_m0/tot_e0:.2f}%", flush=True)
     for job in bad:
-        if tts_one(job, attempt=rnd+1):
+        path = f"work/tts/p{job[0]+1:02d}c{job[1]}.wav"; bak = path + ".bak"
+        if os.path.exists(path): os.replace(path, bak)
+        if tts_one(job, attempt=rnd+1, force=True):
             r = whisper_chunk(job)
-            if r["pct"] > qc[(job[0],job[1])]["pct"]: qc[(job[0],job[1])] = r
-            print(f"asr-retry p{job[0]+1:02d}c{job[1]} {r['pct']}%", flush=True)
+            print(f"asr-retry p{job[0]+1:02d}c{job[1]} {r['pct']}% was {qc[(job[0],job[1])]['pct']}%", flush=True)
+            if r["pct"] > qc[(job[0],job[1])]["pct"]:
+                qc[(job[0],job[1])] = r
+                if os.path.exists(bak): os.remove(bak)
+            else:
+                os.replace(bak, path)
+        elif os.path.exists(bak):
+            os.replace(bak, path)
 tot_e = sum(r["exp"] for r in qc.values()); tot_m = sum(r["match"] for r in qc.values())
 asr_pct = round(100*tot_m/tot_e, 2)
 print(f"ASR ADJUDICATED {tot_m}/{tot_e} {asr_pct}%", flush=True)
