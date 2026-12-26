@@ -1,0 +1,70 @@
+name: chronos-ep01-sfxfree-20261226
+on: {workflow_dispatch: {}}
+concurrency: {group: chronos-ep01-sfxfree, cancel-in-progress: false}
+permissions: {contents: write}
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q numpy
+      - name: fetch qMfr final (encrypted release) + decrypt
+        env: {PACKET_PASS: "${{ secrets.CHRONOS_EP01_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p work out && cd work
+          gh release download chronos-ep01-hook84-final-20261224 -R "$GITHUB_REPOSITORY" -p 'final.tar.enc.part-*'
+          cat final.tar.enc.part-* > final.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in final.tar.enc -out final.tar
+          tar -xf final.tar && ls -lh
+          ffprobe -v error -show_streams -show_format chronos-ep01-hook84-corrected.mp4 > ../out/source-probe.txt; cat ../out/source-probe.txt
+      - name: gate-clean gaps (no SFX between words/sentences)
+        run: |
+          cd work
+          python3 ../chronos-sfxfree/clean_gate.py chronos-ep01-hook84-corrected.mp4
+          python3 ../chronos-sfxfree/apply_env.py chronos-ep01-hook84-corrected.mp4
+          ffmpeg -i clean48.wav -af loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json -f null - 2> loud1.txt; tail -20 loud1.txt
+      - name: loudnorm -14 + exact 3840x2160 remux/re-encode
+        run: |
+          cd work
+          MI=$(grep -o '"input_i" : "[^"]*"' loud1.txt | grep -o '\-[0-9.]*'); echo measured $MI
+          GAIN=$(python3 -c "print(round(-14-($MI),2))"); echo gain $GAIN
+          ffmpeg -v error -y -i chronos-ep01-hook84-corrected.mp4 -i clean48.wav -map 0:v -map 1:a \
+            -vf "scale=3840:2160:flags=lanczos,setsar=1,format=yuv420p" \
+            -af "volume=${GAIN}dB,alimiter=limit=0.84" \
+            -c:v libx264 -preset ultrafast -crf 21 -maxrate 20M -bufsize 40M -r 30 \
+            -c:a aac -b:a 192k -ar 48000 -ac 1 -movflags +faststart -shortest ../out/chronos-ep01-1177bc-sfxfree-4k.mp4
+          ffprobe -v error -show_streams -show_format ../out/chronos-ep01-1177bc-sfxfree-4k.mp4 > ../out/final-probe.txt; cat ../out/final-probe.txt
+          sha256sum ../out/chronos-ep01-1177bc-sfxfree-4k.mp4 | tee ../out/sha256.txt
+      - name: verify gaps silent + loudness
+        run: |
+          cd work
+          python3 ../chronos-sfxfree/clean_gate.py ../out/chronos-ep01-1177bc-sfxfree-4k.mp4 > ../out/verify-gate.txt; cat ../out/verify-gate.txt
+          ffmpeg -i ../out/chronos-ep01-1177bc-sfxfree-4k.mp4 -vn -af loudnorm=print_format=json -f null - 2> ../out/loud-final.txt; tail -20 ../out/loud-final.txt
+          cp gate-report.json ../out/gate-report-source.json; cp captions.srt ../out/ 2>/dev/null || true; cp result.json ../out/source-result.json 2>/dev/null || true
+      - name: store encrypted release + result artifact (NO youtube upload, NO swap/delete qMfrv3Cd1kg)
+        env: {PACKET_PASS: "${{ secrets.CHRONOS_EP01_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          cd out
+          tar -cf /tmp/final.tar chronos-ep01-1177bc-sfxfree-4k.mp4 captions.srt sha256.txt final-probe.txt verify-gate.txt loud-final.txt gate-report-source.json 2>/dev/null || tar -cf /tmp/final.tar chronos-ep01-1177bc-sfxfree-4k.mp4 sha256.txt final-probe.txt verify-gate.txt loud-final.txt gate-report-source.json
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/final.tar -out /tmp/final.tar.enc
+          split -b 900M /tmp/final.tar.enc /tmp/final.tar.enc.part-
+          TAG="chronos-ep01-sfxfree-final-20261226"
+          gh release delete "$TAG" -R "$GITHUB_REPOSITORY" -y --cleanup-tag || true
+          gh release create "$TAG" /tmp/final.tar.enc.part-* -R "$GITHUB_REPOSITORY" -t "Chronos Ep01 SFX-free 4K final (encrypted)" -n "Gate-cleaned gaps, no SFX between words, -14 LUFS, exact 3840x2160. Private Studio upload only; do NOT delete/swap public qMfrv3Cd1kg."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chronos-ep01-sfxfree-result
+          path: |
+            out/sha256.txt
+            out/final-probe.txt
+            out/verify-gate.txt
+            out/loud-final.txt
+            out/gate-report-source.json
+            out/captions.srt
+          retention-days: 90
+          if-no-files-found: ignore
