@@ -23,7 +23,7 @@ jobs:
         run: |
           gh release download circuit-ep02-v5-in -R lentjay-AI-tech/fleet-render-probe -p 'bundle.part-*' -D /tmp && cat /tmp/bundle.part-* > /tmp/bundle.zip.enc
           openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.zip.enc -out /tmp/bundle.zip -pass env:PACKET_PASS
-          unzip -q -o /tmp/bundle.zip -d /tmp/work && ls /tmp/work/bundle
+          unzip -q -o /tmp/bundle.zip -d /tmp/work && gh release download circuit-ep02-v5-patch -R lentjay-AI-tech/fleet-render-probe -p 'finalize_recut.py' -D /tmp/work/bundle --clobber && ls /tmp/work/bundle
       - name: render segments + finalize
         run: |
           export EP02_ROOT=/tmp/work/bundle/ep02 EP02_OUT=/tmp/work/bundle/out WORKERS=4 FFTHREADS=1
