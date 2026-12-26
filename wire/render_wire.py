@@ -180,6 +180,23 @@ def render(ep):
  (out/"concat.txt").write_text("".join(f"file '{s}'\n" for s in segs))
  json.dump(manifest,open(out/"manifest.json","w"),indent=1)
  # final: concat + voice + intro news snippet ducked (c0 audio 34s, 2.8s, -26dB, ends before speech) + captions ass at 4K
+ if os.environ.get("WIRE_DIAG"):
+  import subprocess as sp
+  assd=str(VF/ep/"captions.ass")
+  variants={
+   "D1-video-ass":["ffmpeg","-y","-v","error","-stats","-f","concat","-safe","0","-i",str(out/"concat.txt"),"-vf",f"fps=30,ass={assd}","-c:v","libx264","-preset","ultrafast","-threads","4","-crf","20","-pix_fmt","yuv420p","-an","-t","60","/tmp/d1.mp4"],
+   "D2-video-voice":["ffmpeg","-y","-v","error","-stats","-f","concat","-safe","0","-i",str(out/"concat.txt"),"-i",str(VF/ep/"voice-final.opus"),"-map","0:v","-map","1:a","-c:v","libx264","-preset","ultrafast","-threads","4","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-t","60","/tmp/d2.mp4"],
+   "D3-full-graph":["ffmpeg","-y","-v","error","-stats","-f","concat","-safe","0","-i",str(out/"concat.txt"),"-i",str(VF/ep/"voice-final.opus"),"-ss","34","-t","2.8","-i",str(CLIPS/"0.mp4"),"-filter_complex",f"[0:v]fps=30,ass={assd}[v];[2:a]aresample=48000,volume=-26dB,afade=t=out:st=2.0:d=0.8,apad=whole_dur={total:.3f}[snip];[1:a]aresample=48000[voice];[voice][snip]amix=inputs=2:normalize=0,alimiter=limit=0.84:level=false[a]","-map","[v]","-map","[a]","-c:v","libx264","-preset","ultrafast","-threads","4","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-t","60","/tmp/d3.mp4"],
+   "D4-concat-probe":["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0","-f","concat","-safe","0","-i",str(out/"concat.txt")],
+  }
+  for name,cmd in variants.items():
+   print("=== DIAG",name,flush=True)
+   try:
+    p=sp.run(cmd,timeout=150)
+    print("DIAG",name,"rc",p.returncode,flush=True)
+   except Exception as e:
+    print("DIAG",name,"TIMEOUT/ERR",e,flush=True)
+  return 0
  master=out/"final-4k.mp4"; master1080=out/"master-1080.mp4"
  ass=str(VF/ep/"captions.ass").replace(":","\\:")
  run(["ffmpeg","-y","-v","error","-stats","-f","concat","-safe","0","-i",str(out/"concat.txt"),
