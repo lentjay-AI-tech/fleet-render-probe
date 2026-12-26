@@ -26,8 +26,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in cure.tar.enc -out cure.tar
           mkdir -p cure-audio cure-extract && tar -xf cure.tar -C cure-extract && rm cure.tar cure.tar.enc
           find cure-extract -name 'narration-cured.wav' -exec cp {} cure-audio/ \;
-          find cure-extract -name 'captions-populate60.ass' -exec cp {} cure-audio/ \;
-          echo "00a4c4eb5e6f2ed252c060603b1cec19369161c6a4c0284af0703fad1773a5d6  cure-audio/narration-cured.wav" | sha256sum -c -
+                    echo "00a4c4eb5e6f2ed252c060603b1cec19369161c6a4c0284af0703fad1773a5d6  cure-audio/narration-cured.wav" | sha256sum -c -
           echo "cf138a479c7cac9c8848027c917c8647bcc1743917cd36dd85783807c62bcee5  cure-audio/captions-populate60.ass" | sha256sum -c -
           ls -lh cure-audio/narration-cured.wav cure-audio/captions-populate60.ass render-v2/shot-plan-v2.json
       - name: fetch 79 Pexels stock sources direct
