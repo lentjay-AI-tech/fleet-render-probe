@@ -198,6 +198,16 @@ def main():
  bursts.sort(); p95=bursts[int(0.95*(len(bursts)-1))] if bursts else 0
  # splice + infomercial
  inf_d=dur(man['infomercial']['file']) if os.path.exists(man['infomercial']['file']) else 90
+ # 2026-12-26 hole cure (mirror rhr_hybrid_render.inf_trim): CFB tail silence
+ # 5.93s -> captions/cues shift by TRIMMED infomercial duration only.
+ if os.path.exists(man['infomercial']['file']):
+  _r=run(['ffmpeg','-nostdin','-i',man['infomercial']['file'],'-vn','-af','silencedetect=noise=-45dB:d=0.8','-f','null','-'])
+  _st,_en=0.0,inf_d
+  for _a,_b in re.findall(r'silence_end: ([0-9.]+) \| silence_duration: ([0-9.]+)',_r.stderr):
+   _e,_dd=float(_a),float(_b)
+   if _e-_dd<0.1 and _dd>1.0: _st=max(0.0,_e-0.3)
+   if abs(_e-inf_d)<0.6 and _dd>1.0: _en=min(inf_d,_e-_dd+0.3)
+  print(f'infomercial trimmed shift {_en-_st:.2f}s (raw {inf_d:.2f}s)',flush=True); inf_d=_en-_st
  splice=d/2
  # captions: <=42-char lines; ASS word-populate-as-spoken (cumulative reveal,
  # each dialogue starts at that word's ASR start+0.02, never ahead); SRT = same
