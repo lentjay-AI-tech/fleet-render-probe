@@ -365,7 +365,7 @@ print("loudnorm meas", meas, flush=True)
 run(["ffmpeg","-y","-loglevel","error","-i","work/mix.wav","-af",
      f"loudnorm=I=-14:TP=-1.0:LRA=11:measured_I={meas['input_i']}:"
      f"measured_TP={meas['input_tp']}:measured_LRA={meas['input_lra']}:"
-     f"measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=true",
+     f"measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=false,alimiter=limit=0.89:level=false",
      "-ar","48000","-c:a","pcm_s16le","work/final-audio.wav"])
 
 tokens = []
@@ -495,7 +495,9 @@ for s, e, name in chap_bounds:
         seg = "work/shots/infomercial.mp4"
         run(["ffmpeg","-y","-loglevel","error","-i","work/infomercial.mp4",
              "-vf","scale=1920:1080:force_original_aspect_ratio=decrease,"
-                   "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p",
+                   "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p,"
+                   f"tpad=stop_mode=clone:stop_duration={max(e-s,0):.2f}",
+             "-t",f"{e-s:.2f}",
              "-an","-c:v","libx264","-preset","veryfast","-crf","20","-r","24",seg])
         shot_files.append(seg); continue
     titles = [x for x in vis["chapters"][str(name2idx[name])] if x in img_path]
@@ -519,8 +521,11 @@ for s, e, name in chap_bounds:
 lst = "work/shots.txt"
 open(lst,"w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in shot_files))
 run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",lst,
-     "-c","copy","work/video-1080.mp4"])
-print(f"video1080 dur {dur('work/video-1080.mp4'):.1f} vs timeline {total:.1f}", flush=True)
+     "-c:v","libx264","-preset","veryfast","-crf","20","-r","24",
+     "-video_track_timescale","24000","work/video-1080.mp4"])
+vdur = dur("work/video-1080.mp4")
+print(f"video1080 dur {vdur:.1f} vs timeline {total:.1f}", flush=True)
+assert abs(vdur - total) <= 3.0, f"SEND_BACK duration video {vdur:.1f} vs timeline {total:.1f}"
 
 run(["ffmpeg","-y","-loglevel","error","-i","work/video-1080.mp4",
      "-i","work/final-audio.wav","-filter_complex",
