@@ -24,12 +24,16 @@ concurrency: {group: money-1900-recap, cancel-in-progress: false}
 permissions: {contents: read, actions: read}
 jobs:
   run:
+    environment: money-lane
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
-      PACKET_PASS: ${{ secrets.MONEY_PACKET_PASS || secrets.TRUTHS_PACKET_PASS }}
+      PACKET_PASS: ${{ secrets.MONEY_PACKET_PASS }}
       CHANNEL_ID: UC6egXoPpiEqbMCVSc29o6RA
     steps:
+      - name: mask packet pass
+        env: {PACKET_PASS: "${{ secrets.MONEY_PACKET_PASS }}"}
+        run: echo "::add-mask::$PACKET_PASS"
       - name: resolve mode
         env:
           IN_MODE: ${{ inputs.mode }}
