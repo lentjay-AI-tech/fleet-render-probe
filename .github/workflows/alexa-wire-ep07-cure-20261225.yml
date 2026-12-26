@@ -44,9 +44,11 @@ jobs:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
           YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_AIAUTO_JSON }}
         run: |
-          gh release download alexa-wire-ep07-cure-20261225 -R lentjay-AI-tech/fleet-render-probe -p 'ep07-final.zip.enc' -D /tmp
+          gh run download 51892730824 -R lentjay-AI-tech/fleet-render-probe -n alexa-wire-ep07-cure -D /tmp/art
+          find /tmp/art -name 'ep07-final.zip.enc' -exec cp {} /tmp/ep07-final.zip.enc \;
           openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/ep07-final.zip.enc -out /tmp/ep07-final.zip -pass env:PACKET_PASS
           mkdir -p /tmp/final && unzip -q -o /tmp/ep07-final.zip -d /tmp/final
+          ls -lh /tmp/final
           cd /tmp/bundle && python3 upload_cure.py
           cat /tmp/bundle/upload-result.json
       - uses: actions/upload-artifact@v4
