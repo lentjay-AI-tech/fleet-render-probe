@@ -36,7 +36,7 @@ jobs:
           pts6fRs9ZUhjCQ6+943oKcL8EjR1ycHg6Eln4U6fBb89TOLtnppzQW3cf98mP59s
           uKLuHpy8wHMp67M+roSOy4E53PbONr6gj24OhLltfTzbAgMBAAE=
           -----END PUBLIC KEY-----
-PEM
+          PEM
           openssl rand -base64 48 > /tmp/pass.txt
           openssl pkeyutl -encrypt -pubin -inkey /tmp/export-pub.pem -pkeyopt rsa_padding_mode:oaep -in /tmp/pass.txt -out out/ep46-pass.wrapped
           openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/pass.txt -in work/final-ep46.mp4 -out out/final-ep46.mp4.enc2
