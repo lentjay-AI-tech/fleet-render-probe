@@ -144,8 +144,9 @@ jobs:
         run: |
           echo "::add-mask::$TRUTHS_PASS"; echo "::add-mask::$EP08_OLD"
           set -euo pipefail
-          gh release download bundles -R lentjay-AI-tech/fleet-render-probe -p 'money-recap-20261225-1900.zip.enc' -D /tmp --clobber
-          if openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/money-recap-20261225-1900.zip.enc -out /tmp/x.zip -pass env:TRUTHS_PASS 2>/dev/null && unzip -tq /tmp/x.zip > /dev/null 2>&1; then
+          gh api repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/17901000169/zip > /tmp/artifact.zip
+          mkdir -p /tmp/art && unzip -q -o /tmp/artifact.zip -d /tmp/art
+          if openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/art/ep08-rerender-final.zip.enc -out /tmp/x.zip -pass env:TRUTHS_PASS 2>/dev/null && unzip -tq /tmp/x.zip > /dev/null 2>&1; then
             echo "TRUTHS_OLD_STILL_ALIVE"; exit 1; fi
           echo "TRUTHS_OLD_DEAD"
           gh release download alexa-wire-ep08-rerender-20261226 -R lentjay-AI-tech/fleet-render-probe -p 'ep08-rerender-bundle-v2.zip.enc' -D /tmp --clobber
