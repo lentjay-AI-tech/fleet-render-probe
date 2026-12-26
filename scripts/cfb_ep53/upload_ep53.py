@@ -10,7 +10,9 @@ assert pkg["ai_disclosure"] is True and pkg["made_for_kids"] is False and pkg["p
 video=f"{W}/final-ep53-4k.mp4"; thumb=f"{W}/ep53-thumbnail-final.jpg"; caps=f"{W}/ep53-captions-with-infomercial.srt"
 for p in (video,thumb,caps): assert os.path.getsize(p)>1000,p
 s=AuthorizedSession(Credentials.from_authorized_user_info(json.loads(os.environ["YT_TOKEN_CFB_JSON"])))
-r=s.get("https://www.googleapis.com/youtube/v3/channels",params={"part":"id,contentDetails","mine":"true"}); r.raise_for_status()
+r=s.get("https://www.googleapis.com/youtube/v3/channels",params={"part":"id,contentDetails","mine":"true"})
+if not r.ok: print("CHANNELS_ERR",r.status_code,r.text[:600],flush=True)
+r.raise_for_status()
 ch=r.json()["items"][0]; assert ch["id"]==pkg["channel_id"],ch["id"]
 uploads=ch["contentDetails"]["relatedPlaylists"]["uploads"]; page=None; n=0
 while True:
