@@ -1,0 +1,23 @@
+name: tsf-next-short1-20261226
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - run: python3 stoic-frame/TSF-NEXT-SHORT1/render.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tsf-next-short1-master-${{ github.run_id }}
+          retention-days: 14
+          path: |
+            stoic-frame/TSF-NEXT-SHORT1/TSF-NEXT-SHORT1-master-2160x3840.mp4
+            stoic-frame/TSF-NEXT-SHORT1/render-qc.json
+            stoic-frame/TSF-NEXT-SHORT1/master-contact.jpg
+            stoic-frame/TSF-NEXT-SHORT1/thumbnail.jpg
+            stoic-frame/TSF-NEXT-SHORT1/metadata.json
+            stoic-frame/TSF-NEXT-SHORT1/visual-plan.json
+            stoic-frame/TSF-NEXT-SHORT1/judge-pre.json
