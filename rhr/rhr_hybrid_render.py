@@ -177,15 +177,16 @@ def render(m,out):
     if all(mm.values()):
         af2=(f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={mm['input_i'].group(1)}:measured_TP={mm['input_tp'].group(1)}"
              f":measured_LRA={mm['input_lra'].group(1)}:measured_thresh={mm['input_thresh'].group(1)}"
-             f":offset={mm['target_offset'].group(1)}:linear=true,alimiter=limit=0.65:level=false,aresample=48000")
+             f":offset={mm['target_offset'].group(1)}:linear=true,aresample=48000")
     else:
-        af2='loudnorm=I=-14:TP=-2.0:LRA=11,alimiter=limit=0.65:level=false,aresample=48000'
+        af2='loudnorm=I=-14:TP=-2.0:LRA=11,aresample=48000'
     r=run(['ffmpeg','-nostdin','-y','-v','error','-i',joined,'-af',af2,'-c:a','pcm_s16le',audio])
     if r.returncode: raise SystemExit('audio loudnorm failed: '+r.stderr[-400:])
     r=run(['ffmpeg','-i',audio,'-vn','-af','loudnorm=print_format=json','-f','null','-'])
     _mi=_re.search(r'"input_i"\s*:\s*"(-?[0-9.]+)"',r.stderr); _mp=_re.search(r'"input_tp"\s*:\s*"(-?[0-9.]+)"',r.stderr)
     if _mi and _mp:
-        _gain=-14.0-float(_mi.group(1))  # final-encode limiter caps TP; TP cap starved LUFS -14.85 (2026-12-23)
+        # 2026-12-26 root fix q6v4 TP -0.93/-1.17 SEND_BACK, limiter0.60 starved LUFS -14.94: cap gain by TP headroom to -2.2, no final limiter/volume
+        _gain=min(-14.0-float(_mi.group(1)), -2.2-float(_mp.group(1)))
         print(f'post-limiter I={_mi.group(1)} TP={_mp.group(1)} gain={_gain:.2f}dB',flush=True)
         if abs(_gain)>0.2:
             r=run(['ffmpeg','-nostdin','-y','-v','error','-i',audio,'-af',f'volume={_gain:.2f}dB','-c:a','pcm_s16le',audio+'.gain.wav'])
@@ -195,7 +196,7 @@ def render(m,out):
            # Final audio preserves 2-pass loudnorm I=-14 TP=-2 prebuild (2026-12-26 fix:
            # was volume/limiter stack + loudnorm I=-11.4 defeating -14, QC -14±1.5 fail risk).
            # Limiter 0.79 (-2.04dB) only caps AAC overshoot; no SFX/music added, footage muted.
-           '-filter_complex',f'[0:v]ass={ass},scale=3840:2160:flags=bilinear[vout];[1:a]aresample=48000,volume=0.4dB,alimiter=limit=0.70:attack=1:release=50:level=false[aout]','-map','[vout]','-map','[aout]','-c:v','libx264','-preset','ultrafast','-crf','27',
+           '-filter_complex',f'[0:v]ass={ass},scale=3840:2160:flags=bilinear[vout];[1:a]aresample=48000[aout]','-map','[vout]','-map','[aout]','-c:v','libx264','-preset','ultrafast','-crf','27',
            '-c:a','aac','-b:a','192k','-movflags','+faststart',out],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     tail=[]
     for line in p.stdout:
