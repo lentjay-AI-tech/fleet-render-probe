@@ -1,0 +1,154 @@
+name: truths-rotation-20261226
+on:
+  workflow_dispatch:
+    inputs:
+      mode: {required: true, default: "reencrypt", type: string}
+permissions: {contents: write, actions: read}
+jobs:
+  money:
+    if: inputs.mode == 'reencrypt'
+    environment: money-lane
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OLD_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
+      NEW_PASS: ${{ secrets.MONEY_PACKET_PASS }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: reencrypt money packets
+        run: |
+          echo "::add-mask::$OLD_PASS"; echo "::add-mask::$NEW_PASS"
+          set -euo pipefail
+          for pair in \
+            "money-books-deep-20261225.zip.enc money-books-deep-20261225-r20261226.zip.enc" \
+            "money-books-light-20261225-v10.zip.enc money-books-light-20261225-v10-r20261226.zip.enc" \
+            "money-recap-20261225-1900.zip.enc money-recap-20261225-1900-r20261226.zip.enc"; do
+            set -- $pair; SRC=$1; DST=$2
+            gh release download bundles -R lentjay-AI-tech/fleet-render-probe -p "$SRC" -D /tmp --clobber
+            openssl enc -d -aes-256-cbc -pbkdf2 -in "/tmp/$SRC" -out /tmp/plain.zip -pass env:OLD_PASS
+            unzip -tq /tmp/plain.zip > /dev/null && echo "OLD_DECRYPT_OK $SRC"
+            openssl enc -aes-256-cbc -salt -pbkdf2 -in /tmp/plain.zip -out "/tmp/$DST" -pass env:NEW_PASS
+            openssl enc -d -aes-256-cbc -pbkdf2 -in "/tmp/$DST" -out /tmp/check.zip -pass env:NEW_PASS
+            unzip -tq /tmp/check.zip > /dev/null && echo "NEW_DECRYPT_OK $DST"
+            if openssl enc -d -aes-256-cbc -pbkdf2 -in "/tmp/$DST" -out /tmp/oldcheck.zip -pass env:OLD_PASS 2>/dev/null && unzip -tq /tmp/oldcheck.zip > /dev/null 2>&1; then
+              echo "OLD_STILL_WORKS $DST"; exit 1; fi
+            echo "OLD_FAILS $DST"
+            gh release upload bundles "/tmp/$DST" -R lentjay-AI-tech/fleet-render-probe --clobber
+            sha256sum "/tmp/$DST"; ls -l "/tmp/$DST"
+            rm -f /tmp/plain.zip /tmp/check.zip /tmp/oldcheck.zip "/tmp/$SRC" "/tmp/$DST"
+          done
+          echo "MONEY_REENCRYPT_DONE 3/3"
+  astra:
+    if: inputs.mode == 'reencrypt'
+    environment: astra-nlm-lane
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OLD_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
+      NEW_PASS: ${{ secrets.ASTRA_NLM_FINISH_PASS }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: reencrypt astra notebooklm packet
+        run: |
+          echo "::add-mask::$OLD_PASS"; echo "::add-mask::$NEW_PASS"
+          set -euo pipefail
+          SRC=astra-notebooklm-finish-20261224.zip.enc; DST=astra-notebooklm-finish-20261224-r20261226.zip.enc
+          gh release download bundles -R lentjay-AI-tech/fleet-render-probe -p "$SRC" -D /tmp --clobber
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "/tmp/$SRC" -out /tmp/plain.zip -pass env:OLD_PASS
+          unzip -tq /tmp/plain.zip > /dev/null && echo "OLD_DECRYPT_OK $SRC"
+          openssl enc -aes-256-cbc -salt -pbkdf2 -in /tmp/plain.zip -out "/tmp/$DST" -pass env:NEW_PASS
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "/tmp/$DST" -out /tmp/check.zip -pass env:NEW_PASS
+          unzip -tq /tmp/check.zip > /dev/null && echo "NEW_DECRYPT_OK $DST"
+          if openssl enc -d -aes-256-cbc -pbkdf2 -in "/tmp/$DST" -out /tmp/oldcheck.zip -pass env:OLD_PASS 2>/dev/null && unzip -tq /tmp/oldcheck.zip > /dev/null 2>&1; then
+            echo "OLD_STILL_WORKS $DST"; exit 1; fi
+          echo "OLD_FAILS $DST"
+          gh release upload bundles "/tmp/$DST" -R lentjay-AI-tech/fleet-render-probe --clobber
+          sha256sum "/tmp/$DST"; ls -l "/tmp/$DST"
+          echo "ASTRA_REENCRYPT_DONE 1/1"
+  truths-walmart:
+    if: inputs.mode == 'reencrypt'
+    environment: truths-walmart-lane
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OLD_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
+      NEW_PASS: ${{ secrets.TRUTHS_WALMART_PASS }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: verify truths walmart pass (no live enc bundle; outputs only)
+        run: |
+          echo "::add-mask::$OLD_PASS"; echo "::add-mask::$NEW_PASS"
+          set -euo pipefail
+          head -c 1048576 /dev/urandom > /tmp/probe.bin
+          openssl enc -aes-256-cbc -salt -pbkdf2 -in /tmp/probe.bin -out /tmp/probe.enc -pass env:NEW_PASS
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/probe.enc -out /tmp/probe.out -pass env:NEW_PASS
+          cmp /tmp/probe.bin /tmp/probe.out && echo "NEW_DECRYPT_OK truths-walmart-probe"
+          if openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/probe.enc -out /tmp/probe.old -pass env:OLD_PASS 2>/dev/null && cmp -s /tmp/probe.bin /tmp/probe.old; then
+            echo "OLD_STILL_WORKS truths-walmart-probe"; exit 1; fi
+          echo "OLD_FAILS truths-walmart-probe"
+          echo "TRUTHS_WALMART_VERIFY_DONE 1/1"
+  ep08:
+    if: inputs.mode == 'reencrypt'
+    environment: ep08-rerender
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OLD_PASS: ${{ secrets.EP08_PACKET_PASS }}
+      TRUTHS_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
+      NEW_PASS: ${{ secrets.EP08_PACKET_PASS_V2 }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: reencrypt ep08 bundle and publish packet
+        run: |
+          echo "::add-mask::$OLD_PASS"; echo "::add-mask::$TRUTHS_PASS"; echo "::add-mask::$NEW_PASS"
+          set -euo pipefail
+          gh release download alexa-wire-ep08-rerender-20261226 -R lentjay-AI-tech/fleet-render-probe -p 'ep08-rerender-bundle-v2.zip.enc' -D /tmp --clobber
+          if openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/ep08-rerender-bundle-v2.zip.enc -out /tmp/t.zip -pass env:TRUTHS_PASS 2>/dev/null && unzip -tq /tmp/t.zip > /dev/null 2>&1; then
+            echo "EP08_OLD_EQUALS_TRUTHS yes"; else echo "EP08_OLD_EQUALS_TRUTHS no"; fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/ep08-rerender-bundle-v2.zip.enc -out /tmp/plain.zip -pass env:OLD_PASS
+          unzip -tq /tmp/plain.zip > /dev/null && echo "OLD_DECRYPT_OK ep08-rerender-bundle-v2.zip.enc"
+          openssl enc -aes-256-cbc -salt -pbkdf2 -in /tmp/plain.zip -out /tmp/ep08-rerender-bundle-v3.zip.enc -pass env:NEW_PASS
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/ep08-rerender-bundle-v3.zip.enc -out /tmp/check.zip -pass env:NEW_PASS
+          unzip -tq /tmp/check.zip > /dev/null && echo "NEW_DECRYPT_OK ep08-rerender-bundle-v3.zip.enc"
+          if openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/ep08-rerender-bundle-v3.zip.enc -out /tmp/oldcheck.zip -pass env:OLD_PASS 2>/dev/null && unzip -tq /tmp/oldcheck.zip > /dev/null 2>&1; then
+            echo "OLD_STILL_WORKS ep08-bundle-v3"; exit 1; fi
+          echo "OLD_FAILS ep08-rerender-bundle-v3.zip.enc"
+          gh release upload alexa-wire-ep08-rerender-20261226 /tmp/ep08-rerender-bundle-v3.zip.enc -R lentjay-AI-tech/fleet-render-probe --clobber
+          gh api repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/17901000169/zip > /tmp/artifact.zip
+          mkdir -p /tmp/art && unzip -q -o /tmp/artifact.zip -d /tmp/art
+          find /tmp/art -maxdepth 2 -type f | sort
+          ENC=$(find /tmp/art -name 'ep08-rerender-final.zip.enc' | head -1); test -n "$ENC"
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$ENC" -out /tmp/final.zip -pass env:OLD_PASS
+          unzip -tq /tmp/final.zip > /dev/null && echo "OLD_DECRYPT_OK ep08-rerender-final.zip.enc"
+          openssl enc -aes-256-cbc -salt -pbkdf2 -in /tmp/final.zip -out "$ENC" -pass env:NEW_PASS
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$ENC" -out /tmp/final-check.zip -pass env:NEW_PASS
+          unzip -tq /tmp/final-check.zip > /dev/null && echo "NEW_DECRYPT_OK ep08-rerender-final.zip.enc"
+          if openssl enc -d -aes-256-cbc -pbkdf2 -in "$ENC" -out /tmp/final-old.zip -pass env:OLD_PASS 2>/dev/null && unzip -tq /tmp/final-old.zip > /dev/null 2>&1; then
+            echo "OLD_STILL_WORKS ep08-final"; exit 1; fi
+          echo "OLD_FAILS ep08-rerender-final.zip.enc"
+          cd /tmp/art && zip -qr /tmp/alexa-wire-ep08-publish-r20261226.zip . && cd /
+          gh release upload bundles /tmp/alexa-wire-ep08-publish-r20261226.zip -R lentjay-AI-tech/fleet-render-probe --clobber
+          sha256sum /tmp/ep08-rerender-bundle-v3.zip.enc /tmp/alexa-wire-ep08-publish-r20261226.zip
+          echo "EP08_REENCRYPT_DONE 2/2"
+  verify-old-dead:
+    if: inputs.mode == 'verify-old-dead'
+    environment: ep08-rerender
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TRUTHS_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
+      EP08_OLD: ${{ secrets.EP08_PACKET_PASS }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: old passes must fail on old packets
+        run: |
+          echo "::add-mask::$TRUTHS_PASS"; echo "::add-mask::$EP08_OLD"
+          set -euo pipefail
+          gh release download bundles -R lentjay-AI-tech/fleet-render-probe -p 'money-recap-20261225-1900.zip.enc' -D /tmp --clobber
+          if openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/money-recap-20261225-1900.zip.enc -out /tmp/x.zip -pass env:TRUTHS_PASS 2>/dev/null && unzip -tq /tmp/x.zip > /dev/null 2>&1; then
+            echo "TRUTHS_OLD_STILL_ALIVE"; exit 1; fi
+          echo "TRUTHS_OLD_DEAD"
+          gh release download alexa-wire-ep08-rerender-20261226 -R lentjay-AI-tech/fleet-render-probe -p 'ep08-rerender-bundle-v2.zip.enc' -D /tmp --clobber
+          if openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/ep08-rerender-bundle-v2.zip.enc -out /tmp/y.zip -pass env:EP08_OLD 2>/dev/null && unzip -tq /tmp/y.zip > /dev/null 2>&1; then
+            echo "EP08_OLD_STILL_ALIVE"; exit 1; fi
+          echo "EP08_OLD_DEAD"
