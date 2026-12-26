@@ -193,7 +193,7 @@ for job in jobs:
 # tts_one() which returned the CACHED wav, so bad chunks never changed.
 # Force-regen worst-first (<97), keep-best with backup restore, stop at
 # projected >=97.2. Gate unchanged.
-for rnd in range(3):
+for rnd in range(6):
     tot_e0 = sum(r["exp"] for r in qc.values()); tot_m0 = sum(r["match"] for r in qc.values())
     if 100*tot_m0/max(tot_e0,1) >= 97.2: break
     bad = sorted([j for j in jobs if qc[(j[0],j[1])]["pct"] < 97],
