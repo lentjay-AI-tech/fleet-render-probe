@@ -1,0 +1,39 @@
+name: alexa-wire-ep07-20261225
+on:
+  workflow_dispatch:
+    inputs:
+      packet_pass: {required: true, type: string}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip > /dev/null
+          pip install -q "faster-whisper==1.1.1" "av==13.1.0" pillow numpy
+      - name: fetch bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ inputs.packet_pass }}
+        run: |
+          gh release download alexa-wire-ep07-20261225 -R lentjay-AI-tech/fleet-render-probe -p 'ep07-bundle.zip.enc' -D /tmp
+          mkdir -p /tmp/bundle
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/ep07-bundle.zip.enc -out /tmp/ep07-bundle.zip -pass env:PACKET_PASS
+          unzip -q -o /tmp/ep07-bundle.zip -d /tmp/bundle
+          ls -lh /tmp/bundle /tmp/bundle/slides
+      - name: render 3840x2160 + align + loudness
+        run: |
+          cd /tmp/bundle && python3 render_github.py
+          ls -lh final-3840x2160.mp4 render-qc.json
+          cat render-qc.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alexa-wire-ep07-final
+          path: |
+            /tmp/bundle/final-3840x2160.mp4
+            /tmp/bundle/render-qc.json
+            /tmp/bundle/captions-aligned.ass
+            /tmp/bundle/asr-words.json
+          retention-days: 7
+          if-no-files-found: warn
