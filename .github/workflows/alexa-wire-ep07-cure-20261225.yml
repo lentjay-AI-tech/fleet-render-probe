@@ -21,10 +21,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PACKET_PASS: ${{ inputs.packet_pass }}
         run: |
-          gh release download alexa-wire-ep07-cure-20261225 -R lentjay-AI-tech/fleet-render-probe -p 'ep07-cure-bundle.zip.enc' -D /tmp
+          gh release download alexa-wire-ep07-cure-20261225 -R lentjay-AI-tech/fleet-render-probe -p 'ep07-cure-bundle2.zip.enc' -D /tmp
           mkdir -p /tmp/bundle
-          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/ep07-cure-bundle.zip.enc -out /tmp/ep07-cure-bundle.zip -pass env:PACKET_PASS
-          unzip -q -o /tmp/ep07-cure-bundle.zip -d /tmp/bundle
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/ep07-cure-bundle2.zip.enc -out /tmp/ep07-cure-bundle2.zip -pass env:PACKET_PASS
+          unzip -q -o /tmp/ep07-cure-bundle2.zip -d /tmp/bundle
           ls -lh /tmp/bundle
       - name: render cure
         if: inputs.mode == 'render'
