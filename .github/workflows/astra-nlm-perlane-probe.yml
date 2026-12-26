@@ -1,0 +1,19 @@
+name: astra-nlm-perlane-probe
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  probe:
+    environment: astra-nlm-lane
+    runs-on: ubuntu-latest
+    env:
+      PACKET_PASS: ${{ secrets.ASTRA_NLM_FINISH_PASS }}
+    steps:
+      - name: mask
+        run: echo "::add-mask::$PACKET_PASS"
+      - name: decrypt probe
+        run: |
+          curl -fsSL https://github.com/lentjay-AI-tech/fleet-render-probe/releases/download/bundles/astra-notebooklm-finish-20261224-perlane.zip.enc -o /tmp/b.bin
+          ls -la /tmp/b.bin
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/b.bin -out /tmp/b.zip -pass env:PACKET_PASS
+          unzip -l /tmp/b.zip
+          echo ASTRA_PERLANE_DECRYPT_PASS
