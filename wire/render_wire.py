@@ -31,8 +31,8 @@ def wrap(d,t,f,mw):
 LOWER={"ALEXA":"ALEXA — HOST, THE ALEXA WIRE","MARCUS":"MARCUS — CALLER, IT SUPPORT / SKEPTIC","DANA":"DANA — CALLER, SMALL BUSINESS OWNER",
 "PRIYA":"PRIYA — CALLER, SKEPTIC","DEVON":"DEVON — CALLER, BUILDER","TOM":"TOM — CALLER, BUILDER","HANK":"HANK — CALLER"}
 # Ep2 VIS: (clip,start,kicker,headline,big,sub,credit,window_end,fit,evidence)
-PEN=(1,192,204,"Footage: Quizzical, fair use | pen test via MaxIntel/Verge+heise")
-CAR=(1,252,260,"Footage: Quizzical, fair use | car test via MaxIntel")
+PEN=(1,196,201,"Footage: Quizzical, fair use | pen test via MaxIntel/Verge+heise")
+CAR=(1,252,255,"Footage: Quizzical, fair use | car test via MaxIntel")
 INTRO=(3,68,82,"Footage: Astra demos coverage, fair use | OpenAI primary")
 CAREFUL=(3,38,48,"Footage: Astra demos coverage, fair use")
 TITLEC=(1,38,48,"Footage: Quizzical, fair use")
@@ -153,7 +153,7 @@ def render(ep):
   bounds.append((l["start"],end,i))
  segs=[];manifest=[]
  for (t0,t1,li) in bounds:
-  dur=t1-t0;n=max(1,round(dur/6.0));sd=dur/n
+  dur=t1-t0;n=max(1,round(dur/(4.5 if li>=0 and vis[li][0]>=0 else 6.0)));sd=dur/n
   for si in range(n):
    seg=out/f"seg{len(segs):03d}.mp4";segs.append(seg)
    kind="intro" if li<0 else ("code" if vis[li][0]<0 else "clip")
@@ -170,11 +170,16 @@ def render(ep):
    else:
     p=out/f"ov{li:02d}-{si}.png";frame_png(vis[li],lines[li]["speaker"],p,si)
     cid,w0,w1=vis[li][0],vis[li][1],vis[li][7]
-    span=max(w1-w0,0.5);off=w0+((si*sd)%span)
-    if off+sd>w1: off=max(w0,w1-sd)
+    # frame-verified clean sub-windows (2026-12-26): pen street/phone/escalator and car 4/5-post/sunset banned
+    SUB={(1,196,201):[(192,194.9),(196,201)],(1,252,255):[(250,251),(252,254.9),(257,258.9)],
+         (1,192,202):[(192,194.9),(196,201)],(1,192,204):[(192,194.9),(196,201)],(1,252,260):[(250,251),(252,254.9),(257,258.9)]}
+    subs=SUB.get((cid,w0,w1),[(w0,w1)])
+    a,b=subs[si%len(subs)]; span=max(b-a,0.5)
+    off=a+((si*1.7)%max(span-0.5,0.1))
+    if off+sd>b: off=max(a,b-sd)
     zoom="scale=1331:749" if si%2 else "scale=1280:720"
-    run(["ffmpeg","-y","-v","error","-ss",f"{off:.2f}","-stream_loop","-1","-i",str(CLIPS/f"{cid}.mp4"),"-loop","1","-i",str(p),
-     "-filter_complex",f"[0:v]{zoom}:force_original_aspect_ratio=increase,crop=1280:720,fps=30,format=yuv420p[fg];[1:v]format=yuv420p[bg];[bg][fg]overlay=576:140[v]",
+    run(["ffmpeg","-y","-v","error","-ss",f"{off:.2f}","-t",f"{span:.2f}","-i",str(CLIPS/f"{cid}.mp4"),"-loop","1","-i",str(p),
+     "-filter_complex",f"[0:v]trim=duration={span:.2f},setpts=PTS-STARTPTS,loop=loop=-1:size={max(2,int(span*30))}:start=0,trim=duration={sd:.3f},setpts=PTS-STARTPTS,{zoom}:force_original_aspect_ratio=increase,crop=1280:720,fps=30,format=yuv420p[fg];[1:v]format=yuv420p[bg];[bg][fg]overlay=576:140[v]",
      "-map","[v]","-t",f"{sd:.3f}","-an","-c:v","libx264","-preset","veryfast","-threads","2","-crf","20","-pix_fmt","yuv420p",str(seg)])
    print(ep,"seg",len(segs)-1,kind,"line",li,round(sd,1),flush=True)
  (out/"concat.txt").write_text("".join(f"file '{s}'\n" for s in segs))
