@@ -1,0 +1,42 @@
+name: cfb-ep46-4k-upload-20261225
+"on":
+  workflow_dispatch:
+permissions: {actions: read, contents: read}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dedupe + quota gate (before convert)
+        env: {YT_TOKEN_JSON: "${{ secrets.CFB_YT_TOKEN_JSON }}"}
+        run: python3 ep46-upload-20261225/upload_ep46.py dedupe
+      - name: Download Ep46 source artifact
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p work
+          gh api repos/${{ github.repository }}/actions/artifacts/17871318528/zip > work/art.zip
+          cd work && unzip -o -q art.zip && ls -l
+      - name: Decrypt, convert 3840x2160, verify sha
+        env: {CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"}
+        run: |
+          set -euo pipefail
+          ENC=$(find work -name 'rebuilt.mp4.enc' | head -1); test -n "$ENC"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in "$ENC" -out work/final-ep46.mp4
+          SRC_SHA=$(sha256sum work/final-ep46.mp4 | cut -d' ' -f1); echo "source_sha256=$SRC_SHA"
+          test "$SRC_SHA" = "cbcefc3ef07da075ec91e9aaa1c496151e8e06239e8e0698a4d6acbafb2e1fac"
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          ffmpeg -y -v error -stats -i work/final-ep46.mp4 -vf "scale=3840:2160:flags=lanczos" -c:v libx264 -preset veryfast -crf 28 -pix_fmt yuv420p -c:a copy -movflags +faststart work/final-ep46-4k.mp4
+          rm -f work/final-ep46.mp4 work/art.zip "$ENC"
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_type,width,height -of json work/final-ep46-4k.mp4
+          SHA=$(sha256sum work/final-ep46-4k.mp4 | cut -d' ' -f1); echo "final4k_sha256=$SHA"
+          test "$SHA" = "0b912c8153c93f27db6087c7ae13c5bb6df2011210f6402c1113ee13f307dc37" || { echo SHA_MISMATCH_ABORT_UPLOAD; exit 1; }
+          echo VERIFY_SHA_OK
+          sha256sum ep46-upload-20261225/thumb.jpg
+          test "$(sha256sum ep46-upload-20261225/thumb.jpg | cut -d' ' -f1)" = "df49fd1d7d56e6fd8004043060d78275dfafc918f1ef04b337da81a780f34753"
+      - name: Resumable upload PRIVATE + thumbnail + playlist + verify
+        env: {YT_TOKEN_JSON: "${{ secrets.CFB_YT_TOKEN_JSON }}"}
+        run: python3 ep46-upload-20261225/upload_ep46.py upload
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: cfb-ep46-upload-result-20261225, path: upload-result.json, retention-days: 7, if-no-files-found: ignore}
