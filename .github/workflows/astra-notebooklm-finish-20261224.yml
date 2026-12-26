@@ -8,6 +8,7 @@ on:
 permissions: {contents: read, actions: read}
 jobs:
   finish:
+    environment: astra-nlm-lane
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -15,11 +16,14 @@ jobs:
       matrix:
         key: ${{ fromJSON(inputs.keys) }}
     env:
-      PACKET_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
+      PACKET_PASS: ${{ secrets.ASTRA_NLM_FINISH_PASS }}
       YT_TOKEN_U10MT_JSON: ${{ secrets.YT_TOKEN_U10MT_JSON }}
       YT_TOKEN_MONEY_JSON: ${{ secrets.YT_TOKEN_MONEY_JSON }}
       UPLOAD: ${{ inputs.upload }}
     steps:
+      - name: mask packet pass
+        env: {PACKET_PASS: "${{ secrets.ASTRA_NLM_FINISH_PASS }}"}
+        run: echo "::add-mask::$PACKET_PASS"
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - name: deps
