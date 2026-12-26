@@ -1,0 +1,62 @@
+name: alexa-wire-ep07-cure-20261225
+on:
+  workflow_dispatch:
+    inputs:
+      packet_pass: {required: true, type: string}
+      mode: {required: true, type: string, default: render}
+      expected_sha: {required: false, type: string, default: ""}
+jobs:
+  cure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip zip > /dev/null
+          pip install -q yt-dlp pillow requests google-api-python-client google-auth
+      - name: fetch bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ inputs.packet_pass }}
+        run: |
+          gh release download alexa-wire-ep07-cure-20261225 -R lentjay-AI-tech/fleet-render-probe -p 'ep07-cure-bundle.zip.enc' -D /tmp
+          mkdir -p /tmp/bundle
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/ep07-cure-bundle.zip.enc -out /tmp/ep07-cure-bundle.zip -pass env:PACKET_PASS
+          unzip -q -o /tmp/ep07-cure-bundle.zip -d /tmp/bundle
+          ls -lh /tmp/bundle
+      - name: render cure
+        if: inputs.mode == 'render'
+        run: |
+          cd /tmp/bundle && python3 render_cure.py
+          ls -lh final-3840x2160.mp4 render-qc.json refs20-meta.json
+          cat render-qc.json
+          zip -qr /tmp/ep07-final.zip final-3840x2160.mp4 render-qc.json refs20-meta.json frames thumbnail.jpg
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/ep07-final.zip -out /tmp/ep07-final.zip.enc -pass env:PACKET_PASS
+        env:
+          PACKET_PASS: ${{ inputs.packet_pass }}
+      - name: upload public
+        if: inputs.mode == 'upload'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ inputs.packet_pass }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_AIAUTO_JSON }}
+        run: |
+          gh release download alexa-wire-ep07-cure-20261225 -R lentjay-AI-tech/fleet-render-probe -p 'ep07-final.zip.enc' -D /tmp
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/ep07-final.zip.enc -out /tmp/ep07-final.zip -pass env:PACKET_PASS
+          mkdir -p /tmp/final && unzip -q -o /tmp/ep07-final.zip -d /tmp/final
+          cd /tmp/bundle && python3 upload_cure.py
+          cat /tmp/bundle/upload-result.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alexa-wire-ep07-cure
+          path: |
+            /tmp/ep07-final.zip.enc
+            /tmp/bundle/render-qc.json
+            /tmp/bundle/refs20-meta.json
+            /tmp/bundle/frames
+            /tmp/bundle/upload-result.json
+          retention-days: 7
+          if-no-files-found: warn
