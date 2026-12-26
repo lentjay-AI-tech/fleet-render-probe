@@ -15,7 +15,11 @@ on:
 jobs:
   wire:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        ep: [ep01-astra, ep02-held-up]
     steps:
       - name: deps
         run: |
@@ -39,36 +43,38 @@ jobs:
           mkdir -p $BB/voice-fix-20261225
           cp -r /tmp/bundle/vf/* $BB/voice-fix-20261225/
           for ep in ep01-astra ep02-held-up ep03-shaky ep04-cost; do mkdir -p $BB/$ep; cp /tmp/bundle/scripts/$ep/SCRIPT.md $BB/$ep/; done
-          cd $BB/voice-fix-20261225 && python3 assemble.py ep03-shaky ep04-cost
+          if [ "${{ matrix.ep }}" = "ep01-astra" ]; then cd $BB/voice-fix-20261225 && python3 assemble.py ep03-shaky ep04-cost; fi
+          sed -i 's/,Arial,/,DejaVu Sans,/' $BB/voice-fix-20261225/ep01-astra/captions.ass $BB/voice-fix-20261225/ep02-held-up/captions.ass
+          fc-match Arial; fc-match "DejaVu Sans"
           mkdir -p /tmp/clips-h264
           for i in 0 1 2 3; do ffmpeg -y -v error -i /tmp/bundle/clips/$i.mp4 -map 0:v -map 0:a? -c:v libx264 -preset ultrafast -crf 18 -pix_fmt yuv420p -c:a aac /tmp/clips-h264/$i.mp4; done
           ls -lh /tmp/clips-h264
           sed -i 's/scale=1331:749,crop=1280:720/scale=1331:749/' /tmp/bundle/render_wire.py
           sed -i 's/"-preset","veryfast","-threads","4","-crf","24"/"-preset","ultrafast","-threads","4","-crf","25"/; s/scale=3840:2160:flags=lanczos/scale=3840:2160:flags=fast_bilinear/' /tmp/bundle/render_wire.py
           export WIRE_VF=$BB/voice-fix-20261225 WIRE_CLIPS=/tmp/clips-h264 WIRE_DATA=/tmp/bundle
-          python3 /tmp/bundle/render_wire.py ep01-astra
-          python3 /tmp/bundle/render_wire.py ep02-held-up
-          mkdir -p /tmp/out/ep01-astra /tmp/out/ep02-held-up /tmp/out/ep03-shaky /tmp/out/ep04-cost
-          for ep in ep01-astra ep02-held-up; do cp $WIRE_VF/render-wire/$ep/final-4k.mp4 $WIRE_VF/render-wire/$ep/qc.json $WIRE_VF/render-wire/$ep/manifest.json $WIRE_VF/render-wire/$ep/contact-*.jpg /tmp/out/$ep/; done
-          for ep in ep03-shaky ep04-cost; do cp $WIRE_VF/$ep/voice-final.opus $WIRE_VF/$ep/timing.json $WIRE_VF/$ep/captions.ass /tmp/out/$ep/; done
-          cp $WIRE_VF/qc.json /tmp/out/voice-qc.json; cp /tmp/bundle/metadata.json /tmp/out/; cp /tmp/bundle/ep1.jpg /tmp/bundle/ep2.jpg /tmp/out/
+          grep -n ultrafast /tmp/bundle/render_wire.py
+          timeout 1500 python3 /tmp/bundle/render_wire.py ${{ matrix.ep }}
+          mkdir -p /tmp/out/${{ matrix.ep }}
+          cp $WIRE_VF/render-wire/${{ matrix.ep }}/final-4k.mp4 $WIRE_VF/render-wire/${{ matrix.ep }}/qc.json $WIRE_VF/render-wire/${{ matrix.ep }}/manifest.json $WIRE_VF/render-wire/${{ matrix.ep }}/contact-*.jpg /tmp/out/${{ matrix.ep }}/
+          if [ "${{ matrix.ep }}" = "ep01-astra" ]; then mkdir -p /tmp/out/ep03-shaky /tmp/out/ep04-cost; for ep in ep03-shaky ep04-cost; do cp $WIRE_VF/$ep/voice-final.opus $WIRE_VF/$ep/timing.json $WIRE_VF/$ep/captions.ass /tmp/out/$ep/; done; cp $WIRE_VF/qc.json /tmp/out/voice-qc.json; fi
+          cp /tmp/bundle/metadata.json /tmp/out/; cp /tmp/bundle/ep1.jpg /tmp/bundle/ep2.jpg /tmp/out/
           ls -lhR /tmp/out | head -40
       - uses: actions/upload-artifact@v4
         if: inputs.mode == 'render'
         with:
-          name: wire-corrected-render
+          name: wire-corrected-render-${{ matrix.ep }}
           path: /tmp/out
           retention-days: 7
       - name: download render artifact
-        if: inputs.mode == 'upload'
+        if: inputs.mode == 'upload' && matrix.ep == 'ep01-astra'
         uses: actions/download-artifact@v4
         with:
-          name: wire-corrected-render
+          name: wire-corrected-render-${{ matrix.ep }}
           path: /tmp/out
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
       - name: upload private staging ep1 ep2
-        if: inputs.mode == 'upload'
+        if: inputs.mode == 'upload' && matrix.ep == 'ep01-astra'
         env:
           YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_AIAUTO_JSON }}
         run: |
@@ -82,9 +88,9 @@ jobs:
           yt=build("youtube","v3",credentials=creds)
           ch=yt.channels().list(part="snippet",mine=True).execute()["items"][0]["id"]
           print("channel",ch); assert ch=="UCzACGYvZtMI0d1MMnUuBA0g",ch
-          meta=json.load(open("/tmp/out/metadata.json")); results={}
+          meta=json.load(open("/tmp/dl/metadata.json")); results={}
           for ep in ["ep01-astra","ep02-held-up"]:
-           m=meta[ep]; video=pathlib.Path(f"/tmp/out/{ep}/final-4k.mp4")
+           m=meta[ep]; video=pathlib.Path(f"/tmp/dl/{ep}/final-4k.mp4")
            sha=hashlib.sha256(video.read_bytes()).hexdigest()
            dup=yt.search().list(part="snippet",channelId=ch,q=m["title"],type="video",maxResults=25).execute()
            exact=[i["id"]["videoId"] for i in dup.get("items",[]) if i["snippet"]["title"].strip().lower()==m["title"].lower()]
@@ -94,7 +100,7 @@ jobs:
            resp=yt.videos().insert(part="snippet,status",body=body,media_body=MediaFileUpload(str(video),chunksize=8*1024*1024,resumable=True)).execute()
            vid=resp["id"]; print(ep,"uploaded private",vid)
            assert vid not in exact
-           yt.thumbnails().set(videoId=vid,media_body=MediaFileUpload(f"/tmp/out/{m['thumb']}")).execute()
+           yt.thumbnails().set(videoId=vid,media_body=MediaFileUpload(f"/tmp/dl/{m['thumb']}")).execute()
            pls=yt.playlists().list(part="snippet",mine=True,maxResults=50).execute().get("items",[])
            match=[p["id"] for p in pls if p["snippet"]["title"]==m["playlist"]]
            pl=match[0] if match else yt.playlists().insert(part="snippet,status",body={"snippet":{"title":m["playlist"],"description":"Hourly breaking AI news with Alexa - claim vs tested."},"status":{"privacyStatus":"public"}}).execute()["id"]
@@ -104,11 +110,11 @@ jobs:
             "title":rb["snippet"]["title"],"channel":rb["snippet"]["channelId"],"sha256":sha,
             "thumbnail":"set","playlist":pl,"dedupe_existing_exact":exact}
            print(json.dumps(results[ep],indent=1))
-          json.dump(results,open("/tmp/out/upload-result.json","w"),indent=1)
+          json.dump(results,open("/tmp/dl/upload-result.json","w"),indent=1)
           PY
       - uses: actions/upload-artifact@v4
-        if: inputs.mode == 'upload'
+        if: inputs.mode == 'upload' && matrix.ep == 'ep01-astra'
         with:
           name: wire-corrected-upload-result
-          path: /tmp/out/upload-result.json
+          path: /tmp/dl/upload-result.json
           retention-days: 30
