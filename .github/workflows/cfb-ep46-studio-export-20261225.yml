@@ -1,5 +1,6 @@
 name: cfb-ep46-studio-export-20261225
-on: workflow_dispatch
+"on":
+  workflow_dispatch:
 permissions: {actions: read, contents: read}
 jobs:
   export:
