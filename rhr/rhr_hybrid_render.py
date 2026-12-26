@@ -174,25 +174,25 @@ def render(m,out):
     # 2026-12-26 crest cure: narration PLR too high for linear loudnorm I=-14/TP=-2
     # (q6v4 -15.04/TP-1.03). Compress+limit BEFORE loudnorm measure so linear mode holds.
     joined_c=f'{work}/joined_c.wav'
-    r=run(['ffmpeg','-nostdin','-y','-v','error','-i',joined,'-af','acompressor=threshold=0.125:ratio=4:attack=5:release=200,alimiter=limit=0.70:attack=1:release=50:level=false,aresample=48000','-c:a','pcm_s16le',joined_c])
+    r=run(['ffmpeg','-nostdin','-y','-v','error','-i',joined,'-af','acompressor=threshold=0.09:ratio=6:attack=5:release=200,alimiter=limit=0.70:attack=1:release=50:level=false,aresample=48000','-c:a','pcm_s16le',joined_c])
     if r.returncode: raise SystemExit('audio compress failed: '+r.stderr[-400:])
     joined=joined_c
-    r=run(['ffmpeg','-i',joined,'-vn','-af','loudnorm=I=-14:TP=-2.0:LRA=11:print_format=json','-f','null','-'])
+    r=run(['ffmpeg','-i',joined,'-vn','-af','loudnorm=I=-13.7:TP=-2.0:LRA=11:print_format=json','-f','null','-'])
     import re as _re
     mm={k:_re.search(rf'"{k}"\s*:\s*"(-?[0-9.]+)"',r.stderr) for k in ('input_i','input_tp','input_lra','input_thresh','target_offset')}
     if all(mm.values()):
-        af2=(f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={mm['input_i'].group(1)}:measured_TP={mm['input_tp'].group(1)}"
+        af2=(f"loudnorm=I=-13.7:TP=-2.0:LRA=11:measured_I={mm['input_i'].group(1)}:measured_TP={mm['input_tp'].group(1)}"
              f":measured_LRA={mm['input_lra'].group(1)}:measured_thresh={mm['input_thresh'].group(1)}"
              f":offset={mm['target_offset'].group(1)}:linear=true,aresample=48000")
     else:
-        af2='loudnorm=I=-14:TP=-2.0:LRA=11,aresample=48000'
+        af2='loudnorm=I=-13.7:TP=-2.0:LRA=11,aresample=48000'
     r=run(['ffmpeg','-nostdin','-y','-v','error','-i',joined,'-af',af2,'-c:a','pcm_s16le',audio])
     if r.returncode: raise SystemExit('audio loudnorm failed: '+r.stderr[-400:])
     r=run(['ffmpeg','-i',audio,'-vn','-af','loudnorm=print_format=json','-f','null','-'])
     _mi=_re.search(r'"input_i"\s*:\s*"(-?[0-9.]+)"',r.stderr); _mp=_re.search(r'"input_tp"\s*:\s*"(-?[0-9.]+)"',r.stderr)
     if _mi and _mp:
         # 2026-12-26 root fix q6v4 TP -0.93/-1.17 SEND_BACK, limiter0.60 starved LUFS -14.94: cap gain by TP headroom to -2.2, no final limiter/volume
-        _gain=min(-14.0-float(_mi.group(1)), -2.2-float(_mp.group(1)))
+        _gain=min(-13.8-float(_mi.group(1)), -2.2-float(_mp.group(1)))
         print(f'post-limiter I={_mi.group(1)} TP={_mp.group(1)} gain={_gain:.2f}dB',flush=True)
         if abs(_gain)>0.2:
             r=run(['ffmpeg','-nostdin','-y','-v','error','-i',audio,'-af',f'volume={_gain:.2f}dB','-c:a','pcm_s16le',audio+'.gain.wav'])
