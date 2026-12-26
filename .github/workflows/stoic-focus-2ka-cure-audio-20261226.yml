@@ -18,8 +18,8 @@ jobs:
         env: {PACKET_PASS: "${{ secrets.STOICFOCUS_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
         run: |
           mkdir -p work && cd work
-          gh release download stoic-cure-packet-20261226 -R "$GITHUB_REPOSITORY" -p 'packet.tar.enc'
-          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in packet.tar.enc -out packet.tar
+          gh release download stoic-cure-packet-20261226 -R "$GITHUB_REPOSITORY" -p 'cure-packet.tar.enc'
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in cure-packet.tar.enc -out packet.tar
           tar -xf packet.tar && ls -lh audio/narration.wav cure-audio/
       - name: ASR forced-align 977 words (faster-whisper small.en)
         run: cd work && ASR_MODEL=small.en python3 cure-audio/asr_align.py
