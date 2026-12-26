@@ -25,17 +25,17 @@ jobs:
           ffprobe -v error -show_entries format=duration,size,bit_rate -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels -of json work/final-ep46.mp4 > out/ep46-ffprobe.json
           cat out/ep46-plain.sha256 out/ep46-plain.size out/ep46-ffprobe.json
           cat > /tmp/export-pub.pem <<'PEM'
------BEGIN PUBLIC KEY-----
-MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAoT02nn4EYUpeyU4/SVWq
-QKh3B7ZsTJn26GyfH/uMYUPvk8ZXtjjQSoBUYuyhveGiX8wpCn1LMAR6Dq2Gq8X9
-IR8ZHpc/phyuXWpPLzevjyLTuskOohFgMQ9/T/I6dVI8vI608eMO0ASa9eSTQYs1
-u2a/xZSsf3eHdInzIA7AdXM8wYdu/d67wgFMp/EazYzuNGeNIoryQ4m52hnFT58c
-RWB8rXFSsjuvwVOy2WKzwNw1ZMksYrLiL/9fKTHVjuvlEKgiz3XjbmiF+OJUjbOt
-syI/krTIaXkOz1NfmfzYiGQVQ40K+24Zpy5h/eBRXeAr2ahlMD1zWEpxj8z4cfAE
-5CgP4YNheEC+3N7p8oBVoji47ijYpR9pofqxPzK7/afvebhtueo8VnVsoXweWbfU
-pts6fRs9ZUhjCQ6+943oKcL8EjR1ycHg6Eln4U6fBb89TOLtnppzQW3cf98mP59s
-uKLuHpy8wHMp67M+roSOy4E53PbONr6gj24OhLltfTzbAgMBAAE=
------END PUBLIC KEY-----
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAoT02nn4EYUpeyU4/SVWq
+          QKh3B7ZsTJn26GyfH/uMYUPvk8ZXtjjQSoBUYuyhveGiX8wpCn1LMAR6Dq2Gq8X9
+          IR8ZHpc/phyuXWpPLzevjyLTuskOohFgMQ9/T/I6dVI8vI608eMO0ASa9eSTQYs1
+          u2a/xZSsf3eHdInzIA7AdXM8wYdu/d67wgFMp/EazYzuNGeNIoryQ4m52hnFT58c
+          RWB8rXFSsjuvwVOy2WKzwNw1ZMksYrLiL/9fKTHVjuvlEKgiz3XjbmiF+OJUjbOt
+          syI/krTIaXkOz1NfmfzYiGQVQ40K+24Zpy5h/eBRXeAr2ahlMD1zWEpxj8z4cfAE
+          5CgP4YNheEC+3N7p8oBVoji47ijYpR9pofqxPzK7/afvebhtueo8VnVsoXweWbfU
+          pts6fRs9ZUhjCQ6+943oKcL8EjR1ycHg6Eln4U6fBb89TOLtnppzQW3cf98mP59s
+          uKLuHpy8wHMp67M+roSOy4E53PbONr6gj24OhLltfTzbAgMBAAE=
+          -----END PUBLIC KEY-----
 PEM
           openssl rand -base64 48 > /tmp/pass.txt
           openssl pkeyutl -encrypt -pubin -inkey /tmp/export-pub.pem -pkeyopt rsa_padding_mode:oaep -in /tmp/pass.txt -out out/ep46-pass.wrapped
