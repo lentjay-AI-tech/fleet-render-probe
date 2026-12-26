@@ -9,7 +9,7 @@ Gate: LITERAL status VERIFIED_LITERAL score100; CONCEPT labeled + score>90 (CONC
 unscored = SEND_BACK); thumbnail file+score>90; infomercial choice+file+fit>90; coverage>=95%.
 Usage: validate|render --manifest M [--out F]
 """
-import argparse, glob, hashlib, html, json, os, subprocess, sys, time
+import argparse, glob, hashlib, html, json, os, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 ROOT=os.path.expanduser('~/workspace/rabbit-hole-radio'); WS=os.path.expanduser('~/workspace')
 def run(c): return subprocess.run(c,capture_output=True,text=True)
@@ -95,6 +95,19 @@ def validate(m):
     cov=sum(c['end_s']-c['start_s'] for c in cues); ad=dur(resolve(m['source_audio']))
     if ad and cov<0.95*ad: b.append(f'cue coverage {cov:.0f}s < 95% audio {ad:.0f}s')
     return b
+
+def inf_trim(p):
+    """2026-12-26 hole cure: CFB infomercial tail silence 5.93s (81.50-87.43)
+    made q6 holes_gt_2p5s=1 max5.85. Trim head/tail silence >1s (keep 0.3s
+    pad) identically in revoice.py so captions/cues stay in sync."""
+    d=dur(p); start,end=0.0,d
+    r=run(['ffmpeg','-nostdin','-i',p,'-vn','-af','silencedetect=noise=-45dB:d=0.8','-f','null','-'])
+    for a,b in re.findall(r'silence_end: ([0-9.]+) \| silence_duration: ([0-9.]+)',r.stderr):
+        e,dd=float(a),float(b)
+        if e-dd<0.1 and dd>1.0: start=max(0.0,e-0.3)
+        if abs(e-d)<0.6 and dd>1.0: end=min(d,e-dd+0.3)
+    print(f'infomercial trim {start:.2f}-{end:.2f} of {d:.2f}s',flush=True)
+    return start,end
 def chunk_captions(cues,splice,shift):
     out=[]
     for c in cues:
@@ -122,7 +135,7 @@ def render(m,out):
     cs=json.load(open(resolve(m['cue_sheet']))); cues=cs['cues']
     work=os.path.join(os.path.dirname(os.path.abspath(out)),'render-work'); os.makedirs(work,exist_ok=True)
     total=dur(resolve(m['source_audio'])); splice=min(cues,key=lambda c:abs(c['start_s']-total/2))['start_s']
-    inf_f=resolve(m['infomercial']['file']); inf_d=dur(inf_f); segs=[]
+    inf_f=resolve(m['infomercial']['file']); _its,_ite=inf_trim(inf_f); inf_d=_ite-_its; segs=[]
     def make_seg(ic):
         i,c=ic; seg=f'{work}/seg{i:04d}.mp4'; d=c['end_s']-c['start_s']; t0=time.time()
         if (c.get('clip_file') or '').endswith('lighting.mp4'): c=dict(c,source_in_s=2.0)
@@ -146,7 +159,7 @@ def render(m,out):
     _ic=m['infomercial'].get('crop')
     _ivf=(cue_vf({'crop':_ic}) if _ic and not crop_errors({'crop':_ic})
           else 'scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=30,setpts=N/(30*TB),format=yuv420p')
-    r=run(['ffmpeg','-y','-v','error','-i',inf_f,'-vf',_ivf,'-an','-c:v','libx264','-preset','ultrafast','-crf','20','-video_track_timescale','30000',inf_seg])
+    r=run(['ffmpeg','-y','-v','error','-ss',str(_its),'-i',inf_f,'-t',str(inf_d),'-vf',_ivf,'-an','-c:v','libx264','-preset','ultrafast','-crf','20','-video_track_timescale','30000',inf_seg])
     if r.returncode: raise SystemExit('infomercial normalize failed')
     order=[s for t,s in segs if t<splice]+[inf_seg]+[s for t,s in segs if t>=splice]
     lst=f'{work}/concat.txt'; open(lst,'w').write('\n'.join(f"file '{s}'" for s in order))
@@ -165,7 +178,7 @@ def render(m,out):
     audio=f'{work}/audio.wav'; joined=f'{work}/joined.wav'
     afc=(f"[0:a]atrim=0:{splice},asetpts=PTS-STARTPTS,aresample=48000[a1];"
         f"[0:a]atrim={splice},asetpts=PTS-STARTPTS,aresample=48000[a2];"
-        f"[1:a]aresample=48000[ai];[a1][ai]acrossfade=d=0.08:c1=tri:c2=tri[x1];"
+        f"[1:a]atrim={_its}:{_ite},asetpts=PTS-STARTPTS,aresample=48000[ai];[a1][ai]acrossfade=d=0.08:c1=tri:c2=tri[x1];"
         f"[x1][a2]acrossfade=d=0.08:c1=tri:c2=tri[aout]")
     print(f'segments+concat done body_dur={dur(body):.0f}s, audio prebuild start',flush=True); t0=time.time()
     r=run(['ffmpeg','-nostdin','-y','-v','error','-i',resolve(m['source_audio']),'-i',inf_f,
