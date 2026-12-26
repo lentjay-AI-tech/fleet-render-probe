@@ -18,23 +18,25 @@ KS=keys(); assert KS,'no Gemini keys in env'
 dead=set()  # (model,slot) exhausted this run
 def synth(text,voice,plain=False):
  prompt=text if plain else STYLE+text
- for model in MODELS:
-  for slot,k in enumerate(KS):
-   if (model,slot) in dead: continue
-   body={"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"responseModalities":["AUDIO"],
-    "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":voice}}}}}
-   req=urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-    data=json.dumps(body).encode(),headers={"Content-Type":"application/json","x-goog-api-key":k})
-   try:
-    r=json.load(urllib.request.urlopen(req,timeout=240))
-    raw=base64.b64decode(r['candidates'][0]['content']['parts'][0]['inlineData']['data'])
-    return raw,model,slot
-   except urllib.error.HTTPError as e:
-    print(f"tts {model} slot{slot} HTTP{e.code}",flush=True)
-    if e.code in (400,401,402,403,429): dead.add((model,slot))
-    continue
-   except Exception as e:
-    print(f"tts {model} slot{slot} {type(e).__name__}",flush=True); continue
+ for _round in range(16):
+  for model in MODELS:
+   for slot,k in enumerate(KS):
+    if (model,slot) in dead: continue
+    body={"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"responseModalities":["AUDIO"],
+     "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":voice}}}}}
+    req=urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+     data=json.dumps(body).encode(),headers={"Content-Type":"application/json","x-goog-api-key":k})
+    try:
+     r=json.load(urllib.request.urlopen(req,timeout=240))
+     raw=base64.b64decode(r['candidates'][0]['content']['parts'][0]['inlineData']['data'])
+     return raw,model,slot
+    except urllib.error.HTTPError as e:
+     print(f"tts {model} slot{slot} HTTP{e.code}",flush=True)
+     if e.code in (400,401,402,403): dead.add((model,slot))  # 429=rotate+pace, never dead (quota-never-stops)
+     continue
+    except Exception as e:
+     print(f"tts {model} slot{slot} {type(e).__name__}",flush=True); continue
+  print(f'tts pool round {_round} exhausted, pacing 60s',flush=True); time.sleep(60)
  raise SystemExit('TTS_POOL_EXHAUSTED all models/keys (wait quota reset midnight PT, $0)')
 def norm_words(t): return re.findall(r"[a-z0-9']+",t.lower())
 def asr(path,model):
