@@ -1,0 +1,65 @@
+name: stoic-focus-2ka-cure-v2-20261226
+on: {workflow_dispatch: {}}
+concurrency: {group: stoic-focus-2ka-cure-v2, cancel-in-progress: false}
+permissions: {contents: write}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    environment: stoic-focus-2ka
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          ffmpeg -version | head -1; df -h . | tail -1; nproc
+      - name: fetch encrypted packet + decrypt
+        env: {PACKET_PASS: "${{ secrets.STOICFOCUS_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p work && cd work
+          gh release download stoic-focus-2ka-cure-packet-v2 -R "$GITHUB_REPOSITORY" -p 'packet.tar.enc'
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in packet.tar.enc -out packet.tar
+          tar -xf packet.tar && rm packet.tar packet.tar.enc
+          echo "stock=$(ls cure-assets/clips/*.mp4 | wc -l) competitor=$(ls assets/borrowed/*.mp4 | wc -l)"
+          ls -lh cure-audio/narration-cured.wav cure-audio/captions-populate60.ass render-v2/shot-plan-v2.json
+      - name: render cure v2 95 shots exact 3840x2160 CRF17
+        run: |
+          cd work
+          python3 render-v2/ci_render_v2.py
+          ls -lh out/
+      - name: probe + sha + frames + loudness
+        run: |
+          cd work
+          ffprobe -v error -show_streams -show_format out/stoic-focus-2Ka-SoAXksI-cure-v2-4k.mp4 > out/final-probe.txt; cat out/final-probe.txt
+          sha256sum out/stoic-focus-2Ka-SoAXksI-cure-v2-4k.mp4 | tee out/sha256.txt
+          for t in 2 6 20 102 200 355 420 435; do ffmpeg -y -v error -ss $t -i out/stoic-focus-2Ka-SoAXksI-cure-v2-4k.mp4 -frames:v 1 -vf scale=960:540 out/frame-$t.jpg; done
+          ffmpeg -i out/stoic-focus-2Ka-SoAXksI-cure-v2-4k.mp4 -vn -af loudnorm=print_format=json -f null - 2> out/loud-final.txt; tail -15 out/loud-final.txt
+          cp cure-audio/captions-populate60.ass cure-assets/credits.txt metadata/metadata.json thumbnail/thumbnail-1280x720.jpg out/
+      - name: store encrypted final release (NO youtube upload/delete)
+        env: {PACKET_PASS: "${{ secrets.STOICFOCUS_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          cd work/out
+          tar -cf /tmp/final.tar stoic-focus-2Ka-SoAXksI-cure-v2-4k.mp4 sha256.txt final-probe.txt loud-final.txt shot-plan-v2.json captions-populate60.ass credits.txt metadata.json thumbnail-1280x720.jpg frame-2.jpg frame-6.jpg frame-20.jpg frame-102.jpg frame-200.jpg frame-355.jpg frame-420.jpg frame-435.jpg
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/final.tar -out /tmp/final.tar.enc
+          TAG="stoic-focus-2ka-cure-final-v2"
+          gh release delete "$TAG" -R "$GITHUB_REPOSITORY" -y --cleanup-tag || true
+          gh release create "$TAG" /tmp/final.tar.enc -R "$GITHUB_REPOSITORY" -t "Stoic Focus 2Ka cure v2 4K final (encrypted)" -n "95 shots (79 stock+16 competitor), sentence-locked 4-6s, section dissolves, competitor crop+credit, no text cards, end-screen-safe final 20s, exact 3840x2160 CRF17, cured -14LUFS, captions60 ASR977. No YouTube upload/delete."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stoic-focus-2ka-cure-v2-result
+          path: |
+            work/out/sha256.txt
+            work/out/final-probe.txt
+            work/out/loud-final.txt
+            work/out/shot-plan-v2.json
+            work/out/frame-2.jpg
+            work/out/frame-6.jpg
+            work/out/frame-20.jpg
+            work/out/frame-102.jpg
+            work/out/frame-200.jpg
+            work/out/frame-355.jpg
+            work/out/frame-420.jpg
+            work/out/frame-435.jpg
+          retention-days: 90
+          if-no-files-found: ignore
