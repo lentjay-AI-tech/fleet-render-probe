@@ -17,9 +17,9 @@ jobs:
         env: {PACKET_PASS: "${{ secrets.STOICFOCUS_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
         run: |
           mkdir -p work && cd work
-          gh release download stoic-focus-2ka-cure-packet-v3 -R "$GITHUB_REPOSITORY" -p 'packet.tar.enc'
-          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in packet.tar.enc -out packet.tar
-          tar -xf packet.tar && rm packet.tar packet.tar.enc
+          gh release download stoic-focus-2ka-cure-packet-v3 -R "$GITHUB_REPOSITORY" -p 'packet-v3.tar.enc'
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in packet-v3.tar.enc -out packet.tar
+          tar -xf packet.tar && rm packet.tar packet-v3.tar.enc
           echo "competitor=$(ls assets/borrowed/*.mp4 | wc -l) native4k=$(ls cure-v3/clips/cure-v3-*.mp4 | wc -l) owner-src=$(ls cure-v3/owner-src/*.webp | wc -l)"
           gh release download stoic-cure-audio-v3b-20261226 -R "$GITHUB_REPOSITORY" -p 'cure-v3.tar.enc'
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in cure-v3.tar.enc -out cure-v3.tar
