@@ -15,7 +15,7 @@ jobs:
       - name: fetch bundle
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PACKET_PASS: ${{ secrets.EP08_PACKET_PASS }}
+          PACKET_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
         run: |
           gh release download alexa-wire-ep08-rerender-20261226 -R lentjay-AI-tech/fleet-render-probe -p 'ep08-rerender-bundle.zip.enc' -D /tmp
           mkdir -p /tmp/bundle
@@ -28,7 +28,7 @@ jobs:
           ls -lh captions-aligned.ass alignment.json
       - name: render exact 3840x2160 -14 LUFS
         env:
-          PACKET_PASS: ${{ secrets.EP08_PACKET_PASS }}
+          PACKET_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
         run: |
           cd /tmp/bundle && python3 render_final.py
           ls -lh final-3840x2160.mp4 render-qc.json
