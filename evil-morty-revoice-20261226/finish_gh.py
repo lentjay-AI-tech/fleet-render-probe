@@ -21,8 +21,8 @@ for _,_,d in SEGS[:-1]: starts.append(starts[-1]+d)
 ass_lines=(BASE/"short-revoice.ass").read_text().splitlines()
 segfiles=[]
 for i,(sid,start,need) in enumerate(SEGS):
-    sec=WORK/f"sec{i:02d}.mp4"
-    for attempt in range(4):
+    sec=BASE/f"sec{i:02d}.mp4"
+    for attempt in range(4 if not sec.exists() else 0):
         try:
             run(["yt-dlp","--no-playlist","-f","bv*[height<=1080][ext=mp4]/bv*[height<=1080]/best[height<=1080]",
                  "--download-sections",f"*{start:.2f}-{start+need:.2f}","--force-keyframes-at-cuts",
