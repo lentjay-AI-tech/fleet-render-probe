@@ -28,8 +28,8 @@ jobs:
           gh api repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/17901000169/zip > /tmp/artifact.zip
           mkdir -p /tmp/art /tmp/final && unzip -q -o /tmp/artifact.zip -d /tmp/art
           ls -lhR /tmp/art | head -n 60
-          cat /tmp/art/render-qc.json
-          python3 -c "import json;d=json.load(open('/tmp/art/alignment.json'));print('ALIGN',type(d),str(d)[:1500])"
+          cat /tmp/art/bundle/render-qc.json
+          python3 -c "import json;d=json.load(open('/tmp/art/bundle/alignment.json'));print('ALIGN',type(d),str(d)[:1500])"
           openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/art/ep08-rerender-final.zip.enc -out /tmp/final.zip -pass env:PACKET_PASS
           unzip -q -o /tmp/final.zip -d /tmp/final
           ls -lh /tmp/final
@@ -37,7 +37,7 @@ jobs:
           sha256sum /tmp/final/final-3840x2160.mp4
           ffmpeg -nostats -i /tmp/final/final-3840x2160.mp4 -map 0:a -af ebur128=peak=true -f null - 2>&1 | tail -n 20
           for t in 5 60 180 300 420 530; do ffmpeg -y -v error -ss $t -i /tmp/final/final-3840x2160.mp4 -frames:v 1 -vf scale=640:360 /tmp/final/frame-$t.jpg; done
-          ls -lh /tmp/final/*.jpg /tmp/art/frames | head -n 50
+          ls -lh /tmp/final/*.jpg /tmp/art/bundle/frames | head -n 50
       - name: publish public via API
         if: inputs.mode == 'publish'
         env:
@@ -105,9 +105,9 @@ jobs:
         with:
           name: alexa-wire-ep08-verify
           path: |
-            /tmp/art/render-qc.json
-            /tmp/art/alignment.json
-            /tmp/art/frames
+            /tmp/art/bundle/render-qc.json
+            /tmp/art/bundle/alignment.json
+            /tmp/art/bundle/frames
             /tmp/final/frame-*.jpg
             /tmp/final/upload-result.json
           retention-days: 7
