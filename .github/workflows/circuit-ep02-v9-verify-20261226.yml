@@ -1,0 +1,32 @@
+name: circuit-ep02-v9-verify-20261226
+on:
+  workflow_dispatch:
+    inputs:
+      packet_pass:
+        type: string
+        required: true
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg zip > /dev/null
+      - name: verify final
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ inputs.packet_pass }}
+        run: |
+          gh release download circuit-ep02-v9-out -R lentjay-AI-tech/fleet-render-probe -p result.zip.enc -D /tmp
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/result.zip.enc -out /tmp/result.zip -pass env:PACKET_PASS
+          mkdir -p /tmp/out && unzip -q -o /tmp/result.zip -d /tmp/out && ls -la /tmp/out /tmp/out/qc
+          sha256sum /tmp/out/circuit-wire-ep02-s6088-fullframe.mp4
+          cat /tmp/out/qc/qc.json
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate,channels -show_entries format=duration,size -of default=noprint_wrappers=1 /tmp/out/circuit-wire-ep02-s6088-fullframe.mp4
+          ffmpeg -i /tmp/out/circuit-wire-ep02-s6088-fullframe.mp4 -af ebur128=peak=true -f null - 2>&1 | tail -12
+          cd /tmp/out && zip -qr /tmp/verify.zip qc plan.json
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/verify.zip -out /tmp/verify.zip.enc -pass env:PACKET_PASS
+          gh release create circuit-ep02-v9-verify-out -R lentjay-AI-tech/fleet-render-probe --title circuit-ep02-v9-verify-out --notes verify 2>/dev/null || true
+          gh release upload circuit-ep02-v9-verify-out -R lentjay-AI-tech/fleet-render-probe /tmp/verify.zip.enc --clobber
