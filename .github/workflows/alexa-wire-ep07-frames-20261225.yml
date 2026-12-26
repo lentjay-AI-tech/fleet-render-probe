@@ -1,0 +1,28 @@
+name: alexa-wire-ep07-frames-20261225
+on:
+  workflow_dispatch:
+    inputs:
+      packet_pass: {required: true, type: string}
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: get artifact frames
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ inputs.packet_pass }}
+        run: |
+          gh run download 51892730824 -R lentjay-AI-tech/fleet-render-probe -n alexa-wire-ep07-cure -D /tmp/art
+          find /tmp/art -type f | head -50
+          mkdir -p /tmp/out
+          find /tmp/art -path '*frames*' -name '*.jpg' -exec cp {} /tmp/out/ \;
+          find /tmp/art -name 'render-qc.json' -exec cp {} /tmp/out/ \;
+          ls -lh /tmp/out
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          cd /tmp/out && ffmpeg -v error -y -pattern_type glob -i 'seg*-1.jpg' -filter_complex "tile=4x3" contact-final.jpg && ls -lh contact-final.jpg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ep07-frames
+          path: /tmp/out
+          retention-days: 7
