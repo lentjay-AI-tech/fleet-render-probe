@@ -31,7 +31,7 @@ jobs:
           s=s.replace('"C01":("src-og4c1urBoqA.mp4",75,"Stephen James RLBench"','"C01":("src-efeS9AczbTk.mp4",45,"Yuke Zhu SURREAL"')
           s=s.replace('"C03":("src-og4c1urBoqA.mp4",90,','"C03":("src-og4c1urBoqA.mp4",122,')
           s=s.replace('"C09":("src-og4c1urBoqA.mp4",105,','"C09":("src-og4c1urBoqA.mp4",138,')
-          s=s.replace("text='24% - 76%'","text='24\\% - 76\\%'")
+          s=s.replace("text='24% - 76%'","text='24"+chr(92)*4+"% - 76"+chr(92)*4+"%'")
           s=s.replace('open(f"{SEG}/{cue}.head.txt","w").write(head)','open(f"{SEG}/{cue}.head.txt","w").write(head.replace("%",chr(92)+"%"))')
           s=s.replace('"C19":("src-og4c1urBoqA.mp4",60,"Stephen James RLBench"','"C19":("src-efeS9AczbTk.mp4",160,"Yuke Zhu SURREAL"')
           s=s.replace('"C27":("src-og4c1urBoqA.mp4",15,"Stephen James RLBench"','"C27":("src-8morJEViRoM.mp4",55,"Simon Bogh Franka sim"')
@@ -39,7 +39,7 @@ jobs:
           s=s.replace('if cue in {"C13","C25","C31"}: pre="crop=iw*0.56:ih*0.50:iw*0.30:ih*0.10,"',
                       'if cue in {"C13","C25","C31"}: pre="crop=iw*0.56:ih*0.44:iw*0.30:ih*0.22,"')
           assert 'frames:v' in s and 'ih*0.22' in s
-          p.write_text(s); print('judge cure applied')
+          p.write_text(s); print('judge cure3 applied')
           PYEOF
       - name: prevention gate
         run: python3 /tmp/work/bundle/gate_v9.py /tmp/work/bundle/build_ep03.py
