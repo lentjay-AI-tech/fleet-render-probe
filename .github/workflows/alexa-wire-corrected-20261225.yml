@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ep: [ep01-astra]
+        ep: [ep01-astra, ep02-held-up]
     steps:
       - name: deps
         run: |
@@ -53,12 +53,7 @@ jobs:
           sed -i 's/"-preset","veryfast","-threads","4","-crf","24"/"-preset","ultrafast","-threads","4","-crf","25"/' /tmp/bundle/render_wire.py
           python3 -c "import pathlib; p=pathlib.Path('/tmp/bundle/render_wire.py'); s=p.read_text(); s=s.replace('scale=3840:2160:flags=lanczos,fps=30,ass=','fps=30,ass='); s=s.replace('ass={ass}[v]','ass={ass},scale=3840:2160:flags=fast_bilinear[v]'); p.write_text(s); print('ass-before-scale', 'ass={ass},scale' in s)"
           export WIRE_VF=$BB/voice-fix-20261225 WIRE_CLIPS=/tmp/clips-h264 WIRE_DATA=/tmp/bundle
-          grep -n ultrafast /tmp/bundle/render_wire.py
-          for variant in A B C; do echo "=== variant $variant"; case $variant in
-            A) VF="fps=30,ass=$BB/voice-fix-20261225/ep01-astra/captions.ass,scale=3840:2160:flags=fast_bilinear";;
-            B) VF="fps=30,scale=3840:2160:flags=fast_bilinear";;
-            C) VF="fps=30,ass=$BB/voice-fix-20261225/ep01-astra/captions.ass";;
-          esac; timeout 180 ffmpeg -y -v error -stats -f lavfi -i color=c=0x0A1830:s=1920x1080:r=30 -vf "$VF" -c:v libx264 -preset ultrafast -threads 4 -crf 25 -pix_fmt yuv420p -t 60 /tmp/var$variant.mp4 2>&1 | tail -1; done
+          curl -fsSL https://raw.githubusercontent.com/lentjay-AI-tech/fleet-render-probe/main/wire/render_wire.py -o /tmp/bundle/render_wire.py && grep -n MASTER1080 /tmp/bundle/render_wire.py
           timeout 1500 python3 /tmp/bundle/render_wire.py ${{ matrix.ep }}
           mkdir -p /tmp/out/${{ matrix.ep }}
           cp $WIRE_VF/render-wire/${{ matrix.ep }}/final-4k.mp4 $WIRE_VF/render-wire/${{ matrix.ep }}/qc.json $WIRE_VF/render-wire/${{ matrix.ep }}/manifest.json $WIRE_VF/render-wire/${{ matrix.ep }}/contact-*.jpg /tmp/out/${{ matrix.ep }}/
