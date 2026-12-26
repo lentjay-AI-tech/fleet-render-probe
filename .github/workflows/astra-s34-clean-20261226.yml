@@ -15,10 +15,11 @@ jobs:
       - name: fetch private bundle
         env:
           FLEET_PAT: ${{ secrets.FLEET_PAT }}
+          BUNDLE_PAT: ${{ secrets.BUNDLE_PAT }}
         run: |
-          ASSET=$(curl -s -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/vnd.github+json" https://api.github.com/repos/lentjay-AI-tech/video-pipeline/releases/tags/astra-s34-clean-20261226 | python3 -c "import json,sys; d=json.load(sys.stdin); print([a['id'] for a in d.get('assets',[]) if a['name']=='s34.zip'][0])")
+          for TOK in "$FLEET_PAT" "$BUNDLE_PAT"; do ASSET=$(curl -s -H "Authorization: Bearer $TOK" -H "Accept: application/vnd.github+json" https://api.github.com/repos/lentjay-AI-tech/video-pipeline/releases/tags/astra-s34-clean-20261226 | python3 -c "import json,sys; d=json.load(sys.stdin); a=[x['id'] for x in d.get('assets',[]) if x['name']=='s34.zip']; print(a[0] if a else '')"); if [ -n "$ASSET" ]; then USETOK="$TOK"; break; fi; done; test -n "$ASSET"
           echo "asset $ASSET"
-          curl -sL -H "Authorization: Bearer $FLEET_PAT" -H "Accept: application/octet-stream" https://api.github.com/repos/lentjay-AI-tech/video-pipeline/releases/assets/$ASSET -o s34.zip
+          curl -sL -H "Authorization: Bearer $USETOK" -H "Accept: application/octet-stream" https://api.github.com/repos/lentjay-AI-tech/video-pipeline/releases/assets/$ASSET -o s34.zip
           ls -lh s34.zip
           unzip -q s34.zip
           find s34 -type f
