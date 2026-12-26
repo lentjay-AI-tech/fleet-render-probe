@@ -1,0 +1,50 @@
+name: stoic-focus-2ka-cure-audio-v3-20261226
+on:
+  workflow_dispatch: {}
+concurrency: {group: stoic-focus-2ka-cure-v3, cancel-in-progress: false}
+permissions: {contents: write}
+jobs:
+  cure-v3:
+    runs-on: ubuntu-latest
+    environment: stoic-focus-2ka
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q faster-whisper numpy
+          python3 -c "import faster_whisper, numpy; print(faster_whisper.__version__, numpy.__version__)"
+      - name: fetch encrypted packet + decrypt
+        env: {PACKET_PASS: "${{ secrets.STOICFOCUS_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p work && cd work
+          gh release download stoic-cure-v3-packet-20261226 -R "$GITHUB_REPOSITORY" -p 'cure-v3-packet.tar.enc'
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in cure-v3-packet.tar.enc -out packet.tar
+          tar -xf packet.tar && ls -lh audio/narration.wav cure-audio/v3/
+      - name: build v3 (s39 re-render splice, slow 5, emphasis, hole trim, bed, -14 LUFS)
+        run: cd work && python3 cure-audio/v3/build_v3.py
+      - name: ASR forced-align 977 words (faster-whisper small.en)
+        run: cd work && ASR_MODEL=small.en python3 cure-audio/v3/asr_align_v3.py
+      - name: verify s39 Stoic clear (candidates + v3 window, small+medium no-prompt)
+        run: cd work && python3 cure-audio/v3/verify_s39_v3.py
+      - name: store encrypted v3 release (NO youtube upload/delete)
+        env: {PACKET_PASS: "${{ secrets.STOICFOCUS_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          cd work
+          tar -cf /tmp/cure-v3.tar --exclude=cure-audio/v3/models cure-audio/v3
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/cure-v3.tar -out /tmp/cure-v3.tar.enc
+          gh release create stoic-cure-audio-v3-20261226 /tmp/cure-v3.tar.enc -R "$GITHUB_REPOSITORY" -t "Stoic Focus 2Ka cure-audio v3 (encrypted)" -n "Humanizer v3: s39 Stoic re-render, rushed slowed 5pct, emphasis +1.25dB, drag holes trimmed, ASR 977, -14LUFS, SFX 0. No YouTube upload/delete."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stoic-cure-audio-v3-stats
+          path: |
+            work/cure-audio/v3/alignment-stats.json
+            work/cure-audio/v3/mix-stats-v3.json
+            work/cure-audio/v3/asr-transcript.txt
+            work/cure-audio/v3/stoic-verify-v3.json
+            work/cure-audio/v3/captions-populate60.ass
+            work/cure-audio/v3/captions.srt
+          retention-days: 90
+          if-no-files-found: ignore
