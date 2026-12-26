@@ -1,0 +1,6 @@
+{"id":"TSF-NEXT-SHORT1","phase":"pre_render_predicted","rule":"fresh 3-judge on final master, every part >90, exactly 90 SEND_BACK, majority; no upload before pass",
+"seats":{"Ken Burns visuals":{"score":93,"evidence":"visual-plan.json 9/9 distinct credited FIT 93-94, contact-cure.jpg viewed, statue/engraving 3/9 real-life 6/9, boundaries at caption keyword times"},
+"Chucky Appleby thumbnail":{"score":94,"evidence":"thumbnail.jpg 1080x1920 589463B JPG<2MB GTA owner clothed in-scene hourglass in hands, STOP (SUFFERING) red parens, no text over face/head/body, hook != title, viewed"},
+"Derral Eves metadata":{"score":93,"evidence":"metadata.json number-led title 3 Stoic Rules That End Most Suffering, hook differs, description rules+CTA+credits, 12 tags, playlist, pinned question"}},
+"script_audio_captions":"prior prep pass: Algenib 46.17s, captions 122 cues word-for-word 125/125 - final judge re-scores on master",
+"verdict":"PRE_RENDER_PASS predicted >90 all cured parts; FINAL SEND_BACK until master judged"}
