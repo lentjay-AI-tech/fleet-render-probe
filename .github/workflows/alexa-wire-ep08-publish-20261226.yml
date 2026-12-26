@@ -11,9 +11,13 @@ permissions:
   contents: read
 jobs:
   go:
+    environment: ep08-rerender
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: mask packet pass
+        env: {PACKET_PASS: "${{ secrets.EP08_PACKET_PASS_V2 }}"}
+        run: echo "::add-mask::$PACKET_PASS"
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - name: deps
@@ -23,9 +27,9 @@ jobs:
       - name: fetch artifact + decrypt + verify
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PACKET_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
+          PACKET_PASS: ${{ secrets.EP08_PACKET_PASS_V2 }}
         run: |
-          gh api repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/17901000169/zip > /tmp/artifact.zip
+          gh release download bundles -R lentjay-AI-tech/fleet-render-probe -p 'alexa-wire-ep08-publish-r20261226.zip' -D /tmp --clobber && mv /tmp/alexa-wire-ep08-publish-r20261226.zip /tmp/artifact.zip
           mkdir -p /tmp/art /tmp/final && unzip -q -o /tmp/artifact.zip -d /tmp/art
           ls -lhR /tmp/art | head -n 60
           cat /tmp/art/bundle/render-qc.json
