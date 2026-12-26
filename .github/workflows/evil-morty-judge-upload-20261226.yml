@@ -1,0 +1,39 @@
+name: evil-morty-judge-upload-20261226
+on:
+  workflow_dispatch:
+    inputs:
+      mode: {description: "judge or upload", required: true, default: "judge"}
+concurrency: {group: evil-morty-judge-upload-20261226, cancel-in-progress: false}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: evil-morty-revoice-final
+          path: evil-morty-revoice-20261226/artifact
+          run-id: 51909462828
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q google-api-python-client google-auth
+      - name: judge metrics
+        if: inputs.mode == 'judge'
+        run: python3 evil-morty-revoice-20261226/judge_gh.py
+      - name: upload private+12h
+        if: inputs.mode == 'upload'
+        env: {YT_TOKEN_U10MT_JSON: "${{ secrets.YT_TOKEN_U10MT_JSON }}"}
+        run: python3 evil-morty-revoice-20261226/upload_gh.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evil-morty-judge-upload-result
+          path: |
+            evil-morty-revoice-20261226/judge-metrics.json
+            evil-morty-revoice-20261226/judge-contact.jpg
+            evil-morty-revoice-20261226/frame-*.jpg
+            evil-morty-revoice-20261226/upload-result.json
+          retention-days: 7
