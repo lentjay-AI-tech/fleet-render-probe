@@ -16,12 +16,12 @@ jobs:
       - name: fetch bundle
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PACKET_PASS: ${{ secrets.EP08_PACKET_PASS }}
+          PACKET_PASS: ${{ secrets.EP08_PACKET_PASS_V2 }}
         run: |
           echo "::add-mask::$PACKET_PASS"
-          gh release download alexa-wire-ep08-rerender-20261226 -R lentjay-AI-tech/fleet-render-probe -p 'ep08-rerender-bundle-v2.zip.enc' -D /tmp
+          gh release download alexa-wire-ep08-rerender-20261226 -R lentjay-AI-tech/fleet-render-probe -p 'ep08-rerender-bundle-v3.zip.enc' -D /tmp
           mkdir -p /tmp/bundle
-          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/ep08-rerender-bundle-v2.zip.enc -out /tmp/ep08-rerender-bundle-v2.zip -pass env:PACKET_PASS
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/ep08-rerender-bundle-v3.zip.enc -out /tmp/ep08-rerender-bundle-v2.zip -pass env:PACKET_PASS
           unzip -q -o /tmp/ep08-rerender-bundle-v2.zip -d /tmp/bundle
           ls -lh /tmp/bundle /tmp/bundle/segments
       - name: align captions to bundled voice
@@ -30,7 +30,7 @@ jobs:
           ls -lh captions-aligned.ass alignment.json
       - name: render exact 3840x2160 -14 LUFS
         env:
-          PACKET_PASS: ${{ secrets.EP08_PACKET_PASS }}
+          PACKET_PASS: ${{ secrets.EP08_PACKET_PASS_V2 }}
         run: |
           echo "::add-mask::$PACKET_PASS"
           cd /tmp/bundle && python3 render_final.py
