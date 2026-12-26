@@ -1,0 +1,39 @@
+name: circuit-ep02-fullframe-20261225
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg zip > /dev/null
+          ffmpeg -version | head -1
+      - name: fetch bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ secrets.CIRCUIT_EP02_FF_PASS }}
+        run: |
+          gh release download circuit-ep02-ff-in -R lentjay-AI-tech/fleet-render-probe -p 'bundle.zip.enc' -D /tmp
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.zip.enc -out /tmp/bundle.zip -pass env:PACKET_PASS
+          unzip -q -o /tmp/bundle.zip -d /tmp/work && ls /tmp/work/bundle
+      - name: render segments + finalize
+        run: |
+          export EP02_ROOT=/tmp/work/bundle/ep02 EP02_OUT=/tmp/work/bundle/out WORKERS=4 FFTHREADS=1
+          mkdir -p $EP02_OUT/seg $EP02_OUT/qc
+          python3 /tmp/work/bundle/build_recut.py --all
+          python3 /tmp/work/bundle/finalize_recut.py
+      - name: encrypt + upload result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ secrets.CIRCUIT_EP02_FF_PASS }}
+        run: |
+          cd /tmp/work/bundle/out
+          zip -qr /tmp/result.zip circuit-wire-ep02-s6088-fullframe.mp4 qc plan.json
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/result.zip -out /tmp/result.zip.enc -pass env:PACKET_PASS
+          gh release create circuit-ep02-ff-out -R lentjay-AI-tech/fleet-render-probe --title circuit-ep02-ff-out --notes result 2>/dev/null || true
+          gh release upload circuit-ep02-ff-out -R lentjay-AI-tech/fleet-render-probe /tmp/result.zip.enc --clobber
+          ls -lh /tmp/result.zip.enc
