@@ -1,0 +1,17 @@
+name: tsf-next-short1-upload-20261226
+on: {workflow_dispatch: {}}
+permissions: {contents: read, actions: read}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: tsf-next-short1-master-51932935306, path: src, run-id: 51932935306, github-token: "${{ secrets.GITHUB_TOKEN }}"}
+      - run: pip install -q google-api-python-client google-auth
+      - env: {YT_TOKEN_JSON: "${{ secrets.YT_TOKEN_STOIC_FOCUS_JSON }}"}
+        run: python3 stoic-frame/TSF-NEXT-SHORT1/upload.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "tsf-next-short1-upload-${{ github.run_id }}", path: upload-result.json, if-no-files-found: ignore}
