@@ -199,11 +199,16 @@ def render(ep):
   return 0
  master=out/"final-4k.mp4"; master1080=out/"master-1080.mp4"
  ass=str(VF/ep/"captions.ass").replace(":","\\:")
+ mixed=out/"mixed.m4a"
+ run(["ffmpeg","-y","-v","error","-i",str(VF/ep/"voice-final.opus"),"-ss","34","-t","2.8","-i",str(CLIPS/"0.mp4"),
+  "-filter_complex","[1:a]aresample=48000,volume=-26dB,afade=t=out:st=2.0:d=0.8,adelay=0|0[snip];[0:a]aresample=48000[voice];[voice][snip]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.84:level=false[a]",
+  "-map","[a]","-c:a","aac","-b:a","192k","-t",f"{total:.3f}",str(mixed)])
+ print(ep,"MIXED",mixed.stat().st_size,flush=True)
  run(["ffmpeg","-y","-v","error","-stats","-f","concat","-safe","0","-i",str(out/"concat.txt"),
-  "-i",str(VF/ep/"voice-final.opus"),"-ss","34","-t","2.8","-i",str(CLIPS/"0.mp4"),
-  "-filter_complex",f"[0:v]fps=30,ass={ass}[v];[2:a]aresample=48000,volume=-26dB,afade=t=out:st=2.0:d=0.8,apad=whole_dur={total:.3f}[snip];[1:a]aresample=48000[voice];[voice][snip]amix=inputs=2:normalize=0,alimiter=limit=0.84:level=false[a]",
-  "-map","[v]","-map","[a]","-c:v","libx264","-preset","ultrafast","-threads","4","-crf","20","-pix_fmt","yuv420p",
-  "-c:a","aac","-b:a","192k","-t",f"{total:.3f}","-movflags","+faststart",str(master1080)])
+  "-i",str(mixed),
+  "-filter_complex",f"[0:v]fps=30,ass={ass}[v]",
+  "-map","[v]","-map","1:a","-c:v","libx264","-preset","ultrafast","-threads","4","-crf","20","-pix_fmt","yuv420p",
+  "-c:a","copy","-t",f"{total:.3f}","-movflags","+faststart",str(master1080)])
  print(ep,"MASTER1080",master1080.stat().st_size,flush=True)
  run(["ffmpeg","-y","-v","error","-stats","-i",str(master1080),
   "-vf","scale=3840:2160:flags=fast_bilinear","-c:v","libx264","-preset","ultrafast","-threads","4","-crf","25","-pix_fmt","yuv420p",
