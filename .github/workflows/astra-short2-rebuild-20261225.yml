@@ -27,7 +27,7 @@ jobs:
           test -f packet-workspace/aiauto4/build.py || { echo "SEND_BACK bundle missing"; exit 3; }
       - name: render corrected short2 (single take, no bed)
         env:
-          TTS_KEY_NAME: JUSTJAYLENT21
+          TTS_KEY_NAME: ROTATE
           GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
         run: python3 packet-workspace/aiauto4/build.py
       - if: always()
