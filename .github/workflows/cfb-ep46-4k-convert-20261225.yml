@@ -1,0 +1,67 @@
+name: cfb-ep46-4k-convert-20261225
+"on":
+  workflow_dispatch:
+permissions: {actions: read, contents: read}
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Download Ep46 source artifact
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p work out
+          gh api repos/${{ github.repository }}/actions/artifacts/17871318528/zip > work/art.zip
+          cd work && unzip -o -q art.zip && ls -l
+      - name: Decrypt, verify source, convert exact 3840x2160, verify, re-encrypt
+        env: {CFB_SPLICE_KEY: "${{ secrets.CFB_SPLICE_KEY }}"}
+        run: |
+          set -euo pipefail
+          ENC=$(find work -name 'rebuilt.mp4.enc' | head -1); test -n "$ENC"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CFB_SPLICE_KEY -in "$ENC" -out work/final-ep46.mp4
+          SRC_SHA=$(sha256sum work/final-ep46.mp4 | cut -d' ' -f1)
+          echo "source_sha256=$SRC_SHA"
+          test "$SRC_SHA" = "cbcefc3ef07da075ec91e9aaa1c496151e8e06239e8e0698a4d6acbafb2e1fac"
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          ffprobe -v error -show_entries format=duration,size,bit_rate -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels -of json work/final-ep46.mp4 > out/ep46-source-ffprobe.json
+          cat out/ep46-source-ffprobe.json
+          ffmpeg -y -v error -stats -i work/final-ep46.mp4 -vf "scale=3840:2160:flags=lanczos" -c:v libx264 -preset veryfast -crf 28 -pix_fmt yuv420p -c:a copy -movflags +faststart work/final-ep46-4k.mp4
+          rm -f work/final-ep46.mp4 work/art.zip "$ENC"
+          ffprobe -v error -show_entries format=duration,size,bit_rate -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels -of json work/final-ep46-4k.mp4 > out/ep46-4k-ffprobe.json
+          cat out/ep46-4k-ffprobe.json
+          python3 - <<'PY'
+          import json
+          d=json.load(open('out/ep46-4k-ffprobe.json'))
+          v=[s for s in d['streams'] if s['codec_type']=='video'][0]
+          assert (v['width'],v['height'])==(3840,2160), v
+          dur=float(d['format']['duration'])
+          assert abs(dur-2485.502)<2.0, dur
+          print(f"VERIFY_OK 3840x2160 duration={dur}")
+          PY
+          sha256sum work/final-ep46-4k.mp4 | cut -d' ' -f1 > out/ep46-4k.sha256
+          stat -c%s work/final-ep46-4k.mp4 > out/ep46-4k.size
+          cat out/ep46-4k.sha256 out/ep46-4k.size
+          cat > /tmp/export-pub.pem <<'PEM'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAoT02nn4EYUpeyU4/SVWq
+          QKh3B7ZsTJn26GyfH/uMYUPvk8ZXtjjQSoBUYuyhveGiX8wpCn1LMAR6Dq2Gq8X9
+          IR8ZHpc/phyuXWpPLzevjyLTuskOohFgMQ9/T/I6dVI8vI608eMO0ASa9eSTQYs1
+          u2a/xZSsf3eHdInzIA7AdXM8wYdu/d67wgFMp/EazYzuNGeNIoryQ4m52hnFT58c
+          RWB8rXFSsjuvwVOy2WKzwNw1ZMksYrLiL/9fKTHVjuvlEKgiz3XjbmiF+OJUjbOt
+          syI/krTIaXkOz1NfmfzYiGQVQ40K+24Zpy5h/eBRXeAr2ahlMD1zWEpxj8z4cfAE
+          5CgP4YNheEC+3N7p8oBVoji47ijYpR9pofqxPzK7/afvebhtueo8VnVsoXweWbfU
+          pts6fRs9ZUhjCQ6+943oKcL8EjR1ycHg6Eln4U6fBb89TOLtnppzQW3cf98mP59s
+          uKLuHpy8wHMp67M+roSOy4E53PbONr6gj24OhLltfTzbAgMBAAE=
+          -----END PUBLIC KEY-----
+          PEM
+          openssl rand -base64 48 > /tmp/pass.txt
+          openssl pkeyutl -encrypt -pubin -inkey /tmp/export-pub.pem -pkeyopt rsa_padding_mode:oaep -in /tmp/pass.txt -out out/ep46-4k-pass.wrapped
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/pass.txt -in work/final-ep46-4k.mp4 -out out/final-ep46-4k.mp4.enc2
+          rm -f /tmp/pass.txt work/final-ep46-4k.mp4
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep46-4k-20261225
+          path: out/
+          retention-days: 7
+          compression-level: 0
