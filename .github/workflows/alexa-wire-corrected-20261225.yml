@@ -50,7 +50,8 @@ jobs:
           for i in 0 1 2 3; do ffmpeg -y -v error -i /tmp/bundle/clips/$i.mp4 -map 0:v -map 0:a? -c:v libx264 -preset ultrafast -crf 18 -pix_fmt yuv420p -c:a aac /tmp/clips-h264/$i.mp4; done
           ls -lh /tmp/clips-h264
           sed -i 's/scale=1331:749,crop=1280:720/scale=1331:749/' /tmp/bundle/render_wire.py
-          sed -i 's/"-preset","veryfast","-threads","4","-crf","24"/"-preset","ultrafast","-threads","4","-crf","25"/; s/scale=3840:2160:flags=lanczos/scale=3840:2160:flags=fast_bilinear/' /tmp/bundle/render_wire.py
+          sed -i 's/"-preset","veryfast","-threads","4","-crf","24"/"-preset","ultrafast","-threads","4","-crf","25"/' /tmp/bundle/render_wire.py
+          python3 -c "import pathlib; p=pathlib.Path('/tmp/bundle/render_wire.py'); s=p.read_text(); s=s.replace('scale=3840:2160:flags=lanczos,fps=30,ass=','fps=30,ass='); s=s.replace('ass={ass}[v]','ass={ass},scale=3840:2160:flags=fast_bilinear[v]'); p.write_text(s); print('ass-before-scale', 'ass={ass},scale' in s)"
           export WIRE_VF=$BB/voice-fix-20261225 WIRE_CLIPS=/tmp/clips-h264 WIRE_DATA=/tmp/bundle
           grep -n ultrafast /tmp/bundle/render_wire.py
           timeout 1500 python3 /tmp/bundle/render_wire.py ${{ matrix.ep }}
