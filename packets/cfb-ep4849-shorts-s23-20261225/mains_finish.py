@@ -62,4 +62,6 @@ for k,vid in SHORTS.items():
 up=ch['contentDetails']['relatedPlaylists']['uploads']; items=plist(up)
 match=[(i['snippet']['resourceId']['videoId'],i['snippet']['title']) for i in items if ("Kaufmann" in i['snippet']['title'] or "Horne" in i['snippet']['title'])]
 print('uploads scanned',len(items),'kaufmann/horne matches',len(match),flush=True)
-for vid,t in match: print('MATCH',vid,t,flush=True)
+for vid,t in match:
+ r=s.get('https://www.googleapis.com/youtube/v3/videos',params={'part':'status,contentDetails','id':vid}); it=r.json()['items'][0]
+ print('MATCH',vid,it['status'].get('privacyStatus'),it['contentDetails'].get('duration'),t,flush=True)
