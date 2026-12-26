@@ -33,6 +33,31 @@ def cue_file(m,c):
         hits=sorted(glob.glob(os.path.join(base,f'rebuild/footage-pool/*/{sid}.mp4'))+glob.glob(os.path.join(base,f'rebuild/footage-pool/*/{sid}.webm')))
         if hits: return hits[0]
     return resolve(f"rebuild/footage-pool/{m['video_id']}/{sid}.mp4")
+def crop_errors(c):
+    """Per-cue zoom-crop cure (2026-12-26): crop={x,y,w,h} normalized 0..1.
+    Tiny-text UI cues MUST carry a crop zooming the relevant UI region to
+    full frame; missing/invalid crop = fail-closed blocker, never silent
+    full-frame tiny text."""
+    cr=c.get('crop')
+    if cr is None:
+        return ['tiny_text cue missing zoom crop'] if c.get('tiny_text') else []
+    if not isinstance(cr,dict): return ['crop not an object']
+    try: x,y,w,h=(float(cr[k]) for k in ('x','y','w','h'))
+    except Exception: return ['crop needs numeric x,y,w,h']
+    e=[]
+    if not (0<=x<1 and 0<=y<1 and 0<w<=1 and 0<h<=1): e.append('crop x/y/w/h out of 0..1')
+    if x+w>1.0001 or y+h>1.0001: e.append('crop exceeds frame')
+    if w<0.15 or h<0.15: e.append('crop zoom too deep (<15% of frame, unreadable upscale)')
+    return e
+def cue_vf(c):
+    """Zoom-crop first (if specified), then existing scale/pan to 1280x720."""
+    base="scale=1344:756:force_original_aspect_ratio=increase,crop=1280:720:x='(in_w-out_w)/2+20*sin(t*0.5)':y='(in_h-out_h)/2+10*cos(t*0.37)',fps=30,setpts=N/(30*TB),format=yuv420p"
+    cr=c.get('crop')
+    if not cr: return base
+    x,y,w,h=(float(cr[k]) for k in ('x','y','w','h'))
+    # even dims for libx264/yuv420p; crop in source pixels via iw/ih expressions
+    zoom=f"crop=w='trunc(iw*{w}/2)*2':h='trunc(ih*{h}/2)*2':x='trunc(iw*{x}/2)*2':y='trunc(ih*{y}/2)*2'"
+    return zoom+","+base
 def validate(m):
     b=[]
     for k in ('video_id','title','source_audio','cue_sheet','infomercial','thumbnail','metadata','credits'):
@@ -47,9 +72,14 @@ def validate(m):
     th=m['thumbnail']
     if not th.get('file') or not os.path.exists(resolve(th['file'])): b.append(f"thumbnail file missing: {th.get('file')}")
     if not (th.get('score') or 0)>90: b.append(f"thumbnail score not >90: {th.get('score')}")
+    # Captions populate-as-spoken only: word-timestamp ASS required, fail-closed.
+    # Proportional chunk_captions fallback runs ahead of speech = banned (2026-12-26).
+    if not m.get('captions_ass') or not os.path.exists(resolve(m['captions_ass'])):
+        b.append(f"captions_ass (word-timestamp populate-as-spoken) missing: {m.get('captions_ass')}")
     cs=json.load(open(resolve(m['cue_sheet']))); cues=cs['cues']
-    bad={'literal':0,'concept':0,'missing_file':0,'short_window':0}
+    bad={'literal':0,'concept':0,'missing_file':0,'short_window':0,'crop':0}
     for c in cues:
+        if crop_errors(c): bad['crop']+=1
         if c['label']=='LITERAL':
             if not (c.get('status')=='VERIFIED_LITERAL' and c.get('frame_fit_score')==100): bad['literal']+=1
         else:
@@ -97,7 +127,7 @@ def render(m,out):
         i,c=ic; seg=f'{work}/seg{i:04d}.mp4'; d=c['end_s']-c['start_s']; t0=time.time()
         if (c.get('clip_file') or '').endswith('lighting.mp4'): c=dict(c,source_in_s=2.0)
         if c.get('footage_source')=='S4zOf8NFQP0' and 30<=c['source_in_s']<=40: c=dict(c,source_in_s=50.0)  # black 37.5-43.4  # bulb-off black tail 14.9-17.7s; lit window 2-14.9
-        vf="scale=1344:756:force_original_aspect_ratio=increase,crop=1280:720:x='(in_w-out_w)/2+20*sin(t*0.5)':y='(in_h-out_h)/2+10*cos(t*0.37)',fps=30,setpts=N/(30*TB),format=yuv420p"  # slow pan: static-slide freeze gate fix
+        vf=cue_vf(c)  # per-cue zoom-crop (tiny-text cure) + slow pan: static-slide freeze gate fix
         cmds=[['ffmpeg','-nostdin','-y','-v','error','-stream_loop','-1','-ss',str(c['source_in_s']),'-i',cue_file(m,c),'-t',str(d),'-vf',vf,'-an','-c:v','libx264','-preset','ultrafast','-crf','20','-threads','1','-video_track_timescale','30000',seg],
               ['ffmpeg','-nostdin','-y','-v','error','-stream_loop','-1','-i',cue_file(m,c),'-ss',str(c['source_in_s']),'-t',str(d),'-vf',vf,'-an','-c:v','libx264','-preset','ultrafast','-crf','20','-threads','1','-video_track_timescale','30000',seg]]
         err=''
@@ -113,7 +143,10 @@ def render(m,out):
     with ThreadPoolExecutor(max_workers=4) as ex:
         segs=list(ex.map(make_seg, enumerate(cues)))
     inf_seg=f'{work}/infomercial.mp4'
-    r=run(['ffmpeg','-y','-v','error','-i',inf_f,'-vf','scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=30,setpts=N/(30*TB),format=yuv420p','-an','-c:v','libx264','-preset','ultrafast','-crf','20','-video_track_timescale','30000',inf_seg])
+    _ic=m['infomercial'].get('crop')
+    _ivf=(cue_vf({'crop':_ic}) if _ic and not crop_errors({'crop':_ic})
+          else 'scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=30,setpts=N/(30*TB),format=yuv420p')
+    r=run(['ffmpeg','-y','-v','error','-i',inf_f,'-vf',_ivf,'-an','-c:v','libx264','-preset','ultrafast','-crf','20','-video_track_timescale','30000',inf_seg])
     if r.returncode: raise SystemExit('infomercial normalize failed')
     order=[s for t,s in segs if t<splice]+[inf_seg]+[s for t,s in segs if t>=splice]
     lst=f'{work}/concat.txt'; open(lst,'w').write('\n'.join(f"file '{s}'" for s in order))
@@ -121,10 +154,9 @@ def render(m,out):
     r=run(['ffmpeg','-y','-v','error','-f','concat','-safe','0','-i',lst,'-c','copy',body])
     if r.returncode: raise SystemExit('concat failed: '+r.stderr[-400:])
     ass=f'{work}/captions.ass'
-    if m.get('captions_ass') and os.path.exists(resolve(m['captions_ass'])):
-        import shutil; shutil.copy(resolve(m['captions_ass']),ass)  # word-timestamp, never-ahead
-    else:
-        write_ass(chunk_captions(cues,splice,inf_d),ass)
+    if not (m.get('captions_ass') and os.path.exists(resolve(m['captions_ass']))):
+        raise SystemExit('SEND_BACK captions_ass missing: proportional captions banned (ahead of speech)')
+    import shutil; shutil.copy(resolve(m['captions_ass']),ass)  # word-timestamp, never-ahead
     # Final TP fix 2026-12-25 q5 run51753083932 TP-0.31 despite limit0.70 pre-aresample:
     # limiter now AFTER aresample=48000 limit=0.50 (-6dB) attack=5, loudnorm I=-13.6 TP=-3.5 compensates LUFS.
     # Audio: narration split at splice, infomercial 80ms crossfades, ONE chain,
@@ -160,7 +192,10 @@ def render(m,out):
             if r.returncode==0: os.replace(audio+'.gain.wav',audio)
     print(f'audio prebuild done {time.time()-t0:.0f}s dur={dur(audio):.0f}s, final encode start',flush=True); t0=time.time()
     p=subprocess.Popen(['ffmpeg','-nostdin','-y','-v','error','-stats','-stats_period','30','-i',body,'-i',audio,
-           '-filter_complex',f'[0:v]ass={ass},scale=3840:2160:flags=bilinear[vout];[1:a]volume=3.05dB,alimiter=limit=0.55:attack=0.1:release=50:level=false,volume=0.9dB,alimiter=limit=0.35:attack=0.1:release=50:level=false,volume=4.2dB,loudnorm=I=-9.3:TP=-3.5:LRA=11,aresample=48000,alimiter=limit=0.50:attack=5:release=50:level=false[aout]','-map','[vout]','-map','[aout]','-c:v','libx264','-preset','ultrafast','-crf','27',
+           # Final audio preserves 2-pass loudnorm I=-14 TP=-2 prebuild (2026-12-26 fix:
+           # was volume/limiter stack + loudnorm I=-11.4 defeating -14, QC -14±1.5 fail risk).
+           # Limiter 0.79 (-2.04dB) only caps AAC overshoot; no SFX/music added, footage muted.
+           '-filter_complex',f'[0:v]ass={ass},scale=3840:2160:flags=bilinear[vout];[1:a]aresample=48000,alimiter=limit=0.79:attack=5:release=50:level=false[aout]','-map','[vout]','-map','[aout]','-c:v','libx264','-preset','ultrafast','-crf','27',
            '-c:a','aac','-b:a','192k','-movflags','+faststart',out],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     tail=[]
     for line in p.stdout:
