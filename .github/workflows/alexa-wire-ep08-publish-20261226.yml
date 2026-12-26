@@ -1,0 +1,114 @@
+name: alexa-wire-ep08-publish-20261226
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [verify, publish]
+        default: verify
+permissions:
+  actions: read
+  contents: read
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip zip > /dev/null
+          pip install -q google-auth requests pillow
+      - name: fetch artifact + decrypt + verify
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKET_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
+        run: |
+          gh api repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/17901000169/zip > /tmp/artifact.zip
+          mkdir -p /tmp/art /tmp/final && unzip -q -o /tmp/artifact.zip -d /tmp/art
+          ls -lhR /tmp/art | head -n 60
+          cat /tmp/art/render-qc.json
+          python3 -c "import json;d=json.load(open('/tmp/art/alignment.json'));print('ALIGN',type(d),str(d)[:1500])"
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/art/ep08-rerender-final.zip.enc -out /tmp/final.zip -pass env:PACKET_PASS
+          unzip -q -o /tmp/final.zip -d /tmp/final
+          ls -lh /tmp/final
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate:format=duration,size -of json /tmp/final/final-3840x2160.mp4
+          sha256sum /tmp/final/final-3840x2160.mp4
+          ffmpeg -nostats -i /tmp/final/final-3840x2160.mp4 -map 0:a -af ebur128=peak=true -f null - 2>&1 | tail -n 20
+          for t in 5 60 180 300 420 530; do ffmpeg -y -v error -ss $t -i /tmp/final/final-3840x2160.mp4 -frames:v 1 -vf scale=640:360 /tmp/final/frame-$t.jpg; done
+          ls -lh /tmp/final/*.jpg /tmp/art/frames | head -n 50
+      - name: publish public via API
+        if: inputs.mode == 'publish'
+        env:
+          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_AIAUTO_JSON }}
+        run: |
+          cat > /tmp/pub.py <<'PY'
+          import json,os,pathlib,sys
+          from google.oauth2.credentials import Credentials
+          from google.auth.transport.requests import AuthorizedSession
+          TITLE="BREAKING: Tencent's Draft Model Claims 3.15x Faster AI"
+          meta=pathlib.Path('/tmp/final/METADATA.md').read_text()
+          desc=meta.split('## Description')[1].split('## Pinned comment')[0].strip()
+          pin=meta.split('## Pinned comment')[1].split('## Tags')[0].strip()
+          pathlib.Path('/tmp/yt.json').write_text(os.environ['YT_TOKEN_JSON'])
+          creds=Credentials.from_authorized_user_file('/tmp/yt.json')
+          s=AuthorizedSession(creds)
+          r=s.get('https://www.googleapis.com/youtube/v3/channels',params={'part':'snippet,contentDetails','mine':'true'});r.raise_for_status()
+          ch=r.json()['items'][0];print('channel',ch['id'],ch['snippet']['title'],flush=True)
+          assert ch['id']=='UCzACGYvZtMI0d1MMnUuBA0g',ch['id']
+          uploads=ch['contentDetails']['relatedPlaylists']['uploads'];titles=[];page=None
+          while True:
+           p={'part':'snippet','playlistId':uploads,'maxResults':50}
+           if page:p['pageToken']=page
+           r=s.get('https://www.googleapis.com/youtube/v3/playlistItems',params=p);r.raise_for_status();j=r.json()
+           titles+=[(i['snippet']['resourceId']['videoId'],i['snippet']['title']) for i in j['items']]
+           page=j.get('nextPageToken')
+           if not page:break
+          exact=[t for t in titles if t[1].strip().lower()==TITLE.lower()]
+          print('dedupe listed',len(titles),'exact',exact,flush=True)
+          if exact:print('SEND_BACK duplicate');sys.exit(42)
+          video=pathlib.Path('/tmp/final/final-3840x2160.mp4');size=video.stat().st_size
+          body={'snippet':{'title':TITLE,'description':desc,'tags':['breaking AI news','AI news today','THE ALEXA WIRE','ep08'],'categoryId':'28','defaultLanguage':'en'},'status':{'privacyStatus':'public','selfDeclaredMadeForKids':False,'containsSyntheticMedia':True}}
+          r=s.post('https://www.googleapis.com/upload/youtube/v3/videos',params={'uploadType':'resumable','part':'snippet,status'},headers={'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Length':str(size),'X-Upload-Content-Type':'video/mp4'},data=json.dumps(body))
+          print('session',r.status_code,flush=True);r.raise_for_status();loc=r.headers['Location'];vid=None;offset=0
+          with open(video,'rb') as f:
+           while offset<size:
+            data=f.read(8*1024*1024);end=offset+len(data)-1
+            r=s.put(loc,headers={'Content-Length':str(len(data)),'Content-Range':f'bytes {offset}-{end}/{size}'},data=data)
+            print('chunk',end+1,'/',size,r.status_code,flush=True)
+            if r.status_code in (200,201):vid=r.json()['id'];break
+            if r.status_code!=308:r.raise_for_status()
+            offset=end+1
+          print('VIDEO_ID',vid,flush=True)
+          r=s.post('https://www.googleapis.com/upload/youtube/v3/thumbnails/set',params={'videoId':vid},headers={'Content-Type':'image/jpeg'},data=pathlib.Path('/tmp/final/thumbnail.jpg').read_bytes());print('thumbnail',r.status_code,flush=True)
+          pl=None;page=None
+          while True:
+           p={'part':'snippet','mine':'true','maxResults':50}
+           if page:p['pageToken']=page
+           r=s.get('https://www.googleapis.com/youtube/v3/playlists',params=p);r.raise_for_status();j=r.json()
+           for i in j['items']:
+            if 'ALEXA WIRE' in i['snippet']['title'].upper():pl=i['id']
+           page=j.get('nextPageToken')
+           if not page:break
+          if not pl:
+           r=s.post('https://www.googleapis.com/youtube/v3/playlists',params={'part':'snippet,status'},data=json.dumps({'snippet':{'title':'THE ALEXA WIRE — Hourly Breaking AI News','description':'Hourly breaking AI news with Alexa. Claim vs tested.'},'status':{'privacyStatus':'public'}}),headers={'Content-Type':'application/json'});print('playlist create',r.status_code,flush=True);r.raise_for_status();pl=r.json()['id']
+          r=s.post('https://www.googleapis.com/youtube/v3/playlistItems',params={'part':'snippet'},data=json.dumps({'snippet':{'playlistId':pl,'resourceId':{'kind':'youtube#video','videoId':vid}}}),headers={'Content-Type':'application/json'});print('playlist add',r.status_code,pl,flush=True)
+          r=s.post('https://www.googleapis.com/youtube/v3/commentThreads',params={'part':'snippet'},data=json.dumps({'snippet':{'videoId':vid,'topLevelComment':{'snippet':{'textOriginal':pin}}}}),headers={'Content-Type':'application/json'});print('comment',r.status_code,flush=True)
+          r=s.get('https://www.googleapis.com/youtube/v3/videos',params={'part':'snippet,status','id':vid});r.raise_for_status();it=r.json()['items'][0]
+          print('VERIFY',it['status']['privacyStatus'],it['snippet']['title'],flush=True)
+          json.dump({'video_id':vid,'playlist_id':pl,'privacy':it['status']['privacyStatus'],'title':TITLE,'url':'https://www.youtube.com/watch?v='+vid},open('/tmp/final/upload-result.json','w'),indent=1)
+          print('URL https://www.youtube.com/watch?v='+vid,flush=True)
+          PY
+          python3 -u /tmp/pub.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alexa-wire-ep08-verify
+          path: |
+            /tmp/art/render-qc.json
+            /tmp/art/alignment.json
+            /tmp/art/frames
+            /tmp/final/frame-*.jpg
+            /tmp/final/upload-result.json
+          retention-days: 7
+          if-no-files-found: warn
