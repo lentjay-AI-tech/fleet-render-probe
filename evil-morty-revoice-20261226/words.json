@@ -1,0 +1,816 @@
+{
+ "words": [
+  {
+   "word": "One",
+   "start": 0.0,
+   "end": 0.256,
+   "line": 0
+  },
+  {
+   "word": "Morty",
+   "start": 0.256,
+   "end": 0.641,
+   "line": 0
+  },
+  {
+   "word": "beat",
+   "start": 0.641,
+   "end": 0.962,
+   "line": 0
+  },
+  {
+   "word": "every",
+   "start": 0.962,
+   "end": 1.346,
+   "line": 0
+  },
+  {
+   "word": "Rick",
+   "start": 1.346,
+   "end": 1.667,
+   "line": 0
+  },
+  {
+   "word": "alive,",
+   "start": 1.667,
+   "end": 2.116,
+   "line": 0
+  },
+  {
+   "word": "and",
+   "start": 2.116,
+   "end": 2.372,
+   "line": 0
+  },
+  {
+   "word": "he",
+   "start": 2.372,
+   "end": 2.564,
+   "line": 0
+  },
+  {
+   "word": "never",
+   "start": 2.564,
+   "end": 2.949,
+   "line": 0
+  },
+  {
+   "word": "wanted",
+   "start": 2.949,
+   "end": 3.398,
+   "line": 0
+  },
+  {
+   "word": "their",
+   "start": 3.398,
+   "end": 3.783,
+   "line": 0
+  },
+  {
+   "word": "throne.",
+   "start": 3.783,
+   "end": 4.295,
+   "line": 0
+  },
+  {
+   "word": "He",
+   "start": 4.295,
+   "end": 5.124,
+   "line": 0
+  },
+  {
+   "word": "wanted",
+   "start": 5.124,
+   "end": 5.572,
+   "line": 0
+  },
+  {
+   "word": "out.",
+   "start": 5.572,
+   "end": 5.893,
+   "line": 0
+  },
+  {
+   "word": "Evil",
+   "start": 6.52,
+   "end": 6.837,
+   "line": 1
+  },
+  {
+   "word": "Morty",
+   "start": 6.837,
+   "end": 7.216,
+   "line": 1
+  },
+  {
+   "word": "hid",
+   "start": 7.216,
+   "end": 7.469,
+   "line": 1
+  },
+  {
+   "word": "behind",
+   "start": 7.469,
+   "end": 7.912,
+   "line": 1
+  },
+  {
+   "word": "a",
+   "start": 7.912,
+   "end": 8.039,
+   "line": 1
+  },
+  {
+   "word": "fake",
+   "start": 8.039,
+   "end": 8.355,
+   "line": 1
+  },
+  {
+   "word": "Evil",
+   "start": 8.355,
+   "end": 8.672,
+   "line": 1
+  },
+  {
+   "word": "Rick,",
+   "start": 8.672,
+   "end": 9.052,
+   "line": 1
+  },
+  {
+   "word": "then",
+   "start": 9.052,
+   "end": 9.368,
+   "line": 1
+  },
+  {
+   "word": "became",
+   "start": 9.368,
+   "end": 9.811,
+   "line": 1
+  },
+  {
+   "word": "president",
+   "start": 9.811,
+   "end": 10.444,
+   "line": 1
+  },
+  {
+   "word": "of",
+   "start": 10.444,
+   "end": 10.634,
+   "line": 1
+  },
+  {
+   "word": "the",
+   "start": 10.634,
+   "end": 10.887,
+   "line": 1
+  },
+  {
+   "word": "Citadel",
+   "start": 10.887,
+   "end": 11.393,
+   "line": 1
+  },
+  {
+   "word": "of",
+   "start": 11.393,
+   "end": 11.583,
+   "line": 1
+  },
+  {
+   "word": "Ricks.",
+   "start": 11.583,
+   "end": 12.026,
+   "line": 1
+  },
+  {
+   "word": "The",
+   "start": 12.662,
+   "end": 12.905,
+   "line": 2
+  },
+  {
+   "word": "presidency",
+   "start": 12.905,
+   "end": 13.573,
+   "line": 2
+  },
+  {
+   "word": "was",
+   "start": 13.573,
+   "end": 13.815,
+   "line": 2
+  },
+  {
+   "word": "cover.",
+   "start": 13.815,
+   "end": 14.24,
+   "line": 2
+  },
+  {
+   "word": "He",
+   "start": 14.24,
+   "end": 15.041,
+   "line": 2
+  },
+  {
+   "word": "needed",
+   "start": 15.041,
+   "end": 15.466,
+   "line": 2
+  },
+  {
+   "word": "Rick's",
+   "start": 15.466,
+   "end": 15.891,
+   "line": 2
+  },
+  {
+   "word": "brain",
+   "start": 15.891,
+   "end": 16.255,
+   "line": 2
+  },
+  {
+   "word": "scan",
+   "start": 16.255,
+   "end": 16.558,
+   "line": 2
+  },
+  {
+   "word": "and",
+   "start": 16.558,
+   "end": 16.801,
+   "line": 2
+  },
+  {
+   "word": "the",
+   "start": 16.801,
+   "end": 17.044,
+   "line": 2
+  },
+  {
+   "word": "Citadel",
+   "start": 17.044,
+   "end": 17.53,
+   "line": 2
+  },
+  {
+   "word": "dimensional",
+   "start": 17.53,
+   "end": 18.258,
+   "line": 2
+  },
+  {
+   "word": "drive.",
+   "start": 18.258,
+   "end": 18.683,
+   "line": 2
+  },
+  {
+   "word": "Then",
+   "start": 19.31,
+   "end": 19.639,
+   "line": 3
+  },
+  {
+   "word": "he",
+   "start": 19.639,
+   "end": 19.837,
+   "line": 3
+  },
+  {
+   "word": "revealed",
+   "start": 19.837,
+   "end": 20.43,
+   "line": 3
+  },
+  {
+   "word": "the",
+   "start": 20.43,
+   "end": 20.693,
+   "line": 3
+  },
+  {
+   "word": "Central",
+   "start": 20.693,
+   "end": 21.22,
+   "line": 3
+  },
+  {
+   "word": "Finite",
+   "start": 21.22,
+   "end": 21.681,
+   "line": 3
+  },
+  {
+   "word": "Curve:",
+   "start": 21.681,
+   "end": 22.142,
+   "line": 3
+  },
+  {
+   "word": "a",
+   "start": 22.142,
+   "end": 22.274,
+   "line": 3
+  },
+  {
+   "word": "wall",
+   "start": 22.274,
+   "end": 22.603,
+   "line": 3
+  },
+  {
+   "word": "keeping",
+   "start": 22.603,
+   "end": 23.13,
+   "line": 3
+  },
+  {
+   "word": "only",
+   "start": 23.13,
+   "end": 23.46,
+   "line": 3
+  },
+  {
+   "word": "universes",
+   "start": 23.46,
+   "end": 24.118,
+   "line": 3
+  },
+  {
+   "word": "where",
+   "start": 24.118,
+   "end": 24.514,
+   "line": 3
+  },
+  {
+   "word": "Rick",
+   "start": 24.514,
+   "end": 24.843,
+   "line": 3
+  },
+  {
+   "word": "is",
+   "start": 24.843,
+   "end": 25.041,
+   "line": 3
+  },
+  {
+   "word": "smartest.",
+   "start": 25.041,
+   "end": 25.699,
+   "line": 3
+  },
+  {
+   "word": "Inside",
+   "start": 26.348,
+   "end": 26.853,
+   "line": 4
+  },
+  {
+   "word": "that",
+   "start": 26.853,
+   "end": 27.214,
+   "line": 4
+  },
+  {
+   "word": "wall,",
+   "start": 27.214,
+   "end": 27.647,
+   "line": 4
+  },
+  {
+   "word": "Mortys",
+   "start": 27.647,
+   "end": 28.152,
+   "line": 4
+  },
+  {
+   "word": "are",
+   "start": 28.152,
+   "end": 28.441,
+   "line": 4
+  },
+  {
+   "word": "bred,",
+   "start": 28.441,
+   "end": 28.873,
+   "line": 4
+  },
+  {
+   "word": "traded,",
+   "start": 28.873,
+   "end": 29.451,
+   "line": 4
+  },
+  {
+   "word": "and",
+   "start": 29.451,
+   "end": 29.739,
+   "line": 4
+  },
+  {
+   "word": "discarded",
+   "start": 29.739,
+   "end": 30.461,
+   "line": 4
+  },
+  {
+   "word": "so",
+   "start": 30.461,
+   "end": 30.677,
+   "line": 4
+  },
+  {
+   "word": "Ricks",
+   "start": 30.677,
+   "end": 31.11,
+   "line": 4
+  },
+  {
+   "word": "always",
+   "start": 31.11,
+   "end": 31.615,
+   "line": 4
+  },
+  {
+   "word": "stay",
+   "start": 31.615,
+   "end": 31.976,
+   "line": 4
+  },
+  {
+   "word": "on",
+   "start": 31.976,
+   "end": 32.192,
+   "line": 4
+  },
+  {
+   "word": "top.",
+   "start": 32.192,
+   "end": 32.553,
+   "line": 4
+  },
+  {
+   "word": "Evil",
+   "start": 33.188,
+   "end": 33.504,
+   "line": 5
+  },
+  {
+   "word": "Morty",
+   "start": 33.504,
+   "end": 33.883,
+   "line": 5
+  },
+  {
+   "word": "destroyed",
+   "start": 33.883,
+   "end": 34.514,
+   "line": 5
+  },
+  {
+   "word": "the",
+   "start": 34.514,
+   "end": 34.767,
+   "line": 5
+  },
+  {
+   "word": "Curve,",
+   "start": 34.767,
+   "end": 35.209,
+   "line": 5
+  },
+  {
+   "word": "stepped",
+   "start": 35.209,
+   "end": 35.714,
+   "line": 5
+  },
+  {
+   "word": "through",
+   "start": 35.714,
+   "end": 36.219,
+   "line": 5
+  },
+  {
+   "word": "a",
+   "start": 36.219,
+   "end": 36.345,
+   "line": 5
+  },
+  {
+   "word": "yellow",
+   "start": 36.345,
+   "end": 36.787,
+   "line": 5
+  },
+  {
+   "word": "portal,",
+   "start": 36.787,
+   "end": 37.292,
+   "line": 5
+  },
+  {
+   "word": "and",
+   "start": 37.292,
+   "end": 37.545,
+   "line": 5
+  },
+  {
+   "word": "left",
+   "start": 37.545,
+   "end": 37.861,
+   "line": 5
+  },
+  {
+   "word": "every",
+   "start": 37.861,
+   "end": 38.239,
+   "line": 5
+  },
+  {
+   "word": "Rick",
+   "start": 38.239,
+   "end": 38.555,
+   "line": 5
+  },
+  {
+   "word": "behind.",
+   "start": 38.555,
+   "end": 39.06,
+   "line": 5
+  },
+  {
+   "word": "Season",
+   "start": 39.702,
+   "end": 40.15,
+   "line": 6
+  },
+  {
+   "word": "nine,",
+   "start": 40.15,
+   "end": 40.533,
+   "line": 6
+  },
+  {
+   "word": "he",
+   "start": 40.533,
+   "end": 40.725,
+   "line": 6
+  },
+  {
+   "word": "blackmailed",
+   "start": 40.725,
+   "end": 41.492,
+   "line": 6
+  },
+  {
+   "word": "Rick",
+   "start": 41.492,
+   "end": 41.812,
+   "line": 6
+  },
+  {
+   "word": "with",
+   "start": 41.812,
+   "end": 42.132,
+   "line": 6
+  },
+  {
+   "word": "the",
+   "start": 42.132,
+   "end": 42.388,
+   "line": 6
+  },
+  {
+   "word": "Omega",
+   "start": 42.388,
+   "end": 42.771,
+   "line": 6
+  },
+  {
+   "word": "Device,",
+   "start": 42.771,
+   "end": 43.283,
+   "line": 6
+  },
+  {
+   "word": "and",
+   "start": 43.283,
+   "end": 43.538,
+   "line": 6
+  },
+  {
+   "word": "Rick",
+   "start": 43.538,
+   "end": 43.858,
+   "line": 6
+  },
+  {
+   "word": "finally",
+   "start": 43.858,
+   "end": 44.37,
+   "line": 6
+  },
+  {
+   "word": "trapped",
+   "start": 44.37,
+   "end": 44.881,
+   "line": 6
+  },
+  {
+   "word": "him",
+   "start": 44.881,
+   "end": 45.137,
+   "line": 6
+  },
+  {
+   "word": "in",
+   "start": 45.137,
+   "end": 45.329,
+   "line": 6
+  },
+  {
+   "word": "time",
+   "start": 45.329,
+   "end": 45.648,
+   "line": 6
+  },
+  {
+   "word": "prison.",
+   "start": 45.648,
+   "end": 46.16,
+   "line": 6
+  },
+  {
+   "word": "But",
+   "start": 46.79,
+   "end": 47.029,
+   "line": 7
+  },
+  {
+   "word": "the",
+   "start": 47.029,
+   "end": 47.269,
+   "line": 7
+  },
+  {
+   "word": "Curve",
+   "start": 47.269,
+   "end": 47.628,
+   "line": 7
+  },
+  {
+   "word": "is",
+   "start": 47.628,
+   "end": 47.807,
+   "line": 7
+  },
+  {
+   "word": "still",
+   "start": 47.807,
+   "end": 48.166,
+   "line": 7
+  },
+  {
+   "word": "gone",
+   "start": 48.166,
+   "end": 48.466,
+   "line": 7
+  },
+  {
+   "word": "forever.",
+   "start": 48.466,
+   "end": 49.005,
+   "line": 7
+  },
+  {
+   "word": "That",
+   "start": 49.005,
+   "end": 49.909,
+   "line": 7
+  },
+  {
+   "word": "is",
+   "start": 49.909,
+   "end": 50.089,
+   "line": 7
+  },
+  {
+   "word": "how",
+   "start": 50.089,
+   "end": 50.328,
+   "line": 7
+  },
+  {
+   "word": "one",
+   "start": 50.328,
+   "end": 50.568,
+   "line": 7
+  },
+  {
+   "word": "Morty",
+   "start": 50.568,
+   "end": 50.927,
+   "line": 7
+  },
+  {
+   "word": "beat",
+   "start": 50.927,
+   "end": 51.226,
+   "line": 7
+  },
+  {
+   "word": "every",
+   "start": 51.226,
+   "end": 51.585,
+   "line": 7
+  },
+  {
+   "word": "Rick.",
+   "start": 51.585,
+   "end": 51.944,
+   "line": 7
+  },
+  {
+   "word": "Full",
+   "start": 52.579,
+   "end": 52.892,
+   "line": 8
+  },
+  {
+   "word": "story",
+   "start": 52.892,
+   "end": 53.267,
+   "line": 8
+  },
+  {
+   "word": "in",
+   "start": 53.267,
+   "end": 53.454,
+   "line": 8
+  },
+  {
+   "word": "the",
+   "start": 53.454,
+   "end": 53.704,
+   "line": 8
+  },
+  {
+   "word": "linked",
+   "start": 53.704,
+   "end": 54.142,
+   "line": 8
+  },
+  {
+   "word": "video.",
+   "start": 54.142,
+   "end": 55.202,
+   "line": 8
+  },
+  {
+   "word": "Subscribe",
+   "start": 55.202,
+   "end": 55.828,
+   "line": 8
+  },
+  {
+   "word": "to",
+   "start": 55.828,
+   "end": 56.015,
+   "line": 8
+  },
+  {
+   "word": "Under",
+   "start": 56.015,
+   "end": 56.39,
+   "line": 8
+  },
+  {
+   "word": "10",
+   "start": 56.39,
+   "end": 56.578,
+   "line": 8
+  },
+  {
+   "word": "Minute",
+   "start": 56.578,
+   "end": 57.016,
+   "line": 8
+  },
+  {
+   "word": "Truths.",
+   "start": 57.016,
+   "end": 57.516,
+   "line": 8
+  }
+ ],
+ "ratio": "silence-dp-line-bound-proportional",
+ "asr": []
+}
