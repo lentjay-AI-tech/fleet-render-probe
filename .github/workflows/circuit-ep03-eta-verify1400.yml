@@ -1,0 +1,42 @@
+name: circuit-ep03-eta-verify1400
+on:
+  workflow_dispatch:
+    inputs:
+      packet_pass:
+        type: string
+        required: true
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: echo "::add-mask::${{ inputs.packet_pass }}"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg zip imagemagick > /dev/null
+      - name: fetch + verify cure1400
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ inputs.packet_pass }}
+        run: |
+          gh release download circuit-ep03-eta-cure1400-out -R lentjay-AI-tech/fleet-render-probe -p result.zip.enc -D /tmp
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/result.zip.enc -out /tmp/result.zip -pass env:PACKET_PASS
+          unzip -q -o /tmp/result.zip -d /tmp/out && ls -lh /tmp/out /tmp/out/qc
+          cat /tmp/out/qc/qc.json
+          sha256sum /tmp/out/circuit-wire-ep03-eta-rl-fullframe.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate,channels -show_entries format=duration,size -of default=nw=1 /tmp/out/circuit-wire-ep03-eta-rl-fullframe.mp4
+          ffmpeg -nostats -i /tmp/out/circuit-wire-ep03-eta-rl-fullframe.mp4 -af ebur128=peak=true -f null - 2>&1 | tail -15
+          python3 - <<'PY'
+          import json,subprocess,os
+          plan=json.load(open('/tmp/out/plan.json'))
+          print('plan segments',len(plan),'captions sum',sum(p.get('captions',0) for p in plan),'gradient',sum(p.get('gradient_s',0) for p in plan))
+          os.makedirs('/tmp/frames',exist_ok=True)
+          for i,p in enumerate(plan):
+              t=p['start']+p['dur']/2
+              subprocess.run(['ffmpeg','-y','-v','error','-ss',str(t),'-i','/tmp/out/circuit-wire-ep03-eta-rl-fullframe.mp4','-frames:v','1','-vf','scale=480:270',f'/tmp/frames/{i:02d}-{p["cue"]}.jpg'],check=True)
+          print('frames',len(os.listdir('/tmp/frames')))
+          PY
+          montage /tmp/frames/*.jpg -tile 5x7 -geometry +2+2 /tmp/contact-35.jpg
+          ls -lh /tmp/contact-35.jpg
+          cd /tmp && zip -qr /tmp/verify.zip contact-35.jpg frames out/qc out/plan.json && openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/verify.zip -out /tmp/verify.zip.enc -pass env:PACKET_PASS
+          gh release upload circuit-ep03-eta-cure1400-out -R lentjay-AI-tech/fleet-render-probe /tmp/verify.zip.enc --clobber
