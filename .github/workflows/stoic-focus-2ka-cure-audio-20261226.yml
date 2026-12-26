@@ -1,5 +1,7 @@
 name: stoic-focus-2ka-cure-audio-20261226
-on: {workflow_dispatch: {}}
+on:
+  workflow_dispatch: {}
+  push: {branches: [main], paths: ['cure-trigger-20261226.txt']}
 concurrency: {group: stoic-focus-2ka-cure, cancel-in-progress: false}
 permissions: {contents: write}
 jobs:
