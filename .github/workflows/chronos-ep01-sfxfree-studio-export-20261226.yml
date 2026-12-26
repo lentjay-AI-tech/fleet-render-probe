@@ -1,0 +1,52 @@
+name: chronos-ep01-sfxfree-studio-export-20261226
+"on":
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
+      - name: Download encrypted release, decrypt, verify sha, re-encrypt to local RSA
+        env: {PACKET_PASS: "${{ secrets.CHRONOS_EP01_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -euo pipefail
+          mkdir -p work out
+          gh release download chronos-ep01-sfxfree-final-v2-20261226 -R "$GITHUB_REPOSITORY" -p 'final.tar.enc.part-*' -D work
+          ls -l work; df -h /
+          cat work/final.tar.enc.part-* | openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS | tar -xO chronos-ep01-1177bc-sfxfree-4k.mp4 > work/final.mp4
+          rm -rf work/final.tar.enc.part-*
+          echo "52f98f49bb93e1b3bee04ae64370dffc8f420c16ca524214fe43462001c1ca5f  work/final.mp4" | sha256sum -c -
+          sha256sum work/final.mp4 | cut -d' ' -f1 > out/plain.sha256
+          stat -c%s work/final.mp4 > out/plain.size
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_type,codec_name,width,height,sample_rate,channels -of json work/final.mp4 > out/ffprobe.json
+          cat out/plain.sha256 out/plain.size out/ffprobe.json
+          cat > /tmp/export-pub.pem <<'PEM'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAoT02nn4EYUpeyU4/SVWq
+          QKh3B7ZsTJn26GyfH/uMYUPvk8ZXtjjQSoBUYuyhveGiX8wpCn1LMAR6Dq2Gq8X9
+          IR8ZHpc/phyuXWpPLzevjyLTuskOohFgMQ9/T/I6dVI8vI608eMO0ASa9eSTQYs1
+          u2a/xZSsf3eHdInzIA7AdXM8wYdu/d67wgFMp/EazYzuNGeNIoryQ4m52hnFT58c
+          RWB8rXFSsjuvwVOy2WKzwNw1ZMksYrLiL/9fKTHVjuvlEKgiz3XjbmiF+OJUjbOt
+          syI/krTIaXkOz1NfmfzYiGQVQ40K+24Zpy5h/eBRXeAr2ahlMD1zWEpxj8z4cfAE
+          5CgP4YNheEC+3N7p8oBVoji47ijYpR9pofqxPzK7/afvebhtueo8VnVsoXweWbfU
+          pts6fRs9ZUhjCQ6+943oKcL8EjR1ycHg6Eln4U6fBb89TOLtnppzQW3cf98mP59s
+          uKLuHpy8wHMp67M+roSOy4E53PbONr6gj24OhLltfTzbAgMBAAE=
+          -----END PUBLIC KEY-----
+          PEM
+          openssl rand -base64 48 > /tmp/pass.txt
+          openssl pkeyutl -encrypt -pubin -inkey /tmp/export-pub.pem -pkeyopt rsa_padding_mode:oaep -in /tmp/pass.txt -out out/pass.wrapped
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/tmp/pass.txt -in work/final.mp4 -out out/chronos-ep01-1177bc-sfxfree-4k.mp4.enc2
+          rm -f /tmp/pass.txt work/final.mp4
+          ls -l out; df -h /
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chronos-ep01-sfxfree-studio-export-20261226
+          path: out/
+          retention-days: 1
+          compression-level: 0
