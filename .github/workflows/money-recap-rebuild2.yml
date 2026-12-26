@@ -10,11 +10,15 @@ concurrency: {group: money-recap-rebuild2, cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
   run:
+    environment: money-lane
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
-      PACKET_PASS: ${{ secrets.MONEY_PACKET_PASS || secrets.TRUTHS_PACKET_PASS }}
+      PACKET_PASS: ${{ secrets.MONEY_PACKET_PASS }}
     steps:
+      - name: mask packet pass
+        env: {PACKET_PASS: "${{ secrets.MONEY_PACKET_PASS }}"}
+        run: echo "::add-mask::$PACKET_PASS"
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
