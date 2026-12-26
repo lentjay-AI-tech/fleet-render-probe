@@ -9,6 +9,9 @@ on:
       run_id:
         type: string
         default: ""
+      run_id2:
+        type: string
+        default: ""
       packet_pass:
         type: string
         default: ""
@@ -19,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ep: [ep01-astra, ep02-held-up]
+        ep: [ep02-held-up]
     steps:
       - name: deps
         run: |
@@ -67,15 +70,24 @@ jobs:
           path: /tmp/out
           retention-days: 7
       - name: download render artifact
-        if: inputs.mode == 'upload' && matrix.ep == 'ep01-astra'
+        if: inputs.mode == 'upload' && matrix.ep == 'ep02-held-up'
         uses: actions/download-artifact@v4
         with:
           name: wire-corrected-render-${{ matrix.ep }}
           path: /tmp/out
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
+      - name: download render artifact 2
+        if: inputs.mode == 'upload' && matrix.ep == 'ep02-held-up' && inputs.run_id2 != ''
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wire-corrected-render-*
+          path: /tmp/dl
+          merge-multiple: true
+          run-id: ${{ inputs.run_id2 }}
+          github-token: ${{ github.token }}
       - name: upload private staging ep1 ep2
-        if: inputs.mode == 'upload' && matrix.ep == 'ep01-astra'
+        if: inputs.mode == 'upload' && matrix.ep == 'ep02-held-up'
         env:
           YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_AIAUTO_JSON }}
         run: |
@@ -114,13 +126,13 @@ jobs:
           json.dump(results,open("/tmp/dl/upload-result.json","w"),indent=1)
           PY
       - uses: actions/upload-artifact@v4
-        if: inputs.mode == 'upload' && matrix.ep == 'ep01-astra'
+        if: inputs.mode == 'upload' && matrix.ep == 'ep02-held-up'
         with:
           name: wire-corrected-upload-result
           path: /tmp/dl/upload-result.json
           retention-days: 30
       - name: evidence extract
-        if: inputs.mode == 'evidence' && matrix.ep == 'ep01-astra'
+        if: inputs.mode == 'evidence' && matrix.ep == 'ep02-held-up'
         uses: actions/download-artifact@v4
         with:
           pattern: wire-corrected-render-*
@@ -129,13 +141,13 @@ jobs:
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
       - name: evidence pack
-        if: inputs.mode == 'evidence' && matrix.ep == 'ep01-astra'
+        if: inputs.mode == 'evidence' && matrix.ep == 'ep02-held-up'
         run: |
           mkdir -p /tmp/ev
           find /tmp/dl -name 'qc.json' -o -name 'contact-*.jpg' -o -name 'manifest.json' -o -name 'voice-qc.json' -o -name 'metadata.json' | while read f; do d=/tmp/ev/$(dirname ${f#/tmp/dl/}); mkdir -p $d; cp $f $d/; done
           ls -lhR /tmp/ev
       - uses: actions/upload-artifact@v4
-        if: inputs.mode == 'evidence' && matrix.ep == 'ep01-astra'
+        if: inputs.mode == 'evidence' && matrix.ep == 'ep02-held-up'
         with:
           name: wire-evidence
           path: /tmp/ev
