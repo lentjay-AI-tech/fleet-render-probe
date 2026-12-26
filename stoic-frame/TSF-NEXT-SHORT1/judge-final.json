@@ -1,0 +1,6 @@
+{"id":"TSF-NEXT-SHORT1","master_sha256":"17f5a7240f863edd01d75803599fc9e2dd575f07824288aa175812f3b80d29e6","run":"51932935306","rule":"every part >90, exactly 90 SEND_BACK, 3 judges majority",
+"judges":{"Ken Burns":{"visuals":93,"verdict":"PASS 9/9 distinct credited FIT93-94, master contact viewed, boundaries match narration keywords"},
+"Chucky Appleby":{"thumbnail":94,"verdict":"PASS GTA owner clothed in-scene hourglass, STOP (SUFFERING) red parens clear of face/body, JPG 589463B"},
+"Derral Eves":{"metadata":93,"verdict":"PASS title 3 Stoic Rules That End Most Suffering != hook, description/credits/tags/playlist/pinned complete"}},
+"parts":{"script":92,"audio":92,"captions":92,"visuals":93,"thumbnail":94,"metadata":93,"render":"2160x3840 46.17s -14.8LUFS TP-1.4 no SFX captions burned"},
+"verdict":"PASS 3/3 judges, min part 92, upload private + 12h checker"}
