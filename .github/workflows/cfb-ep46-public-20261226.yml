@@ -1,0 +1,22 @@
+name: cfb-ep46-public-20261226
+on: {workflow_dispatch: {}}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dedupe gate
+        env: {YT_TOKEN_JSON: "${{ secrets.CFB_YT_TOKEN_JSON }}"}
+        run: python3 ep46-public-20261226/upload_public.py dedupe
+      - name: Download final 4K artifact
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh run download 51877768493 -R lentjay-AI-tech/fleet-render-probe -n cfb-ep46-4k-20261225 -D work
+          ls -lh work
+          echo "0b912c8153c93f27db6087c7ae13c5bb6df2011210f6402c1113ee13f307dc37  work/final-ep46-4k.mp4" | sha256sum -c -
+      - name: Upload PUBLIC + thumb + playlist + comment + verify
+        env: {YT_TOKEN_JSON: "${{ secrets.CFB_YT_TOKEN_JSON }}"}
+        run: python3 ep46-public-20261226/upload_public.py upload
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: ep46-public-result, path: upload-result.json, if-no-files-found: ignore}
