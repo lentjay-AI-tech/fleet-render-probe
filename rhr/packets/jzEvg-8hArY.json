@@ -27,5 +27,20 @@
  "contains_synthetic_media": true,
  "delete_old_after_public_verify": "jzEvg-8hArY",
  "final_release_tag": "rhr-final-jzEvg-8hArY",
- "chapters": "0:00 You know, you probably have a literal\n4:32 Oh, hands it back to the boss\n9:04 The model literally ingests the raw pixels\n13:33 On live code bench, which evaluates complex\n18:07 First critical failure point you'll hit is\n22:37 Antegravity CLI allows you to run this\n27:05 How does RBAC stop the agent? When\n31:33 You communicate using our brand voice which\n36:00 On a weekly schedule. It is the"
+ "chapters": "0:00 You know, you probably have a literal\n4:32 Oh, hands it back to the boss\n9:04 The model literally ingests the raw pixels\n13:33 On live code bench, which evaluates complex\n18:07 First critical failure point you'll hit is\n22:37 Antegravity CLI allows you to run this\n27:05 How does RBAC stop the agent? When\n31:33 You communicate using our brand voice which\n36:00 On a weekly schedule. It is the",
+ "auto_chapters_disabled": true,
+ "end_screen": {
+  "clickable": true,
+  "placement": "final_20s",
+  "window_s": 20,
+  "ours": true,
+  "elements": [
+   {
+    "element": "playlist",
+    "playlist_id": "PLGF7owNrM7-c",
+    "clickable": true,
+    "ours": true
+   }
+  ]
+ }
 }
