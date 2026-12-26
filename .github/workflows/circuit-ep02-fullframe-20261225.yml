@@ -1,6 +1,10 @@
 name: circuit-ep02-fullframe-20261225
 on:
   workflow_dispatch:
+    inputs:
+      packet_pass:
+        type: string
+        required: true
 permissions:
   contents: write
 jobs:
@@ -15,7 +19,7 @@ jobs:
       - name: fetch bundle
         env:
           GH_TOKEN: ${{ github.token }}
-          PACKET_PASS: ${{ secrets.CIRCUIT_EP02_FF_PASS }}
+          PACKET_PASS: ${{ inputs.packet_pass }}
         run: |
           gh release download circuit-ep02-ff-in -R lentjay-AI-tech/fleet-render-probe -p 'bundle.zip.enc' -D /tmp
           openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.zip.enc -out /tmp/bundle.zip -pass env:PACKET_PASS
@@ -29,7 +33,7 @@ jobs:
       - name: encrypt + upload result
         env:
           GH_TOKEN: ${{ github.token }}
-          PACKET_PASS: ${{ secrets.CIRCUIT_EP02_FF_PASS }}
+          PACKET_PASS: ${{ inputs.packet_pass }}
         run: |
           cd /tmp/work/bundle/out
           zip -qr /tmp/result.zip circuit-wire-ep02-s6088-fullframe.mp4 qc plan.json
