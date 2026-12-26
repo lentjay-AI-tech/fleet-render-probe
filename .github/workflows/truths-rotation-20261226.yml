@@ -118,12 +118,12 @@ jobs:
           mkdir -p /tmp/art && unzip -q -o /tmp/artifact.zip -d /tmp/art
           find /tmp/art -maxdepth 2 -type f | sort
           ENC=$(find /tmp/art -name 'ep08-rerender-final.zip.enc' | head -1); test -n "$ENC"
-          openssl enc -d -aes-256-cbc -pbkdf2 -in "$ENC" -out /tmp/final.zip -pass env:OLD_PASS
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$ENC" -out /tmp/final.zip -pass env:TRUTHS_PASS
           unzip -tq /tmp/final.zip > /dev/null && echo "OLD_DECRYPT_OK ep08-rerender-final.zip.enc"
           openssl enc -aes-256-cbc -salt -pbkdf2 -in /tmp/final.zip -out "$ENC" -pass env:NEW_PASS
           openssl enc -d -aes-256-cbc -pbkdf2 -in "$ENC" -out /tmp/final-check.zip -pass env:NEW_PASS
           unzip -tq /tmp/final-check.zip > /dev/null && echo "NEW_DECRYPT_OK ep08-rerender-final.zip.enc"
-          if openssl enc -d -aes-256-cbc -pbkdf2 -in "$ENC" -out /tmp/final-old.zip -pass env:OLD_PASS 2>/dev/null && unzip -tq /tmp/final-old.zip > /dev/null 2>&1; then
+          if openssl enc -d -aes-256-cbc -pbkdf2 -in "$ENC" -out /tmp/final-old.zip -pass env:TRUTHS_PASS 2>/dev/null && unzip -tq /tmp/final-old.zip > /dev/null 2>&1; then
             echo "OLD_STILL_WORKS ep08-final"; exit 1; fi
           echo "OLD_FAILS ep08-rerender-final.zip.enc"
           cd /tmp/art && zip -qr /tmp/alexa-wire-ep08-publish-r20261226.zip . && cd /
@@ -152,3 +152,45 @@ jobs:
           if openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/ep08-rerender-bundle-v2.zip.enc -out /tmp/y.zip -pass env:EP08_OLD 2>/dev/null && unzip -tq /tmp/y.zip > /dev/null 2>&1; then
             echo "EP08_OLD_STILL_ALIVE"; exit 1; fi
           echo "EP08_OLD_DEAD"
+
+  probe:
+    if: inputs.mode == 'probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      P_TRUTHS: ${{ secrets.TRUTHS_PACKET_PASS }}
+      P_MONEY_SHORTS: ${{ secrets.MONEY_SHORTS_PACKET_PASS }}
+      P_TRUTHS2_REGEN: ${{ secrets.TRUTHS2_REGEN_PASS }}
+      P_TRUTHS2_V3: ${{ secrets.TRUTHS2_V3_PASS }}
+      P_ASTRA: ${{ secrets.ASTRA_PACKET_PASS }}
+      P_FRONTIER_NLM: ${{ secrets.FRONTIER_NLM_PASS }}
+      P_BUNDLE: ${{ secrets.BUNDLE_KEY }}
+    steps:
+      - name: probe which pass decrypts live packets (names only)
+        run: |
+          for v in P_TRUTHS P_MONEY_SHORTS P_TRUTHS2_REGEN P_TRUTHS2_V3 P_ASTRA P_FRONTIER_NLM P_BUNDLE; do echo "::add-mask::${!v}"; done
+          set -uo pipefail
+          try() { # file passvar variant
+            local f=$1 pv=$2 var=$3
+            case $var in
+              pbkdf2) openssl enc -d -aes-256-cbc -pbkdf2 -in "$f" -out /tmp/probe.zip -pass env:$pv 2>/dev/null;;
+              nopbkdf2) openssl enc -d -aes-256-cbc -in "$f" -out /tmp/probe.zip -pass env:$pv 2>/dev/null;;
+              iter10000) openssl enc -d -aes-256-cbc -pbkdf2 -iter 10000 -in "$f" -out /tmp/probe.zip -pass env:$pv 2>/dev/null;;
+            esac
+            if [ $? -eq 0 ] && unzip -tq /tmp/probe.zip > /dev/null 2>&1; then echo "DECRYPTS $(basename $f) pass=$pv variant=$var"; return 0; fi
+            return 1
+          }
+          for asset in money-recap-20261225-1900.zip.enc money-recap-20261221.zip.enc money-books-light-20261225-v10.zip.enc money-books-deep-20261225.zip.enc astra-notebooklm-finish-20261224.zip.enc lane-probe.txt.enc; do
+            gh release download bundles -R lentjay-AI-tech/fleet-render-probe -p "$asset" -D /tmp --clobber || { echo "DL_FAIL $asset"; continue; }
+            ls -l "/tmp/$asset"; head -c 8 "/tmp/$asset" | od -c | head -1
+            found=0
+            for pv in P_TRUTHS P_MONEY_SHORTS P_TRUTHS2_REGEN P_TRUTHS2_V3 P_ASTRA P_FRONTIER_NLM P_BUNDLE; do
+              for var in pbkdf2 nopbkdf2 iter10000; do
+                if try "/tmp/$asset" $pv $var; then found=1; break 2; fi
+              done
+            done
+            [ $found -eq 0 ] && echo "NO_CANDIDATE_DECRYPTS $asset"
+            rm -f "/tmp/$asset" /tmp/probe.zip
+          done
+          echo "PROBE_DONE"
