@@ -36,7 +36,7 @@ if MODE=='dedupe':
         for v in d.get('items',[]):
             if v['snippet']['title']==TITLE:
                 print('EXACT_TITLE',v['id'],v['status']['privacyStatus'],v['contentDetails']['duration'])
-                if v['id'] not in EXEMPT:dup.append(v['id'])
+                if v['id'] not in EXEMPT and v['contentDetails']['duration']!='P0D':dup.append(v['id'])
     if dup:print('DUPLICATE_CORRECTED_COPY_EXISTS',dup);sys.exit(5)
     print('DEDUPE_OK no corrected copy; originals untouched')
 elif MODE=='upload':
