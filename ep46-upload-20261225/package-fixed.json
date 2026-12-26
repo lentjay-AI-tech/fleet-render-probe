@@ -1,0 +1,117 @@
+{
+ "ai_disclosure": true,
+ "category_id": "27",
+ "channel_id": "UCqcJIG2GMOYmv3eYwItKdqQ",
+ "comment_text": "Collapse Case Files, Volume Ten ($29): https://buy.stripe.com/dRmeVee4d2Xu2iWgq9bMQ0j\nBoardroom Blunders checklist ($19): https://buy.stripe.com/eVqdRa7FPeGc2iW2zjbMQ05\nBundle \u2014 Volume Ten + checklist ($39): https://buy.stripe.com/5kQ14o2lvfKgf5I4HrbMQ0k",
+ "description": "Closed for Business \u2014 a new retail-collapse case file every night at 8PM ET. Subscribe so you never miss one.\nFREE Collapse Scorecard: https://muse.ai/s/closed-for-business-downloads-72291bc9-xrt6xz4xiq0haxt/utlcafssKw5vmgkbCZSSrz3cLYppmRRUojQmrkh8HK4\n\nThrift Drug, founded in Pittsburgh in 1935, stood on every corner of western Pennsylvania for sixty years. Bought by J.C. Penney, folded into Eckerd in 1997, its stores stayed open and its pharmacists stayed \u2014 only the name was erased, sign by sign. This is the full case file on the death that leaves no ruin.\n\nCollapse Case Files, Volume Ten ($29): https://buy.stripe.com/dRmeVee4d2Xu2iWgq9bMQ0j\nBoardroom Blunders checklist ($19): https://buy.stripe.com/eVqdRa7FPeGc2iW2zjbMQ05\nBundle \u2014 Volume Ten + checklist ($39): https://buy.stripe.com/5kQ14o2lvfKgf5I4HrbMQ0k\n\nThe book that tells this story best: Bottle of Lies by Katherine Eban.\nAs an Amazon Associate I earn from qualifying purchases.\n\nNEXT EPISODE: Phar-Mor \u2014 the Youngstown drug giant that sold it cheaper than anyone, because the books were cooked.\n\nPhoto and footage credits: Wikimedia Commons / Openverse / Internet Archive (CC BY / CC BY-SA / CC0 / public domain). Full per-asset credits in the production package.\n\nNewark AI Audits \u2014 Is AI recommending your competitors instead of you? Get found by AI search: https://justjay472026.github.io/newark-ai-audits/ \u2014 call 740-258-4752\n\nNew episodes every night at 8 o'clock (8PM ET).\nWatch the full Dead Retailers playlist: https://www.youtube.com/playlist?list=PLT41D7aO35xQ\n\nChapters:\n0:00 Cold Open\n1:27 The Frame / Subscribe\n2:00 Two Pharmacists, 1935\n4:07 A Citizen of Fifty Neighbourhoods\n5:00 The Drugstore as Institution\n7:31 War and the Automobile Suburbs\n9:12 The Corner Store System\n11:30 The World of the Counter\n13:19 Sold to a Department Store\n15:01 The Penney Years\n17:31 The Consolidation Storm\n19:51 The Buying Spree\n23:33 The Eckerd Decision\n28:23 The Name Vanishes\n31:53 The Eater Eaten\n35:58 Memory and the Ghost\n36:49 What Thrift Drug Proved + End CTA\n",
+ "made_for_kids": false,
+ "playlist_id": "PLT41D7aO35xQ",
+ "playlist_name": "Dead Retailers",
+ "privacy": "private",
+ "tags": [
+  "thrift drug",
+  "thrift drug pittsburgh",
+  "eckerd",
+  "jc penney drugstores",
+  "drugstore history",
+  "pittsburgh history",
+  "dead retailers",
+  "retail documentary",
+  "business documentary",
+  "closed for business",
+  "rite aid history",
+  "pharmacy history",
+  "pennsylvania history",
+  "retail collapse",
+  "soda fountain",
+  "corner drugstore"
+ ],
+ "title": "900 Thrift Drug Stores Survived (The Name Was Erased)",
+ "token_file": "token_closed-for-business.json",
+ "publishAt": null,
+ "end_screen": {
+  "required": true,
+  "window": "final_20s",
+  "elements": [
+   {
+    "type": "playlist",
+    "playlist_id": "PLT41D7aO35xQ",
+    "playlist_name": "Dead Retailers"
+   },
+   {
+    "type": "subscribe"
+   }
+  ],
+  "status": "specified_studio_owed_at_publish",
+  "hold_if_missing": true
+ },
+ "publishAt_note": "PRIVATE 12h checker hold only; no publishAt, no swap/delete/unlist/public without owner exact go",
+ "chapters": [
+  "0:00 Cold Open",
+  "1:27 The Frame / Subscribe",
+  "2:00 Two Pharmacists, 1935",
+  "4:07 A Citizen of Fifty Neighbourhoods",
+  "5:00 The Drugstore as Institution",
+  "7:31 War and the Automobile Suburbs",
+  "9:12 The Corner Store System",
+  "11:30 The World of the Counter",
+  "13:19 Sold to a Department Store",
+  "15:01 The Penney Years",
+  "17:31 The Consolidation Storm",
+  "19:51 The Buying Spree",
+  "23:33 The Eckerd Decision",
+  "28:23 The Name Vanishes",
+  "31:53 The Eater Eaten",
+  "35:58 Memory and the Ghost",
+  "36:49 What Thrift Drug Proved + End CTA"
+ ],
+ "video_file": "final-ep46.mp4",
+ "captions_file": "captions.srt",
+ "thumbnail_file": "thumb.jpg",
+ "burned_captions_ass": "captions.ass (1-line bottom60, <=55 chars, zero-overlap, no flash/dead-gap)",
+ "thumbnail_headline": [
+  "Counters Stayed Lit",
+  "Signs Changed",
+  "(Dawn Crews Came)"
+ ],
+ "thumbnail_sha256": "df49fd1d7d56e6fd8004043060d78275dfafc918f1ef04b337da81a780f34753",
+ "thumbnail_bytes": 1354434,
+ "thumbnail_size": [
+  3840,
+  2160
+ ],
+ "infomercial": {
+  "required": true,
+  "status": "inserted_owner_in_scene",
+  "insert_at_s": 1196.1,
+  "duration_s": 81.5,
+  "audio": "original infomercial audio intact; video-only owner head swap",
+  "note": "owner on screen opening seconds (gate insert+2 verified at render); paid promotion chapter in description"
+ },
+ "paid_promotion": true,
+ "monetization": {
+  "paid_promotion": true,
+  "ai_disclosure": true,
+  "scorecard_first": true,
+  "affiliate_disclosure": "As an Amazon Associate I earn from qualifying purchases.",
+  "products": [
+   "Collapse Case Files Volume Ten $29",
+   "Boardroom Blunders checklist $19",
+   "Bundle $39"
+  ]
+ },
+ "loop": "loop18",
+ "judge": {
+  "overall": 92,
+  "min_part": 91,
+  "thumbnail": 92,
+  "metadata": 93,
+  "render_run": 51825884828,
+  "artifact_id": 17871318528
+ },
+ "dedupe": {
+  "existing_scheduled": "DQ1APejXvh8",
+  "existing_private_send_back": "eIdnT8m-ymQ",
+  "instruction": "Upload corrected private only; do NOT delete/unlist/swap originals without exact owner go. Ready swap before 20:00 ET only on owner go."
+ }
+}
