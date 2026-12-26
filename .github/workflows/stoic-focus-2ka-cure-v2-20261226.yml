@@ -20,8 +20,21 @@ jobs:
           gh release download stoic-focus-2ka-cure-packet-v2 -R "$GITHUB_REPOSITORY" -p 'packet.tar.enc'
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in packet.tar.enc -out packet.tar
           tar -xf packet.tar && rm packet.tar packet.tar.enc
-          echo "stock=$(ls cure-assets/clips/*.mp4 | wc -l) competitor=$(ls assets/borrowed/*.mp4 | wc -l)"
+          echo "competitor=$(ls assets/borrowed/*.mp4 | wc -l)"
+          # cured audio+captions from prior encrypted release (same packet pass)
+          gh release download stoic-cure-audio-20261226b -R "$GITHUB_REPOSITORY" -p 'cure.tar.enc'
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in cure.tar.enc -out cure.tar
+          mkdir -p cure-audio cure-extract && tar -xf cure.tar -C cure-extract && rm cure.tar cure.tar.enc
+          find cure-extract -name 'narration-cured.wav' -exec cp {} cure-audio/ \;
+          find cure-extract -name 'captions-populate60.ass' -exec cp {} cure-audio/ \;
+          echo "00a4c4eb5e6f2ed252c060603b1cec19369161c6a4c0284af0703fad1773a5d6  cure-audio/narration-cured.wav" | sha256sum -c -
+          echo "cf138a479c7cac9c8848027c917c8647bcc1743917cd36dd85783807c62bcee5  cure-audio/captions-populate60.ass" | sha256sum -c -
           ls -lh cure-audio/narration-cured.wav cure-audio/captions-populate60.ass render-v2/shot-plan-v2.json
+      - name: fetch 79 Pexels stock sources direct
+        run: |
+          cd work
+          python3 render-v2/fetch_stock.py
+          echo "stock=$(ls cure-assets/clips/*.mp4 | wc -l)" 
       - name: render cure v2 95 shots exact 3840x2160 CRF17
         run: |
           cd work
