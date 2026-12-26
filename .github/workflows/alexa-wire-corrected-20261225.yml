@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ep: [ep01-astra, ep02-held-up]
+        ep: [ep01-astra]
     steps:
       - name: deps
         run: |
@@ -54,7 +54,7 @@ jobs:
           python3 -c "import pathlib; p=pathlib.Path('/tmp/bundle/render_wire.py'); s=p.read_text(); s=s.replace('scale=3840:2160:flags=lanczos,fps=30,ass=','fps=30,ass='); s=s.replace('ass={ass}[v]','ass={ass},scale=3840:2160:flags=fast_bilinear[v]'); p.write_text(s); print('ass-before-scale', 'ass={ass},scale' in s)"
           export WIRE_VF=$BB/voice-fix-20261225 WIRE_CLIPS=/tmp/clips-h264 WIRE_DATA=/tmp/bundle
           curl -fsSL https://raw.githubusercontent.com/lentjay-AI-tech/fleet-render-probe/main/wire/render_wire.py -o /tmp/bundle/render_wire.py && grep -n MASTER1080 /tmp/bundle/render_wire.py
-          timeout 1500 python3 /tmp/bundle/render_wire.py ${{ matrix.ep }}
+          WIRE_DIAG=1 timeout 900 python3 /tmp/bundle/render_wire.py ${{ matrix.ep }}; echo diag-exit=$?; ls -lh /tmp/d*.mp4 2>/dev/null; exit 0
           mkdir -p /tmp/out/${{ matrix.ep }}
           cp $WIRE_VF/render-wire/${{ matrix.ep }}/final-4k.mp4 $WIRE_VF/render-wire/${{ matrix.ep }}/qc.json $WIRE_VF/render-wire/${{ matrix.ep }}/manifest.json $WIRE_VF/render-wire/${{ matrix.ep }}/contact-*.jpg /tmp/out/${{ matrix.ep }}/
           if [ "${{ matrix.ep }}" = "ep01-astra" ]; then mkdir -p /tmp/out/ep03-shaky /tmp/out/ep04-cost; for ep in ep03-shaky ep04-cost; do cp $WIRE_VF/$ep/voice-final.opus $WIRE_VF/$ep/timing.json $WIRE_VF/$ep/captions.ass /tmp/out/$ep/; done; cp $WIRE_VF/qc.json /tmp/out/voice-qc.json; fi
