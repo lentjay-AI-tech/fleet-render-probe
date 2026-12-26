@@ -1,0 +1,59 @@
+name: truths-rotation-verify-20261226
+on:
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  money:
+    environment: money-lane
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OLD_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
+      NEW_PASS: ${{ secrets.MONEY_PACKET_PASS }}
+    steps:
+      - run: |
+          echo "::add-mask::$OLD_PASS"; echo "::add-mask::$NEW_PASS"
+          set -euo pipefail
+          test -n "$NEW_PASS" && test -n "$OLD_PASS" && test "$NEW_PASS" != "$OLD_PASS"
+          head -c 1048576 /dev/urandom > /tmp/probe.bin
+          openssl enc -aes-256-cbc -salt -pbkdf2 -in /tmp/probe.bin -out /tmp/probe.enc -pass env:NEW_PASS
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/probe.enc -out /tmp/probe.out -pass env:NEW_PASS
+          cmp /tmp/probe.bin /tmp/probe.out && echo "NEW_DECRYPT_OK money-lane"
+          if openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/probe.enc -out /tmp/probe.old -pass env:OLD_PASS 2>/dev/null && cmp -s /tmp/probe.bin /tmp/probe.old; then echo "OLD_STILL_WORKS money-lane"; exit 1; fi
+          echo "OLD_FAILS money-lane"
+  astra:
+    environment: astra-nlm-lane
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OLD_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
+      NEW_PASS: ${{ secrets.ASTRA_NLM_FINISH_PASS }}
+    steps:
+      - run: |
+          echo "::add-mask::$OLD_PASS"; echo "::add-mask::$NEW_PASS"
+          set -euo pipefail
+          test -n "$NEW_PASS" && test -n "$OLD_PASS" && test "$NEW_PASS" != "$OLD_PASS"
+          head -c 1048576 /dev/urandom > /tmp/probe.bin
+          openssl enc -aes-256-cbc -salt -pbkdf2 -in /tmp/probe.bin -out /tmp/probe.enc -pass env:NEW_PASS
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/probe.enc -out /tmp/probe.out -pass env:NEW_PASS
+          cmp /tmp/probe.bin /tmp/probe.out && echo "NEW_DECRYPT_OK astra-nlm-lane"
+          if openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/probe.enc -out /tmp/probe.old -pass env:OLD_PASS 2>/dev/null && cmp -s /tmp/probe.bin /tmp/probe.old; then echo "OLD_STILL_WORKS astra-nlm-lane"; exit 1; fi
+          echo "OLD_FAILS astra-nlm-lane"
+  truths-walmart:
+    environment: truths-walmart-lane
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OLD_PASS: ${{ secrets.TRUTHS_PACKET_PASS }}
+      NEW_PASS: ${{ secrets.TRUTHS_WALMART_PASS }}
+    steps:
+      - run: |
+          echo "::add-mask::$OLD_PASS"; echo "::add-mask::$NEW_PASS"
+          set -euo pipefail
+          test -n "$NEW_PASS" && test -n "$OLD_PASS" && test "$NEW_PASS" != "$OLD_PASS"
+          head -c 1048576 /dev/urandom > /tmp/probe.bin
+          openssl enc -aes-256-cbc -salt -pbkdf2 -in /tmp/probe.bin -out /tmp/probe.enc -pass env:NEW_PASS
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/probe.enc -out /tmp/probe.out -pass env:NEW_PASS
+          cmp /tmp/probe.bin /tmp/probe.out && echo "NEW_DECRYPT_OK truths-walmart-lane"
+          if openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/probe.enc -out /tmp/probe.old -pass env:OLD_PASS 2>/dev/null && cmp -s /tmp/probe.bin /tmp/probe.old; then echo "OLD_STILL_WORKS truths-walmart-lane"; exit 1; fi
+          echo "OLD_FAILS truths-walmart-lane"
