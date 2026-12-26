@@ -11,7 +11,6 @@ on:
 permissions: {contents: read, actions: read}
 jobs:
   short:
-    if: inputs.only == '' || startsWith(format('{0}-{1}', matrix.ep, matrix.dk), inputs.only)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -26,11 +25,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: |
+      - if: (inputs.only == '' || startsWith(format('{0}-{1}', matrix.ep, matrix.dk), inputs.only))
+        run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
           pip install -q faster-whisper pillow numpy google-auth requests
       - name: Build standalone Short
-        if: inputs.mode == 'build'
+        if: inputs.mode == 'build' && (inputs.only == '' || startsWith(format('{0}-{1}', matrix.ep, matrix.dk), inputs.only))
         env:
           GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
           GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
@@ -43,7 +43,7 @@ jobs:
           GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
         run: python3 packets/cfb-ep4849-shorts-s23-20261225/build_short.py packets/cfb-ep4849-shorts-s23-20261225 ${{ matrix.ep }} ${{ matrix.dk }}
       - name: Download build artifact (upload mode)
-        if: inputs.mode == 'upload'
+        if: inputs.mode == 'upload' && (inputs.only == '' || startsWith(format('{0}-{1}', matrix.ep, matrix.dk), inputs.only))
         uses: actions/download-artifact@v4
         with:
           name: cfb-${{ matrix.ep }}-${{ matrix.dk }}-${{ inputs.build_run_id }}
@@ -51,7 +51,7 @@ jobs:
           github-token: "${{ github.token }}"
           path: dl
       - name: Upload PUBLIC (judge>90, dedupe exact-title)
-        if: inputs.mode == 'upload'
+        if: inputs.mode == 'upload' && (inputs.only == '' || startsWith(format('{0}-{1}', matrix.ep, matrix.dk), inputs.only))
         env:
           JUDGE_MIN: "${{ inputs.judge_min }}"
           TOK1: "${{ secrets.CFB_YT_TOKEN_JSON }}"
@@ -59,7 +59,7 @@ jobs:
         run: |
           cp dl/final.mp4 packets/cfb-ep4849-shorts-s23-20261225/${{ matrix.ep }}/${{ matrix.dk }}/final.mp4
           python3 packets/cfb-ep4849-shorts-s23-20261225/upload_short.py packets/cfb-ep4849-shorts-s23-20261225 ${{ matrix.ep }} ${{ matrix.dk }}
-      - if: always()
+      - if: always() && (inputs.only == '' || startsWith(format('{0}-{1}', matrix.ep, matrix.dk), inputs.only))
         uses: actions/upload-artifact@v4
         with:
           name: cfb-${{ matrix.ep }}-${{ matrix.dk }}-${{ github.run_id }}

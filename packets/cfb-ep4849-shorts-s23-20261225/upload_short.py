@@ -52,7 +52,7 @@ retry('thumbnail',lambda:s.post('https://www.googleapis.com/upload/youtube/v3/th
 retry('playlist',lambda:s.post('https://www.googleapis.com/youtube/v3/playlistItems',params={'part':'snippet'},
  json={'snippet':{'playlistId':CFG['playlist_id'],'resourceId':{'kind':'youtube#video','videoId':vid}}}))
 retry('comment',lambda:s.post('https://www.googleapis.com/youtube/v3/commentThreads',params={'part':'snippet'},
- json={'snippet':{'videoId':vid,'topLevelComment':{'snippet':{'textOriginal':'FREE Collapse Scorecard: https://drive.google.com/file/d/1dy7RCbQTxd9Vw2IksLhmqvXy41DIRt1Z/view?usp=drivesdk\nFull episode airs '+CFG['plug']+' on Closed for Business.'}}}}))
+ json={'snippet':{'videoId':vid,'topLevelComment':{'snippet':{'textOriginal':'FREE Collapse Scorecard: https://drive.google.com/file/d/1dy7RCbQTxd9Vw2IksLhmqvXy41DIRt1Z/view?usp=drivesdk\nFull episode airs '+CFG['plug']+' on Closed for Business: '+('https://youtu.be/6UOtLWJ-WJU' if EP=='ep48' else 'https://youtu.be/zZPc0DMIzpE')}}}}))
 r=s.get('https://www.googleapis.com/youtube/v3/videos',params={'part':'snippet,status,contentDetails','id':vid})
 print('readback',r.status_code,r.text[:600],flush=True)
 print('STUDIO-OWED related-video link to episode + pin comment',vid)
