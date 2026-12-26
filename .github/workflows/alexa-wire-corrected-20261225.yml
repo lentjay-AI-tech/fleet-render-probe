@@ -4,7 +4,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [render, upload]
+        options: [render, upload, evidence]
         default: render
       run_id:
         type: string
@@ -118,4 +118,25 @@ jobs:
         with:
           name: wire-corrected-upload-result
           path: /tmp/dl/upload-result.json
+          retention-days: 30
+      - name: evidence extract
+        if: inputs.mode == 'evidence' && matrix.ep == 'ep01-astra'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wire-corrected-render-*
+          path: /tmp/dl
+          merge-multiple: true
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: evidence pack
+        if: inputs.mode == 'evidence' && matrix.ep == 'ep01-astra'
+        run: |
+          mkdir -p /tmp/ev
+          find /tmp/dl -name 'qc.json' -o -name 'contact-*.jpg' -o -name 'manifest.json' -o -name 'voice-qc.json' -o -name 'metadata.json' | while read f; do d=/tmp/ev/$(dirname ${f#/tmp/dl/}); mkdir -p $d; cp $f $d/; done
+          ls -lhR /tmp/ev
+      - uses: actions/upload-artifact@v4
+        if: inputs.mode == 'evidence' && matrix.ep == 'ep01-astra'
+        with:
+          name: wire-evidence
+          path: /tmp/ev
           retention-days: 30
