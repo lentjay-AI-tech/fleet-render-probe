@@ -1,0 +1,38 @@
+{
+ "episode": "circuit-wire-ep03-eta-rl",
+ "cure": "cure0018",
+ "seat": "Ken Burns visuals/FIT",
+ "prior_sha256": "0b2720c1b14184d269a51a2c76bc3246c108374126e3bd88308ff7980b51c94a",
+ "prior_run": 52046659816,
+ "waived": [
+  "canonical-1061",
+  "duration-588.370!=600"
+ ],
+ "verdict": "NO_FIRE_0030",
+ "render_ready_in_time": "0/1",
+ "clock": {
+  "seat_start_et": "2026-12-27T00:19",
+  "last_slot_et": "2026-12-27T00:30",
+  "expiry_et": "2026-12-27T00:41:41",
+  "prior_render_min": 29.6
+ },
+ "build": "render/cure0018/build_ep03_cure0018.py",
+ "gate": "render/cure0018/gate_visual_cure0018.py",
+ "gate_result": "PASS",
+ "cures": {
+  "C25": "opaque cover h460 + opaque caption band",
+  "C31": "OmniSimulate credited + inset 0.82",
+  "C13": "WIN 13.0 once src5-18 logo-free",
+  "C17_C18": "vendor-animation label + inset 0.82 + literal card",
+  "taskbar_simUI": "inset 0.88 C08/C33/C34/C35",
+  "generic_retention": "literal data cards 19 cues t5-12 + caller cards C14/C23",
+  "credits": "persistent opaque 56px credit+Archive 35/35",
+  "pillarbox": "blur-fill all 35"
+ },
+ "owed": [
+  "SCRIPT/METADATA C31 credit triple-sync",
+  "frame-scan 35/35 rendered segments",
+  "fresh full-watch 3-judge >90 every part",
+  "dedupe check before exactly 1 dispatch"
+ ]
+}
