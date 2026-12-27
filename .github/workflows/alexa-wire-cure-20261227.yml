@@ -1,0 +1,42 @@
+name: alexa-wire-cure-20261227
+on:
+  workflow_dispatch:
+jobs:
+  render:
+    environment: alexa-wire-cure
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip zip python3-pil > /dev/null
+      - name: fetch bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ secrets.CURE_PACKET_PASS }}
+        run: |
+          echo "::add-mask::$PACKET_PASS"
+          gh release download alexa-wire-20261227-0100-cure -R lentjay-AI-tech/fleet-render-probe -p 'cure-bundle.zip.enc' -D /tmp
+          mkdir -p /tmp/bundle
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/cure-bundle.zip.enc -out /tmp/cure-bundle.zip -pass env:PACKET_PASS
+          unzip -q -o /tmp/cure-bundle.zip -d /tmp/bundle
+          ls -lh /tmp/bundle
+      - name: render cure 3840x2160 AAC -14 LUFS
+        env:
+          PACKET_PASS: ${{ secrets.CURE_PACKET_PASS }}
+        run: |
+          echo "::add-mask::$PACKET_PASS"
+          cd /tmp/bundle && python3 render_cure.py
+          ls -lh final-3840x2160.mp4 render-qc.json && cat render-qc.json
+          zip -qr /tmp/cure-final.zip final-3840x2160.mp4 render-qc.json timing-cure.json segments-cure.json captions-cure.ass frames
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/cure-final.zip -out /tmp/cure-final.zip.enc -pass env:PACKET_PASS
+          ls -lh /tmp/cure-final.zip.enc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alexa-wire-cure-final
+          path: |
+            /tmp/cure-final.zip.enc
+            /tmp/bundle/render-qc.json
+            /tmp/bundle/frames
+          retention-days: 7
+          if-no-files-found: error
