@@ -1,0 +1,41 @@
+name: chronos-ep01-qc-20261227
+"on": workflow_dispatch
+permissions: {contents: read}
+jobs:
+  qc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install -q faster-whisper
+      - name: Decrypt verify
+        env: {PACKET_PASS: "${{ secrets.CHRONOS_EP01_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -euo pipefail; mkdir -p work qc
+          gh release download chronos-ep01-sfxfree-final-v2-20261226 -R "$GITHUB_REPOSITORY" -p 'final.tar.enc.part-*' -D work
+          cat work/final.tar.enc.part-* | openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS | tar -xO chronos-ep01-1177bc-sfxfree-4k.mp4 > work/master.mp4
+          rm -rf work/final.tar.enc.part-*
+          echo "52f98f49bb93e1b3bee04ae64370dffc8f420c16ca524214fe43462001c1ca5f  work/master.mp4" | sha256sum -c - | tee qc/sha.txt
+          ffprobe -v error -show_entries format=duration,size,bit_rate -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels -of json work/master.mp4 > qc/ffprobe.json; cat qc/ffprobe.json
+      - name: Loudness silence frames
+        run: |
+          ffmpeg -nostats -i work/master.mp4 -vn -af loudnorm=print_format=json -f null - 2> qc/loudnorm.txt; tail -20 qc/loudnorm.txt
+          ffmpeg -nostats -i work/master.mp4 -vn -af silencedetect=noise=-45dB:d=2 -f null - 2> qc/silence.txt; grep -c silence_start qc/silence.txt || true
+          for t in 5 60 300 900 1800 2700 3600 4200; do ffmpeg -v error -ss $t -i work/master.mp4 -frames:v 1 -vf scale=640:-1 qc/frame-$t.jpg; done
+          ffmpeg -v error -i work/master.mp4 -vf "fps=1/300,scale=320:-1,tile=5x3" -frames:v 1 qc/contact.jpg; ls -lh qc
+      - name: Whisper
+        run: |
+          ffmpeg -v error -i work/master.mp4 -vn -ac 1 -ar 16000 qc/audio.wav
+          python3 - <<'PY'
+          from faster_whisper import WhisperModel
+          m=WhisperModel("base",device="cpu",compute_type="int8")
+          segs,info=m.transcribe("qc/audio.wav",beam_size=1,vad_filter=True)
+          with open("qc/whisper.txt","w") as f:
+           for s in segs: f.write(f"[{s.start:.2f}-{s.end:.2f}] {s.text.strip()}\n")
+          print(info)
+          PY
+          wc -w qc/whisper.txt; head -20 qc/whisper.txt; tail -20 qc/whisper.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: chronos-ep01-qc-20261227, path: qc/, retention-days: 7}
