@@ -46,7 +46,9 @@ jobs:
           t0=time.time()
           from faster_whisper import WhisperModel
           m=WhisperModel("/tmp/fw-tiny",device="cpu",compute_type="int8")
-          segs,info=m.transcribe("/tmp/audio.wav",beam_size=1,vad_filter=True,language="en")
+          import wave,numpy as np
+          w=wave.open("/tmp/audio.wav"); raw=w.readframes(w.getnframes()); audio=np.frombuffer(raw,dtype=np.int16).astype(np.float32)/32768.0; print("AUDIO_SAMPLES",len(audio),w.getframerate())
+          segs,info=m.transcribe(audio,beam_size=1,vad_filter=True,language="en")
           rows=[];words=0
           for s in segs:
               rows.append({"start":round(s.start,2),"end":round(s.end,2),"text":s.text.strip()}); words+=len(s.text.split())
