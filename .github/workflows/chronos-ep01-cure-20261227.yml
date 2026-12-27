@@ -1,0 +1,78 @@
+name: chronos-ep01-cure-20261227
+"on":
+  workflow_dispatch:
+permissions: {contents: write}
+jobs:
+  cure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk + deps
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core >/dev/null
+          pip install -q faster-whisper edge-tts
+          df -h /
+      - name: Fetch master (encrypted release v2), decrypt, sha-verify
+        env: {PACKET_PASS: "${{ secrets.CHRONOS_EP01_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -euo pipefail
+          mkdir -p work out
+          gh release download chronos-ep01-sfxfree-final-v2-20261226 -R "$GITHUB_REPOSITORY" -p 'final.tar.enc.part-*' -D work
+          test "$(ls work/final.tar.enc.part-* | wc -l)" = "12"
+          cat work/final.tar.enc.part-* | openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS | tar -xO chronos-ep01-1177bc-sfxfree-4k.mp4 > work/master.mp4
+          rm -rf work/final.tar.enc.part-*
+          echo "52f98f49bb93e1b3bee04ae64370dffc8f420c16ca524214fe43462001c1ca5f  work/master.mp4" | sha256sum -c -
+          test "$(stat -c%s work/master.mp4)" = "10693776741"
+          df -h /
+      - name: Cure render (VoiceForge CTA+skit, captions burn, -14 LUFS, 4K)
+        env:
+          GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+          GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
+          GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+          GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
+          GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
+          GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
+          GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
+          GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
+          VF_GEMINI_KEYS_FILE: "${{ github.workspace }}/work/vf-keys.env"
+        run: |
+          set -euo pipefail
+          # VoiceForge server-side key pool file; values never printed/logged.
+          umask 077
+          : > work/vf-keys.env
+          for i in 1 2 3 4 5 6 7 8; do
+            v="GEMINI_KEY_$i"
+            if [ -n "${!v:-}" ]; then printf '%s=%s\n' "$v" "${!v}" >> work/vf-keys.env; fi
+          done
+          echo "voiceforge pool keys provisioned: $(wc -l < work/vf-keys.env) (names/status only)"
+          python3 chronos-cure-20261227/cure_render.py
+          rm -f work/vf-keys.env work/master.mp4 work/master16k.wav work/cured-audio.wav
+          ls -lh out/; cat out/proof.json; df -h /
+      - name: Store cured final encrypted release v3 (NO youtube, NO delete/swap)
+        env: {PACKET_PASS: "${{ secrets.CHRONOS_EP01_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -euo pipefail
+          TAG="chronos-ep01-cured-v3-20261227"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "SEND_BACK tag $TAG already exists; refusing overwrite/delete"; exit 1
+          fi
+          tar -cf /tmp/cured.tar -C out chronos-ep01-cured-4k.mp4 captions-cured.ass proof.json cured-probe.json
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/cured.tar -out /tmp/cured.tar.enc
+          rm -f /tmp/cured.tar out/chronos-ep01-cured-4k.mp4
+          split -b 900M /tmp/cured.tar.enc /tmp/cured.tar.enc.part-
+          gh release create "$TAG" /tmp/cured.tar.enc.part-* -R "$GITHUB_REPOSITORY" \
+            -t "Chronos Ep01 cured 4K v3 (encrypted)" \
+            -n "Cure: VoiceForge end CTA + mid skit, truncated tail cut, captions burn 1-line bottom, -14 LUFS, 3840x2160. NO YouTube upload; dedupe R0vwheHll_s/FrO94ibVdLY/qMfrv3Cd1kg unresolved; do NOT delete/swap. Fresh 13-part >90 judge + private+12h still owed."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chronos-ep01-cure-20261227-proof
+          path: |
+            out/proof.json
+            out/cured-probe.json
+            out/captions-cured.ass
+            out/frame-*.jpg
+          retention-days: 30
+          if-no-files-found: ignore
