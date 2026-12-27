@@ -1,0 +1,61 @@
+name: etp-upscale-4k
+on:
+  workflow_dispatch:
+    inputs:
+      part: {required: true, type: string}
+      source_url: {required: true, type: string}
+      expected_sha256: {required: false, type: string, default: ""}
+concurrency: {group: "etp-upscale-4k-${{ inputs.part }}", cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  upscale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: fetch source, verify sha, upscale exact 3840x2160, verify
+        env:
+          SOURCE_URL: "${{ inputs.source_url }}"
+          EXPECTED_SHA256: "${{ inputs.expected_sha256 }}"
+          PART: "${{ inputs.part }}"
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 "$SOURCE_URL" -o source.mp4
+          SRC_SHA=$(sha256sum source.mp4 | cut -d' ' -f1)
+          export SRC_SHA; echo "source_sha256=$SRC_SHA"
+          if [ -n "$EXPECTED_SHA256" ]; then test "$SRC_SHA" = "$EXPECTED_SHA256"; fi
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate -of json source.mp4 > source-ffprobe.json
+          cat source-ffprobe.json
+          ffmpeg -y -v error -stats -i source.mp4 -vf "scale=3840:2160:flags=lanczos" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -r 30 -c:a copy -movflags +faststart "final-${PART}-4k.mp4"
+          rm -f source.mp4
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate -of json "final-${PART}-4k.mp4" > "qc-${PART}-4k-ffprobe.json"
+          cat "qc-${PART}-4k-ffprobe.json"
+          python3 - <<'PY'
+          import json, os, hashlib
+          part = os.environ["PART"]
+          d = json.load(open(f"qc-{part}-4k-ffprobe.json"))
+          v = [s for s in d["streams"] if s["codec_type"] == "video"][0]
+          assert (v["width"], v["height"]) == (3840, 2160), v
+          h = hashlib.sha256()
+          with open(f"final-{part}-4k.mp4", "rb") as f:
+              for chunk in iter(lambda: f.read(1 << 20), b""):
+                  h.update(chunk)
+          qc = {"part": part, "final": f"final-{part}-4k.mp4",
+                "sha256": h.hexdigest(),
+                "size": os.path.getsize(f"final-{part}-4k.mp4"),
+                "duration_s": float(d["format"]["duration"]),
+                "width": v["width"], "height": v["height"],
+                "source_sha256": os.environ.get("SRC_SHA", "")}
+          json.dump(qc, open(f"qc-{part}-4k.json", "w"), indent=2)
+          print(json.dumps(qc, indent=2))
+          PY
+          D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "final-${PART}-4k.mp4")
+          for f in 0.04 0.25 0.45 0.65 0.85 0.97; do t=$(python3 -c "print($D*$f)"); ffmpeg -v error -y -ss $t -i "final-${PART}-4k.mp4" -frames:v 1 -vf scale=426:240,format=yuvj420p frame-$f.jpg || true; done
+          ffmpeg -v error -y -i frame-0.04.jpg -i frame-0.25.jpg -i frame-0.45.jpg -i frame-0.65.jpg -i frame-0.85.jpg -i frame-0.97.jpg -filter_complex "hstack=inputs=6" contact-4k.jpg || true
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-final4k-${{ inputs.part }}", path: "final-${{ inputs.part }}-4k.mp4", retention-days: 7, compression-level: 0}
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-qc4k-${{ inputs.part }}", path: "qc-${{ inputs.part }}-4k.json", retention-days: 7}
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-contact4k-${{ inputs.part }}", path: "contact-4k.jpg", retention-days: 7}
