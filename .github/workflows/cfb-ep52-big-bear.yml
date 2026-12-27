@@ -68,8 +68,10 @@ jobs:
             openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP52_PACKET_PASS -in tts-cache-in/tts-cache.tar.enc -out work/tts-cache.tar
             tar -xf work/tts-cache.tar -C work/tts && rm work/tts-cache.tar
             ls work/tts | wc -l
-            # Changed paras re-voice: cache is filename-keyed, drop stale audio
-            rm -f work/tts/p02c*.wav work/tts/p39c*.wav work/tts/p40c*.wav work/tts/p41c*.wav
+            # Cache validity = VoiceForge marker + text hash in render_ep52.py
+            # (2026-12-27: blanket p02/p39/p40/p41 invalidation forced quota-
+            # burning revoice of already-cured VoiceForge audio, run 52094048987
+            # SEND_BACK tts 67/69 all-429). Reuse only VoiceForge-era runs.
           fi
           gh release download cfb-ep51-enc-20261223 -R "${{ github.repository }}" -p "ep51-infomercial.mp4.enc" -O work/infomercial.mp4.enc
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP52_INF_PASS -in work/infomercial.mp4.enc -out work/infomercial.mp4
