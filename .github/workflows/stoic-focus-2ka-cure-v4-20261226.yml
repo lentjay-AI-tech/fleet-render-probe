@@ -20,7 +20,7 @@ jobs:
           gh release download stoic-focus-2ka-cure-packet-v4 -R "$GITHUB_REPOSITORY" -p 'packet-v4.tar.enc'
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in packet-v4.tar.enc -out packet.tar
           tar -xf packet.tar && rm packet.tar packet-v4.tar.enc
-          echo "competitor=$(ls assets/borrowed/*.mp4 | wc -l) curev4=$(ls cure-v4/clips/*.mp4 | wc -l) curev3native=$(ls cure-v3/clips/cure-v3-*.mp4 | wc -l) owner-src=$(ls cure-v3/owner-src/*.webp | wc -l)"
+          echo "competitor=$(ls assets/borrowed/*.mp4 | wc -l) packeted-v4=$(ls cure-v4/clips/*.mp4 | wc -l) owner-src=$(ls cure-v3/owner-src/*.webp | wc -l)"
           gh release download stoic-cure-audio-v3b-20261226 -R "$GITHUB_REPOSITORY" -p 'cure-v3.tar.enc'
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in cure-v3.tar.enc -out cure-v3.tar
           tar -xf cure-v3.tar && rm cure-v3.tar cure-v3.tar.enc
