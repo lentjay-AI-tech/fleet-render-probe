@@ -66,10 +66,14 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
 from voiceforge import synth as voiceforge_synth  # VoiceForge ONLY route
 VF_VOICE_ID = "es-ES-AlvaroNeural"  # VoiceForge preset mapping inside to Orus
+REVOICE_ONCE = {"p33c0", "p22c0"}  # judge cure 2026-12-27 ASR 84.4/88.81
 def _vf_marker_ok(out, text=None):
     try:
         m = json.load(open(out + ".vf.json"))
         if not (str(m.get("engine","")).startswith("voiceforge-gemini-3.8-inside:") and str(m.get("engine","")).endswith(":Orus")):
+            return False
+        _base = out.split("/")[-1].replace(".wav","")
+        if _base in REVOICE_ONCE and m.get("cure") != "2026-12-27":
             return False
         h = m.get("text_sha256")
         # Legacy markers (pre-hash, run 52083722263 cured script) accepted
@@ -101,7 +105,7 @@ def tts_one(job, attempt=0, force=False):
             run(["ffmpeg","-y","-v","error","-i",str(mp3),"-ar","24000","-ac","1",
                  "-sample_fmt","s16",out])
             if dur(out) < 1.0: raise ValueError("short")
-            json.dump({"engine":engine,"voice":"Orus","via":"voiceforge","text_sha256":hashlib.sha256(text.encode()).hexdigest()},
+            json.dump({"engine":engine,"voice":"Orus","via":"voiceforge","cure":"2026-12-27","text_sha256":hashlib.sha256(text.encode()).hexdigest()},
                       open(out + ".vf.json","w"))
             with lock: working[0]=(engine,0); any_ok[0]=True; consec_fails[0]=0
             print(f"tts p{pi+1:02d}c{ci} ok {engine} {dur(out):.1f}s", flush=True)
@@ -365,6 +369,10 @@ cues = [(l[0]["s"],l[-1]["e"]," ".join(x["w"] for x in l),l) for l in group(pre_
 cues += [(s,e,txt,None) for s,e,txt in inf_cues]
 cues += [(l[0]["s"],l[-1]["e"]," ".join(x["w"] for x in l),l) for l in group(post_t)]
 cues.sort(key=lambda c:c[0])
+# Judge cure 2026-12-27: 25 overlapping cues -> clamp end to next start.
+cues = [(s, min(e, cues[i+1][0]) if i+1 < len(cues) else e, txt, toks)
+        for i,(s,e,txt,toks) in enumerate(cues)]
+cues = [(s, e if e > s else s+0.04, txt, toks) for s,e,txt,toks in cues]
 def srt_t(x):
     ms = int(round(x*1000))
     return f"{ms//3600000:02d}:{ms//60000%60:02d}:{ms//1000%60:02d},{ms%1000:03d}"
