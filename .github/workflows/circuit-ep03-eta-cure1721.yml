@@ -29,7 +29,10 @@ jobs:
           cp /tmp/patch/build_ep03.py /tmp/patch/finalize_ep03.py /tmp/patch/gate_cure1721.py /tmp/work/bundle/
           mkdir -p /tmp/work/bundle/ep03/voice/cure1400 /tmp/work/bundle/ep03/render/cure1721
           cp /tmp/patch/TIMING-cure1400.json /tmp/work/bundle/ep03/voice/cure1400/
-          cp /tmp/patch/captions-cure1721.ass /tmp/patch/build_ep03.py /tmp/work/bundle/ep03/render/cure1721/
+          cp /tmp/patch/captions-cure1721.ass /tmp/work/bundle/ep03/render/cure1721/
+          mkdir -p /tmp/work/bundle/ep03/references
+          cp /tmp/patch/src-og4c1urBoqA.mp4 /tmp/patch/src-a_tXcmEeGxo.mp4 /tmp/patch/src-slwUiRT_IJQ.mp4 /tmp/work/bundle/ep03/references/
+          sha256sum /tmp/work/bundle/ep03/references/src-og4c1urBoqA.mp4 /tmp/work/bundle/ep03/references/src-a_tXcmEeGxo.mp4 /tmp/work/bundle/ep03/references/src-slwUiRT_IJQ.mp4
           ffmpeg -nostdin -y -v error -i /tmp/patch/voice-ep03-cure1400.flac /tmp/work/bundle/ep03/voice/cure1400/voice-ep03-cure1400.wav
       - name: gate cure1721
         run: EP03_ROOT=/tmp/work/bundle/ep03 python3 /tmp/work/bundle/gate_cure1721.py
