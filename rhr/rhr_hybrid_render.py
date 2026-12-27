@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """RHR hybrid render lane (2026-12-21). Fail-closed.
 Montage: hybrid cue windows (LITERAL clip_file / CONCEPT footage-pool), footage MUTED.
-Audio: own source-audio only, AAC-measured I=-14+-0.4 TP<=-1.8 (gate -14+-0.7/TP<=-1.5).
+Audio: own source-audio only, float48k, SINGLE true-peak limiter last (no post gain),
+AAC-measured I=-14+-0.4 TP<=-1.8 (owner gate -14+-0.5, final TP<=-1.0 target -1.5,
+0 clipping/crackle/splice, holes>1s=0; rebuild voids QC).
 Captions: cue text chunked <=42 chars, proportional timing, ASS 1-line bottom size60 MarginV80.
 Infomercial: spliced at cue boundary nearest midpoint; captions after splice shifted.
 Credits: manifest credits[] -> description block (upload step) + credits.txt sidecar.
@@ -16,6 +18,24 @@ def run(c): return subprocess.run(c,capture_output=True,text=True)
 def dur(p):
     r=run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',p])
     return float(r.stdout.strip() or 0)
+# Owner audio law 2026-12-27 (Gene Dodaro propagation): measured FINAL
+# TP<=-1.0 (target -1.5), -14+-0.5 LUFS, 0 clipping/crackle/splice,
+# limiter LAST with no post gain, holes>1s=0, rebuild voids QC.
+# Root cause fixed here: double limiter (compress-stage prelimiter +
+# final limiter) and int16 intermediates caused pumping/crackle and
+# TP overshoot on resample/encode. Now: float48k end-to-end, ONE
+# oversampled limiter as the last gain stage, crossfaded splices.
+PAUSE_MIN_S,PAUSE_MAX_S=0.45,0.70
+SPLICE_XFADE_S=0.15
+def cap_pause(gap):
+    return max(PAUSE_MIN_S,min(PAUSE_MAX_S,float(gap)))
+def splice_filter(splice,its,ite):
+    f='aresample=48000,aformat=sample_fmts=fltp'
+    return (f"[0:a]atrim=0:{splice},asetpts=PTS-STARTPTS,{f}[a1];"
+            f"[0:a]atrim={splice},asetpts=PTS-STARTPTS,{f}[a2];"
+            f"[1:a]atrim={its}:{ite},asetpts=PTS-STARTPTS,{f}[ai];"
+            f"[a1][ai]acrossfade=d={SPLICE_XFADE_S}:c1=qsin:c2=qsin[x1];"
+            f"[x1][a2]acrossfade=d={SPLICE_XFADE_S}:c1=qsin:c2=qsin[aout]")
 def _measure_loud(p):
     import re as _re
     r=run(['ffmpeg','-i',p,'-vn','-af','loudnorm=print_format=json','-f','null','-'])
@@ -38,12 +58,15 @@ def _measure_aac(p):
                 return I,TP
     return (None,None)
 def _apply_limit(src,dst,ceil_db):
-    """True-peak limiter: oversample 192k so alimiter sees inter-sample
-    peaks, limit to ceil_db, back to 48k. latency=true keeps A/V sync."""
+    """THE single true-peak limiter (last gain stage, no post gain):
+    oversample 192k so alimiter sees inter-sample peaks, limit to
+    ceil_db, back to float48k. latency=true keeps A/V sync. The 48k
+    resample after it is not gain; the AAC roundtrip measurement in
+    normalize_loudness verifies final TP and lowers ceil if needed."""
     lim=10**(ceil_db/20.0)
     r=run(['ffmpeg','-nostdin','-y','-v','error','-i',src,'-af',
-           f'aresample=192000,alimiter=limit={lim:.4f}:attack=1:release=50:level=false:latency=true,aresample=48000',
-           '-c:a','pcm_s16le',dst])
+           f'aresample=192000,aformat=sample_fmts=fltp,alimiter=limit={lim:.4f}:attack=1:release=50:level=false:latency=true,aresample=48000,aformat=sample_fmts=fltp',
+           '-c:a','pcm_f32le','-ar','48000',dst])
     if r.returncode: raise SystemExit('audio limiter failed: '+r.stderr[-400:])
 def normalize_loudness(joined,audio):
     """Iterative -14 LUFS / final-AAC TP<=-1.8 normalize BEFORE voice gate.
@@ -51,7 +74,7 @@ def normalize_loudness(joined,audio):
     run52090370275 TP -1.41 I=-14.26; gate -14+-0.7 TP<=-1.5 UNCHANGED):
     prior a8418899 fixed integrated LUFS on the WAV (accept TP<=-1.6)
     but never measured the AAC encode, whose overshoot broke the gate.
-    Now: compress+limit -> 2-pass loudnorm I=-14 TP<=-3.0 -> oversampled
+    Now: compress (NO prelimiter: single-limiter law) -> 2-pass loudnorm I=-14 TP<=-3.0 -> oversampled
     true-peak limiter (ceil -2.6dBTP, stronger per attempt) -> measure
     the AAC roundtrip; TP over -> lower ceiling by the excess and
     re-limit; I low -> gain UP only within measured AAC TP headroom
@@ -60,25 +83,25 @@ def normalize_loudness(joined,audio):
     AAC TP<=-1.8. Fail-closed SEND_BACK otherwise; no upload."""
     import re as _re, shutil as _sh
     best=None  # (dist_to_-14, path, I_aac, TP_aac) TP<=-1.8 only
-    attempts=[(0.09,6,0.70,-2.6,-3.0),(0.06,8,0.55,-3.0,-3.2),
-              (0.04,10,0.45,-3.4,-3.5),(0.025,12,0.38,-3.8,-3.8),
-              (0.015,16,0.32,-4.2,-4.2)]
-    for attempt,(thr,ratio,prelim,ceil,ln_tp) in enumerate(attempts):
+    attempts=[(0.09,6,-2.6,-3.0),(0.06,8,-3.0,-3.2),
+              (0.04,10,-3.4,-3.5),(0.025,12,-3.8,-3.8),
+              (0.015,16,-4.2,-4.2)]
+    for attempt,(thr,ratio,ceil,ln_tp) in enumerate(attempts):
         jc=audio+f'.c{attempt}.wav'
         r=run(['ffmpeg','-nostdin','-y','-v','error','-i',joined,'-af',
-               f'acompressor=threshold={thr}:ratio={ratio}:attack=5:release=200,aresample=192000,alimiter=limit={prelim}:attack=1:release=50:level=false:latency=true,aresample=48000',
-               '-c:a','pcm_s16le',jc])
+               f'acompressor=threshold={thr}:ratio={ratio}:attack=5:release=200,aresample=48000,aformat=sample_fmts=fltp',
+               '-c:a','pcm_f32le','-ar','48000',jc])
         if r.returncode: raise SystemExit('audio compress failed: '+r.stderr[-400:])
         r=run(['ffmpeg','-i',jc,'-vn','-af',f'loudnorm=I=-14:TP={ln_tp}:LRA=11:print_format=json','-f','null','-'])
         mm={k:_re.search(rf'"{k}"\s*:\s*"(-?[0-9.]+)"',r.stderr) for k in ('input_i','input_tp','input_lra','input_thresh','target_offset')}
         if all(mm.values()):
             af2=(f"loudnorm=I=-14:TP={ln_tp}:LRA=11:measured_I={mm['input_i'].group(1)}:measured_TP={mm['input_tp'].group(1)}"
                  f":measured_LRA={mm['input_lra'].group(1)}:measured_thresh={mm['input_thresh'].group(1)}"
-                 f":offset={mm['target_offset'].group(1)}:linear=true,aresample=48000")
+                 f":offset={mm['target_offset'].group(1)}:linear=true,aresample=48000,aformat=sample_fmts=fltp")
         else:
-            af2=f'loudnorm=I=-14:TP={ln_tp}:LRA=11,aresample=48000'
+            af2=f'loudnorm=I=-14:TP={ln_tp}:LRA=11,aresample=48000,aformat=sample_fmts=fltp'
         base=audio+f'.n{attempt}.wav'
-        r=run(['ffmpeg','-nostdin','-y','-v','error','-i',jc,'-af',af2,'-c:a','pcm_s16le',base])
+        r=run(['ffmpeg','-nostdin','-y','-v','error','-i',jc,'-af',af2,'-c:a','pcm_f32le','-ar','48000',base])
         if r.returncode: raise SystemExit('audio loudnorm failed: '+r.stderr[-400:])
         try: os.remove(jc)
         except OSError: pass
@@ -106,8 +129,10 @@ def normalize_loudness(joined,audio):
                     ceil-=(gain-head)+0.15; continue  # limit harder to make headroom
                 gain=min(gain,head)
             if abs(gain)<=0.05: break  # TP-blocked: stronger attempt next
-            r=run(['ffmpeg','-nostdin','-y','-v','error','-i',cand,'-af',f'volume={gain:.3f}dB',
-                   '-c:a','pcm_s16le',base+'.g.wav'])
+            # PRE-limiter gain only: applied to base, then the single
+            # limiter re-runs on it next iteration. Never post-limiter.
+            r=run(['ffmpeg','-nostdin','-y','-v','error','-i',cand,'-af',f'volume={gain:.3f}dB,aresample=48000,aformat=sample_fmts=fltp',
+                   '-c:a','pcm_f32le','-ar','48000',base+'.g.wav'])
             if r.returncode: break
             os.replace(base+'.g.wav',base); ceil+=gain  # don't re-limit gain away
         for _f in (base,cand):
@@ -272,19 +297,13 @@ def render(m,out):
     if not (m.get('captions_ass') and os.path.exists(resolve(m['captions_ass']))):
         raise SystemExit('SEND_BACK captions_ass missing: proportional captions banned (ahead of speech)')
     import shutil; shutil.copy(resolve(m['captions_ass']),ass)  # word-timestamp, never-ahead
-    # Final TP fix 2026-12-25 q5 run51753083932 TP-0.31 despite limit0.70 pre-aresample:
-    # limiter now AFTER aresample=48000 limit=0.50 (-6dB) attack=5, loudnorm I=-13.6 TP=-3.5 compensates LUFS.
-    # Audio: narration split at splice, infomercial 80ms crossfades, ONE chain,
-    # 2-pass linear loudnorm I=-14 TP=-1.5 (owner 2026-12-22 voice fix; was 3
-    # separately-loudnormed pieces hard-concatenated, TP -0.46..-1.11).
-    audio=f'{work}/audio.wav'; joined=f'{work}/joined.wav'
-    afc=(f"[0:a]atrim=0:{splice},asetpts=PTS-STARTPTS,aresample=48000[a1];"
-        f"[0:a]atrim={splice},asetpts=PTS-STARTPTS,aresample=48000[a2];"
-        f"[1:a]atrim={_its}:{_ite},asetpts=PTS-STARTPTS,aresample=48000[ai];[a1][ai]acrossfade=d=0.08:c1=tri:c2=tri[x1];"
-        f"[x1][a2]acrossfade=d=0.08:c1=tri:c2=tri[aout]")
+    # Infomercial splice: float48k, 150ms equal-power (qsin) crossfades
+    # both sides (was 80ms tri + int16 = audible splice/crackle), then
+    # ONE loudnorm+limiter chain in normalize_loudness. No post gain.
+    afc=splice_filter(splice,_its,_ite)
     print(f'segments+concat done body_dur={dur(body):.0f}s, audio prebuild start',flush=True); t0=time.time()
     r=run(['ffmpeg','-nostdin','-y','-v','error','-i',resolve(m['source_audio']),'-i',inf_f,
-           '-filter_complex',afc,'-map','[aout]','-c:a','pcm_s16le',joined])
+           '-filter_complex',afc,'-map','[aout]','-c:a','pcm_f32le','-ar','48000',joined])
     if r.returncode: raise SystemExit('audio join failed: '+r.stderr[-400:])
     _I,_TP=normalize_loudness(joined,audio)
     print(f'audio normalized I={_I} LUFS TP={_TP} (target -14, gate -14+-0.7/TP<=-1.5)',flush=True)

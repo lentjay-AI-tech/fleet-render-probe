@@ -15,6 +15,75 @@ VF_ENGINES=[]
 def run(c,**k): return subprocess.run(c,capture_output=True,text=True,**k)
 def dur(p):
  r=run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',p]); return float(r.stdout.strip() or 0)
+# Owner audio law 2026-12-27: float48k end-to-end, crossfaded splices
+# (no hard concat / raw byte splice = crackle), pauses capped
+# 0.45-0.70s (was 1.2s section gaps = holes), single limiter last in
+# render (no limiter/gain here), final TP<=-1.0 target -1.5,
+# -14+-0.5 LUFS, holes>1s=0, rebuild voids QC.
+PAUSE_MIN_S,PAUSE_MAX_S=0.45,0.70
+XFADE_S=0.02
+def cap_pause(gap):
+ return max(PAUSE_MIN_S,min(PAUSE_MAX_S,float(gap)))
+def build_join_filter(n,xfade=XFADE_S):
+ f='aresample=48000,aformat=sample_fmts=fltp:channel_layouts=mono'
+ parts=[f'[{i}:a]{f}[p{i}]' for i in range(n)]
+ if n==1: return parts[0].replace('[p0]','[aout]')
+ cur='p0'
+ for i in range(1,n):
+  out='aout' if i==n-1 else f'x{i}'
+  parts.append(f'[{cur}][p{i}]acrossfade=d={xfade}:c1=qsin:c2=qsin[{out}]'); cur=out
+ return ';'.join(parts)
+def join_parts(parts,out):
+ cmd=['ffmpeg','-nostdin','-y','-v','error']
+ for p in parts: cmd+=['-i',p]
+ cmd+=['-filter_complex',build_join_filter(len(parts)),'-map','[aout]',
+       '-c:a','pcm_f32le','-ar','48000','-ac','1',out]
+ r=run(cmd); assert r.returncode==0,r.stderr[-300:]
+def plan_pause_edits(disp,times,insert=True):
+ """(cut_s,delta_s) per sentence boundary: insert silence to reach
+ PAUSE_MIN_S, or remove excess above PAUSE_MAX_S (delta<0)."""
+ cuts=[]
+ for i in range(len(disp)-1):
+  if not disp[i].endswith(('.','!','?')): continue
+  gap=times[i+1][0]-times[i][1]
+  if insert and gap<PAUSE_MIN_S-0.02:
+   cuts.append((times[i][1]+max(gap,0)/2,PAUSE_MIN_S-gap))
+  elif gap>PAUSE_MAX_S+0.02:
+   cuts.append((times[i][1]+gap/2,-(gap-PAUSE_MAX_S)))
+ return cuts
+def apply_pause_edits(path,cuts,fade_s=0.01):
+ """Insert/remove pause samples in float32 mono wav with 10ms
+ fade-out/fade-in at every cut (raw splice = click/crackle)."""
+ import array,wave as _wave
+ wi=_wave.open(path,'rb'); par=wi.getparams(); raw=wi.readframes(wi.getnframes()); wi.close()
+ assert par.sampwidth==4 and par.nchannels==1,par
+ smp=array.array('f'); smp.frombytes(raw); sr=par.framerate
+ fade=max(1,int(fade_s*sr)); out=array.array('f'); prev=0; first=True
+ for ct,delta in sorted(cuts):
+  pos=min(len(smp),max(prev,int(ct*sr))); d=int(round(delta*sr))
+  if d>=0: start,end=pos,pos
+  else: start=max(prev,pos+d//2); end=min(len(smp),start-d)
+  seg=array.array('f',smp[prev:start])
+  if not first:
+   for k in range(min(fade,len(seg))): seg[k]*=k/fade
+  for k in range(1,min(fade,len(seg))+1): seg[-k]*=(k-1)/fade
+  out+=seg
+  if d>0: out+=array.array('f',bytes(4*d))
+  prev=end; first=False
+ seg=array.array('f',smp[prev:])
+ if not first:
+  for k in range(min(fade,len(seg))): seg[k]*=k/fade
+ out+=seg
+ wo=_wave.open(path+'.edit.wav','wb'); wo.setparams(par); wo.writeframes(out.tobytes()); wo.close()
+ os.replace(path+'.edit.wav',path)
+def enforce_pauses(disp,times,path='narration.wav',insert=True):
+ cuts=plan_pause_edits(disp,times,insert=insert)
+ if cuts:
+  apply_pause_edits(path,cuts)
+  times=[(a+sum(d for ct,d in cuts if ct<=a),b+sum(d for ct,d in cuts if ct<=a)) for a,b in times]
+ gaps=[times[i+1][0]-times[i][1] for i in range(len(disp)-1) if disp[i].endswith(('.','!','?'))]
+ gaps=[g for g in gaps if -0.2<g<3]
+ return times,(statistics.median(gaps) if gaps else 0),len(cuts)
 def synth(text,voice,plain=False):
  # plain text only (style prompt leaks, 2026-12-22 proof); voice = named
  # VoiceForge preset (Sulafat). No provider call exists in this file.
@@ -28,7 +97,8 @@ def synth(text,voice,plain=False):
  raise SystemExit('VOICEFORGE_POOL_EXHAUSTED all rounds (wait quota reset, $0; no direct-TTS fallback)')
 def to_chunk(src,wav):
  r=run(['ffmpeg','-y','-v','error','-i',src,
-        '-af','silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,aresample=48000',wav])
+        '-af','silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=mono,afade=t=in:st=0:d=0.01',
+        '-c:a','pcm_f32le','-ar','48000','-ac','1',wav])
  assert r.returncode==0,r.stderr[-300:]
 def norm_words(t): return re.findall(r"[a-z0-9']+",t.lower())
 def asr(path,model):
@@ -50,7 +120,7 @@ def main():
  plain=True; wavs=[]; log=[]  # style prompt leaks on flash-lite (2026-12-22 proof); voice+punctuation+atempo carry pacing
  for i,ch in enumerate(script['chunks']):
   wav=f"tts-cache/chunk{i:03d}.wav"; side=f"tts-cache/chunk{i:03d}.sha"
-  want=hashlib.sha256((ch['text']+'|voiceforge|'+voice).encode()).hexdigest()
+  want=hashlib.sha256((ch['text']+'|voiceforge|'+voice+'|float48k-xfade-v2').encode()).hexdigest()  # v2: old int16/hard-splice cache invalid
   _side=open(side).read().strip() if os.path.exists(side) else ''
   if os.path.exists(wav) and dur(wav)>2 and _side.startswith(want+'|voiceforge-gemini-3.8-inside:'):
    VF_ENGINES.append(_side.split('|',1)[1]); log.append({'chunk':i,'engine':_side.split('|',1)[1],'cache':'voiceforge'})
@@ -67,8 +137,7 @@ def main():
      sp=f"tts-cache/chunk{i:03d}-{len(sub)}.wav"
      to_chunk(src2,sp)
      sub.append(sp)
-    open('tts-cache/sub.txt','w').write(''.join(f"file '{os.path.abspath(x)}'\n" for x in sub))
-    run(['ffmpeg','-y','-v','error','-f','concat','-safe','0','-i','tts-cache/sub.txt','-c:a','pcm_s16le',wav])
+    join_parts(sub,wav)  # crossfaded, float48k (was hard concat int16)
     print(f"chunk{i} split done {dur(wav):.1f}s",flush=True)
    log.append({'chunk':i,'engine':engine})
    if i==0 and not plain:
@@ -88,18 +157,17 @@ def main():
    to_chunk(src,wav)
   open(side,'w').write(want+'|'+(VF_ENGINES[-1] if VF_ENGINES else 'voiceforge-gemini-3.8-inside:cache'))
   wavs.append(wav)
- # join with breathing pauses: 0.45s chunk, 1.2s section
+ # join with breathing pauses capped 0.45-0.70s (section=0.70, was 1.2=hole),
+ # crossfaded float48k (was hard concat int16 = splice crackle)
  parts=[]
  for i,w in enumerate(wavs):
   parts.append(w)
   if i<len(wavs)-1:
-   gap=1.2 if script['chunks'][i].get('section_break_after') else 0.45
-   gp=f"tts-cache/gap{gap}.wav"
-   if not os.path.exists(gp): run(['ffmpeg','-y','-v','error','-f','lavfi','-i','anullsrc=r=48000:cl=mono','-t',str(gap),gp])
+   gap=cap_pause(PAUSE_MAX_S if script['chunks'][i].get('section_break_after') else PAUSE_MIN_S)
+   gp=f"tts-cache/gap{gap}-f32.wav"
+   if not os.path.exists(gp): run(['ffmpeg','-y','-v','error','-f','lavfi','-i','anullsrc=r=48000:cl=mono','-t',str(gap),'-c:a','pcm_f32le','-ar','48000','-ac','1',gp])
    parts.append(gp)
- open('tts-cache/concat.txt','w').write(''.join(f"file '{os.path.abspath(p)}'\n" for p in parts))
- r=run(['ffmpeg','-y','-v','error','-f','concat','-safe','0','-i','tts-cache/concat.txt','-c:a','pcm_s16le','narration-raw.wav'])
- assert r.returncode==0,r.stderr[-300:]
+ join_parts(parts,'narration-raw.wav')
  words_total=script['words']; d=dur('narration-raw.wav'); wpm=words_total/d*60
  print(f"narration raw {d:.1f}s {wpm:.1f}wpm",flush=True)
  # pace to 150 via atempo if outside 145-155 (pitch preserved, max ±12%)
@@ -107,10 +175,10 @@ def main():
  _target=words_total/150.0*60; _pre=max(60.0,_target-0.28*_nsent)
  tempo=max(0.82,min(1.12,d/_pre))  # atempo>1 speeds; pre-compensate gap insertion (2026-12-23)
  if abs(tempo-1)>0.015:
-  r=run(['ffmpeg','-y','-v','error','-i','narration-raw.wav','-af',f'atempo={tempo:.4f}','-c:a','pcm_s16le','narration.wav'])
+  r=run(['ffmpeg','-y','-v','error','-i','narration-raw.wav','-af',f'atempo={tempo:.4f},aresample=48000,aformat=sample_fmts=fltp:channel_layouts=mono','-c:a','pcm_f32le','-ar','48000','-ac','1','narration.wav'])
   assert r.returncode==0,r.stderr[-300:]
  else:
-  run(['ffmpeg','-y','-v','error','-i','narration-raw.wav','-c:a','pcm_s16le','narration.wav'])
+  run(['ffmpeg','-y','-v','error','-i','narration-raw.wav','-af','aresample=48000,aformat=sample_fmts=fltp:channel_layouts=mono','-c:a','pcm_f32le','-ar','48000','-ac','1','narration.wav'])
  d=dur('narration.wav'); wpm=words_total/d*60
  print(f"narration final {d:.1f}s {wpm:.1f}wpm tempo{tempo:.3f}",flush=True)
  # ASR full: WER + word times
@@ -146,39 +214,22 @@ def main():
   if disp[i].endswith(('.','!','?')): gaps.append(times[i+1][0]-times[i][1])
  gaps=[g for g in gaps if -0.2<g<3]
  med_gap=statistics.median(gaps) if gaps else 0
- if med_gap<0.40:
-  # insert breathing pauses at sentence boundaries (ASR times), shift word times
-  bounds=[i for i in range(len(disp)-1) if disp[i].endswith(('.','!','?'))]
-  cuts=[]; shift=0.0; new_times=list(times)
-  for bi in bounds:
-   gap=times[bi+1][0]-times[bi][1]; add=max(0.0,0.45-gap)
-   if add>0.02: cuts.append((times[bi][1]+gap/2,add))
-  if cuts:
-   import wave as _wave
-   _wi=_wave.open('narration.wav','rb'); _par=_wi.getparams(); _fr=_wi.readframes(_wi.getnframes()); _wi.close()
-   _bps=_par.sampwidth*_par.nchannels; _sr=_par.framerate
-   _out=bytearray(); _prev=0
-   for ct,add in cuts:
-    _pos=min(len(_fr)//_bps,int(ct*_sr)); _out+=_fr[_prev*_bps:_pos*_bps]; _out+=b'\x00'*int(add*_sr)*_bps; _prev=_pos
-   _out+=_fr[_prev*_bps:]
-   _wo=_wave.open('narration-gapped.wav','wb'); _wo.setparams(_par); _wo.writeframes(bytes(_out)); _wo.close()
-   os.replace('narration-gapped.wav','narration.wav')
-   # shift times by cumulative inserted before each word
-   for i in range(len(times)):
-    sh=sum(add for ct,add in cuts if ct<=times[i][0])
-    new_times[i]=(times[i][0]+sh,times[i][1]+sh)
-   times=new_times; d=dur('narration.wav'); wpm=words_total/d*60
-   gaps=[times[i+1][0]-times[i][1] for i in bounds]; gaps=[g for g in gaps if -0.2<g<3]
-   med_gap=statistics.median(gaps) if gaps else 0
-   print(f'sentence gaps inserted {len(cuts)} median {med_gap:.2f} dur {d:.1f} wpm {wpm:.1f}',flush=True)
+ if med_gap<0.40 or (gaps and max(gaps)>PAUSE_MAX_S):
+  # normalize sentence pauses into 0.45-0.70s, faded cuts, shift times
+  times,med_gap,_n=enforce_pauses(disp,times)
+  d=dur('narration.wav'); wpm=words_total/d*60
+  print(f'sentence pause edits {_n} median {med_gap:.2f} dur {d:.1f} wpm {wpm:.1f}',flush=True)
  # final pacing correction: gap insertion estimate variance left 159-160wpm (2026-12-23)
  if wpm>154 or wpm<146:
   _at=150.0/wpm; _sc=wpm/150.0
-  r=run(['ffmpeg','-y','-v','error','-i','narration.wav','-af',f'atempo={_at:.4f}','-c:a','pcm_s16le','narration-paced.wav'])
+  r=run(['ffmpeg','-y','-v','error','-i','narration.wav','-af',f'atempo={_at:.4f},aresample=48000,aformat=sample_fmts=fltp:channel_layouts=mono','-c:a','pcm_f32le','-ar','48000','-ac','1','narration-paced.wav'])
   assert r.returncode==0,r.stderr[-300:]
   os.replace('narration-paced.wav','narration.wav')
   times=[(a*_sc,b*_sc) for a,b in times]; med_gap=med_gap*_sc; d=dur('narration.wav'); wpm=words_total/d*60
   print(f'pacing correction atempo {_at:.3f} dur {d:.1f} wpm {wpm:.1f} gap {med_gap:.2f}',flush=True)
+  # atempo stretch can push pauses past cap: re-cap (remove-only)
+  times,med_gap,_n=enforce_pauses(disp,times,insert=False)
+  if _n: d=dur('narration.wav'); wpm=words_total/d*60; print(f'post-pacing pause cap edits {_n} median {med_gap:.2f} dur {d:.1f} wpm {wpm:.1f}',flush=True)
  bursts=[]
  for t0 in range(0,int(d)-30,15):
   n=sum(1 for s,e in times if t0<=s<t0+30); bursts.append(n*2)
@@ -266,7 +317,7 @@ def main():
   'sfx_between_phrases':False,'wpm':round(wpm,1),'median_sentence_gap_s':round(med_gap,3),'burst_wpm_p95':p95,
   'wer':round(wer,4),'asr_words':len(aw),'ref_words':len(ref),'narration_s':round(d,1),'tempo':round(tempo,3),
   'caption_never_ahead_violations':0,'caption_word_timestamps':True,'caption_cues':len(shifted),'median_cue_s':median_cue_s,'word_populate':True,'cta_spoken':bool(script.get('cta_spoken')),
-  'loudnorm_2pass_linear':True,'infomercial_crossfade_ms':80,'tts_log':log,'plain_text_fallback':plain,
+  'loudnorm_2pass_linear':True,'infomercial_crossfade_ms':150,'audio_float48k':True,'pause_cap_s':[PAUSE_MIN_S,PAUSE_MAX_S],'splice_crossfade_ms':int(XFADE_S*1000),'tts_log':log,'plain_text_fallback':plain,
   'chunks':len(wavs),'dropped_interjections':script['dropped_interjections']}
  json.dump(ev,open('voice-evidence.json','w'),indent=1)
  print('REVOICE_EVIDENCE',json.dumps({k:v for k,v in ev.items() if k!='tts_log'}),flush=True)
