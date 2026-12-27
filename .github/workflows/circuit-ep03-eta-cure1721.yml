@@ -26,8 +26,10 @@ jobs:
           gh release download circuit-ep03-eta-cure1721-in -R lentjay-AI-tech/fleet-render-probe -p 'patch.zip.enc' -D /tmp
           openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/patch.zip.enc -out /tmp/patch.zip -pass env:PACKET_PASS
           mkdir -p /tmp/patch && unzip -q -o /tmp/patch.zip -d /tmp/patch && ls -lh /tmp/patch
-          cp /tmp/patch/build_ep03.py /tmp/patch/finalize_ep03.py /tmp/patch/gate_cure1721.py /tmp/work/bundle/
           mkdir -p /tmp/work/bundle/ep03/voice/cure1400 /tmp/work/bundle/ep03/render/cure1721
+          cp /tmp/patch/build_ep03.py /tmp/patch/finalize_ep03.py /tmp/patch/gate_cure1721.py /tmp/work/bundle/
+          cp /tmp/patch/build_ep03.py /tmp/patch/finalize_ep03.py /tmp/patch/gate_cure1721.py /tmp/work/bundle/ep03/render/cure1721/
+          grep -q '"C17":("src-a_tXcmEeGxo.mp4",42,"NVIDIA"' /tmp/work/bundle/ep03/render/cure1721/build_ep03.py && echo C17-42.0-OK
           cp /tmp/patch/TIMING-cure1400.json /tmp/work/bundle/ep03/voice/cure1400/
           cp /tmp/patch/captions-cure1721.ass /tmp/work/bundle/ep03/render/cure1721/
           mkdir -p /tmp/work/bundle/ep03/references
