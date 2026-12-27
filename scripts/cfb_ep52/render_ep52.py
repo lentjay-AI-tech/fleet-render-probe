@@ -66,18 +66,27 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
 from voiceforge import synth as voiceforge_synth  # VoiceForge ONLY route
 VF_VOICE_ID = "es-ES-AlvaroNeural"  # VoiceForge preset mapping inside to Orus
-def _vf_marker_ok(out):
+def _vf_marker_ok(out, text=None):
     try:
         m = json.load(open(out + ".vf.json"))
-        return str(m.get("engine","")).startswith("voiceforge-gemini-3.8-inside:") and str(m.get("engine","")).endswith(":Orus")
+        if not (str(m.get("engine","")).startswith("voiceforge-gemini-3.8-inside:") and str(m.get("engine","")).endswith(":Orus")):
+            return False
+        h = m.get("text_sha256")
+        # Legacy markers (pre-hash, run 52083722263 cured script) accepted
+        # once and stamped below; hashed markers must match current text,
+        # so a script change revoices only the changed chunk.
+        return h is None or text is None or h == hashlib.sha256(text.encode()).hexdigest()
     except Exception:
         return False
 def tts_one(job, attempt=0, force=False):
     pi, ci, text = job
     out = f"work/tts/p{pi+1:02d}c{ci}.wav"
-    if not force and os.path.exists(out) and os.path.getsize(out) > 10000 and _vf_marker_ok(out):
+    if not force and os.path.exists(out) and os.path.getsize(out) > 10000 and _vf_marker_ok(out, text):
         try:
             if dur(out) > 1.0:
+                m = json.load(open(out + ".vf.json"))
+                m["text_sha256"] = hashlib.sha256(text.encode()).hexdigest()
+                json.dump(m, open(out + ".vf.json","w"))
                 print(f"tts p{pi+1:02d}c{ci} cached-voiceforge {dur(out):.1f}s", flush=True)
                 return out
         except Exception: pass
@@ -92,7 +101,7 @@ def tts_one(job, attempt=0, force=False):
             run(["ffmpeg","-y","-v","error","-i",str(mp3),"-ar","24000","-ac","1",
                  "-sample_fmt","s16",out])
             if dur(out) < 1.0: raise ValueError("short")
-            json.dump({"engine":engine,"voice":"Orus","via":"voiceforge"},
+            json.dump({"engine":engine,"voice":"Orus","via":"voiceforge","text_sha256":hashlib.sha256(text.encode()).hexdigest()},
                       open(out + ".vf.json","w"))
             with lock: working[0]=(engine,0); any_ok[0]=True; consec_fails[0]=0
             print(f"tts p{pi+1:02d}c{ci} ok {engine} {dur(out):.1f}s", flush=True)
