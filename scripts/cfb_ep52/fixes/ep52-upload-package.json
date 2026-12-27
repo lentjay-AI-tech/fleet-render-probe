@@ -1,0 +1,100 @@
+{
+ "title": "70 Years Big Bear Fed Ohio (Then Debt Closed Every Store)",
+ "description": "FREE first \u2014 the Collapse Scorecard, the free checklist for spotting a dying company before the signs come down: https://drive.google.com/file/d/1dy7RCbQTxd9Vw2IksLhmqvXy41DIRt1Z/view?usp=drivesdk\n\nClosed for Business tells the full case files of the companies America lost \u2014 subscribe for a new case file every night at 8 o'clock. Big Bear fed Columbus and Ohio for seventy years: the first self-service supermarket in the Midwest, opened in a failed dance hall in 1934 by Wayne E. Brown, complete with a live bear in the store. Then in 1989 it was bought with borrowed money by Penn Traffic, loaded with the debt of its own purchase, and in the first weeks of 2004 every remaining store closed.\n\nCollapse Case Files, Volume Eleven ($29): https://buy.stripe.com/fZu7sM9NXgOkg9M0rbbMQ0l\nBoardroom Blunders checklist ($19): https://buy.stripe.com/eVqdRa7FPeGc2iW2zjbMQ05\nVolume Eleven + Checklist bundle ($39): https://buy.stripe.com/cNi3cw2lvbu0cXA2zjbMQ0m\n\nThe book that tells this story's wider world best: The Great A&P and the Struggle for Small Business in America by Marc Levinson.\nAs an Amazon Associate I earn from qualifying purchases.\n\nCHAPTERS\n0:00 Cold Open\n1:09 The Clerk From Coalton\n3:32 The Dance Hall Store\n6:31 Inventing the Supermarket\n9:11 The Weekly Ritual\n12:14 Two Doors, One Car Park\n15:31 After the Founder\n18:24 The New Machines\n22:15 Bought With Its Own Money\n24:34 A Division, Not a Company\n27:41 The Card That Came Late\n29:32 Every Store Closed\n31:57 The Human Ledger\n34:18 What Survived the Bear\n38:11 What Big Bear Proved\n\nNEXT EPISODE: Gold Circle \u2014 Columbus's discount empire whose stores became Hills, and then vanished too.\n\nPhoto and footage credits: Wikimedia Commons / Openverse / Internet Archive (CC BY / CC BY-SA / CC0 / public domain).\n\nNewark AI Audits \u2014 Is AI recommending your competitors instead of you? Get found by AI search: https://justjay472026.github.io/newark-ai-audits/ \u2014 call 740-258-4752",
+ "chapters": [
+  "0:00 Cold Open",
+  "1:09 The Clerk From Coalton",
+  "3:32 The Dance Hall Store",
+  "6:31 Inventing the Supermarket",
+  "9:11 The Weekly Ritual",
+  "12:14 Two Doors, One Car Park",
+  "15:31 After the Founder",
+  "18:24 The New Machines",
+  "22:15 Bought With Its Own Money",
+  "24:34 A Division, Not a Company",
+  "27:41 The Card That Came Late",
+  "29:32 Every Store Closed",
+  "31:57 The Human Ledger",
+  "34:18 What Survived the Bear",
+  "38:11 What Big Bear Proved"
+ ],
+ "tags": [
+  "big bear stores",
+  "big bear supermarket",
+  "columbus ohio",
+  "wayne brown",
+  "penn traffic",
+  "dead retailers",
+  "supermarket history",
+  "grocery store history",
+  "ohio history",
+  "retail documentary",
+  "business documentary",
+  "closed for business",
+  "harts stores",
+  "big bear plus",
+  "bankrupt supermarket",
+  "defunct supermarkets",
+  "ohio retail",
+  "grocery chain collapse"
+ ],
+ "category_id": "27",
+ "channel_id": "UCqcJIG2GMOYmv3eYwItKdqQ",
+ "playlist_id": "PLT41D7aO35xQ",
+ "playlist_name": "Dead Retailers",
+ "privacy": "private",
+ "publishAt": "2026-12-31T01:00:00Z",
+ "made_for_kids": false,
+ "ai_disclosure": true,
+ "comment_text": "FREE first \u2014 the Collapse Scorecard: https://drive.google.com/file/d/1dy7RCbQTxd9Vw2IksLhmqvXy41DIRt1Z/view?usp=drivesdk\nCollapse Case Files, Volume Eleven ($29): https://buy.stripe.com/fZu7sM9NXgOkg9M0rbbMQ0l\nBoardroom Blunders checklist ($19): https://buy.stripe.com/eVqdRa7FPeGc2iW2zjbMQ05\nVolume Eleven + Checklist bundle ($39): https://buy.stripe.com/cNi3cw2lvbu0cXA2zjbMQ0m\nThe book that tells this story's wider world best: The Great A&P and the Struggle for Small Business in America by Marc Levinson. As an Amazon Associate I earn from qualifying purchases.",
+ "end_screen": {
+  "required": true,
+  "window": "final_20s",
+  "elements": [
+   {
+    "type": "playlist",
+    "playlist_id": "PLT41D7aO35xQ"
+   },
+   {
+    "type": "subscribe"
+   }
+  ],
+  "status": "specified_not_applied_studio_required",
+  "hold_if_missing": true,
+  "verify_in_studio_before_public": true
+ },
+ "blockers": [
+  "EP52_JUDGE_GATE_HOLD: no upload/public until fresh full-watch judge >90 every part incl thumbnail/description/end_screen/cta; end screen Studio-applied+verified"
+ ],
+ "paid_promotion": true,
+ "judge_gate": {
+  "required": true,
+  "min_every_part": 91,
+  "exactly_90": "SEND_BACK",
+  "parts": [
+   "thumbnail",
+   "metadata",
+   "script",
+   "captions",
+   "audio",
+   "title",
+   "hook",
+   "visuals",
+   "editing",
+   "retention",
+   "description",
+   "tags",
+   "end_screen",
+   "monetization_cta",
+   "overall"
+  ],
+  "privacy": "private_plus_12h_checker_only",
+  "upload_hold_until_pass": true,
+  "send_back_2026_12_26": {
+   "thumbnail": 88,
+   "description": 78,
+   "end_screen": 40,
+   "cta": "65-85"
+  }
+ }
+}
