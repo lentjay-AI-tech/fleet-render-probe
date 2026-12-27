@@ -1,0 +1,37 @@
+name: alexa-wire-v7render-20261227
+on:
+  workflow_dispatch:
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip zip python3-pil python3-pip > /dev/null
+          pip install -q --break-system-packages playwright yt-dlp
+          python3 -m playwright install --with-deps chromium
+      - name: fetch bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download alexa-wire-20261227-0100-v7render -R lentjay-AI-tech/fleet-render-probe -p 'v7-bundle.zip' -D /tmp
+          mkdir -p /tmp/bundle && unzip -q -o /tmp/v7-bundle.zip -d /tmp/bundle && ls -lh /tmp/bundle
+      - name: capture docs + render v7 3840x2160 AAC stream-copy
+        run: |
+          cd /tmp/bundle && python3 capture_docs.py && python3 render_v7.py
+          ls -lh final-v7-3840x2160.mp4 render-qc-v7.json
+          zip -qr /tmp/v7-final.zip final-v7-3840x2160.mp4 render-qc-v7.json segments-v7.json captions-v7.ass docs-match-v7.json frames
+          ls -lh /tmp/v7-final.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alexa-wire-v7-final
+          path: |
+            /tmp/v7-final.zip
+            /tmp/bundle/render-qc-v7.json
+            /tmp/bundle/docs-match-v7.json
+            /tmp/bundle/frames
+          retention-days: 7
+          if-no-files-found: error
