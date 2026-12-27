@@ -1,0 +1,44 @@
+name: alexa-wire-20261227-0100
+on:
+  workflow_dispatch:
+jobs:
+  render:
+    environment: alexa-wire-20261227-0100
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip zip > /dev/null
+          pip install -q pillow numpy
+      - name: fetch bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ secrets.ALEXA0100_PACKET_PASS }}
+        run: |
+          echo "::add-mask::$PACKET_PASS"
+          gh release download alexa-wire-20261227-0100 -R lentjay-AI-tech/fleet-render-probe -p 'bundle.zip.enc' -D /tmp
+          mkdir -p /tmp/bundle
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.zip.enc -out /tmp/bundle.zip -pass env:PACKET_PASS
+          unzip -q -o /tmp/bundle.zip -d /tmp/bundle
+          ls -lh /tmp/bundle /tmp/bundle/clips
+      - name: render exact 3840x2160 -14 LUFS
+        env:
+          PACKET_PASS: ${{ secrets.ALEXA0100_PACKET_PASS }}
+        run: |
+          echo "::add-mask::$PACKET_PASS"
+          cd /tmp/bundle && python3 render_final.py
+          ls -lh final-3840x2160.mp4 render-qc.json
+          cat render-qc.json
+          zip -qr /tmp/final.zip final-3840x2160.mp4 render-qc.json frames thumbnail.jpg METADATA.md manifest.json captions.ass timing.json
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/final.zip -out /tmp/final.zip.enc -pass env:PACKET_PASS
+          ls -lh /tmp/final.zip.enc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alexa-wire-20261227-0100-final
+          path: |
+            /tmp/final.zip.enc
+            /tmp/bundle/render-qc.json
+            /tmp/bundle/frames
+          retention-days: 7
+          if-no-files-found: error
