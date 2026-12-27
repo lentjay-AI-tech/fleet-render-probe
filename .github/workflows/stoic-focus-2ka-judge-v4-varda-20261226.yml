@@ -1,0 +1,79 @@
+name: stoic-focus-2ka-judge-v4-varda
+on: {workflow_dispatch: {}}
+permissions: {contents: write}
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    environment: stoic-focus-2ka
+    timeout-minutes: 120
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q pillow
+          ffmpeg -version | head -1; df -h . | tail -1
+      - name: fetch decrypt verify sha beb0e613
+        env: {PACKET_PASS: "${{ secrets.STOICFOCUS_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p work ev && cd work
+          gh release download stoic-focus-2ka-cure-final-v4 -R "$GITHUB_REPOSITORY" -p final.tar.enc
+          sha256sum final.tar.enc | tee ../ev/enc-sha.txt
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in final.tar.enc -out final.tar
+          tar -xf final.tar && rm final.tar final.tar.enc
+          ls -lh
+          echo "beb0e6139fb06dbbb86be47d5a1775915f69a8ac55f1fbea15df45041722a99b  stoic-focus-2Ka-SoAXksI-cure-v4-4k.mp4" | sha256sum -c - | tee ../ev/mp4-sha-check.txt
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,duration,nb_frames,sample_rate,channels -show_entries format=duration,size -of default=noprint_wrappers=1 stoic-focus-2Ka-SoAXksI-cure-v4-4k.mp4 | tee ../ev/probe.txt
+          echo "audit_frames=$(ls audit-frames | wc -l) captions=$(grep -c '^Dialogue' captions-populate60.ass)" | tee ../ev/counts.txt
+          python3 - <<'PY' | tee ../ev/captions-check.txt
+          import re
+          ev=[]
+          for l in open('captions-populate60.ass'):
+              if l.startswith('Dialogue:'):
+                  p=l.split(',',9); ev.append((p[1],p[2],re.sub(r'\{[^}]*\}','',p[9]).strip()))
+          def t(s):
+              h,m,sec=s.split(':'); return int(h)*3600+int(m)*60+float(sec)
+          evs=[(t(a),t(b),x) for a,b,x in ev]
+          print('events',len(evs),'first',evs[0],'last',evs[-1])
+          print('max_words',max(len(x.split()) for _,_,x in evs),'max_chars',max(len(x) for _,_,x in evs))
+          print('overlaps',sum(1 for i in range(1,len(evs)) if evs[i][0]<evs[i-1][1]-0.001))
+          print('gaps_gt1s',sum(1 for i in range(1,len(evs)) if evs[i][0]-evs[i-1][1]>1.0))
+          print('words_total',sum(len(x.split()) for _,_,x in evs))
+          for l in open('captions-populate60.ass'):
+              if 'PlayRes' in l or l.startswith('Style:'): print(l.strip()[:220])
+          PY
+      - name: full decode black freeze silence loud scene
+        run: |
+          cd work
+          ffmpeg -v error -i stoic-focus-2Ka-SoAXksI-cure-v4-4k.mp4 -f null - 2> ../ev/decode-errors.txt; echo "decode_exit=$? errors_bytes=$(wc -c < ../ev/decode-errors.txt)" | tee ../ev/decode.txt
+          ffmpeg -i stoic-focus-2Ka-SoAXksI-cure-v4-4k.mp4 -vf "scale=960:540,blackdetect=d=0.5:pix_th=0.10,freezedetect=n=-60dB:d=2" -an -f null - 2> ../ev/black-freeze.log; grep -E "black_start|freeze_start|freeze_duration" ../ev/black-freeze.log | tee ../ev/black-freeze.txt; echo "black=$(grep -c black_start ../ev/black-freeze.log || true) freeze=$(grep -c freeze_start ../ev/black-freeze.log || true)" | tee -a ../ev/black-freeze.txt
+          ffmpeg -i stoic-focus-2Ka-SoAXksI-cure-v4-4k.mp4 -vn -af "silencedetect=noise=-45dB:d=0.8,loudnorm=print_format=json" -f null - 2> ../ev/audio.log; grep -E "silence_(start|end)" ../ev/audio.log | tee ../ev/silence.txt; tail -16 ../ev/audio.log | tee ../ev/loud.txt
+          ffmpeg -i stoic-focus-2Ka-SoAXksI-cure-v4-4k.mp4 -vf "scale=640:360,select='gt(scene,0.35)',showinfo" -an -f null - 2> ../ev/scene.log; grep -oE "pts_time:[0-9.]+" ../ev/scene.log > ../ev/scene-times.txt; echo "scene_cuts_gt035=$(wc -l < ../ev/scene-times.txt)" | tee ../ev/scene-count.txt
+      - name: sheets 95 audit frames
+        run: |
+          cd work
+          python3 - <<'PY'
+          from PIL import Image,ImageDraw
+          import os,glob,json
+          fs=sorted(glob.glob('audit-frames/*'))
+          print('frames',len(fs),fs[:3])
+          for si in range(4):
+              part=fs[si*24:(si+1)*24]
+              if not part: break
+              W,H=480,270; cols=4; rows=(len(part)+cols-1)//cols
+              sheet=Image.new('RGB',(W*cols,(H+22)*rows),'black'); d=ImageDraw.Draw(sheet)
+              for i,f in enumerate(part):
+                  im=Image.open(f).convert('RGB'); im.thumbnail((W,H))
+                  x,y=(i%cols)*W,(i//cols)*(H+22); sheet.paste(im,(x,y+22)); d.text((x+6,y+4),os.path.basename(f),fill='yellow')
+              sheet.save(f'../ev/sheet{si+1}.jpg',quality=85)
+          plan=json.load(open('shot-plan-v4.json'))['plan']
+          with open('../ev/plan-summary.txt','w') as o:
+              for s in plan: o.write(f"{s['shot']} {s['start_s']:.2f} dur{s['dur_s']:.2f} {s['kind']} {s.get('theme')} {s['file']} sent{s.get('sentence')}\n")
+          PY
+          ls -lh ../ev/
+      - name: encrypted evidence release
+        env: {PACKET_PASS: "${{ secrets.STOICFOCUS_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          cp work/ocr-audit.txt work/metadata-v4.json ev/ 2>/dev/null || true
+          tar -cf /tmp/ev.tar -C ev .
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/ev.tar -out /tmp/ev.tar.enc
+          gh release create stoic-focus-2ka-judge-v4-varda1 /tmp/ev.tar.enc -R "$GITHUB_REPOSITORY" -t "Stoic Focus 2Ka v4 Varda judge evidence (encrypted)" -n "Full-decode/black/freeze/silence/loud/scene/captions + 95-frame sheets for sha beb0e613 final-v4. No YouTube upload/delete."
