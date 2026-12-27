@@ -46,6 +46,7 @@ jobs:
         env:
           EP53_PACKET_PASS: "${{ secrets.EP53_PACKET_PASS }}"
           EP53_INF_PASS: "${{ secrets.EP51_INF_PASS }}"
+          REUSE_TTS_RUN_ID: "${{ inputs.reuse_tts_run_id }}"
           GH_TOKEN: "${{ github.token }}"
         run: |
           set -euo pipefail
