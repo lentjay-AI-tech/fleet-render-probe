@@ -30,6 +30,7 @@ jobs:
       - name: owner inserts + fetch kept stock direct
         run: |
           cd work
+          mkdir -p cure-v3/clips cure-v4/clips cure-assets/clips
           python3 cure-v3/make_owner_inserts.py
           echo "owner=$(ls cure-v3/clips/owner*.mp4 | wc -l)"
           python3 render-v4/fetch_stock_v4.py
