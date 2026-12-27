@@ -17,8 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download alexa-wire-20261227-0100-v7render -R lentjay-AI-tech/fleet-render-probe -p 'v7-bundle.zip' -D /tmp
-          mkdir -p /tmp/bundle && unzip -q -o /tmp/v7-bundle.zip -d /tmp/bundle && ls -lh /tmp/bundle
+          gh release download alexa-wire-20261227-0100-v7render -R lentjay-AI-tech/fleet-render-probe -p 'v7-bundle2.zip' -D /tmp
+          mkdir -p /tmp/bundle && unzip -q -o /tmp/v7-bundle2.zip -d /tmp/bundle && ls -lh /tmp/bundle
       - name: capture docs + render v7 3840x2160 AAC stream-copy
         run: |
           cd /tmp/bundle && python3 capture_docs.py && python3 render_v7.py
