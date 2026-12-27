@@ -5,6 +5,11 @@ from google.oauth2.credentials import Credentials
 from google.auth.transport.requests import AuthorizedSession
 W=os.environ.get("WORK","work/a")
 pkg=json.load(open(f"{W}/ep53-upload-package-with-infomercial.json"))
+# PREVENTION GATE 2026-12-26: defective pre-CTA-fix artifact (cta85) must
+# never upload, incl. scheduled reruns pointing at the old render run.
+assert pkg.get("cta_fix")=="2026-12-26-cta85-v1", "HOLD: artifact predates CTA fix, rebuild + fresh judge >90 every part required"
+assert "Collapse Scorecard" in pkg["description"] and pkg["comment_text"].startswith("FREE first")
+assert pkg.get("end_screen",{}).get("required") is True
 assert pkg["privacy"]=="private" and pkg["publishAt"]=="2027-01-01T01:00:00Z"
 assert pkg["ai_disclosure"] is True and pkg["made_for_kids"] is False and pkg["paid_promotion"] is True
 video=f"{W}/final-ep53-4k.mp4"; thumb=f"{W}/ep53-thumbnail-final.jpg"; caps=f"{W}/ep53-captions-with-infomercial.srt"
