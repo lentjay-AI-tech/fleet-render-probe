@@ -1,0 +1,76 @@
+name: money-recap-qc-whisper
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id: {required: true, default: "52080070450", type: string}
+      expected_sha256: {required: true, default: "ba9b40e940c06dcca73e4386d07462dc479b775797950ff016d0e2db1f32cfe9", type: string}
+permissions:
+  actions: read
+  contents: read
+jobs:
+  whisper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: money-lane
+    env:
+      PACKET_PASS: ${{ secrets.MONEY_PACKET_PASS }}
+      EXPECTED_SHA: ${{ inputs.expected_sha256 }}
+    steps:
+      - run: echo "::add-mask::$PACKET_PASS"
+      - uses: actions/download-artifact@v4
+        with:
+          name: money-1900-recap-episode-${{ inputs.source_run_id }}
+          path: src
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+      - name: decrypt final, verify hash, extract audio
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg openssl > /dev/null
+          mkdir -p dec evidence
+          openssl enc -d -aes-256-cbc -pbkdf2 -in src/enc-out/final-episode.mp4.enc -out dec/final-episode.mp4 -pass env:PACKET_PASS
+          ACTUAL=$(sha256sum dec/final-episode.mp4 | cut -d' ' -f1); echo "actual_sha256=$ACTUAL"
+          test "$ACTUAL" = "$EXPECTED_SHA" && echo SHA256_MATCH
+          ffmpeg -nostdin -y -v error -i dec/final-episode.mp4 -vn -ac 1 -ar 16000 /tmp/audio.wav
+          ls -lh /tmp/audio.wav
+      - name: whisper tiny full transcript (direct model files)
+        run: |
+          python3 -m pip install -q --disable-pip-version-check 'faster-whisper==1.1.1' 2>&1 | tail -2
+          mkdir -p /tmp/fw-tiny
+          for f in config.json model.bin tokenizer.json vocabulary.txt; do
+            curl -fsSL -o /tmp/fw-tiny/$f "https://huggingface.co/Systran/faster-whisper-tiny/resolve/main/$f"
+          done
+          ls -lh /tmp/fw-tiny
+          python3 - <<'PY'
+          import json,time
+          t0=time.time()
+          from faster_whisper import WhisperModel
+          m=WhisperModel("/tmp/fw-tiny",device="cpu",compute_type="int8")
+          segs,info=m.transcribe("/tmp/audio.wav",beam_size=1,vad_filter=True,language="en")
+          rows=[];words=0
+          for s in segs:
+              rows.append({"start":round(s.start,2),"end":round(s.end,2),"text":s.text.strip()}); words+=len(s.text.split())
+          full=" ".join(r["text"] for r in rows); low=full.lower()
+          open("evidence/transcript.txt","w").write(full); json.dump(rows,open("evidence/transcript-segments.json","w"))
+          checks={k:low.count(k) for k in ["bybit","bitcoin","subscribe","prime","reginald","money moves daily","unconfirmed","not financial advice","monday","amazon","next recap","good night"]}
+          print(f"WHISPER_FULL model=tiny segments={len(rows)} words={words} script_words=7605 ratio={words/7605:.3f} last_end_s={rows[-1]['end'] if rows else 0} elapsed_s={time.time()-t0:.0f}")
+          print("CHECKS",checks)
+          for kw in ("reginald","prime","subscribe"):
+              print(f"KW_TIME {kw}",[round(r['start'],1) for r in rows if kw in r['text'].lower()][:25])
+          for t in (0,60,900,1800,2700,2950):
+              near=[r for r in rows if r['start']>=t][:1]; print(f"AT_{t}",near)
+          print("FIRST400:",full[:400]); mid=len(full)//2; print("MID400:",full[mid:mid+400]); print("LAST700:",full[-700:])
+          json.dump({"words":words,"segments":len(rows),"checks":checks},open("evidence/whisper-summary.json","w"),indent=2)
+          PY
+      - name: encrypt evidence
+        if: always()
+        run: |
+          mkdir -p enc-out; tar -czf /tmp/ev.tar.gz evidence || true
+          openssl enc -aes-256-cbc -salt -pbkdf2 -in /tmp/ev.tar.gz -out enc-out/qc-whisper-evidence.tar.gz.enc -pass env:PACKET_PASS
+          cp evidence/whisper-summary.json enc-out/ 2>/dev/null || true; ls -la enc-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: money-recap-qc-whisper-${{ github.run_id }}
+          path: enc-out/*
+          if-no-files-found: warn
