@@ -1,0 +1,38 @@
+name: cfb-s2-upload-20261227
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: {required: true, type: string}
+      artifact_name: {required: true, type: string}
+      title: {required: true, type: string}
+      description_b64: {required: true, type: string}
+      tags_json: {required: true, type: string}
+      expect_sha: {required: false, default: "", type: string}
+      playlist_id: {required: false, default: "PLT41D7aO35xQ", type: string}
+concurrency: {group: cfb-s2-upload-20261227, cancel-in-progress: false}
+permissions: {actions: read, contents: read}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests
+      - name: Fetch uploader script
+        run: curl -fsSL -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/lentjay-AI-tech/fleet-render-probe/contents/.github/scripts/cfb_s2_upload.py?ref=main" -o /tmp/cfb_s2_upload.py
+      - name: Decrypt + upload public + thumbnail + readback
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+          TITLE: ${{ inputs.title }}
+          TAGS_JSON: ${{ inputs.tags_json }}
+          EXPECT_SHA: ${{ inputs.expect_sha }}
+          PLAYLIST_ID: ${{ inputs.playlist_id }}
+          DESC_B64: ${{ inputs.description_b64 }}
+          BUNDLE_KEY: ${{ secrets.BUNDLE_KEY }}
+          CFB_YT_TOKEN_JSON: ${{ secrets.CFB_YT_TOKEN_JSON }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$DESC_B64" | base64 -d > /tmp/description.txt
+          python3 /tmp/cfb_s2_upload.py
