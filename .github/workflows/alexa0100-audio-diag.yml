@@ -1,0 +1,26 @@
+name: alexa0100-audio-diag
+on:
+  workflow_dispatch:
+jobs:
+  diag:
+    environment: alexa-wire-20261227-0100
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ secrets.ALEXA0100_PACKET_PASS }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip > /dev/null
+          gh release download alexa-wire-20261227-0100 -R lentjay-AI-tech/fleet-render-probe -p 'bundle.zip.enc' -D /tmp
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.zip.enc -out /tmp/bundle.zip -pass env:PACKET_PASS
+          unzip -q -o /tmp/bundle.zip -d /tmp/bundle
+          cd /tmp/bundle
+          ffmpeg -y -v error -i voice-final.opus -af "volume=0.2dB,alimiter=limit=0.65:level=false" -ar 48000 norm.wav
+          echo "== norm.wav astats"; ffmpeg -nostats -i norm.wav -af astats=metadata=1:reset=0 -f null - 2>&1 | grep -E "Peak level|RMS level" | tail -2
+          echo "== norm.wav ebur"; ffmpeg -nostats -i norm.wav -map 0:a -af ebur128=peak=true -f null - 2>&1 | tail -14
+          ffmpeg -y -v error -i norm.wav -c:a aac -b:a 192k -ar 48000 test.m4a
+          echo "== aac192 ebur"; ffmpeg -nostats -i test.m4a -map 0:a -af ebur128=peak=true -f null - 2>&1 | tail -14
+          echo "== aac192 astats"; ffmpeg -nostats -i test.m4a -af astats=metadata=1:reset=0 -f null - 2>&1 | grep -E "Peak level|RMS level" | tail -2
+          ffmpeg -y -v error -i norm.wav -c:a libopus -b:a 160k test.opus
+          echo "== opus ebur"; ffmpeg -nostats -i test.opus -map 0:a -af ebur128=peak=true -f null - 2>&1 | tail -14
