@@ -1,0 +1,205 @@
+name: money-recap-qc
+# Thelma Schoonmaker seat: independent fresh full-watch QC, GitHub-only.
+# Downloads render artifact, verifies sha256, probes audio/video/captions,
+# extracts frames, transcribes, uploads encrypted evidence (public repo).
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        required: true
+        default: "52080070450"
+        type: string
+      expected_sha256:
+        required: true
+        default: "ba9b40e940c06dcca73e4386d07462dc479b775797950ff016d0e2db1f32cfe9"
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  qc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    environment: money-lane
+    env:
+      PACKET_PASS: ${{ secrets.MONEY_PACKET_PASS }}
+      EXPECTED_SHA: ${{ inputs.expected_sha256 }}
+    steps:
+      - name: mask packet pass
+        run: echo "::add-mask::$PACKET_PASS"
+      - name: download render artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: money-1900-recap-episode-${{ inputs.source_run_id }}
+          path: src
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+      - name: install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg openssl tesseract-ocr > /dev/null
+          python3 -m pip install -q --disable-pip-version-check pillow faster-whisper 2>&1 | tail -2
+          ffmpeg -version | head -1
+      - name: decrypt and verify hash (fail on mismatch)
+        run: |
+          set -euo pipefail
+          test -n "$PACKET_PASS" || { echo "SEND_BACK packet pass missing"; exit 3; }
+          mkdir -p dec evidence/frames
+          find src -type f | sort
+          find src -name "*.enc" -type f | while read -r f; do
+            openssl enc -d -aes-256-cbc -pbkdf2 -in "$f" -out "dec/$(basename "${f%.enc}")" -pass env:PACKET_PASS
+          done
+          ls -la dec
+          FINAL=$(find dec -name "final*.mp4" -type f | head -1)
+          test -n "$FINAL" || { echo "SEND_BACK no final mp4"; exit 3; }
+          echo "FINAL=$FINAL" >> "$GITHUB_ENV"
+          ACTUAL=$(sha256sum "$FINAL" | cut -d' ' -f1)
+          echo "expected_sha256=$EXPECTED_SHA"
+          echo "actual_sha256=$ACTUAL"
+          echo "$ACTUAL" > evidence/sha256.txt
+          if [ "$ACTUAL" != "$EXPECTED_SHA" ]; then echo "SEND_BACK sha256 mismatch"; exit 4; fi
+          echo "SHA256_MATCH"
+      - name: probe audio video captions frames
+        run: |
+          set -uo pipefail
+          ffprobe -v error -show_format -show_streams -of json "$FINAL" > evidence/ffprobe.json
+          cat evidence/ffprobe.json
+          python3 - <<'PY'
+          import json,os,subprocess,re,glob
+          p=json.load(open("evidence/ffprobe.json"))
+          fmt=p.get("format",{}); dur=float(fmt.get("duration",0))
+          streams=p.get("streams",[])
+          v=[s for s in streams if s.get("codec_type")=="video"]
+          a=[s for s in streams if s.get("codec_type")=="audio"]
+          sub=[s for s in streams if s.get("codec_type")=="subtitle"]
+          print(f"DURATION_S={dur:.2f} MIN={dur/60:.2f} SIZE={fmt.get('size')} BITRATE={fmt.get('bit_rate')}")
+          for s in v: print(f"VIDEO {s.get('codec_name')} {s.get('width')}x{s.get('height')} fps={s.get('avg_frame_rate')} pix={s.get('pix_fmt')}")
+          for s in a: print(f"AUDIO {s.get('codec_name')} sr={s.get('sample_rate')} ch={s.get('channels')}")
+          print(f"SUBTITLE_STREAMS={len(sub)}")
+          json.dump({"duration_s":dur,"video":v,"audio":a,"subtitle_streams":len(sub),"format":fmt},open("evidence/probe-summary.json","w"),indent=2,default=str)
+          PY
+          echo "== loudnorm measure =="
+          ffmpeg -nostdin -i "$FINAL" -vn -af loudnorm=print_format=json -f null - 2> evidence/loudnorm.log; tail -20 evidence/loudnorm.log
+          echo "== silencedetect >1s at -45dB =="
+          ffmpeg -nostdin -i "$FINAL" -vn -af silencedetect=noise=-45dB:d=1 -f null - 2> evidence/silence.log; grep -c "silence_start" evidence/silence.log || true; grep "silence_duration" evidence/silence.log | sort -t: -k2 -rn | head -10 || true
+          echo "== blackdetect =="
+          ffmpeg -nostdin -i "$FINAL" -vf blackdetect=d=0.5:pix_th=0.10 -an -f null - 2> evidence/black.log; grep -c "black_start" evidence/black.log || true; grep "black_start" evidence/black.log | head -20 || true
+          echo "== freezedetect =="
+          ffmpeg -nostdin -i "$FINAL" -vf freezedetect=n=-60dB:d=4 -an -f null - 2> evidence/freeze.log; grep -c "freeze_start" evidence/freeze.log || true; grep -E "freeze_(start|duration)" evidence/freeze.log | head -30 || true
+          echo "== frames every 60s + first/mid/last =="
+          ffmpeg -nostdin -y -v error -i "$FINAL" -vf "fps=1/60,scale=480:-1" evidence/frames/f-%04d.jpg
+          DUR=$(python3 -c "import json;print(json.load(open('evidence/probe-summary.json'))['duration_s'])")
+          for spec in "first 2" "mid $(python3 -c "print($DUR/2)")" "last $(python3 -c "print($DUR-5)")"; do
+            set -- $spec; ffmpeg -nostdin -y -v error -ss "$2" -i "$FINAL" -frames:v 1 -vf scale=960:-1 "evidence/frames/$1.jpg"
+          done
+          ls evidence/frames | wc -l; ls evidence/frames
+          python3 - <<'PY'
+          from PIL import Image
+          import glob,os,math
+          fs=sorted(glob.glob("evidence/frames/f-*.jpg"))
+          if fs:
+              ims=[Image.open(f) for f in fs]; w,h=ims[0].size; cols=6; rows=math.ceil(len(ims)/cols)
+              sheet=Image.new("RGB",(cols*w,rows*h),"black")
+              for i,im in enumerate(ims): sheet.paste(im,((i%cols)*w,(i//cols)*h))
+              sheet.save("evidence/contact-sheet.jpg",quality=82)
+              print(f"CONTACT_SHEET frames={len(fs)} size={sheet.size}")
+          PY
+          echo "== thumbnail + qc/meta =="
+          ls -la dec
+          for f in dec/thumbnail*.jpg dec/contact*.jpg; do [ -f "$f" ] && ffprobe -v error -show_entries stream=width,height -of csv=p=0 "$f" && stat -c "%n %s bytes" "$f"; done
+          for f in dec/*qc*.json dec/meta*.json dec/sourced-manifest.json; do [ -f "$f" ] && echo "--- $f" && head -c 6000 "$f" && echo; done
+          cp -f dec/*qc*.json dec/meta*.json dec/sourced-manifest.json dec/thumbnail*.jpg evidence/ 2>/dev/null || true
+      - name: caption OCR sample on frames
+        run: |
+          python3 - <<'PY'
+          import glob,subprocess,os,json
+          from PIL import Image
+          results=[]
+          for f in sorted(glob.glob("evidence/frames/f-*.jpg")):
+              im=Image.open(f); w,h=im.size
+              crop=im.crop((0,int(h*0.78),w,h)).resize((w*2,int(h*0.22)*2))
+              tmp="/tmp/crop.png"; crop.save(tmp)
+              try: txt=subprocess.run(["tesseract",tmp,"stdout","--psm","6"],capture_output=True,text=True,timeout=30).stdout.strip()
+              except Exception as e: txt=""
+              results.append({"frame":os.path.basename(f),"ocr_chars":len(txt),"ocr":txt[:160]})
+          hit=sum(1 for r in results if r["ocr_chars"]>=8)
+          print(f"CAPTION_OCR frames_with_text={hit}/{len(results)}")
+          for r in results[::5]: print(r)
+          json.dump({"hit":hit,"total":len(results),"results":results},open("evidence/caption-ocr.json","w"),indent=2)
+          PY
+      - name: whisper full transcript (tiny, honest fallback)
+        timeout-minutes: 60
+        run: |
+          ffmpeg -nostdin -y -v error -i "$FINAL" -vn -ac 1 -ar 16000 /tmp/audio.wav
+          ls -lh /tmp/audio.wav
+          python3 - <<'PY'
+          import json,time,os
+          t0=time.time()
+          try:
+              from faster_whisper import WhisperModel
+              m=WhisperModel("tiny",device="cpu",compute_type="int8")
+              segs,info=m.transcribe("/tmp/audio.wav",beam_size=1,vad_filter=True,language="en")
+              rows=[]; words=0
+              for s in segs:
+                  rows.append({"start":round(s.start,2),"end":round(s.end,2),"text":s.text.strip()})
+                  words+=len(s.text.split())
+              full=" ".join(r["text"] for r in rows)
+              open("evidence/transcript.txt","w").write(full)
+              json.dump(rows,open("evidence/transcript-segments.json","w"))
+              low=full.lower()
+              checks={k:low.count(k) for k in ["bybit","bitcoin","subscribe","prime","reginald","money moves daily","unconfirmed","not financial advice","monday","604"]}
+              dur=json.load(open("evidence/probe-summary.json"))["duration_s"]
+              last_end=rows[-1]["end"] if rows else 0
+              print(f"WHISPER_FULL model=tiny segments={len(rows)} words={words} script_words=7605 ratio={words/7605:.3f} last_end_s={last_end} duration_s={dur:.1f} elapsed_s={time.time()-t0:.0f}")
+              print("CHECKS",checks)
+              print("FIRST400:",full[:400])
+              mid=len(full)//2; print("MID400:",full[mid:mid+400])
+              print("LAST600:",full[-600:])
+              json.dump({"mode":"full","model":"tiny","segments":len(rows),"words":words,"checks":checks,"last_end_s":last_end},open("evidence/whisper-summary.json","w"),indent=2)
+          except Exception as e:
+              print(f"WHISPER_FAILED {type(e).__name__}: {e}")
+              json.dump({"mode":"failed","error":str(e)[:300]},open("evidence/whisper-summary.json","w"))
+          PY
+      - name: qc metrics summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json,re,os,glob
+          def rd(p):
+              try: return open(p).read()
+              except: return ""
+          sil=re.findall(r"silence_duration: ([\d.]+)",rd("evidence/silence.log"))
+          blk=re.findall(r"black_duration:([\d.]+)",rd("evidence/black.log"))
+          frz=re.findall(r"freeze_duration: ([\d.]+)",rd("evidence/freeze.log"))
+          loud=rd("evidence/loudnorm.log")
+          m=re.search(r'"input_i"\s*:\s*"([^"]+)".*?"input_tp"\s*:\s*"([^"]+)"',loud,re.S)
+          out={"sha256":rd("evidence/sha256.txt").strip(),
+               "probe":json.load(open("evidence/probe-summary.json")) if os.path.exists("evidence/probe-summary.json") else None,
+               "loudnorm_input_i":m.group(1) if m else None,"loudnorm_input_tp":m.group(2) if m else None,
+               "silence_holes_gt1s_count":len(sil),"silence_max_s":max(map(float,sil),default=0),
+               "black_segments":len(blk),"black_max_s":max(map(float,blk),default=0),
+               "freeze_segments_gt4s":len(frz),"freeze_max_s":max(map(float,frz),default=0),
+               "frames":len(glob.glob("evidence/frames/f-*.jpg")),
+               "caption_ocr":({k:json.load(open("evidence/caption-ocr.json"))[k] for k in ("hit","total")} if os.path.exists("evidence/caption-ocr.json") else None),
+               "whisper":json.load(open("evidence/whisper-summary.json")) if os.path.exists("evidence/whisper-summary.json") else None,
+               "dec_files":{os.path.basename(f):os.path.getsize(f) for f in sorted(glob.glob("dec/*"))}}
+          json.dump(out,open("evidence/qc-metrics.json","w"),indent=2,default=str)
+          print(json.dumps(out,indent=2,default=str))
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as fh:
+              fh.write("## Money recap QC metrics\n```json\n"+json.dumps(out,indent=2,default=str)+"\n```\n")
+          PY
+      - name: encrypt evidence (public repo)
+        if: always()
+        run: |
+          mkdir -p enc-out
+          tar -czf /tmp/qc-evidence.tar.gz evidence
+          openssl enc -aes-256-cbc -salt -pbkdf2 -in /tmp/qc-evidence.tar.gz -out enc-out/qc-evidence.tar.gz.enc -pass env:PACKET_PASS
+          cp evidence/qc-metrics.json enc-out/ 2>/dev/null || true
+          ls -la enc-out
+      - name: upload qc evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: money-recap-qc-${{ github.run_id }}
+          path: enc-out/*
+          if-no-files-found: warn
