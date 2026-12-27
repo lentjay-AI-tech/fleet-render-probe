@@ -1,0 +1,39 @@
+name: alexa0100-rerender
+on:
+  workflow_dispatch:
+jobs:
+  render:
+    environment: alexa-wire-20261227-0100
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ secrets.ALEXA0100_PACKET_PASS }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip zip > /dev/null
+          pip install -q pillow numpy
+          gh release download alexa-wire-20261227-0100 -R lentjay-AI-tech/fleet-render-probe -p 'bundle.zip.enc' -D /tmp
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/bundle.zip.enc -out /tmp/bundle.zip -pass env:PACKET_PASS
+          mkdir -p /tmp/bundle && unzip -q -o /tmp/bundle.zip -d /tmp/bundle
+          cd /tmp/bundle
+          python3 - <<'PY'
+          s=open('render_final.py').read()
+          s=s.replace('ev.append(f"Dialogue: 1,{ts(tt)},{ts(min(tt+12,total))},Ticker,,0,0,0,,{{\\\\bord18\\\\3c{bg}}}{text}")',
+                      'tc="\\\\1c&H000000&" if name=="WHITE" else ""; ev.append(f"Dialogue: 1,{ts(tt)},{ts(min(tt+12,total))},Ticker,,0,0,0,,{{\\\\bord18\\\\3c{bg}{tc}}}{text}")')
+          s=s.replace('d.text((70,950),','d.text((70,895),')
+          open('render_final.py','w').write(s); print('ticker white-text patch', 'WHITE' in s)
+          PY
+          python3 render_final.py
+          ls -lh final-3840x2160.mp4; cat render-qc.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alexa-wire-20261227-0100-mp4-v2
+          path: |
+            /tmp/bundle/final-3840x2160.mp4
+            /tmp/bundle/render-qc.json
+            /tmp/bundle/frames
+            /tmp/bundle/captions.ass
+            /tmp/bundle/timing.json
+          retention-days: 7
+          if-no-files-found: error
