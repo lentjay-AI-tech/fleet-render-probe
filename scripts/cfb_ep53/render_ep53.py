@@ -73,7 +73,25 @@ assert len(KEYS) >= 6, f"PREVENTION GATE pool {len(KEYS)}<6: key env wiring regr
 script = open(f"{B}/ep53-script.txt").read().strip()
 paras = [p.strip() for p in script.split("\n\n") if p.strip()]
 assert len(paras) == 44 and "Wednesdays" not in script and "Saturdays" not in script
-assert "every night at 8" in paras[1] and "every night at 8" in paras[42]
+assert "every night at 8" in paras[42]
+# CTA FIX 2026-12-26 (judge cta85 SEND_BACK): no opening CTA; closing plug
+# free Scorecard FIRST, then paid; comment line closes. Prevention asserts
+# fail the render rather than ship the defective CTA again.
+paras[1]=paras[1].replace("Subscribe to Closed for Business \u2014 a new case file drops here every night at 8. ","")
+assert not paras[1].startswith("Subscribe"), "opening CTA still present"
+_old="And the plug, one more time, because it is how these files get made: "
+_new=("And the plug, one more time, because it is how these files get made. "
+ "First, free: grab the free Collapse Scorecard, five warning signs and a fill-in "
+ "scorecard that scores any company in about ten minutes. The link is first in the "
+ "description and the pinned comment. Then, if you want the full system: ")
+assert _old in paras[42]; paras[42]=paras[42].replace(_old,_new)
+if "leave a comment" not in paras[42]:
+    paras[42]+=" And if you have any ideas for new episodes, please leave a comment."
+assert "free Collapse Scorecard" in paras[42] and paras[42].index("Scorecard")<paras[42].index("Collapse Case Files")
+# TTS cache is keyed by para index only: invalidate changed paras p02/p43
+# so reuse_tts never resurrects defective opening/closing audio.
+for _f in os.listdir("work/tts"):
+    if _f.startswith(("p02","p43")): os.remove(f"work/tts/{_f}"); print("cta-fix tts cache invalidated",_f,flush=True)
 assert paras[22].startswith("One pause in the case file")
 spoken = list(paras)
 
@@ -581,6 +599,16 @@ assert old_ch in pkg["description"]
 pkg["description"] = pkg["description"].replace(old_ch, new_ch)
 pkg["chapters"] = chap_str; pkg["publishAt"] = "2027-01-01T01:00:00Z"
 pkg["blockers"] = []
+_score="FREE first \u2014 grab the free Collapse Scorecard (5 warning signs, score any company in about 10 minutes): https://muse.ai/s/closed-for-business-downloads-72291bc9-xrt6xz4xiq0haxt/utlcafssKw5vmgkbCZSSrz3cLYppmRRUojQmrkh8HK4"
+if "Collapse Scorecard" not in pkg["description"]:
+    _head,_sep,_rest=pkg["description"].partition("\n\n")
+    pkg["description"]=_head+"\n\n"+_score+"\n\n"+_rest
+if "Collapse Scorecard" not in pkg.get("comment_text",""):
+    pkg["comment_text"]=_score+"\n"+pkg.get("comment_text","")
+pkg["cta_fix"]="2026-12-26-cta85-v1"
+pkg["end_screen"]={"required":True,"window":"final_20s","elements":[{"type":"playlist","playlist_id":"PLT41D7aO35xQ"},{"type":"subscribe"}],"status":"specified_not_applied_studio_required","hold_if_missing":True}
+assert pkg["description"].index("Collapse Scorecard")<pkg["description"].index("buy.stripe.com")
+assert pkg["comment_text"].startswith("FREE first")
 json.dump(pkg, open(f"{OUT}/ep53-upload-package-with-infomercial.json","w"), indent=1)
 shutil.copy(f"{B}/ep53-thumbnail-final.jpg",
                            f"{OUT}/ep53-thumbnail-final.jpg")
