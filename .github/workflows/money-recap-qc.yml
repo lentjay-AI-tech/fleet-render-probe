@@ -38,7 +38,9 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg openssl tesseract-ocr > /dev/null
-          python3 -m pip install -q --disable-pip-version-check pillow 'huggingface-hub==0.24.7' 'faster-whisper==1.0.3' 'ctranslate2==4.4.0' 2>&1 | tail -2
+          python3 -m pip install -q --disable-pip-version-check pillow 2>&1 | tail -2
+          python3 -m pip install -q --disable-pip-version-check 'huggingface-hub==0.24.7' 'faster-whisper==1.0.3' 'ctranslate2==4.4.0' 2>&1 | tail -3
+          python3 -c "import PIL, faster_whisper; print('imports ok', PIL.__version__)" 
           ffmpeg -version | head -1
       - name: decrypt and verify hash (fail on mismatch)
         run: |
