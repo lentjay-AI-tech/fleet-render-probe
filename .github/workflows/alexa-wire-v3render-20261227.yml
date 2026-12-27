@@ -1,0 +1,45 @@
+name: alexa-wire-v3render-20261227
+on:
+  workflow_dispatch:
+jobs:
+  render:
+    environment: alexa-wire-cure
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip zip python3-pil python3-pip > /dev/null
+          pip install -q --break-system-packages playwright
+          python3 -m playwright install --with-deps chromium
+      - name: fetch bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ secrets.CURE_PACKET_PASS }}
+        run: |
+          echo "::add-mask::$PACKET_PASS"
+          gh release download alexa-wire-20261227-0100-v3render -R lentjay-AI-tech/fleet-render-probe -p 'v3-bundle.zip.enc' -D /tmp
+          mkdir -p /tmp/bundle
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/v3-bundle.zip.enc -out /tmp/v3-bundle.zip -pass env:PACKET_PASS
+          unzip -q -o /tmp/v3-bundle.zip -d /tmp/bundle
+          ls -lh /tmp/bundle /tmp/bundle/assets/clips | head -40
+      - name: capture docs + render v3 3840x2160 AAC stream-copy
+        env:
+          PACKET_PASS: ${{ secrets.CURE_PACKET_PASS }}
+        run: |
+          echo "::add-mask::$PACKET_PASS"
+          cd /tmp/bundle && python3 capture_docs.py && python3 render_v3.py
+          ls -lh final-v3-3840x2160.mp4 render-qc-v3.json && cat render-qc-v3.json
+          zip -qr /tmp/v3-final.zip final-v3-3840x2160.mp4 render-qc-v3.json segments-v3.json captions-v3.ass docs-match-v3.json frames
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/v3-final.zip -out /tmp/v3-final.zip.enc -pass env:PACKET_PASS
+          ls -lh /tmp/v3-final.zip.enc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alexa-wire-v3-final
+          path: |
+            /tmp/v3-final.zip.enc
+            /tmp/bundle/render-qc-v3.json
+            /tmp/bundle/docs-match-v3.json
+            /tmp/bundle/frames
+          retention-days: 7
+          if-no-files-found: error
