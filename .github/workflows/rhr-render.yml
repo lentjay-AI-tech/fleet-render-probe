@@ -42,12 +42,17 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/runner_finish.py -o bundle/runner_finish.py
           curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/voice_gate.py -o bundle/voice_gate.py
           curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/revoice.py -o bundle/revoice.py
+          curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/voiceforge.py -o bundle/voiceforge.py
           curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/make_script.py -o bundle/make_script.py
           curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/packets/${{ inputs.video_id }}.json -o bundle/studio-packet.json || true
-          ls -l bundle/voice_gate.py bundle/revoice.py bundle/make_script.py
+          ls -l bundle/voice_gate.py bundle/revoice.py bundle/make_script.py bundle/voiceforge.py
           python3 -c "import sys; sys.path.insert(0,'bundle'); import voice_gate; print('VOICE_GATE_MODULE_OK', voice_gate.evaluate({})['verdict'])"
+          python3 -c "import sys; sys.path.insert(0,'bundle'); import voiceforge; assert any(v['voice_id']=='Sulafat' for v in voiceforge.PRESETS); print('VOICEFORGE_MODULE_OK', voiceforge.GEMINI_MODELS)"
+          if grep -nE 'generativelanguage|speechConfig|prebuiltVoiceConfig|GEMINI_KEY|elevenlabs|edge_tts|edge-tts' bundle/revoice.py bundle/make_script.py bundle/runner_finish.py bundle/rhr_hybrid_render.py; then echo 'SEND_BACK direct TTS at pipeline entry; VoiceForge only (3.8 inside it)'; exit 3; fi
+          grep -q 'voiceforge.synth' bundle/revoice.py && grep -q 'voiceforge-gemini-3.8-inside' bundle/voice_gate.py && echo VOICEFORGE_ONLY_ENTRY_OK
           if [ "${{ inputs.mode }}" = "upload-final" ] && [ ! -f bundle/voice-evidence.json ]; then echo "VOICE_GATE SEND_BACK stored final has no voice-evidence.json; route mode=revoice (source bundle) to produce named-voice final+bound evidence, then upload-final. No quota burned."; exit 3; fi
-      - name: revoice (humanizer script + named Google voice + bound evidence)
+      # VoiceForge ONLY: pool secrets below are consumed inside bundle/voiceforge.py; pipeline code never calls a TTS provider direct
+      - name: revoice (humanizer script + VoiceForge named voice Sulafat, 3.8 inside + bound evidence)
         if: startsWith(inputs.mode, 'revoice')
         env: {GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}", GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}", GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}", GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}", GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}", GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}", GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}", GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}", GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}", GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"}
         run: |

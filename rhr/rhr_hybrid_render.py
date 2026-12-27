@@ -16,6 +16,54 @@ def run(c): return subprocess.run(c,capture_output=True,text=True)
 def dur(p):
     r=run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',p])
     return float(r.stdout.strip() or 0)
+def _measure_loud(p):
+    import re as _re
+    r=run(['ffmpeg','-i',p,'-vn','-af','loudnorm=print_format=json','-f','null','-'])
+    mi=_re.search(r'"input_i"\s*:\s*"(-?[0-9.]+)"',r.stderr); mp=_re.search(r'"input_tp"\s*:\s*"(-?[0-9.]+)"',r.stderr)
+    return (float(mi.group(1)),float(mp.group(1))) if mi and mp else (None,None)
+def normalize_loudness(joined,audio):
+    """Iterative -14 LUFS / TP<=-1.6 normalize BEFORE voice gate (prevention
+    2026-12-27: prior batch -15.14/-15.04/-14.9/-14.77 SEND_BACK; old chain
+    targeted -13.7 then capped gain by TP headroom / skipped |gain|<=0.2,
+    leaving LUFS below -14.7). Compress+limit -> 2-pass linear loudnorm
+    I=-14 TP=-2 -> gain UP only to -14.0 capped at TP -1.8 (AAC headroom);
+    TP-blocked = stronger compression next round, never volume-down.
+    Fail-closed SEND_BACK if no round lands gate range."""
+    import re as _re, shutil as _sh
+    best=None  # (dist_to_-14, path, I, TP)
+    for attempt,(thr,ratio,lim) in enumerate([(0.09,6,0.70),(0.06,8,0.55),(0.04,10,0.45),(0.025,12,0.38)]):
+        jc=audio+f'.c{attempt}.wav'
+        r=run(['ffmpeg','-nostdin','-y','-v','error','-i',joined,'-af',
+               f'acompressor=threshold={thr}:ratio={ratio}:attack=5:release=200,alimiter=limit={lim}:attack=1:release=50:level=false,aresample=48000',
+               '-c:a','pcm_s16le',jc])
+        if r.returncode: raise SystemExit('audio compress failed: '+r.stderr[-400:])
+        r=run(['ffmpeg','-i',jc,'-vn','-af','loudnorm=I=-14:TP=-2.0:LRA=11:print_format=json','-f','null','-'])
+        mm={k:_re.search(rf'"{k}"\s*:\s*"(-?[0-9.]+)"',r.stderr) for k in ('input_i','input_tp','input_lra','input_thresh','target_offset')}
+        if all(mm.values()):
+            af2=(f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={mm['input_i'].group(1)}:measured_TP={mm['input_tp'].group(1)}"
+                 f":measured_LRA={mm['input_lra'].group(1)}:measured_thresh={mm['input_thresh'].group(1)}"
+                 f":offset={mm['target_offset'].group(1)}:linear=true,aresample=48000")
+        else:
+            af2='loudnorm=I=-14:TP=-2.0:LRA=11,aresample=48000'
+        cand=audio+f'.n{attempt}.wav'
+        r=run(['ffmpeg','-nostdin','-y','-v','error','-i',jc,'-af',af2,'-c:a','pcm_s16le',cand])
+        if r.returncode: raise SystemExit('audio loudnorm failed: '+r.stderr[-400:])
+        I,TP=_measure_loud(cand)
+        if I is not None and TP is not None:
+            gain=min(-14.0-I,-1.8-TP)
+            if gain>0.05:
+                r=run(['ffmpeg','-nostdin','-y','-v','error','-i',cand,'-af',f'volume={gain:.2f}dB','-c:a','pcm_s16le',cand+'.g.wav'])
+                if r.returncode==0: os.replace(cand+'.g.wav',cand); I,TP=_measure_loud(cand)
+        print(f'loudnorm attempt{attempt} thr{thr} ratio{ratio} lim{lim} I={I} TP={TP} target -14.0',flush=True)
+        if I is not None and TP is not None and TP<=-1.6 and (best is None or abs(I+14.0)<best[0]):
+            best=(abs(I+14.0),cand,I,TP)
+        if I is not None and TP is not None and -14.4<=I<=-13.6 and TP<=-1.6:
+            _sh.copyfile(cand,audio); return I,TP
+    if best and -14.6<=best[2]<=-13.4 and best[3]<=-1.6:
+        import shutil as _sh2; _sh2.copyfile(best[1],audio)
+        print(f'loudnorm best-of-rounds I={best[2]} TP={best[3]} (gate -14+-0.7)',flush=True); return best[2],best[3]
+    raise SystemExit(f'SEND_BACK loudness normalize failed best={best} target -14 LUFS TP<=-1.6; no upload')
+
 def resolve(p):
     if not p: return p
     if os.path.isabs(p): return p
@@ -184,32 +232,8 @@ def render(m,out):
     r=run(['ffmpeg','-nostdin','-y','-v','error','-i',resolve(m['source_audio']),'-i',inf_f,
            '-filter_complex',afc,'-map','[aout]','-c:a','pcm_s16le',joined])
     if r.returncode: raise SystemExit('audio join failed: '+r.stderr[-400:])
-    # 2026-12-26 crest cure: narration PLR too high for linear loudnorm I=-14/TP=-2
-    # (q6v4 -15.04/TP-1.03). Compress+limit BEFORE loudnorm measure so linear mode holds.
-    joined_c=f'{work}/joined_c.wav'
-    r=run(['ffmpeg','-nostdin','-y','-v','error','-i',joined,'-af','acompressor=threshold=0.09:ratio=6:attack=5:release=200,alimiter=limit=0.70:attack=1:release=50:level=false,aresample=48000','-c:a','pcm_s16le',joined_c])
-    if r.returncode: raise SystemExit('audio compress failed: '+r.stderr[-400:])
-    joined=joined_c
-    r=run(['ffmpeg','-i',joined,'-vn','-af','loudnorm=I=-13.7:TP=-2.0:LRA=11:print_format=json','-f','null','-'])
-    import re as _re
-    mm={k:_re.search(rf'"{k}"\s*:\s*"(-?[0-9.]+)"',r.stderr) for k in ('input_i','input_tp','input_lra','input_thresh','target_offset')}
-    if all(mm.values()):
-        af2=(f"loudnorm=I=-13.7:TP=-2.0:LRA=11:measured_I={mm['input_i'].group(1)}:measured_TP={mm['input_tp'].group(1)}"
-             f":measured_LRA={mm['input_lra'].group(1)}:measured_thresh={mm['input_thresh'].group(1)}"
-             f":offset={mm['target_offset'].group(1)}:linear=true,aresample=48000")
-    else:
-        af2='loudnorm=I=-13.7:TP=-2.0:LRA=11,aresample=48000'
-    r=run(['ffmpeg','-nostdin','-y','-v','error','-i',joined,'-af',af2,'-c:a','pcm_s16le',audio])
-    if r.returncode: raise SystemExit('audio loudnorm failed: '+r.stderr[-400:])
-    r=run(['ffmpeg','-i',audio,'-vn','-af','loudnorm=print_format=json','-f','null','-'])
-    _mi=_re.search(r'"input_i"\s*:\s*"(-?[0-9.]+)"',r.stderr); _mp=_re.search(r'"input_tp"\s*:\s*"(-?[0-9.]+)"',r.stderr)
-    if _mi and _mp:
-        # 2026-12-26 root fix q6v4 TP -0.93/-1.17 SEND_BACK, limiter0.60 starved LUFS -14.94: cap gain by TP headroom to -2.2, no final limiter/volume
-        _gain=min(-13.8-float(_mi.group(1)), -2.2-float(_mp.group(1)))
-        print(f'post-limiter I={_mi.group(1)} TP={_mp.group(1)} gain={_gain:.2f}dB',flush=True)
-        if abs(_gain)>0.2:
-            r=run(['ffmpeg','-nostdin','-y','-v','error','-i',audio,'-af',f'volume={_gain:.2f}dB','-c:a','pcm_s16le',audio+'.gain.wav'])
-            if r.returncode==0: os.replace(audio+'.gain.wav',audio)
+    _I,_TP=normalize_loudness(joined,audio)
+    print(f'audio normalized I={_I} LUFS TP={_TP} (target -14, gate -14+-0.7/TP<=-1.5)',flush=True)
     print(f'audio prebuild done {time.time()-t0:.0f}s dur={dur(audio):.0f}s, final encode start',flush=True); t0=time.time()
     p=subprocess.Popen(['ffmpeg','-nostdin','-y','-v','error','-stats','-stats_period','30','-i',body,'-i',audio,
            # Final audio preserves 2-pass loudnorm I=-14 TP=-2 prebuild (2026-12-26 fix:

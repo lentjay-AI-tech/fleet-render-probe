@@ -1,43 +1,35 @@
 #!/usr/bin/env python3
-"""RHR revoice: humanized single-narrator script -> Gemini TTS named voice ->
-pauses -> ASR word timestamps/WER -> word captions -> cue remap -> manifest.
-Run inside bundle dir. Env GEMINI_KEYS_ENV/GEMINI_KEY_1..8. $0 free pool rotate."""
-import base64,difflib,hashlib,json,os,re,statistics,subprocess,sys,time,urllib.request,urllib.error
-MODELS=["gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts","gemini-2.5-flash-preview-tts","gemini-2.5-pro-preview-tts","gemini-3.1-flash-tts-preview"]
-STYLE=("Read the following transcript aloud in a warm, natural female podcast-host voice. "
- "Conversational and confident, relaxed human pace of about 150 words per minute, with natural "
- "breathing pauses at commas and full stops. Never rush. Do not add or skip any words.\n\nTranscript:\n")
+"""RHR revoice: humanized single-narrator script -> VoiceForge ONLY
+(owner 2026-12-27 01:10 ET: pipelines call VoiceForge only for TTS/cloned
+voice, never Gemini/other TTS direct; Gemini 3.8 TTS is the commercial-safe
+primary INSIDE VoiceForge only) -> pauses -> ASR word timestamps/WER ->
+word captions -> cue remap -> manifest. Run inside bundle dir with
+voiceforge.py beside this file (workflow fetches both from repo rhr/).
+Fallback/generic engines are never accepted: only
+voiceforge-gemini-3.8-inside:* evidence passes; pool pacing $0 rotate
+happens inside VoiceForge."""
+import difflib,hashlib,json,os,re,statistics,subprocess,sys,time
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+import voiceforge
+VF_ENGINES=[]
 def run(c,**k): return subprocess.run(c,capture_output=True,text=True,**k)
 def dur(p):
  r=run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',p]); return float(r.stdout.strip() or 0)
-def keys():
- ks=[ln.split("=",1)[1].strip().strip('"').strip("'") for ln in os.environ.get("GEMINI_KEYS_ENV","").splitlines() if "=" in ln and not ln.strip().startswith("#")]
- ks+=[os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)]; ks+=[os.environ.get("GEMINI_API_KEY","")]
- return [k for k in dict.fromkeys(ks) if k]
-KS=keys(); assert KS,'no Gemini keys in env'
-dead=set()  # (model,slot) exhausted this run
 def synth(text,voice,plain=False):
- prompt=text if plain else STYLE+text
+ # plain text only (style prompt leaks, 2026-12-22 proof); voice = named
+ # VoiceForge preset (Sulafat). No provider call exists in this file.
  for _round in range(16):
-  for model in MODELS:
-   for slot,k in enumerate(KS):
-    if (model,slot) in dead: continue
-    body={"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"responseModalities":["AUDIO"],
-     "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":voice}}}}}
-    req=urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-     data=json.dumps(body).encode(),headers={"Content-Type":"application/json","x-goog-api-key":k})
-    try:
-     r=json.load(urllib.request.urlopen(req,timeout=240))
-     raw=base64.b64decode(r['candidates'][0]['content']['parts'][0]['inlineData']['data'])
-     return raw,model,slot
-    except urllib.error.HTTPError as e:
-     print(f"tts {model} slot{slot} HTTP{e.code}",flush=True)
-     if e.code in (400,401,402,403): dead.add((model,slot))  # 429=rotate+pace, never dead (quota-never-stops)
-     continue
-    except Exception as e:
-     print(f"tts {model} slot{slot} {type(e).__name__}",flush=True); continue
-  print(f'tts pool round {_round} exhausted, pacing 60s',flush=True); time.sleep(60)
- raise SystemExit('TTS_POOL_EXHAUSTED all models/keys (wait quota reset midnight PT, $0)')
+  out,meta=voiceforge.synth(text,voice,engine='voiceforge',fmt='wav',speaker_boost=False)
+  eng=meta['engine']
+  if eng.startswith('voiceforge-gemini-3.8-inside:'):
+   VF_ENGINES.append(eng); return str(out),eng,meta.get('gemini_statuses')
+  print(f"voiceforge non-3.8 engine {eng} statuses={meta.get('gemini_statuses')} pacing 60s (fallback/generic SEND_BACK, never accepted)",flush=True)
+  time.sleep(60)
+ raise SystemExit('VOICEFORGE_POOL_EXHAUSTED all rounds (wait quota reset, $0; no direct-TTS fallback)')
+def to_chunk(src,wav):
+ r=run(['ffmpeg','-y','-v','error','-i',src,
+        '-af','silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,aresample=48000',wav])
+ assert r.returncode==0,r.stderr[-300:]
 def norm_words(t): return re.findall(r"[a-z0-9']+",t.lower())
 def asr(path,model):
  # bypass faster-whisper PyAV decode (av metadata_errors TypeError 2026-12-22): ffmpeg -> float32 array
@@ -58,48 +50,43 @@ def main():
  plain=True; wavs=[]; log=[]  # style prompt leaks on flash-lite (2026-12-22 proof); voice+punctuation+atempo carry pacing
  for i,ch in enumerate(script['chunks']):
   wav=f"tts-cache/chunk{i:03d}.wav"; side=f"tts-cache/chunk{i:03d}.sha"
-  want=hashlib.sha256(ch['text'].encode()).hexdigest()
-  if os.path.exists(wav) and dur(wav)>2 and os.path.exists(side) and open(side).read().strip()==want:
-   print(f"chunk{i} cache reuse {dur(wav):.1f}s",flush=True)
+  want=hashlib.sha256((ch['text']+'|voiceforge|'+voice).encode()).hexdigest()
+  _side=open(side).read().strip() if os.path.exists(side) else ''
+  if os.path.exists(wav) and dur(wav)>2 and _side.startswith(want+'|voiceforge-gemini-3.8-inside:'):
+   VF_ENGINES.append(_side.split('|',1)[1]); log.append({'chunk':i,'engine':_side.split('|',1)[1],'cache':'voiceforge'})
+   print(f"chunk{i} voiceforge cache reuse {dur(wav):.1f}s",flush=True)
   else:
-   raw,model,slot=synth(ch['text'],voice,plain=plain)
-   open('tts-cache/tmp.pcm','wb').write(raw)
-   r=run(['ffmpeg','-y','-v','error','-f','s16le','-ar','24000','-ac','1','-i','tts-cache/tmp.pcm',
-          '-af','silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,aresample=48000',wav])
-   assert r.returncode==0,r.stderr[-300:]
-   print(f"chunk{i} OK {model} slot{slot} {dur(wav):.1f}s words{len(ch['text'].split())}",flush=True)
+   src,engine,_st=synth(ch['text'],voice,plain=plain)
+   to_chunk(src,wav)
+   print(f"chunk{i} OK {engine} {dur(wav):.1f}s words{len(ch['text'].split())}",flush=True)
    if len(ch['text'].split())/max(dur(wav),1)*60>215 and len(ch['text'])>800:
     print(f"chunk{i} TRUNCATED suspect, split-retry",flush=True)
     sents=re.split(r'(?<=[.!?])\s+',ch['text']); half=len(sents)//2; sub=[]
     for part in (' '.join(sents[:half]),' '.join(sents[half:])):
-     raw2,model,slot=synth(part,voice,plain=True); open('tts-cache/tmp.pcm','wb').write(raw2)
+     src2,engine,_st=synth(part,voice,plain=True)
      sp=f"tts-cache/chunk{i:03d}-{len(sub)}.wav"
-     run(['ffmpeg','-y','-v','error','-f','s16le','-ar','24000','-ac','1','-i','tts-cache/tmp.pcm',
-          '-af','silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,aresample=48000',sp])
+     to_chunk(src2,sp)
      sub.append(sp)
     open('tts-cache/sub.txt','w').write(''.join(f"file '{os.path.abspath(x)}'\n" for x in sub))
     run(['ffmpeg','-y','-v','error','-f','concat','-safe','0','-i','tts-cache/sub.txt','-c:a','pcm_s16le',wav])
     print(f"chunk{i} split done {dur(wav):.1f}s",flush=True)
-   log.append({'chunk':i,'model':model,'slot':slot})
+   log.append({'chunk':i,'engine':engine})
    if i==0 and not plain:
     heard=' '.join(w['w'] for w in asr(wav,wm)[:12]).lower()
     want=' '.join(norm_words(ch['text'])[:6])
     print('chunk0 heard:',heard,'| want start:',want,flush=True)
     if any(x in heard for x in ('transcript','podcast-host','words per minute','read the following')):
      print('STYLE LEAK -> plain text all chunks, redo chunk0',flush=True); plain=True; os.remove(wav)
-     raw,model,slot=synth(ch['text'],voice,plain=True); open('tts-cache/tmp.pcm','wb').write(raw)
-     run(['ffmpeg','-y','-v','error','-f','s16le','-ar','24000','-ac','1','-i','tts-cache/tmp.pcm',
-          '-af','silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,aresample=48000',wav])
+     src,engine,_st=synth(ch['text'],voice,plain=True)
+     to_chunk(src,wav)
   # per-chunk ASR guard: resynth if word-count ratio implausible (repeats/truncation)
   for _try in range(2):
    _aw=asr(wav,wm); _ratio=len(_aw)/max(1,len(ch['text'].split()))
    if 0.75<=_ratio<=1.25: break
    print(f"chunk{i} ASR ratio {_ratio:.2f} resynth {_try+1}",flush=True)
-   raw,model,slot=synth(ch['text'],voice,plain=True)
-   open('tts-cache/tmp.pcm','wb').write(raw)
-   run(['ffmpeg','-y','-v','error','-f','s16le','-ar','24000','-ac','1','-i','tts-cache/tmp.pcm',
-        '-af','silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,aresample=48000',wav])
-  open(side,'w').write(want)
+   src,engine,_st=synth(ch['text'],voice,plain=True)
+   to_chunk(src,wav)
+  open(side,'w').write(want+'|'+(VF_ENGINES[-1] if VF_ENGINES else 'voiceforge-gemini-3.8-inside:cache'))
   wavs.append(wav)
  # join with breathing pauses: 0.45s chunk, 1.2s section
  parts=[]
@@ -256,7 +243,7 @@ def main():
  # manifest + packet chapters rescale
  old_d=cs_old['cues'][-1]['end_s']
  man['source_audio']='narration.wav'; man['cue_sheet']='cue-sheet-revoice.json'; man['captions_ass']='captions-word.ass'
- man['voice']={'voice':voice,'provider':'Google Gemini TTS (named voice)','script_sha256':script['script_sha256'],
+ man['voice']={'voice':voice,'provider':'VoiceForge (Gemini 3.8 TTS inside VoiceForge only)','voiceforge_engine':'+'.join(dict.fromkeys(VF_ENGINES)),'script_sha256':script['script_sha256'],
   'humanizer':'Cicely Berry seat single-narrator strip-interjections','pacing':'Tom Cross seat 150wpm pauses'}
  man['delete_old']=False; man['revoice_2026_12_22']=True
  if os.path.exists('studio-packet.json'):
@@ -274,7 +261,7 @@ def main():
   man['metadata']['tags']=pk.get('tags',man['metadata'].get('tags'))
   if pk.get('playlist_id'): man['metadata']['playlist_id']=pk['playlist_id']
  json.dump(man,open('manifest.json','w'),indent=1)
- ev={'voice':voice,'provider':'Google Gemini TTS (named voice)','stock_notebooklm_banter':False,
+ ev={'voice':voice,'provider':'VoiceForge (Gemini 3.8 TTS inside VoiceForge only)','voiceforge_engine':'+'.join(dict.fromkeys(VF_ENGINES)),'stock_notebooklm_banter':False,
   'filler_per_100w':script['filler_per_100w'],'script_sha256':script['script_sha256'],'instruction_leakage':False,
   'sfx_between_phrases':False,'wpm':round(wpm,1),'median_sentence_gap_s':round(med_gap,3),'burst_wpm_p95':p95,
   'wer':round(wer,4),'asr_words':len(aw),'ref_words':len(ref),'narration_s':round(d,1),'tempo':round(tempo,3),

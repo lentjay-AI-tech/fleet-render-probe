@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """RHR voice/humanizer gate (owner 2026-12-22: voiceover horrible, fix it).
-Fail-closed: no upload without evidence bound to final sha256 proving named
-Google voice, humanized single-narrator script, pacing/pauses, WER, holes,
+Fail-closed: no upload without evidence bound to final sha256 proving
+VoiceForge-voiced named voice (owner 2026-12-27 01:10 ET: VoiceForge only,
+Gemini 3.8 inside it; direct/other TTS + generic/fallback = SEND_BACK),
+humanized single-narrator script, pacing/pauses, WER, holes,
 tail, loudness. Applies to ALL 116 RHR uploads via runner_finish.py."""
 NAMED_GOOGLE_VOICES={'Sulafat','Aoede','Kore','Leda','Vindemiatrix','Achernar','Despina','Erinome',
  'Gacrux','Laomedeia','Pulcherrima','Algenib','Charon','Fenrir','Orus','Puck','Zephyr','Autonoe',
@@ -9,9 +11,14 @@ NAMED_GOOGLE_VOICES={'Sulafat','Aoede','Kore','Leda','Vindemiatrix','Achernar','
 def _score(cond,good,ok): return good if cond else ok
 def evaluate(ev):
  r=[]; s={}
- if ev.get('voice') not in NAMED_GOOGLE_VOICES: r.append(f"voice: {ev.get('voice')!r} not named Google voice SEND_BACK")
- if 'google' not in str(ev.get('provider','')).lower() or 'gemini' not in str(ev.get('provider','')).lower():
-  r.append('provider: not Google Gemini TTS SEND_BACK')
+ if ev.get('voice') not in NAMED_GOOGLE_VOICES: r.append(f"voice: {ev.get('voice')!r} not named voice SEND_BACK")
+ if 'voiceforge' not in str(ev.get('provider','')).lower():
+  r.append('provider: not VoiceForge SEND_BACK (direct/other TTS banned)')
+ _eng=str(ev.get('voiceforge_engine',''))
+ if not _eng.startswith('voiceforge-gemini-3.8-inside:') or not _eng.rstrip().endswith(':'+str(ev.get('voice'))):
+  r.append(f'engine: {_eng!r} not voiceforge-gemini-3.8-inside:<model>:{ev.get("voice")} SEND_BACK')
+ if any(x in _eng.lower() for x in ('fallback','flite','edge','noncommercial','generic')):
+  r.append('engine: fallback/generic voice SEND_BACK')
  if ev.get('stock_notebooklm_banter'): r.append('voice: stock NotebookLM banter SEND_BACK')
  s['voice']=96 if not r else 40
  f=ev.get('filler_per_100w'); 
@@ -46,4 +53,4 @@ def evaluate(ev):
  if not ev.get('final_sha256'): r.append('binding: final sha256 missing SEND_BACK')
  overall=min(s.values()) if s else 0
  return {'verdict':'PASS' if not r and overall>90 else 'SEND_BACK','reasons':r,'scores':s,'overall_min_part':overall,
-         'judge':'Ren Klyce seat (independent of voice picker Cicely Berry/Tom Cross)','gate':'rhr-voice-humanizer-v1'}
+         'judge':'Ren Klyce seat (independent of voice picker Cicely Berry/Tom Cross)','gate':'rhr-voice-humanizer-v2-voiceforge-only'}
