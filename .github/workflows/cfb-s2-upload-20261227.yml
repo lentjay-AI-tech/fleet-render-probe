@@ -18,9 +18,11 @@ jobs:
     steps:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install -q requests
+      - name: deps
+        run: pip install -q requests
       - name: Fetch uploader script
-        run: curl -fsSL -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/lentjay-AI-tech/fleet-render-probe/contents/.github/scripts/cfb_s2_upload.py?ref=main" -o /tmp/cfb_s2_upload.py
+        run: >-
+          curl -fsSL -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/lentjay-AI-tech/fleet-render-probe/contents/.github/scripts/cfb_s2_upload.py?ref=main" -o /tmp/cfb_s2_upload.py
       - name: Decrypt + upload public + thumbnail + readback
         env:
           RUN_ID: ${{ inputs.run_id }}
