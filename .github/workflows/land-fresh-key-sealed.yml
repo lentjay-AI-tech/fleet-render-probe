@@ -1,0 +1,32 @@
+name: land-fresh-key-sealed
+# Blind transfer: encrypts GEMINI_KEY_FRESH1227 secret with a one-time RSA
+# public key (private half only on owner VM). Artifact = ciphertext only.
+# Value never printed; Actions masks the secret. Owner-authorized 2026-12-27.
+on:
+  workflow_dispatch:
+jobs:
+  seal:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Seal fresh key + probe 3.8-lite status
+        env:
+          FRESH: ${{ secrets.GEMINI_KEY_FRESH1227 }}
+        run: |
+          set -euo pipefail
+          test -n "$FRESH" || { echo "secret GEMINI_KEY_FRESH1227 missing"; exit 1; }
+          cat > pub.pem <<'PEM'
+[ARMOR_BLOCK_PLACEHOLDER_1]          PEM
+          printf %s "$FRESH" | openssl pkeyutl -encrypt -pubin -inkey pub.pem \
+            -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 \
+            -out sealed.bin
+          echo "sealed_bytes=$(stat -c%s sealed.bin)"
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Content-Type: application/json" -H "x-goog-api-key: $FRESH" \
+            -d '{"contents":[{"parts":[{"text":"Say: ready"}]}],"generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Algenib"}}}}}' \
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent")
+          echo "probe_3.8_lite_status=$code"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealed-fresh-key
+          path: sealed.bin
+          retention-days: 1
