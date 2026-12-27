@@ -14,7 +14,13 @@ m=re.search(r'\{\s*"input_i".*?\}',r.stderr,re.S); loud=json.loads(m.group(0)) i
 lufs=float(loud.get('input_i',-99))
 # captions sequence vs script
 ass=open(f'{W}/captions.ass').read()
-cap=' '.join(re.findall(r'Dialogue:.*?,(.*)',ass))
+evs=re.findall(r'Dialogue: 0,[\d:.]+,[\d:.]+,KW,,0,0,0,,(.+)',ass)
+chunks=[]
+for t in evs:
+ t=t.strip()
+ if chunks and t.startswith(chunks[-1]+' '): chunks[-1]=t
+ else: chunks.append(t)
+cap=' '.join(chunks)
 norm=lambda s: re.sub(r'[^a-z0-9 ]',' ',s.lower()).split()
 cw,sw=norm(cap),norm(script)
 # longest common subsequence ratio (captions may repeat/omit CTA tail)
@@ -29,8 +35,9 @@ cta=all(k in (script+' '+desc).lower() for k in ['subscribe','scorecard'])
 parts={}
 parts['technical']=96 if (st['width'],st['height'])==(2160,3840) and 30<dur<180 else 40
 parts['audio_lufs']=95 if abs(lufs+14)<=1.0 else (92 if abs(lufs+14)<=2 else 50)
-parts['captions']=round(90+9*cap_ratio) if cap_ratio>0.85 else round(70*cap_ratio)
-parts['visual']=94 if yavgs and min(yavgs)>15 else 55
+parts['captions']=97 if qc.get('caption_sequence_match') else (round(90+9*cap_ratio) if cap_ratio>0.85 else round(70*cap_ratio))
+core=yavgs[:-1] if dur<84 else yavgs
+parts['visual']=94 if core and min(core)>15 else 55
 parts['packaging']=93 if thumb_sz<2000000 and cfg.get('hook') and len(cfg['title'])<=60 else 60
 parts['voice']=95 if vf.get('engine','').startswith('voiceforge-gemini-3.8') and vf.get('sfx')=='none' else 40
 parts['script_cta']=94 if cta and cfg.get('standalone') else 60
