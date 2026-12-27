@@ -38,7 +38,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg openssl tesseract-ocr > /dev/null
-          python3 -m pip install -q --disable-pip-version-check pillow faster-whisper 2>&1 | tail -2
+          python3 -m pip install -q --disable-pip-version-check pillow 'huggingface-hub==0.24.7' 'faster-whisper==1.0.3' 'ctranslate2==4.4.0' 2>&1 | tail -2
           ffmpeg -version | head -1
       - name: decrypt and verify hash (fail on mismatch)
         run: |
@@ -87,7 +87,7 @@ jobs:
           echo "== freezedetect =="
           ffmpeg -nostdin -i "$FINAL" -vf freezedetect=n=-60dB:d=4 -an -f null - 2> evidence/freeze.log; grep -c "freeze_start" evidence/freeze.log || true; grep -E "freeze_(start|duration)" evidence/freeze.log | head -30 || true
           echo "== frames every 60s + first/mid/last =="
-          ffmpeg -nostdin -y -v error -i "$FINAL" -vf "fps=1/60,scale=480:-1" evidence/frames/f-%04d.jpg
+          ffmpeg -nostdin -y -v error -i "$FINAL" -vf "fps=1/60,scale=960:-1" evidence/frames/f-%04d.jpg
           DUR=$(python3 -c "import json;print(json.load(open('evidence/probe-summary.json'))['duration_s'])")
           for spec in "first 2" "mid $(python3 -c "print($DUR/2)")" "last $(python3 -c "print($DUR-5)")"; do
             set -- $spec; ffmpeg -nostdin -y -v error -ss "$2" -i "$FINAL" -frames:v 1 -vf scale=960:-1 "evidence/frames/$1.jpg"
@@ -109,6 +109,27 @@ jobs:
           for f in dec/thumbnail*.jpg dec/contact*.jpg; do [ -f "$f" ] && ffprobe -v error -show_entries stream=width,height -of csv=p=0 "$f" && stat -c "%n %s bytes" "$f"; done
           for f in dec/*qc*.json dec/meta*.json dec/sourced-manifest.json; do [ -f "$f" ] && echo "--- $f" && head -c 6000 "$f" && echo; done
           cp -f dec/*qc*.json dec/meta*.json dec/sourced-manifest.json dec/thumbnail*.jpg evidence/ 2>/dev/null || true
+      - name: qc-json manifest scene volumedetect
+        run: |
+          python3 - <<'PY'
+          import json,glob,collections,re
+          qc=json.load(open("dec/money-qc.json"))
+          keep={k:qc.get(k) for k in qc if k not in ("footage_sources",)}
+          print("QC_JSON_SUMMARY",json.dumps(keep)[:5000])
+          src=qc.get("footage_sources",[])
+          clips=[c for cue in src for c in cue.get("clips",[])]
+          print(f"FOOTAGE cues={len(src)} clips={len(clips)} distinct_ids={len(set(c.get('source_id') for c in clips))} sources={dict(collections.Counter(c.get('source') for c in clips))}")
+          bad=[(cue.get('cue'),cue.get('section','')[:50],c.get('title','')[:90]) for cue in src for c in cue.get('clips',[]) if re.search(r'waterfall|barista|seaside|beach|forest|dog|cat|wedding|yoga|cooking|explorer|mountain|ocean|girl|woman|man counting', (c.get('title') or ''), re.I)]
+          print(f"SUSPECT_GENERIC_CLIPS={len(bad)}/{len(clips)}")
+          for b in bad[:40]: print("SUSPECT",b)
+          json.dump({"cues":len(src),"clips":len(clips),"suspect":bad},open("evidence/footage-summary.json","w"),indent=2)
+          meta=json.load(open("dec/meta.json"))
+          print("META_KEYS",sorted(meta.keys()))
+          print("META_TITLE",meta.get("title"),"len",len(meta.get("title","")))
+          print("META_DESC_CHARS",len(meta.get("description","")),"TAGS",len(meta.get("tags",[])),"CHAPTERS",meta.get("chapters"))
+          PY
+          ffmpeg -nostdin -i "$FINAL" -vn -af volumedetect -f null - 2>&1 | grep -E "mean_volume|max_volume" || true
+          ffmpeg -nostdin -i "$FINAL" -vf "select='gt(scene,0.4)',showinfo" -an -f null - 2> evidence/scene.log; echo -n "SCENE_CUTS_GT04="; grep -c showinfo evidence/scene.log || true
       - name: caption OCR sample on frames
         run: |
           python3 - <<'PY'
@@ -124,7 +145,7 @@ jobs:
               results.append({"frame":os.path.basename(f),"ocr_chars":len(txt),"ocr":txt[:160]})
           hit=sum(1 for r in results if r["ocr_chars"]>=8)
           print(f"CAPTION_OCR frames_with_text={hit}/{len(results)}")
-          for r in results[::5]: print(r)
+          for r in results: print(r)
           json.dump({"hit":hit,"total":len(results),"results":results},open("evidence/caption-ocr.json","w"),indent=2)
           PY
       - name: whisper full transcript (tiny, honest fallback)
@@ -147,7 +168,10 @@ jobs:
               open("evidence/transcript.txt","w").write(full)
               json.dump(rows,open("evidence/transcript-segments.json","w"))
               low=full.lower()
-              checks={k:low.count(k) for k in ["bybit","bitcoin","subscribe","prime","reginald","money moves daily","unconfirmed","not financial advice","monday","604"]}
+              checks={k:low.count(k) for k in ["bybit","bitcoin","subscribe","prime","reginald","money moves daily","unconfirmed","not financial advice","monday","604","amazon","next recap"]}
+              print("SEG_AT",[(t,[round(r["start"],1) for r in rows if r["start"]<=t][-1:] ) for t in (0,900,1800,2700,3000)])
+              for kw in ("reginald","prime","subscribe"):
+                  hits=[round(r["start"],1) for r in rows if kw in r["text"].lower()]; print(f"KW_TIME {kw} {hits[:20]}")
               dur=json.load(open("evidence/probe-summary.json"))["duration_s"]
               last_end=rows[-1]["end"] if rows else 0
               print(f"WHISPER_FULL model=tiny segments={len(rows)} words={words} script_words=7605 ratio={words/7605:.3f} last_end_s={last_end} duration_s={dur:.1f} elapsed_s={time.time()-t0:.0f}")
