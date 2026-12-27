@@ -1,0 +1,30 @@
+name: alexa0100-retrieve
+on:
+  workflow_dispatch:
+jobs:
+  retrieve:
+    environment: alexa-wire-20261227-0100
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ secrets.ALEXA0100_PACKET_PASS }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq unzip zip > /dev/null
+          gh run download 52103498479 -R lentjay-AI-tech/fleet-render-probe -n alexa-wire-20261227-0100-final -D /tmp/art
+          find /tmp/art -type f | head
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/art/final.zip.enc -out /tmp/final.zip -pass env:PACKET_PASS
+          mkdir -p /tmp/final && unzip -q -o /tmp/final.zip -d /tmp/final
+          ls -lh /tmp/final; sha256sum /tmp/final/final-3840x2160.mp4; cat /tmp/final/render-qc.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alexa-wire-20261227-0100-mp4
+          path: |
+            /tmp/final/final-3840x2160.mp4
+            /tmp/final/render-qc.json
+            /tmp/final/frames
+            /tmp/final/captions.ass
+            /tmp/final/timing.json
+          retention-days: 7
+          if-no-files-found: error
