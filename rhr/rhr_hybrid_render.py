@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """RHR hybrid render lane (2026-12-21). Fail-closed.
 Montage: hybrid cue windows (LITERAL clip_file / CONCEPT footage-pool), footage MUTED.
-Audio: own source-audio only, loudnorm I=-14 TP=-1.5 (infomercial audio same).
+Audio: own source-audio only, AAC-measured I=-14+-0.4 TP<=-1.8 (gate -14+-0.7/TP<=-1.5).
 Captions: cue text chunked <=42 chars, proportional timing, ASS 1-line bottom size60 MarginV80.
 Infomercial: spliced at cue boundary nearest midpoint; captions after splice shifted.
 Credits: manifest credits[] -> description block (upload step) + credits.txt sidecar.
@@ -21,48 +21,102 @@ def _measure_loud(p):
     r=run(['ffmpeg','-i',p,'-vn','-af','loudnorm=print_format=json','-f','null','-'])
     mi=_re.search(r'"input_i"\s*:\s*"(-?[0-9.]+)"',r.stderr); mp=_re.search(r'"input_tp"\s*:\s*"(-?[0-9.]+)"',r.stderr)
     return (float(mi.group(1)),float(mp.group(1))) if mi and mp else (None,None)
+def _measure_aac(p):
+    """Encode-equivalent measurement: exact final-encode audio chain
+    (aresample=48000, AAC 192k) then loudnorm-measure the AAC. WAV TP
+    alone is NOT proof: AAC overshoot pushed wav TP -1.69 to AAC -1.33
+    (synthetic repro) and q7/q10 finals to -0.77/-1.41 vs gate -1.5."""
+    aac=p+'.aac.m4a'
+    for _ in range(2):
+        r=run(['ffmpeg','-nostdin','-y','-v','error','-i',p,'-vn','-af','aresample=48000',
+               '-c:a','aac','-b:a','192k',aac])
+        if r.returncode==0:
+            I,TP=_measure_loud(aac)
+            if I is not None:
+                try: os.remove(aac)
+                except OSError: pass
+                return I,TP
+    return (None,None)
+def _apply_limit(src,dst,ceil_db):
+    """True-peak limiter: oversample 192k so alimiter sees inter-sample
+    peaks, limit to ceil_db, back to 48k. latency=true keeps A/V sync."""
+    lim=10**(ceil_db/20.0)
+    r=run(['ffmpeg','-nostdin','-y','-v','error','-i',src,'-af',
+           f'aresample=192000,alimiter=limit={lim:.4f}:attack=1:release=50:level=false:latency=true,aresample=48000',
+           '-c:a','pcm_s16le',dst])
+    if r.returncode: raise SystemExit('audio limiter failed: '+r.stderr[-400:])
 def normalize_loudness(joined,audio):
-    """Iterative -14 LUFS / TP<=-1.6 normalize BEFORE voice gate (prevention
-    2026-12-27: prior batch -15.14/-15.04/-14.9/-14.77 SEND_BACK; old chain
-    targeted -13.7 then capped gain by TP headroom / skipped |gain|<=0.2,
-    leaving LUFS below -14.7). Compress+limit -> 2-pass linear loudnorm
-    I=-14 TP=-2 -> gain UP only to -14.0 capped at TP -1.8 (AAC headroom);
-    TP-blocked = stronger compression next round, never volume-down.
-    Fail-closed SEND_BACK if no round lands gate range."""
+    """Iterative -14 LUFS / final-AAC TP<=-1.8 normalize BEFORE voice gate.
+    2026-12-27 TP fix (q7 run52084165368 TP -0.77 I=-14.24, q10
+    run52090370275 TP -1.41 I=-14.26; gate -14+-0.7 TP<=-1.5 UNCHANGED):
+    prior a8418899 fixed integrated LUFS on the WAV (accept TP<=-1.6)
+    but never measured the AAC encode, whose overshoot broke the gate.
+    Now: compress+limit -> 2-pass loudnorm I=-14 TP<=-3.0 -> oversampled
+    true-peak limiter (ceil -2.6dBTP, stronger per attempt) -> measure
+    the AAC roundtrip; TP over -> lower ceiling by the excess and
+    re-limit; I low -> gain UP only within measured AAC TP headroom
+    (target TP -1.95); I high -> volume down; TP-blocked gain -> next
+    stronger compression attempt. Accept ONLY AAC I -14+-0.4 AND
+    AAC TP<=-1.8. Fail-closed SEND_BACK otherwise; no upload."""
     import re as _re, shutil as _sh
-    best=None  # (dist_to_-14, path, I, TP)
-    for attempt,(thr,ratio,lim) in enumerate([(0.09,6,0.70),(0.06,8,0.55),(0.04,10,0.45),(0.025,12,0.38)]):
+    best=None  # (dist_to_-14, path, I_aac, TP_aac) TP<=-1.8 only
+    attempts=[(0.09,6,0.70,-2.6,-3.0),(0.06,8,0.55,-3.0,-3.2),
+              (0.04,10,0.45,-3.4,-3.5),(0.025,12,0.38,-3.8,-3.8),
+              (0.015,16,0.32,-4.2,-4.2)]
+    for attempt,(thr,ratio,prelim,ceil,ln_tp) in enumerate(attempts):
         jc=audio+f'.c{attempt}.wav'
         r=run(['ffmpeg','-nostdin','-y','-v','error','-i',joined,'-af',
-               f'acompressor=threshold={thr}:ratio={ratio}:attack=5:release=200,alimiter=limit={lim}:attack=1:release=50:level=false,aresample=48000',
+               f'acompressor=threshold={thr}:ratio={ratio}:attack=5:release=200,aresample=192000,alimiter=limit={prelim}:attack=1:release=50:level=false:latency=true,aresample=48000',
                '-c:a','pcm_s16le',jc])
         if r.returncode: raise SystemExit('audio compress failed: '+r.stderr[-400:])
-        r=run(['ffmpeg','-i',jc,'-vn','-af','loudnorm=I=-14:TP=-2.0:LRA=11:print_format=json','-f','null','-'])
+        r=run(['ffmpeg','-i',jc,'-vn','-af',f'loudnorm=I=-14:TP={ln_tp}:LRA=11:print_format=json','-f','null','-'])
         mm={k:_re.search(rf'"{k}"\s*:\s*"(-?[0-9.]+)"',r.stderr) for k in ('input_i','input_tp','input_lra','input_thresh','target_offset')}
         if all(mm.values()):
-            af2=(f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={mm['input_i'].group(1)}:measured_TP={mm['input_tp'].group(1)}"
+            af2=(f"loudnorm=I=-14:TP={ln_tp}:LRA=11:measured_I={mm['input_i'].group(1)}:measured_TP={mm['input_tp'].group(1)}"
                  f":measured_LRA={mm['input_lra'].group(1)}:measured_thresh={mm['input_thresh'].group(1)}"
                  f":offset={mm['target_offset'].group(1)}:linear=true,aresample=48000")
         else:
-            af2='loudnorm=I=-14:TP=-2.0:LRA=11,aresample=48000'
-        cand=audio+f'.n{attempt}.wav'
-        r=run(['ffmpeg','-nostdin','-y','-v','error','-i',jc,'-af',af2,'-c:a','pcm_s16le',cand])
+            af2=f'loudnorm=I=-14:TP={ln_tp}:LRA=11,aresample=48000'
+        base=audio+f'.n{attempt}.wav'
+        r=run(['ffmpeg','-nostdin','-y','-v','error','-i',jc,'-af',af2,'-c:a','pcm_s16le',base])
         if r.returncode: raise SystemExit('audio loudnorm failed: '+r.stderr[-400:])
-        I,TP=_measure_loud(cand)
-        if I is not None and TP is not None:
-            gain=min(-14.0-I,-1.8-TP)
-            if gain>0.05:
-                r=run(['ffmpeg','-nostdin','-y','-v','error','-i',cand,'-af',f'volume={gain:.2f}dB','-c:a','pcm_s16le',cand+'.g.wav'])
-                if r.returncode==0: os.replace(cand+'.g.wav',cand); I,TP=_measure_loud(cand)
-        print(f'loudnorm attempt{attempt} thr{thr} ratio{ratio} lim{lim} I={I} TP={TP} target -14.0',flush=True)
-        if I is not None and TP is not None and TP<=-1.6 and (best is None or abs(I+14.0)<best[0]):
-            best=(abs(I+14.0),cand,I,TP)
-        if I is not None and TP is not None and -14.4<=I<=-13.6 and TP<=-1.6:
-            _sh.copyfile(cand,audio); return I,TP
-    if best and -14.6<=best[2]<=-13.4 and best[3]<=-1.6:
-        import shutil as _sh2; _sh2.copyfile(best[1],audio)
-        print(f'loudnorm best-of-rounds I={best[2]} TP={best[3]} (gate -14+-0.7)',flush=True); return best[2],best[3]
-    raise SystemExit(f'SEND_BACK loudness normalize failed best={best} target -14 LUFS TP<=-1.6; no upload')
+        try: os.remove(jc)
+        except OSError: pass
+        cand=audio+f'.f{attempt}.wav'
+        for it in range(5):
+            _apply_limit(base,cand,ceil)
+            I,TP=_measure_aac(cand)
+            print(f'loudnorm attempt{attempt} it{it} thr{thr} ratio{ratio} ceil{ceil:.2f}dBTP AAC I={I} TP={TP} accept -14+-0.4/TP<=-1.8',flush=True)
+            if I is None or TP is None: break
+            if TP<=-1.8 and (best is None or abs(I+14.0)<best[0]):
+                _sh.copyfile(cand,audio+'.best.wav'); best=(abs(I+14.0),audio+'.best.wav',I,TP)
+            if -14.4<=I<=-13.6 and TP<=-1.8:
+                _sh.copyfile(cand,audio)
+                for _f in (base,cand,audio+'.best.wav'):
+                    try: os.remove(_f)
+                    except OSError: pass
+                return I,TP
+            if TP>-1.8:
+                ceil-=(TP+1.95)+0.2  # aim AAC TP -1.95, re-limit from base
+                continue
+            gain=-14.0-I
+            if gain>0:
+                head=-1.95-TP  # gain UP only w/ measured AAC TP headroom
+                if head<=0.05:
+                    ceil-=(gain-head)+0.15; continue  # limit harder to make headroom
+                gain=min(gain,head)
+            if abs(gain)<=0.05: break  # TP-blocked: stronger attempt next
+            r=run(['ffmpeg','-nostdin','-y','-v','error','-i',cand,'-af',f'volume={gain:.3f}dB',
+                   '-c:a','pcm_s16le',base+'.g.wav'])
+            if r.returncode: break
+            os.replace(base+'.g.wav',base); ceil+=gain  # don't re-limit gain away
+        for _f in (base,cand):
+            try: os.remove(_f)
+            except OSError: pass
+    if best and -14.4<=best[2]<=-13.6 and best[3]<=-1.8:
+        _sh.copyfile(best[1],audio)
+        print(f'loudnorm best-of-rounds AAC I={best[2]} TP={best[3]}',flush=True); return best[2],best[3]
+    raise SystemExit(f'SEND_BACK loudness normalize failed best={best} target AAC -14+-0.4 LUFS TP<=-1.8; no upload')
 
 def resolve(p):
     if not p: return p
@@ -236,9 +290,9 @@ def render(m,out):
     print(f'audio normalized I={_I} LUFS TP={_TP} (target -14, gate -14+-0.7/TP<=-1.5)',flush=True)
     print(f'audio prebuild done {time.time()-t0:.0f}s dur={dur(audio):.0f}s, final encode start',flush=True); t0=time.time()
     p=subprocess.Popen(['ffmpeg','-nostdin','-y','-v','error','-stats','-stats_period','30','-i',body,'-i',audio,
-           # Final audio preserves 2-pass loudnorm I=-14 TP=-2 prebuild (2026-12-26 fix:
-           # was volume/limiter stack + loudnorm I=-11.4 defeating -14, QC -14±1.5 fail risk).
-           # Limiter 0.79 (-2.04dB) only caps AAC overshoot; no SFX/music added, footage muted.
+           # Final audio = normalize_loudness prebuild, already AAC-roundtrip
+           # measured I=-14+-0.4 TP<=-1.8; encode here is that same AAC 192k
+           # chain, no further gain/limiting. No SFX/music, footage muted.
            '-filter_complex',f'[0:v]ass={ass},scale=3840:2160:flags=bilinear[vout];[1:a]aresample=48000[aout]','-map','[vout]','-map','[aout]','-c:v','libx264','-preset','ultrafast','-crf','27',
            '-c:a','aac','-b:a','192k','-movflags','+faststart',out],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     tail=[]
