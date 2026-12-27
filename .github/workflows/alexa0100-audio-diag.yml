@@ -22,5 +22,9 @@ jobs:
           ffmpeg -y -v error -i norm.wav -c:a aac -b:a 192k -ar 48000 test.m4a
           echo "== aac192 ebur"; ffmpeg -nostats -i test.m4a -map 0:a -af ebur128=peak=true -f null - 2>&1 | tail -14
           echo "== aac192 astats"; ffmpeg -nostats -i test.m4a -af astats=metadata=1:reset=0 -f null - 2>&1 | grep -E "Peak level|RMS level" | tail -2
+          ffmpeg -y -v error -i norm.wav -c:a aac -b:a 192k -aac_is 0 -aac_ms 0 -ar 48000 test2.m4a
+          echo "== aac no-is-ms ebur"; ffmpeg -nostats -i test2.m4a -map 0:a -af ebur128=peak=true -f null - 2>&1 | tail -14
+          ffmpeg -y -v error -i norm.wav -ac 1 -c:a aac -b:a 128k -ar 48000 test3.m4a
+          echo "== aac mono ebur"; ffmpeg -nostats -i test3.m4a -map 0:a -af ebur128=peak=true -f null - 2>&1 | tail -14
           ffmpeg -y -v error -i norm.wav -c:a libopus -b:a 160k test.opus
           echo "== opus ebur"; ffmpeg -nostats -i test.opus -map 0:a -af ebur128=peak=true -f null - 2>&1 | tail -14
