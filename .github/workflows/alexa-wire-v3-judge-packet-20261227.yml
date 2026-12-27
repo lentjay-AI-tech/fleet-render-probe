@@ -1,0 +1,46 @@
+name: alexa-wire-v3-judge-packet-20261227
+on:
+  workflow_dispatch:
+concurrency:
+  group: alexa-wire-render-precedence
+  cancel-in-progress: false
+jobs:
+  packet:
+    environment: alexa-wire-cure
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: alexa-wire-v3-final2
+          run-id: 52165802594
+          github-token: ${{ github.token }}
+          path: /tmp/art
+      - name: decrypt + verify sha + judge proxy (no re-render)
+        env:
+          PACKET_PASS: ${{ secrets.CURE_PACKET_PASS }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "::add-mask::$PACKET_PASS"
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg zip unzip > /dev/null
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/art/v3-final.zip.enc -out /tmp/v3-final.zip -pass env:PACKET_PASS
+          mkdir -p /tmp/out && cd /tmp/out && unzip -q -o /tmp/v3-final.zip
+          echo "29f531fe4fd187e8e186263b3547875407b1141aecd6432ed7448bb7a5b2e3e6  final-v3-3840x2160.mp4" | sha256sum -c -
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 final-v3-3840x2160.mp4
+          ffmpeg -v error -i final-v3-3840x2160.mp4 -vf scale=960:540 -c:v libx264 -preset veryfast -crf 30 -c:a aac -b:a 96k -movflags +faststart judge-proxy-960x540.mp4
+          ffmpeg -v error -i final-v3-3840x2160.mp4 -vn -c:a libmp3lame -b:a 96k ear-final.mp3
+          ffmpeg -v error -i final-v3-3840x2160.mp4 -vf "fps=1/48,scale=480:270,tile=4x3" -frames:v 1 contact-sheet.jpg
+          sha256sum final-v3-3840x2160.mp4 judge-proxy-960x540.mp4 ear-final.mp3 contact-sheet.jpg captions-v3.ass render-qc-v3.json docs-match-v3.json > MANIFEST.sha256
+          cat MANIFEST.sha256; ls -lh judge-proxy-960x540.mp4 ear-final.mp3 contact-sheet.jpg
+          zip -qr /tmp/judge-packet.zip judge-proxy-960x540.mp4 ear-final.mp3 contact-sheet.jpg captions-v3.ass render-qc-v3.json docs-match-v3.json segments-v3.json MANIFEST.sha256 frames
+          ls -lh /tmp/judge-packet.zip
+          gh release create alexa-wire-20261227-0100-v3-judgepacket -R lentjay-AI-tech/fleet-render-probe --title "ALEXA WIRE 0100 v3 judge packet sha29f531fe" --notes "Decrypted judge packet: proxy+ear+contact+captions+qc bound to final sha256 29f531fe4fd187e8e186263b3547875407b1141aecd6432ed7448bb7a5b2e3e6 run 52165802594. Prevention: judges never depend on encrypted artifact download." /tmp/judge-packet.zip || gh release upload alexa-wire-20261227-0100-v3-judgepacket -R lentjay-AI-tech/fleet-render-probe /tmp/judge-packet.zip --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alexa-wire-v3-judge-packet
+          path: /tmp/judge-packet.zip
+          retention-days: 7
+          if-no-files-found: error
