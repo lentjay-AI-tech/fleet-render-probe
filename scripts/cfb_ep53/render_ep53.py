@@ -90,8 +90,17 @@ if "leave a comment" not in paras[42]:
 assert "free Collapse Scorecard" in paras[42] and paras[42].index("Scorecard")<paras[42].index("Collapse Case Files")
 # TTS cache is keyed by para index only: invalidate changed paras p02/p43
 # so reuse_tts never resurrects defective opening/closing audio.
-for _f in os.listdir("work/tts"):
-    if _f.startswith(("p02","p43")): os.remove(f"work/tts/{_f}"); print("cta-fix tts cache invalidated",_f,flush=True)
+# Fix 2026-12-26 watchdog (52034137999/52035258879): blanket invalidation
+# deleted post-fix p02/p43 chunks every run, forcing 3 fresh TTS chunks
+# against a 429-exhausted pool forever (cache never accumulates).
+# Only pre-CTA-fix caches (reuse id <=52030494981, or none) are invalidated;
+# post-fix caches contain new-text chunks or their absence, never defective.
+_reuse=os.environ.get("REUSE_TTS_RUN_ID","").strip()
+if not _reuse.isdigit() or int(_reuse)<=52030494981:
+    for _f in os.listdir("work/tts"):
+        if _f.startswith(("p02","p43")): os.remove(f"work/tts/{_f}"); print("cta-fix tts cache invalidated",_f,flush=True)
+else:
+    print(f"cta-fix cache preserved reuse_run={_reuse} (post-fix)",flush=True)
 assert paras[22].startswith("One pause in the case file")
 spoken = list(paras)
 
@@ -140,7 +149,7 @@ def tts_one(job, attempt=0, force=False):
             "generationConfig":{"responseModalities":["AUDIO"],
             "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":
             {"voiceName":"Orus"}}}}}
-    for rnd in range(3):
+    for rnd in range(6):
         models = MODELS
         for model in models:
             for ki in range(len(KEYS)):
@@ -172,12 +181,13 @@ def tts_one(job, attempt=0, force=False):
                             print(f"tts slot{slot} EXCLUDED dead-key HTTP{code}", flush=True)
                         elif code in (429,503):
                             cool_until[(model,slot)] = time.time() + 180
+                            time.sleep(2)
                     if len(dead_slots) >= len(KEYS):
                         print("SEND_BACK tts pool all slots dead-key excluded, fail-fast", flush=True); return None
-                    if consec_fails[0] >= 60:
+                    if consec_fails[0] >= 300:
                         print(f"SEND_BACK tts pool exhausted {consec_fails[0]} consecutive fails since last ok, fail-fast (no 350-min burn)", flush=True); return None
                     print(f"tts p{pi+1:02d}c{ci} fail r{rnd} {model}/{slot}:{code}", flush=True)
-        wait = min(30 * (2 ** rnd), 90)
+        wait = min(60 * (2 ** rnd), 300)
         print(f"tts p{pi+1:02d}c{ci} cooldown {wait}s", flush=True); time.sleep(wait)
     return None
 
