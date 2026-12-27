@@ -12,8 +12,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: alexa-wire-v3-final
-          run-id: 52157573640
+          name: alexa-wire-v3-final2
+          run-id: 52165802594
           github-token: ${{ github.token }}
           path: /tmp/art
       - name: decrypt + extract frames/qc only
@@ -28,7 +28,7 @@ jobs:
           python3 -c "import json;d=json.load(open('docs-match-v3.json'));print(d['matched'],'/',d['total'],'hold',d['hold']);[print(r['segment'],r['score'],r['matched_line'][:110]) for r in d['report'][:12]]"
       - uses: actions/upload-artifact@v4
         with:
-          name: alexa-wire-v3-frames
+          name: alexa-wire-v3-frames2
           path: |
             /tmp/out/render-qc-v3.json
             /tmp/out/docs-match-v3.json
