@@ -1,0 +1,50 @@
+name: alexa-wire-sakana-rebuild-20261226-v4
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    environment: alexa-wire-sakana-rebuild-v4
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core python3-pil unzip zip > /dev/null
+      - name: fetch bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKET_PASS: ${{ secrets.SAKANA_REBUILD_PACKET_PASS }}
+        run: |
+          echo "::add-mask::$PACKET_PASS"
+          gh release download alexa-wire-sakana-rebuild-20261226-v4 -R lentjay-AI-tech/fleet-render-probe -p 'sakana-v4-bundle.zip.enc.part*' -D /tmp
+          cat /tmp/sakana-v4-bundle.zip.enc.part* > /tmp/sakana-v4-bundle.zip.enc
+          ls -lh /tmp/sakana-v4-bundle.zip.enc
+          mkdir -p /tmp/bundle
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/sakana-v4-bundle.zip.enc -out /tmp/sakana-v4-bundle.zip -pass env:PACKET_PASS
+          unzip -q -o /tmp/sakana-v4-bundle.zip -d /tmp/bundle
+          ls -lh /tmp/bundle /tmp/bundle/rebuild
+      - name: validate picks (fail-closed) then render exact 3840x2160 -14 LUFS
+        env:
+          PACKET_PASS: ${{ secrets.SAKANA_REBUILD_PACKET_PASS }}
+        run: |
+          echo "::add-mask::$PACKET_PASS"
+          cd /tmp/bundle
+          python3 rebuild/validate_picks.py
+          python3 rebuild/render_rebuild.py --out-dir /tmp/bundle/rebuild/out
+          python3 rebuild/gate_qc.py
+          ls -lh rebuild/out/final-3840x2160.mp4 rebuild/out/render-qc.json
+          cat rebuild/out/render-qc.json
+          zip -qr /tmp/sakana-rebuild-final.zip rebuild/out/final-3840x2160.mp4 rebuild/out/render-qc.json rebuild/out/frames rebuild/CLIP-PICKS*.json rebuild/meta.json rebuild/METADATA-REBUILD.md thumbnail.jpg
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/sakana-rebuild-final.zip -out /tmp/sakana-rebuild-final.zip.enc -pass env:PACKET_PASS
+          ls -lh /tmp/sakana-rebuild-final.zip.enc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alexa-wire-sakana-rebuild-final
+          path: |
+            /tmp/sakana-rebuild-final.zip.enc
+            /tmp/bundle/rebuild/out/render-qc.json
+            /tmp/bundle/rebuild/out/frames
+          retention-days: 7
+          if-no-files-found: error
