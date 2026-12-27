@@ -1,0 +1,38 @@
+name: alexa-wire-v3frames-20261227
+on:
+  workflow_dispatch:
+jobs:
+  frames:
+    environment: alexa-wire-cure
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: alexa-wire-v3-final
+          run-id: 52157573640
+          github-token: ${{ github.token }}
+          path: /tmp/art
+      - name: decrypt + extract frames/qc only
+        env:
+          PACKET_PASS: ${{ secrets.CURE_PACKET_PASS }}
+        run: |
+          echo "::add-mask::$PACKET_PASS"
+          ls -lhR /tmp/art | head -30
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/art/v3-final.zip.enc -out /tmp/v3-final.zip -pass env:PACKET_PASS
+          mkdir -p /tmp/out && cd /tmp/out && unzip -q -o /tmp/v3-final.zip render-qc-v3.json docs-match-v3.json captions-v3.ass 'frames/*'
+          sha256sum /tmp/v3-final.zip; ls -lh frames; cat render-qc-v3.json
+          python3 -c "import json;d=json.load(open('docs-match-v3.json'));print(d['matched'],'/',d['total'],'hold',d['hold']);[print(r['segment'],r['score'],r['matched_line'][:110]) for r in d['report'][:12]]"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alexa-wire-v3-frames
+          path: |
+            /tmp/out/render-qc-v3.json
+            /tmp/out/docs-match-v3.json
+            /tmp/out/captions-v3.ass
+            /tmp/out/frames
+          retention-days: 7
+          if-no-files-found: error
