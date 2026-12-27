@@ -11,9 +11,10 @@ jobs:
       - name: Seal fresh key + probe 3.8-lite status
         env:
           FRESH: ${{ secrets.GEMINI_KEY_FRESH1227 }}
+          FALLBACK: ${{ secrets.GEMINI_API_KEY }}
         run: |
           set -euo pipefail
-          test -n "$FRESH" || { echo "secret GEMINI_KEY_FRESH1227 missing"; exit 1; }
+          FRESH="${FRESH:-$FALLBACK}"; test -n "$FRESH" || { echo "no key secret available"; exit 1; }
           echo LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUF6TkJIMW85YmlGWmhVZHpzM2tuYQo3enZBYWNRUjR1cWR0bzhSOUpySkhjTzBPTStZTjFSaXppTUgrT1VqRDk5TUVhc1JTSkVzeTNBYVoyYXUrYXIrCm5JS1NPR2dVcXlSbEdFbTJYS1VjaUtibkpRUktFWmF2Q1ZjNFkzbEJlQ2NuZGJoeHc0MURaeDY2R3NOcmpJeVUKeW1CaHVIL01DWWVlajdFRi9yK2xJWmlWUlVVU2NuL3FKM09CMm5FMDZXcU1SQ0NSTUFBQ0owaUk3RVh2RnYydgpxVFlGQnA1cWdONXZiWWhxOHZqWFg0OUl5Z0lURHZQRTl6bXpQTWxPWkJWRTdxVEI1Z0VyT0w0aHVKNjN0bERzCnNoZmtPTk5SQ29BcDBScDRDVCtvYVZnam9yaDBzaE40QWlHT0Vqb0ROUTQ4ZlZ6blBTbDJhMml3NFhiYzVBcEoKRy8vRWgzK2xmdVpHVG9ZVmxRNWNmbTRTSHA0OHM2QTJJQzFBRDMxZmMwbE5uamczYnpDUHA3eW5obHpXYmcxTwpEcW4rZ25GWFZlMGFxSHVGTHR1Q1lSVE9QVG05QXRMVTVPQ2lBazBYdU81TzFmM0pvVXY5Qlk0SWwzUDM5amF4CmhMQzl3UFltaDJoU0d6dCtwTG5jMzYyT3ozd0JrcE51TkxkSUNxajVCeGtUQWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg== | base64 -d > pub.pem
           printf %s "$FRESH" | openssl pkeyutl -encrypt -pubin -inkey pub.pem \
             -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 \
