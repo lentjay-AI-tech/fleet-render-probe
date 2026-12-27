@@ -38,13 +38,13 @@ jobs:
           tar -xf /tmp/shared.tar -C bundle && du -sh bundle
       - name: overwrite bundle scripts with current repo versions
         run: |
-          curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/rhr_hybrid_render.py -o bundle/rhr_hybrid_render.py
-          curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/runner_finish.py -o bundle/runner_finish.py
-          curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/voice_gate.py -o bundle/voice_gate.py
-          curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/revoice.py -o bundle/revoice.py
-          curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/voiceforge.py -o bundle/voiceforge.py
-          curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/make_script.py -o bundle/make_script.py
-          curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/packets/${{ inputs.video_id }}.json -o bundle/studio-packet.json || true
+          curl -fsSL --fail --retry 5 --retry-delay 10 --retry-all-errors --retry-connrefused --connect-timeout 15 --max-time 120 https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/rhr_hybrid_render.py -o bundle/rhr_hybrid_render.py
+          curl -fsSL --fail --retry 5 --retry-delay 10 --retry-all-errors --retry-connrefused --connect-timeout 15 --max-time 120 https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/runner_finish.py -o bundle/runner_finish.py
+          curl -fsSL --fail --retry 5 --retry-delay 10 --retry-all-errors --retry-connrefused --connect-timeout 15 --max-time 120 https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/voice_gate.py -o bundle/voice_gate.py
+          curl -fsSL --fail --retry 5 --retry-delay 10 --retry-all-errors --retry-connrefused --connect-timeout 15 --max-time 120 https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/revoice.py -o bundle/revoice.py
+          curl -fsSL --fail --retry 5 --retry-delay 10 --retry-all-errors --retry-connrefused --connect-timeout 15 --max-time 120 https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/voiceforge.py -o bundle/voiceforge.py
+          curl -fsSL --fail --retry 5 --retry-delay 10 --retry-all-errors --retry-connrefused --connect-timeout 15 --max-time 120 https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/make_script.py -o bundle/make_script.py
+          curl -fsSL --fail --retry 5 --retry-delay 10 --retry-all-errors --retry-connrefused --connect-timeout 15 --max-time 120 https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/rhr/packets/${{ inputs.video_id }}.json -o bundle/studio-packet.json || true
           ls -l bundle/voice_gate.py bundle/revoice.py bundle/make_script.py bundle/voiceforge.py
           python3 -c "import sys; sys.path.insert(0,'bundle'); import voice_gate; print('VOICE_GATE_MODULE_OK', voice_gate.evaluate({})['verdict'])"
           python3 -c "import sys; sys.path.insert(0,'bundle'); import voiceforge; assert any(v['voice_id']=='Sulafat' for v in voiceforge.PRESETS); print('VOICEFORGE_MODULE_OK', voiceforge.GEMINI_MODELS)"
