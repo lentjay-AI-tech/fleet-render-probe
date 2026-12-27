@@ -1,0 +1,40 @@
+name: chronos-ep01-sfxfree-reexport-plain-20261227
+"on":
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
+      - name: Download encrypted release, decrypt, verify, split plain
+        env: {PACKET_PASS: "${{ secrets.CHRONOS_EP01_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -euo pipefail
+          mkdir -p work out
+          gh release download chronos-ep01-sfxfree-final-v2-20261226 -R "$GITHUB_REPOSITORY" -p 'final.tar.enc.part-*' -D work
+          ls -l work; df -h /
+          test "$(ls work/final.tar.enc.part-* | wc -l)" = "12"
+          cat work/final.tar.enc.part-* | openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS | tar -xO chronos-ep01-1177bc-sfxfree-4k.mp4 > work/chronos-ep01-1177bc-sfxfree-4k.mp4
+          rm -rf work/final.tar.enc.part-*
+          echo "52f98f49bb93e1b3bee04ae64370dffc8f420c16ca524214fe43462001c1ca5f  work/chronos-ep01-1177bc-sfxfree-4k.mp4" | sha256sum -c -
+          test "$(stat -c%s work/chronos-ep01-1177bc-sfxfree-4k.mp4)" = "10693776741"
+          sha256sum work/chronos-ep01-1177bc-sfxfree-4k.mp4 | cut -d' ' -f1 > out/plain.sha256
+          stat -c%s work/chronos-ep01-1177bc-sfxfree-4k.mp4 > out/plain.size
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_type,codec_name,width,height,sample_rate,channels -of json work/chronos-ep01-1177bc-sfxfree-4k.mp4 > out/ffprobe.json
+          cat out/plain.sha256 out/plain.size out/ffprobe.json
+          split -b 900M -d -a 2 --additional-suffix=.part work/chronos-ep01-1177bc-sfxfree-4k.mp4 out/chronos-ep01-1177bc-sfxfree-4k.mp4.
+          rm -f work/chronos-ep01-1177bc-sfxfree-4k.mp4
+          (cd out && sha256sum chronos-ep01-1177bc-sfxfree-4k.mp4.*.part > parts.sha256 && ls -l && cat parts.sha256)
+          df -h /
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chronos-ep01-sfxfree-plain-parts-20261227
+          path: out/
+          retention-days: 3
+          compression-level: 0
