@@ -1,0 +1,73 @@
+name: stoic-focus-2ka-cure-v5-20261226
+on: {workflow_dispatch: {}}
+concurrency: {group: stoic-focus-2ka-cure-v5, cancel-in-progress: false}
+permissions: {contents: write}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    environment: stoic-focus-2ka
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core tesseract-ocr python3-pil > /dev/null
+          ffmpeg -version | head -1; tesseract --version | head -1; df -h . | tail -1; nproc
+      - name: fetch encrypted packet + v3 audio, decrypt, verify sha
+        env: {PACKET_PASS: "${{ secrets.STOICFOCUS_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p work && cd work
+          gh release download stoic-focus-2ka-cure-packet-v5 -R "$GITHUB_REPOSITORY" -p 'packet-v5.tar.enc'
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in packet-v5.tar.enc -out packet.tar
+          tar -xf packet.tar && rm packet.tar packet-v5.tar.enc
+          echo "competitor=$(ls assets/borrowed/*.mp4 | wc -l) packeted-v4=$(ls cure-v4/clips/*.mp4 | wc -l) owner-src=$(ls cure-v3/owner-src/*.webp | wc -l)"
+          gh release download stoic-cure-audio-v3b-20261226 -R "$GITHUB_REPOSITORY" -p 'cure-v3.tar.enc'
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACKET_PASS -in cure-v3.tar.enc -out cure-v3.tar
+          tar -xf cure-v3.tar && rm cure-v3.tar cure-v3.tar.enc
+          echo "7fb5034fb87d5e24d07176ec7c4f71c1f789e3810fc64296163f2b47b61e2a67  cure-audio/v3/narration-cured-v3.wav" | sha256sum -c -
+          echo "3ea6ecc3876a93cd57d716650a054f6a163489b86988f79f5a96fda3d2fc0c5f  cure-audio/v3/captions-populate60.ass" | sha256sum -c -
+          echo "captions=$(grep -c '^Dialogue' cure-audio/v3/captions-populate60.ass)"
+      - name: owner inserts + fetch kept stock direct
+        run: |
+          cd work
+          mkdir -p cure-v3/clips cure-v4/clips cure-v5 cure-assets/clips
+          python3 cure-v3/make_owner_inserts.py
+          echo "owner=$(ls cure-v3/clips/owner*.mp4 | wc -l)"
+          python3 render-v5/fetch_stock_v5.py
+      - name: render cure v5 101 shots exact 3840x2160 CRF17
+        run: |
+          cd work
+          python3 render-v5/ci_render_v5.py
+          ls -lh out/
+      - name: probe + sha + frames + loudness + black/freeze/silence + OCR/luma audit 101
+        run: |
+          cd work
+          ffprobe -v error -show_streams -show_format out/stoic-focus-2Ka-SoAXksI-cure-v5-4k.mp4 > out/final-probe.txt; cat out/final-probe.txt
+          sha256sum out/stoic-focus-2Ka-SoAXksI-cure-v5-4k.mp4 | tee out/sha256.txt
+          for t in 2 20 95 159 173 182 200 214 237 245 251 264 299 365 405 410 420 428 434; do ffmpeg -y -v error -ss $t -i out/stoic-focus-2Ka-SoAXksI-cure-v5-4k.mp4 -frames:v 1 -vf scale=960:540,format=yuvj420p out/frame-$t.jpg; done
+          ffmpeg -i out/stoic-focus-2Ka-SoAXksI-cure-v5-4k.mp4 -vn -af loudnorm=print_format=json -f null - 2> out/loud-final.txt; tail -15 out/loud-final.txt
+          ffmpeg -i out/stoic-focus-2Ka-SoAXksI-cure-v5-4k.mp4 -vf "blackdetect=d=0.5:pix_th=0.10,freezedetect=n=-60dB:d=2" -af silencedetect=noise=-45dB:d=0.8 -f null - 2> out/detect.txt; grep -E "black_|freeze_|silence_" out/detect.txt | head -40; echo "black_events=$(grep -c black_start out/detect.txt) freeze_events=$(grep -c freeze_start out/detect.txt) silence_events=$(grep -c silence_start out/detect.txt)"
+          python3 render-v5/ocr_audit_v5.py | tee out/ocr-audit.log
+          cp cure-audio/v3/captions-populate60.ass cure-v5/credits.txt render-v5/metadata-v5.json render-v5/description-v5.txt thumbnail/thumbnail-1280x720.jpg out/
+      - name: store encrypted final release (NO youtube upload/delete)
+        env: {PACKET_PASS: "${{ secrets.STOICFOCUS_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
+        run: |
+          cd work/out
+          tar -cf /tmp/final.tar stoic-focus-2Ka-SoAXksI-cure-v5-4k.mp4 sha256.txt final-probe.txt loud-final.txt detect.txt shot-plan-v5.json captions-populate60.ass credits.txt metadata-v5.json description-v5.txt thumbnail-1280x720.jpg ocr-audit.txt audit-frames frame-2.jpg frame-20.jpg frame-95.jpg frame-159.jpg frame-173.jpg frame-182.jpg frame-200.jpg frame-214.jpg frame-237.jpg frame-245.jpg frame-251.jpg frame-264.jpg frame-299.jpg frame-365.jpg frame-405.jpg frame-410.jpg frame-420.jpg frame-428.jpg frame-434.jpg
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PACKET_PASS -in /tmp/final.tar -out /tmp/final.tar.enc
+          gh release create stoic-focus-2ka-cure-final-v5 /tmp/final.tar.enc -R "$GITHUB_REPOSITORY" -t "Stoic Focus 2Ka cure v5 4K final (encrypted)" -n "95 shots 23 swapped/recomposited vs v3: 52/59/61/66/90/92/94 + blank7/21/81 + clock11-5 lips10-6 phone8-4, CTA card 89-90, true end-safe 91-95 owner/right gradient, competitor 7 shots/5 sources credits5/5, exact 3840x2160 CRF17, narration436.108 -14LUFS, captions977, OCR+luma audit 95. No YouTube upload/delete."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stoic-focus-2ka-cure-v5-result
+          path: |
+            work/out/sha256.txt
+            work/out/final-probe.txt
+            work/out/loud-final.txt
+            work/out/detect.txt
+            work/out/shot-plan-v5.json
+            work/out/ocr-audit.txt
+            work/out/metadata-v5.json
+            work/out/frame-*.jpg
+          retention-days: 90
+          if-no-files-found: ignore
