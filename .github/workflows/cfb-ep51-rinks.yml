@@ -81,6 +81,8 @@ jobs:
             tar -cf work/tts-cache.tar -C work/tts .
             openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP51_PACKET_PASS -in work/tts-cache.tar -out out-ep51/tts-cache.tar.enc
           fi
+          tar -cf work/checkpoint.tar --ignore-failed-read work/final-audio.wav work/captions.ass out-ep51/asr-qc.json 2>/dev/null || true
+          if [ -f work/checkpoint.tar ]; then openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP51_PACKET_PASS -in work/checkpoint.tar -out out-ep51/checkpoint.tar.enc; fi
           rm -rf work
           ls -lh out-ep51/ || true
       - name: Upload encrypted final + QC packet (render)

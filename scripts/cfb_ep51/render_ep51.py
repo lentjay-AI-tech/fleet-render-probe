@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """CFB Ep51 Rink's full build, GitHub-side only.
-Orus re-voice (named, no generic) (Gemini TTS key pool) -> per-chunk whisper QC gate >=97
+Orus re-voice (named, no generic) via VoiceForge ONLY (owner ruling
+2026-12-27: VoiceForge only, Gemini 3.8 TTS inside VoiceForge;
+pipeline never calls Gemini/other TTS direct; fallback banned for final
+audio; pre-VoiceForge cached audio never reused) -> per-chunk whisper QC gate >=97
 adjudicated -> real-subject Commons visuals (frame-fit verified list in
 bundle visuals.json) Ken Burns shots 6s -> infomercial splice mid-episode
 -> music bed -22dB rel -> loudnorm -14 LUFS TP<=-1 -> captions size60
@@ -13,11 +16,6 @@ from concurrent.futures import ThreadPoolExecutor
 B = "work/bundle"; OUT = "out-ep51"; os.makedirs(OUT, exist_ok=True)
 os.makedirs("work/tts", exist_ok=True); os.makedirs("work/img", exist_ok=True)
 os.makedirs("work/shots", exist_ok=True)
-# Fallback chain proven Ep53 2026-12-26 (3.8 pool 429/403 exhausted,
-# 2.5-flash-preview HTTP200; Ep51 51981487285 SEND_BACK 71/72 p20c0 3.8-only).
-MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts",
-          "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts",
-          "gemini-3.1-flash-tts-preview"]
 CH = [("Cold Open",1),("The Rink",3),("The Discount Idea",5),
       ("A Store Ohio Built",8),("Gray Drug Buys In",12),
       ("The Other Bargain City",13),("The Peak",15),("The Squeeze",19),
@@ -40,40 +38,6 @@ def run(cmd, **kw):
 def dur(path):
     return float(run(["ffprobe","-v","error","-show_entries","format=duration",
                       "-of","csv=p=0",path]).stdout.strip())
-def _norm_keys(raw):
-    """Normalize an env value to bare key(s): plain key, NAME=value,
-    or multi-line file-format (NAME=value lines / bare lines).
-    Values never logged."""
-    out = []
-    for ln in (raw or "").splitlines():
-        ln = ln.strip()
-        if not ln or ln.startswith("#"):
-            continue
-        if "=" in ln:
-            ln = ln.split("=", 1)[1].strip()
-        ln = ln.strip().strip('"').strip("'").strip()
-        if ln:
-            out.append(ln)
-    return out
-def pool():
-    # Fresh/least-used first (quota rotate $0, never wait): CFB shorts key,
-    # then GEMINI_KEY_1..8, GEMINI_API_KEY, then GEMINI_KEYS_ENV file.
-    ks = []
-    ks += _norm_keys(os.environ.get("CFB_SHORTS4546_GEMINI", ""))
-    for i in range(1, 9):
-        ks += _norm_keys(os.environ.get(f"GEMINI_KEY_{i}", ""))
-    ks += _norm_keys(os.environ.get("GEMINI_API_KEY", ""))
-    named = {}
-    for ln in os.environ.get("GEMINI_KEYS_ENV", "").splitlines():
-        if "=" in ln and not ln.strip().startswith("#"):
-            k, v = ln.split("=", 1)
-            named[k.strip()] = v.strip().strip('"').strip("'")
-    order = ["LENTJASON45", "JUSTJAYLENT21"]
-    ks += [named.pop(k) for k in order if named.get(k)]
-    ks += [v for v in named.values() if v]
-    return [k for k in dict.fromkeys(ks) if k]
-KEYS = pool(); print(f"tts pool keys={len(KEYS)} (values not logged)", flush=True)
-
 script = open(f"{B}/ep51-script-fixed.md").read().strip()
 paras = [p.strip() for p in script.split("\n\n") if p.strip()]
 assert len(paras) == 40 and "Wednesdays" not in script
@@ -94,63 +58,54 @@ for pi, p in enumerate(spoken):
     for ci, c in enumerate(chunks_of(p)): jobs.append((pi, ci, c))
 print(f"paras 39 spoken, tts chunks {len(jobs)}", flush=True)
 
-working = [None]; lock = threading.Lock(); DEAD=set()
-import random, time
-COOLDOWNS = [90, 180, 360, 720, 1200]  # between 6 rounds, +jitter; fits 350min w/ cache resume
-def tts_one(job, attempt=0):
+working = [None]; lock = threading.Lock(); cool_until = {}
+dead_slots=set(); consec_fails=[0]; any_ok=[False]
+import time
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
+from voiceforge import synth as voiceforge_synth  # VoiceForge ONLY route
+VF_VOICE_ID = "es-ES-AlvaroNeural"  # VoiceForge preset mapping inside to Orus
+def _vf_marker_ok(out):
+    try:
+        m = json.load(open(out + ".vf.json"))
+        return str(m.get("engine","")).startswith("voiceforge-gemini-3.8-inside:") and str(m.get("engine","")).endswith(":Orus")
+    except Exception:
+        return False
+def tts_one(job, attempt=0, force=False):
     pi, ci, text = job
     out = f"work/tts/p{pi+1:02d}c{ci}.wav"
-    if os.path.exists(out) and os.path.getsize(out) > 10000:
+    if not force and os.path.exists(out) and os.path.getsize(out) > 10000 and _vf_marker_ok(out):
         try:
             if dur(out) > 1.0:
-                print(f"tts p{pi+1:02d}c{ci} cached {dur(out):.1f}s", flush=True)
+                print(f"tts p{pi+1:02d}c{ci} cached-voiceforge {dur(out):.1f}s", flush=True)
                 return out
         except Exception: pass
-    body = {"contents":[{"parts":[{"text":text}]}],
-            "generationConfig":{"responseModalities":["AUDIO"],
-            "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":
-            {"voiceName":"Orus"}}}}}
-    for rnd in range(6):
-        if all((m, kk) in DEAD for m in MODELS for kk in range(len(KEYS))):
-            print(f"tts p{pi+1:02d}c{ci} all slots DEAD (400/401/402/403 only)", flush=True)
-            break
-        models = MODELS
-        for model in models:
-            for ki in range(len(KEYS)):
-                kk=(ki+attempt+rnd) % len(KEYS)
-                if (model,kk) in DEAD: continue
-                req = urllib.request.Request(
-                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                    data=json.dumps(body).encode(),
-                    headers={"Content-Type":"application/json","x-goog-api-key":KEYS[kk]})
-                try:
-                    r = json.load(urllib.request.urlopen(req, timeout=240))
-                    raw = base64.b64decode(r["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
-                    if raw[:4] == b"RIFF": open(out,"wb").write(raw)
-                    else:
-                        with wave.open(out,"wb") as wf:
-                            wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(24000)
-                            wf.writeframes(raw)
-                    if dur(out) < 1.0: raise ValueError("short")
-                    with lock: working[0] = (model, ki)
-                    print(f"tts p{pi+1:02d}c{ci} ok {model} slot{ki} {dur(out):.1f}s", flush=True)
-                    return out
-                except Exception as e:
-                    code=getattr(e,'code',0)
-                    if code in (400,401,402,403): DEAD.add((model,kk))
-                    print(f"tts p{pi+1:02d}c{ci} fail r{rnd} {model}/{kk}:{code or type(e).__name__}", flush=True)
-                    time.sleep(2 if code==429 else 1)
-        if rnd < len(COOLDOWNS):
-            wait = COOLDOWNS[rnd] + random.uniform(0, 30)
-            print(f"tts p{pi+1:02d}c{ci} cooldown {wait:.0f}s", flush=True); time.sleep(wait)
+    for rnd in range(2):
+        try:
+            mp3, meta = voiceforge_synth(text, VF_VOICE_ID, speaker_boost=False,
+                                         fmt="mp3", engine="voiceforge",
+                                         require_38_inside=True)
+            engine = str(meta.get("engine",""))
+            assert engine.startswith("voiceforge-gemini-3.8-inside:") and engine.endswith(":Orus"), engine
+            assert not meta.get("fallback_labeled"), engine
+            run(["ffmpeg","-y","-v","error","-i",str(mp3),"-ar","24000","-ac","1",
+                 "-sample_fmt","s16",out])
+            if dur(out) < 1.0: raise ValueError("short")
+            json.dump({"engine":engine,"voice":"Orus","via":"voiceforge"},
+                      open(out + ".vf.json","w"))
+            with lock: working[0]=(engine,0); any_ok[0]=True; consec_fails[0]=0
+            print(f"tts p{pi+1:02d}c{ci} ok {engine} {dur(out):.1f}s", flush=True)
+            return out
+        except Exception as e:
+            with lock: consec_fails[0]+=1
+            print(f"tts p{pi+1:02d}c{ci} voiceforge fail r{rnd}: {type(e).__name__} {str(e)[:160]}", flush=True)
+            if rnd == 0: time.sleep(60)
     return None
-
 first = tts_one(jobs[0])
-assert first, "SEND_BACK tts first chunk all models/keys failed"
+assert first, "SEND_BACK tts first chunk VoiceForge 3.8-inside failed"
 with ThreadPoolExecutor(max_workers=2) as ex:
     results = list(ex.map(tts_one, jobs[1:]))
 assert all(results), f"SEND_BACK tts {sum(bool(r) for r in results)+1}/{len(jobs)}"
-print(f"TTS DONE {len(jobs)}/{len(jobs)} model={(working[0] or ('cached',))[0]}", flush=True)
+print(f"TTS DONE {len(jobs)}/{len(jobs)} model={working[0][0] if working[0] else 'cached'}", flush=True)
 
 from faster_whisper import WhisperModel
 wm = WhisperModel("small", device="cpu", compute_type="int8")
@@ -184,26 +139,34 @@ for job in jobs:
 def _aggregate():
     te = sum(r["exp"] for r in qc.values()); tm = sum(r["match"] for r in qc.values())
     return tm, te, round(100*tm/max(te,1), 2)
-# Targeted keep-best re-voice: worst chunks first until aggregate clears
-# the 97 gate with margin. Gate itself unchanged. Bounded rounds/cap fit
-# the 350min job timeout with the reused TTS cache; quota rotation stays
-# inside tts_one (fresh-first pool, rotate $0, never wait-for-reset).
-ASR_TARGET = 97.2; MAX_ROUNDS = 8; PER_ROUND = 18
+# Targeted keep-best re-voice via VoiceForge ONLY (force=True, .vf.json
+# bak/restore, Ep52 pattern). Prevention gate 2026-12-27 (6h cancel root
+# cause): bounded tts_one (2 rounds/60s) + deadline guard -- stop
+# re-voicing after 150min elapsed in this loop, keep-best, proceed if
+# aggregate >=97 else SEND_BACK early below with encrypted TTS-cache
+# artifact intact (workflow always()). Rounds 6, per-round cap 16.
+ASR_TARGET = 97.2; MAX_ROUNDS = 6; PER_ROUND = 16
+REVOICE_DEADLINE = time.time() + 150*60
 for rnd in range(MAX_ROUNDS):
     tm, te, agg = _aggregate()
     print(f"asr aggregate before round{rnd+1}: {tm}/{te} {agg}% target {ASR_TARGET}%", flush=True)
     if agg >= ASR_TARGET: break
+    if time.time() > REVOICE_DEADLINE:
+        print(f"re-voice deadline 150min hit agg {agg}% keep-best; >=97 proceeds else SEND_BACK", flush=True); break
     bad = sorted((j for j in jobs if qc[(j[0],j[1])]["pct"] < 97),
                  key=lambda j: qc[(j[0],j[1])]["pct"])[:PER_ROUND]
     if not bad: break
     print(f"re-voice round{rnd+1} worst {len(bad)} "
           f"pcts {[qc[(j[0],j[1])]['pct'] for j in bad]}", flush=True)
     for job in bad:
+        if time.time() > REVOICE_DEADLINE:
+            print("re-voice deadline 150min hit mid-round keep-best", flush=True); break
         key = (job[0], job[1]); old_pct = qc[key]["pct"]
         p = f"work/tts/p{job[0]+1:02d}c{job[1]}.wav"; bak = p + ".bak"
-        if os.path.exists(p): shutil.copyfile(p, bak); os.remove(p)
+        if os.path.exists(p): os.replace(p, bak)
+        if os.path.exists(p + ".vf.json"): os.replace(p + ".vf.json", bak + ".vf.json")
         kept = False
-        if tts_one(job, attempt=rnd+1):
+        if tts_one(job, attempt=rnd+1, force=True):
             r = whisper_chunk(job)
             if r["pct"] > old_pct:
                 qc[key] = r; kept = True
@@ -211,9 +174,12 @@ for rnd in range(MAX_ROUNDS):
                   f"{'kept' if kept else 'restored-best'}", flush=True)
         else:
             print(f"asr-retry p{job[0]+1:02d}c{job[1]} tts failed, restoring best", flush=True)
-        if not kept and os.path.exists(bak):
-            shutil.copyfile(bak, p)  # qc always matches the wav on disk
-        if os.path.exists(bak): os.remove(bak)
+        if kept:
+            if os.path.exists(bak): os.remove(bak)
+            if os.path.exists(bak + ".vf.json"): os.remove(bak + ".vf.json")
+        elif os.path.exists(bak):
+            os.replace(bak, p)  # qc always matches the wav on disk
+            if os.path.exists(bak + ".vf.json"): os.replace(bak + ".vf.json", p + ".vf.json")
 tot_e = sum(r["exp"] for r in qc.values()); tot_m = sum(r["match"] for r in qc.values())
 asr_pct = round(100*tot_m/tot_e, 2)
 print(f"ASR ADJUDICATED {tot_m}/{tot_e} {asr_pct}%", flush=True)
@@ -231,8 +197,8 @@ for pi in range(40):
         para_start[pi] = t; t += inf_dur; para_end[pi] = t; continue
     para_start[pi] = t
     for ci in range(len(chunks_of(spoken[pi]))):
-        chunk_start[(pi,ci)] = t; t += qc[(pi,ci)]["dur"] + 0.15
-    t += 0.25; para_end[pi] = t
+        chunk_start[(pi,ci)] = t; t += qc[(pi,ci)]["dur"] + 0.35
+    t += 0.40; para_end[pi] = t
 total = t
 print(f"timeline total {total:.1f}s infomercial at {para_start[21]:.1f}", flush=True)
 chapters = [(para_start[p-1], name) for name,p in CH]
@@ -245,7 +211,7 @@ print("\n".join(chap_str), flush=True)
 def silence(path, d, rate=24000):
     run(["ffmpeg","-y","-loglevel","error","-f","lavfi","-i",
          f"anullsrc=r={rate}:cl=mono","-t",f"{d}","-c:a","pcm_s16le",path])
-silence("work/tts/gap15.wav",0.15); silence("work/tts/gap40.wav",0.40)
+silence("work/tts/gap15.wav",0.35); silence("work/tts/gap40.wav",0.40)
 def concat_wav(parts, out):
     lst = out + ".txt"
     open(lst,"w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in parts))
