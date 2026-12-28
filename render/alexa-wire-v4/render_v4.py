@@ -175,14 +175,14 @@ def zoom_frame(seg):
     sc=1920/img.width if img.width!=1920 else 1.0
     bx,by,bw,bh=[v*sc for v in (blk["x"],blk["y"],blk["w"],blk["h"])]
     img2=img.resize((1920,int(img.height*sc))) if sc!=1 else img
-    cw=640; ch=360
+    cw=480; ch=270
     cx=max(0,min(int(bx+bw/2-cw/2),1920-cw)); cy=max(0,min(int(by+bh/2-ch/2),max(img2.height-ch,0)))
     crop=img2.crop((cx,cy,cx+cw,min(cy+ch,img2.height)))
     if crop.height<ch:
         pad=Image.new("RGB",(cw,ch),(245,247,250)); pad.paste(crop,(0,0)); crop=pad
     # dark studio bg from blurred page (void control), zoom panel edge-dominant
     bg=cover(crop,1920,1080).filter(ImageFilter.GaussianBlur(28)).point(lambda p:int(p*0.30))
-    panel=ImageOps.invert(crop.resize((1760,990),Image.LANCZOS))  # dark panel: void control, text stays legible
+    panel=crop.resize((1760,990),Image.LANCZOS)
     bg.paste(panel,(80,70))
     dr=ImageDraw.Draw(bg,"RGBA")
     dr.rectangle([80,70,1840,1060],outline=(255,210,60),width=6)
@@ -229,7 +229,7 @@ PIP_POS={"bottom-left":(28,640),"bottom-left raised":(28,470),"bottom-right":(15
 def pip_key(seg):
     p=seg["host_pip"]
     if p.startswith("ABSENT"): return None
-    for k in PIP_POS:
+    for k in sorted(PIP_POS,key=len,reverse=True):
         if k in p: return k
     return "bottom-left"
 def overlay_pip(img,seg):
