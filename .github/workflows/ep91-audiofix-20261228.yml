@@ -26,7 +26,7 @@ jobs:
               r=subprocess.run(["ffmpeg","-hide_banner","-i",f,"-af","loudnorm=print_format=json","-f","null","-"],capture_output=True,text=True)
               return json.loads(re.findall(r'\{[^{}]*"input_i"[^{}]*\}',r.stderr,re.S)[-1])
           m=meas(v); print("before",m["input_i"],m["input_tp"],flush=True)
-          ln="volume=-0.7dB,alimiter=limit=0.70:attack=5:release=50"
+          ln="volume=-0.7dB,alimiter=limit=0.70:level=false:attack=5:release=50"
           subprocess.run(["ffmpeg","-v","error","-y","-i",v,"-c:v","copy","-af",ln,"-c:a","aac","-b:a","192k","-ar","48000","-movflags","+faststart","ep91_final_4k.mp4"],check=True)
           m2=meas("ep91_final_4k.mp4"); print("after",m2["input_i"],m2["input_tp"],flush=True)
           assert -15.0<=float(m2["input_i"])<=-13.0 and float(m2["input_tp"])<=-1.0, m2
