@@ -44,11 +44,14 @@ def _gemini_keys():
     if os.environ.get('GEMINI_API_KEY'): pool.setdefault('GEMINI_API_KEY',os.environ['GEMINI_API_KEY'])
     # Runner pool (GitHub secrets -> env): consumed ONLY here inside VoiceForge;
     # pipeline entry code never reads keys / never calls a TTS provider direct.
-    for line in os.environ.get('GEMINI_KEYS_ENV','').splitlines():
+    # GEMINI_KEYS_ENV entries may share names / be bare values (chronos
+    # 5782ceb907 parity): key by slot, never setdefault-by-name (that
+    # collapsed fresh pool 6->1, probe 52265528006).
+    for _i,line in enumerate(os.environ.get('GEMINI_KEYS_ENV','').splitlines()):
         line=line.strip()
-        if line and not line.startswith('#') and '=' in line:
-            k,v=line.split('=',1); v=v.strip().strip('"').strip("'")
-            if v: pool.setdefault(k.strip(),v)
+        if line and not line.startswith('#'):
+            v=line.split('=',1)[1].strip().strip('"').strip("'") if '=' in line else line.strip('"').strip("'")
+            if v: pool[f'VF_ENV_{_i}']=v
     for i in range(1,9):
         v=os.environ.get(f'GEMINI_KEY_{i}','')
         if v: pool.setdefault(f'GEMINI_KEY_{i}',v)
