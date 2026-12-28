@@ -1,0 +1,27 @@
+name: srw8-lufsfix-20261228
+on: {workflow_dispatch: {}}
+permissions: {contents: write}
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: loudnorm SRW-SHORT8 to -14 LUFS TP<=-1 (video copy, no re-render)
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          gh release download srw-shorts8-10-v2-20261225 -R lentjay-AI-tech/fleet-render-probe -p result.zip.enc -D /tmp/b --clobber
+          python3 -c "import zipfile;zipfile.ZipFile('/tmp/b/result.zip.enc').extractall('/tmp/b/x')"
+          SRC=$(find /tmp/b/x -path '*SRW-SHORT8/final-candidate.mp4' | head -1); echo "src=$SRC"; test -n "$SRC"
+          ffmpeg -i "$SRC" -vn -af loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json -f null - 2>/tmp/m1.txt; tail -20 /tmp/m1.txt
+          python3 - << 'PY' > /tmp/af.txt
+          import re,json
+          t=open('/tmp/m1.txt').read(); m=json.loads(t[t.rindex('{'):t.rindex('}')+1])
+          print(f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true")
+          PY
+          ffmpeg -y -i "$SRC" -c:v copy -af "$(cat /tmp/af.txt)" -c:a aac -b:a 192k /tmp/SRW-SHORT8-lufsfix.mp4
+          ffmpeg -i /tmp/SRW-SHORT8-lufsfix.mp4 -vn -af loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json -f null - 2>/tmp/m2.txt; tail -20 /tmp/m2.txt
+          sha256sum /tmp/SRW-SHORT8-lufsfix.mp4 | tee /tmp/sha.txt
+          cp /tmp/m2.txt /tmp/loudnorm-measure.txt
+          gh release create srw8-lufsfix-20261228 /tmp/SRW-SHORT8-lufsfix.mp4 /tmp/loudnorm-measure.txt /tmp/sha.txt -R lentjay-AI-tech/fleet-render-probe --title "SRW-SHORT8 LUFS fix -14 (sweep rework, NOT publishable: voice/CTA/judge-parts still SEND_BACK)" --notes "Audio loudnorm only, video copy from srw-shorts8-10-v2-20261225 candidate. New sha voids prior judge/ear; fresh judge+ear owed. Dedupe title+hash before any upload; do not upload duplicate."
