@@ -36,16 +36,28 @@ jobs:
           GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
           GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
           GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
+          GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
           VF_GEMINI_KEYS_FILE: "${{ github.workspace }}/work/vf-keys.env"
         run: |
           set -euo pipefail
-          # VoiceForge server-side key pool file; values never printed/logged.
+          # VoiceForge key-pool rotation 2026-12-27: GEMINI_KEY_1..8 all 429 (run 52189080048 att6).
+          # Pool = GEMINI_KEYS_ENV entries distinct from exhausted 1..8, unused first, exhausted out.
+          # Values never printed/logged; counts only. Fail-closed if none fresh.
           umask 077
-          : > work/vf-keys.env
-          for i in 1 2 3 4 5 6 7 8; do
-            v="GEMINI_KEY_$i"
-            if [ -n "${!v:-}" ]; then printf '%s=%s\n' "$v" "${!v}" >> work/vf-keys.env; fi
-          done
+          python3 - <<'PYEOF'
+          import os
+          exhausted={os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)}-{""}
+          fresh=[]
+          for line in os.environ.get("GEMINI_KEYS_ENV","").splitlines():
+              line=line.strip()
+              if not line: continue
+              v=line.split("=",1)[1].strip().strip('"\'') if "=" in line else line
+              if v and v not in exhausted and v not in fresh: fresh.append(v)
+          assert fresh, "SEND_BACK no fresh VoiceForge keys distinct from exhausted pool"
+          with open("work/vf-keys.env","w") as f:
+              for i,v in enumerate(fresh,1): f.write(f"GEMINI_KEY_{i}={v}\n")
+          print(f"voiceforge pool rotated: fresh={len(fresh)} exhausted_excluded={len(exhausted)} (counts only)")
+          PYEOF
           echo "voiceforge pool keys provisioned: $(wc -l < work/vf-keys.env) (names/status only)"
           python3 chronos-cure-20261227/cure_render.py
           rm -f work/vf-keys.env work/master.mp4 work/master16k.wav work/cured-audio.wav
