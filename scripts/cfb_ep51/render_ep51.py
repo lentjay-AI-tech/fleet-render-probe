@@ -109,7 +109,8 @@ print(f"TTS DONE {len(jobs)}/{len(jobs)} model={working[0][0] if working[0] else
 
 from faster_whisper import WhisperModel
 wm = WhisperModel("small", device="cpu", compute_type="int8")
-norm = lambda w: re.sub(r"[^a-z0-9']", "", w.lower())
+norm = lambda w: re.sub(r"[^a-z0-9]", "", w.lower())
+def toks(text): return [norm(w) for w in text.replace("-", " ").split() if norm(w)]
 def adjudicated(exp, got):
     sm = difflib.SequenceMatcher(a=exp, b=got, autojunk=False)
     match = 0
@@ -127,15 +128,21 @@ def whisper_chunk(job):
                             word_timestamps=True, vad_filter=True)
     words = [{"w":w.word.strip(),"s":round(w.start,3),"e":round(w.end,3)}
              for s in segs for w in (s.words or [])]
-    exp = [norm(w) for w in text.split() if norm(w)]
-    got = [norm(w["w"]) for w in words if norm(w["w"])]
+    exp = toks(text)
+    got = toks(" ".join(w["w"] for w in words))
+    sm = difflib.SequenceMatcher(a=exp, b=got, autojunk=False)
+    diffs = [[tag, exp[i1:i2], got[j1:j2]] for tag, i1, i2, j1, j2
+             in sm.get_opcodes() if tag != "equal"]
     m = adjudicated(exp, got)
     return {"job":job, "words":words, "exp":len(exp), "match":m,
-            "pct":round(100*m/max(len(exp),1),2), "dur":dur(path)}
+            "pct":round(100*m/max(len(exp),1),2), "dur":dur(path),
+            "diffs":diffs}
 qc = {}
 for job in jobs:
     r = whisper_chunk(job); qc[(job[0],job[1])] = r
     print(f"asr p{job[0]+1:02d}c{job[1]} {r['match']}/{r['exp']} {r['pct']}%", flush=True)
+    if r["pct"] < 97:
+        print(f"asr-diff p{job[0]+1:02d}c{job[1]} {r['diffs'][:24]}", flush=True)
 def _aggregate():
     te = sum(r["exp"] for r in qc.values()); tm = sum(r["match"] for r in qc.values())
     return tm, te, round(100*tm/max(te,1), 2)
@@ -147,8 +154,14 @@ def _aggregate():
 # artifact intact (workflow always()). Rounds 6, per-round cap 16.
 ASR_TARGET = 97.2; MAX_ROUNDS = 6; PER_ROUND = 16
 REVOICE_DEADLINE = time.time() + 150*60
+_prev_agg = [None]
 for rnd in range(MAX_ROUNDS):
     tm, te, agg = _aggregate()
+    if rnd >= 2 and _prev_agg[0] is not None and agg - _prev_agg[0] < 0.15 and agg < 97:
+        print(f"re-voice plateau round{rnd+1} gain {agg-_prev_agg[0]:.2f} agg {agg}% "
+              f"keep-best; >=97 proceeds else SEND_BACK with asr-diff evidence", flush=True)
+        break
+    _prev_agg[0] = agg
     print(f"asr aggregate before round{rnd+1}: {tm}/{te} {agg}% target {ASR_TARGET}%", flush=True)
     if agg >= ASR_TARGET: break
     if time.time() > REVOICE_DEADLINE:
@@ -184,7 +197,9 @@ tot_e = sum(r["exp"] for r in qc.values()); tot_m = sum(r["match"] for r in qc.v
 asr_pct = round(100*tot_m/tot_e, 2)
 print(f"ASR ADJUDICATED {tot_m}/{tot_e} {asr_pct}%", flush=True)
 json.dump({"asr_pct":asr_pct,"match":tot_m,"expected":tot_e,
-           "chunks":{f"p{k[0]+1}c{k[1]}":v["pct"] for k,v in qc.items()}},
+           "chunks":{f"p{k[0]+1}c{k[1]}":v["pct"] for k,v in qc.items()},
+           "diffs":{f"p{k[0]+1}c{k[1]}":v.get("diffs",[]) for k,v in qc.items()
+                    if v["pct"] < 97}},
           open(f"{OUT}/asr-qc.json","w"), indent=1)
 assert asr_pct >= 97, f"SEND_BACK audio asr {asr_pct} <97"
 
