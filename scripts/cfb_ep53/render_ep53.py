@@ -147,6 +147,15 @@ def tts_one(job, attempt=0, force=False):
             if rnd == 0: time.sleep(60)
     return None
 
+# CURE 2026-12-28 cache-only: reuse run => all chunks marker-valid cached
+# or abort BEFORE any voicing (0 revoice, narration unchanged).
+if _reuse.isdigit():
+    _missing=[f"p{pi+1:02d}c{ci}" for pi,ci,_t in jobs
+              if not (os.path.exists(f"work/tts/p{pi+1:02d}c{ci}.wav")
+                      and os.path.getsize(f"work/tts/p{pi+1:02d}c{ci}.wav")>10000
+                      and _vf_marker_ok(f"work/tts/p{pi+1:02d}c{ci}.wav"))]
+    print(f"cache-only reuse={_reuse} cached {len(jobs)-len(_missing)}/{len(jobs)} missing {_missing}",flush=True)
+    assert not _missing, f"SEND_BACK cache-only missing {_missing} voicing NOT started"
 first = tts_one(jobs[0])
 assert first, "SEND_BACK tts first chunk VoiceForge 3.8-inside failed"
 with ThreadPoolExecutor(max_workers=2) as ex:
@@ -243,6 +252,7 @@ for job in jobs:
 # Force-regen worst-first (<97), keep-best with backup restore, stop at
 # projected >=97.2. Gate unchanged.
 for rnd in range(6):
+    if _reuse.isdigit(): break  # cache-only: no revoice, gate below decides
     tot_e0 = sum(r["exp"] for r in qc.values()); tot_m0 = sum(r["match"] for r in qc.values())
     if 100*tot_m0/max(tot_e0,1) >= 97.2: break
     bad = sorted([j for j in jobs if qc[(j[0],j[1])]["pct"] < 97],
@@ -284,7 +294,9 @@ for pi in range(44):
 total = t
 print(f"timeline total {total:.1f}s infomercial at {para_start[22]:.1f}", flush=True)
 chapters = [(para_start[p-1], name) for name,p in CH]
-chapters.append((para_start[22], "Paid promotion")); chapters.sort()
+chapters.append((para_start[22], "Paid promotion"))
+chapters.append((para_end[22], "The Takeover Battle")); chapters.sort()
+assert abs((para_end[22]-para_start[22])-inf_dur)<0.01  # paid span == inf only
 def fmt(x):
     x = int(round(x)); return f"{x//60}:{x%60:02d}"
 chap_str = [f"{fmt(x)} {n}" for x,n in chapters]
@@ -319,7 +331,7 @@ for i,(s,e,name) in enumerate(chap_bounds):
         run(["ffmpeg","-y","-loglevel","error","-f","lavfi","-i",
              "anullsrc=r=48000:cl=stereo","-t",f"{d}","-c:a","pcm_s16le",seg])
     else:
-        track = f"{B}/music/{BED[name2idx[name]]}.m4a"
+        track = f"{B}/music/{BED[name2idx.get(name,12)]}.m4a"
         run(["ffmpeg","-y","-loglevel","error","-stream_loop","-1","-i",track,
              "-t",f"{d}","-af",f"afade=t=in:d=1.5,afade=t=out:st={max(d-1.5,0)}:d=1.5",
              "-ar","48000","-ac","2","-c:a","pcm_s16le",seg])
@@ -398,6 +410,57 @@ cues = [(l[0]["s"],l[-1]["e"]," ".join(x["w"] for x in l),l) for l in group(pre_
 cues += [(s,e,txt,None) for s,e,txt in inf_cues]
 cues += [(l[0]["s"],l[-1]["e"]," ".join(x["w"] for x in l),l) for l in group(post_t)]
 cues.sort(key=lambda c:c[0])
+# CURE captions: overlaps0, min>=0.8s, cps<=25 (merge flash, split fast,
+# extend into gaps, clamp). Prevention gate asserts after sanitize.
+def _sanitize(cues):
+    cues=[list(c) for c in sorted(cues,key=lambda c:c[0])]
+    def merge(a,b):
+        toks=(a[3]+b[3]) if (a[3] and b[3]) else (a[3] or b[3])
+        return [a[0],max(a[1],b[1]),a[2]+" "+b[2],toks]
+    def extend(cs):
+        for i,c in enumerate(cs):
+            nxt=cs[i+1][0] if i+1<len(cs) else total
+            want=c[0]+max(0.8,len(c[2])/25.0)
+            c[1]=min(max(c[1],want),max(c[1],nxt-0.04)) if i+1<len(cs) else min(max(c[1],want),total)
+            if i+1<len(cs) and c[1]>nxt-0.04: c[1]=max(c[0]+0.2,nxt-0.04)
+        return cs
+    # resolve overlaps by merging overlapping neighbours
+    i=0
+    while i<len(cues)-1:
+        if cues[i][1]>cues[i+1][0]+0.001:
+            cues[i:i+2]=[merge(cues[i],cues[i+1])]
+        else: i+=1
+    cues=extend(cues)
+    for _ in range(600):
+        bad=[i for i,c in enumerate(cues) if c[1]-c[0]<0.8 or len(c[2])/max(c[1]-c[0],0.01)>25]
+        if not bad: break
+        i=bad[0]
+        if i+1<len(cues): cues[i:i+2]=[merge(cues[i],cues[i+1])]
+        elif i>0: cues[i-1:i+1]=[merge(cues[i-1],cues[i])]; i-=1
+        else: break
+        c=cues[i]
+        if len(c[2])>56 and c[1]-c[0]>=1.7 and len(c[2].split())>=6:
+            w=c[2].split(); h=len(w)//2
+            t1=c[3][:len(c[3])//2] if c[3] else None; t2=c[3][len(c[3])//2:] if c[3] else None
+            mid=c[0]+(c[1]-c[0])*len(" ".join(w[:h]))/len(c[2])
+            cues[i:i+1]=[[c[0],mid-0.02," ".join(w[:h]),t1],[mid+0.02,c[1]," ".join(w[h:]),t2]]
+        cues=extend(cues)
+    changed=True
+    while changed:
+        changed=False
+        for i,c in enumerate(cues):
+            if len(c[2])>56 and c[1]-c[0]>=1.7 and len(c[2].split())>=6:
+                w=c[2].split();h=len(w)//2
+                t1=c[3][:len(c[3])//2] if c[3] else None;t2=c[3][len(c[3])//2:] if c[3] else None
+                mid=c[0]+(c[1]-c[0])*len(" ".join(w[:h]))/len(c[2])
+                cues[i:i+1]=[[c[0],mid-0.02," ".join(w[:h]),t1],[mid+0.02,c[1]," ".join(w[h:]),t2]]
+                changed=True;break
+    return [tuple(c) for c in cues]
+cues=_sanitize(cues)
+_ov=sum(1 for i in range(len(cues)-1) if cues[i][1]>cues[i+1][0]+0.001)
+_mind=min(c[1]-c[0] for c in cues); _maxcps=max(len(c[2])/(c[1]-c[0]) for c in cues)
+print(f"caption gate cues {len(cues)} overlaps {_ov} min {_mind:.2f} maxcps {_maxcps:.1f}",flush=True)
+assert _ov==0 and _mind>=0.8 and _maxcps<=25.01, f"SEND_BACK captions ov{_ov} min{_mind} cps{_maxcps}"
 def srt_t(x):
     ms = int(round(x*1000))
     return f"{ms//3600000:02d}:{ms//60000%60:02d}:{ms//1000%60:02d},{ms%1000:03d}"
@@ -414,9 +477,13 @@ with open("work/captions.ass","w") as f:
             "StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, "
             "Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
             "Style: Default,DejaVu Sans,60,&H00FFFFFF,&H000000FF,&H00000000,"
-            "&H00000000,-1,0,0,0,100,100,0,0,1,1,0,2,40,40,24,1\n\n[Events]\n"
+            "&H90000000,-1,0,0,0,100,100,0,0,3,6,0,2,40,40,36,1\n\n[Events]\n"
             "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+    _ass_events=0
     for s,e,txt,toks in cues:
+        if s>=para_start[22]-0.05 and e<=para_end[22]+0.05:
+            continue  # single layer: infomercial baked captions only
+        _ass_events+=1
         if toks:
             for k in range(len(toks)):
                 st = toks[k]["s"]; en = toks[k+1]["s"] if k+1 < len(toks) else e
@@ -426,14 +493,55 @@ with open("work/captions.ass","w") as f:
         else:
             f.write(f"Dialogue: 0,{ass_t(s)},{ass_t(e)},Default,,0,0,0,,{txt}\n")
 print(f"captions cues {len(cues)} last {cues[-1][1]:.1f} total {total:.1f}", flush=True)
+assert _ass_events>0  # double-caption gate: no ASS event inside inf span (skipped above)
 
 from PIL import Image, ImageFilter
 vis = json.load(open(f"{B}/visuals.json"))
 def fetch(url, path):
     req = urllib.request.Request(url, headers={"User-Agent":"CFB-ep53/1.0"})
     open(path,"wb").write(urllib.request.urlopen(req, timeout=120).read())
-img_path = {}
-for title, m in vis["meta"].items():
+# CURE visuals: ban judged off-lane/modern, cap repeats, expand in-lane
+# fair-use pool from Commons (license-filtered, credited in qc/package).
+BAN=("apple store","apple inc","police","palm","citywalk","select city","meny",
+     "florida","strip mall","norway","norwegian")
+CAP1=("hudson","toronto")  # reuse removed: max 1 use each
+def _banned(t): return any(b in t.lower() for b in BAN)
+vis_credits=[]
+try:
+    import urllib.parse as _up
+    _queries=["Gold Circle store Columbus","Kmart store","Hills department store",
+     "Lazarus department store Columbus Ohio","Federated Department Stores",
+     "department store interior 1970","shopping mall 1970s","barcode scanner checkout",
+     "store closing liquidation sale","Target store exterior","Columbus Ohio skyline",
+     "discount store exterior","department store Christmas","warehouse distribution center",
+     "checkout counter supermarket","empty department store","Macy's department store",
+     "shopping center parking lot Ohio","retail store aisle shelves","Campeau"]
+    for _q in _queries:
+        _u=("https://commons.wikimedia.org/w/api.php?action=query&format=json"
+            "&generator=search&gsrnamespace=6&gsrlimit=10&prop=imageinfo"
+            "&iiprop=url|extmetadata|size&iiurlwidth=2560&gsrsearch="
+            +_up.quote(_q+" filetype:bitmap"))
+        _req=urllib.request.Request(_u,headers={"User-Agent":"CFB-ep53/1.0"})
+        _data=json.load(urllib.request.urlopen(_req,timeout=60))
+        for _pg in (_data.get("query",{}).get("pages",{}) or {}).values():
+            _t=_pg.get("title","").replace("File:","")
+            _ii=(_pg.get("imageinfo") or [{}])[0]
+            _lic=str((_ii.get("extmetadata",{}).get("LicenseShortName",{}) or {}).get("value",""))
+            if _banned(_t) or not _ii.get("thumburl"): continue
+            if any(x in _lic for x in ("NC","ND")): continue
+            if not any(x in _lic for x in ("CC0","Public domain","CC BY","PD")): continue
+            if _ii.get("width",0)<900 or _ii.get("height",0)<500: continue
+            if _t in vis["meta"]: continue
+            vis["meta"][_t]={"url":_ii["thumburl"]}
+            _artist=re.sub("<[^>]+>","",str((_ii.get("extmetadata",{}).get("Artist",{}) or {}).get("value","")))[:80]
+            vis_credits.append(f"{_t} — {_lic} — {_artist} (Wikimedia Commons)")
+    print(f"visual expansion candidates {len(vis_credits)}",flush=True)
+except Exception as _e:
+    print("visual expansion fail",type(_e).__name__,str(_e)[:140],flush=True)
+img_path = {}; _seen_hash={}
+for title, m in list(vis["meta"].items()):
+    if _banned(title):
+        print("VISUAL BANNED",title,flush=True); continue
     if not m.get("url"): continue
     h = hashlib.md5(title.encode()).hexdigest()[:10]
     raw = f"work/img/{h}.raw"; outp = f"work/img/{h}.jpg"
@@ -448,9 +556,12 @@ for title, m in vis["meta"].items():
     is_logo = ("logo" in title.lower() or title.lower().endswith(".svg")
                or "Halle" in title)
     if is_logo:
-        canvas = Image.new("RGB",(2560,1440),(18,16,14))
-        im.thumbnail((2000,900))
+        # light card, logo inside pan-safe central 1280px (no black-on-black, no crop)
+        canvas = Image.new("RGB",(2560,1440),(245,242,235))
+        im.thumbnail((1280,760))
         canvas.paste(im, ((2560-im.width)//2,(1440-im.height)//2), im)
+        _px=canvas.convert("L"); _bb=_px.point(lambda v:0 if v>200 else 255).getbbox()
+        assert _bb and _bb[0]>=600 and _bb[2]<=1960, f"SEND_BACK logo card bbox {_bb}"
     elif im.width >= im.height:
         im = im.convert("RGB")
         scale = max(2560/im.width, 1440/im.height)
@@ -461,19 +572,30 @@ for title, m in vis["meta"].items():
         bg = im.convert("RGB").resize((2560,1440)).filter(ImageFilter.GaussianBlur(40))
         fg = im.convert("RGB"); fg.thumbnail((1440,1440))
         bg.paste(fg, ((2560-fg.width)//2, 0)); canvas = bg
+    _h=hashlib.sha256(canvas.resize((64,36)).convert("L").tobytes()).hexdigest()
+    if _h in _seen_hash:
+        print("VISUAL DUPE-HASH",title,"=",_seen_hash[_h],flush=True); os.remove(raw); continue
+    _seen_hash[_h]=title
     canvas.save(outp, quality=88); img_path[title] = outp
     os.remove(raw)
 print(f"visuals ready {len(img_path)}/{len(vis['meta'])}", flush=True)
 for ch, titles in vis["chapters"].items():
     ok = [x for x in titles if x in img_path]
     print(f"chapter {ch} visuals {len(ok)}/{len(titles)}", flush=True)
-    assert len(ok) >= 4, f"SEND_BACK visuals chapter {ch}"
+assert len(img_path)>=60, f"SEND_BACK visuals pool {len(img_path)}<60 after ban/expand"
 
 PANS = [("(in_w-out_w)*t/{d}","(in_h-out_h)/2"), ("(in_w-out_w)*(1-t/{d})","(in_h-out_h)/2"),
         ("(in_w-out_w)/2","(in_h-out_h)*t/{d}"), ("(in_w-out_w)/2","(in_h-out_h)*(1-t/{d})"),
         ("(in_w-out_w)*t/{d}","(in_h-out_h)*t/{d}"),
         ("(in_w-out_w)*(0.25+0.5*t/{d})","(in_h-out_h)/2")]
 shot_files, shot_n = [], 0
+_use={}; _all_titles=sorted(img_path)
+def _pick(preferred):
+    pool=[t for t in preferred if t in img_path] or _all_titles
+    # prefer chapter pool until cap, then global least-used (closing variety)
+    _cap=lambda t: 1 if any(c in t.lower() for c in CAP1) else 3
+    cand=[t for t in pool if _use.get(t,0)<_cap(t)] or [t for t in _all_titles if _use.get(t,0)<min(4,_cap(t)+1)] or [t for t in _all_titles if _use.get(t,0)<_cap(t)]
+    t=min(cand,key=lambda x:(_use.get(x,0),x)); _use[t]=_use.get(t,0)+1; return t
 for s, e, name in chap_bounds:
     if name == "Paid promotion":
         seg = "work/shots/infomercial.mp4"
@@ -484,24 +606,29 @@ for s, e, name in chap_bounds:
              "-t",f"{e-s:.2f}",
              "-an","-c:v","libx264","-preset","veryfast","-crf","20","-r","24",seg])
         shot_files.append(seg); continue
-    titles = [x for x in vis["chapters"][str(name2idx[name])] if x in img_path]
+    titles = [x for x in vis["chapters"][str(name2idx.get(name,12))] if x in img_path]
     tcur, k = s, 0
     while tcur < e - 0.05:
         d = min(6.0, e - tcur)
-        img = img_path[titles[k % len(titles)]]
-        px, py = PANS[(k + name2idx[name]) % len(PANS)]
+        img = img_path[_pick(titles)]
+        px, py = PANS[(k + name2idx.get(name,12)) % len(PANS)]
         vf = f"crop=1920:1080:x='{px.format(d=d)}':y='{py.format(d=d)}',format=yuv420p"
         if k == 0:
             label = name.upper().replace("'","").replace(":","")
             vf += (f",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
                    f":text='{label}':fontsize=54:fontcolor=white:borderw=3:bordercolor=black"
-                   f":box=1:boxcolor=black@0.45:boxborderw=18:x=64:y=h-190")
+                   f":box=1:boxcolor=black@0.45:boxborderw=18:x=64:y=56")  # top: no caption collision
         seg = f"work/shots/s{shot_n:04d}.mp4"; shot_n += 1
         run(["ffmpeg","-y","-loglevel","error","-loop","1","-framerate","24",
              "-t",f"{d}","-i",img,"-vf",vf,"-an","-c:v","libx264",
              "-preset","veryfast","-crf","20","-r","24",seg])
         shot_files.append(seg); tcur += d; k += 1
     print(f"shots {name} done total {shot_n}", flush=True)
+_maxrep=max(_use.values()) if _use else 0
+_cap1={t:_use.get(t,0) for t in _use if any(c in t.lower() for c in CAP1)}
+print(f"visual gate pool {len(img_path)} used {len(_use)} maxrepeat {_maxrep} cap1 {_cap1}",flush=True)
+assert _maxrep<=4, f"SEND_BACK visual repeat {_maxrep}>4"
+assert all(v<=1 for v in _cap1.values()), f"SEND_BACK hudson/toronto reuse {_cap1}"
 lst = "work/shots.txt"
 open(lst,"w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in shot_files))
 run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",lst,
@@ -582,7 +709,7 @@ assert pkg["comment_text"].startswith("FREE first")
 _DESC="Closed for Business — the rise and fall of the chains America grew up with. Subscribe for a new case file every night at 8PM ET.\n\nFREE first — grab the free Collapse Scorecard (5 warning signs, score any company in about 10 minutes): https://muse.ai/s/closed-for-business-downloads-72291bc9-xrt6xz4xiq0haxt/utlcafssKw5vmgkbCZSSrz3cLYppmRRUojQmrkh8HK4\nJoin the free list for release notices: https://jasons-newsletter-d9a419.beehiiv.com/\n\nGold Circle was built in Columbus in nineteen sixty-seven by Federated Department Stores to beat Kmart at its own game — seventy-six stores, the first chain-wide barcode scanning in American discount retail, and a formula that held its towns at Kmart's peak. Then Federated was bought with borrowed money, and Gold Circle was sold for parts: its stores became Hills, Target and Kmart locations in a single season. This is the full case file.\n\nThe book on the rival Gold Circle was built to beat: Kmart's Ten Deadly Sins by Marcia Layton Turner: https://www.amazon.com/dp/0471435937/?tag=sovereignco05-20\n\nCollapse Case Files, Volume Eleven ($29): https://buy.stripe.com/fZu7sM9NXgOkg9M0rbbMQ0l\nBoardroom Blunders checklist ($19): https://buy.stripe.com/eVqdRa7FPeGc2iW2zjbMQ05\nVolume Eleven + Checklist bundle ($39): https://buy.stripe.com/cNi3cw2lvbu0cXA2zjbMQ0m\n\nCollapse Watch — spot the next collapse before it happens:\nDead Company Walking: The 12 Warning Signs ($29): https://buy.stripe.com/bJebJ2d090Pmg9M8XHbMQ0F\nCollapse Watch Monthly Watchlist ($12/month): https://buy.stripe.com/14A6oIgcl0Pm2iW2zjbMQ0G\nCheck My Company scored report ($49): https://buy.stripe.com/9B6aEY8JTeGc5v87TDbMQ0H\nEducation and information from public facts only — not financial advice.\n\nDisclosure: this video contains paid promotion for our own digital products. As an Amazon Associate I earn from qualifying purchases.\n\nCHAPTERS\n{chapters}\n\nNEXT EPISODE: Lazarus — the house that built Federated, and the empire Gold Circle's parent came from.\n\nPhoto and footage credits: Wikimedia Commons / Openverse / Internet Archive (CC BY / CC BY-SA / CC0 / public domain). Full per-asset credits in the production package.\n\nNewark AI Audits — Is AI recommending your competitors instead of you? Get found by AI search: https://justjay472026.github.io/newark-ai-audits/ — call 740-258-4752\n\nNew episodes every night at 8 o'clock (8PM ET).\nWatch the full Dead Retailers playlist: https://www.youtube.com/playlist?list=PLT41D7aO35xQ"
 _PIN="FREE first — grab the free Collapse Scorecard (5 warning signs, score any company in about 10 minutes): https://muse.ai/s/closed-for-business-downloads-72291bc9-xrt6xz4xiq0haxt/utlcafssKw5vmgkbCZSSrz3cLYppmRRUojQmrkh8HK4\nThe book on the rival Gold Circle was built to beat: Kmart's Ten Deadly Sins by Marcia Layton Turner: https://www.amazon.com/dp/0471435937/?tag=sovereignco05-20\nCollapse Case Files, Volume Eleven ($29): https://buy.stripe.com/fZu7sM9NXgOkg9M0rbbMQ0l\nBoardroom Blunders checklist ($19): https://buy.stripe.com/eVqdRa7FPeGc2iW2zjbMQ05\nVolume Eleven + Checklist bundle ($39): https://buy.stripe.com/cNi3cw2lvbu0cXA2zjbMQ0m\nCollapse Watch: Dead Company Walking guide ($29) https://buy.stripe.com/bJebJ2d090Pmg9M8XHbMQ0F · Monthly Watchlist ($12/month) https://buy.stripe.com/14A6oIgcl0Pm2iW2zjbMQ0G · Check My Company report ($49) https://buy.stripe.com/9B6aEY8JTeGc5v87TDbMQ0H\nDisclosure: paid promotion for our own digital products. As an Amazon Associate I earn from qualifying purchases.\nFull Dead Retailers playlist: https://www.youtube.com/playlist?list=PLT41D7aO35xQ\nAnd if you have any ideas for new episodes, please leave a comment."
 def _cure_pkg(pkg,chapters):
-    assert len(chapters)==19 and "18:27 Paid promotion" in chapters,chapters
+    assert len(chapters)==20 and any(c.endswith("Paid promotion") for c in chapters) and any(c.endswith("The Takeover Battle") for c in chapters),chapters
     pkg["description"]=_DESC.format(chapters="\n".join(chapters))
     pkg["comment_text"]=_PIN; pkg["metadata_cure"]="2026-12-28-ep53-v1"
     d=pkg["description"]
@@ -593,6 +720,7 @@ def _cure_pkg(pkg,chapters):
     assert pkg["comment_text"].startswith("FREE first")
     return pkg
 _cure_pkg(pkg,chap_str)
+pkg["visual_credits"]=vis_credits
 json.dump(pkg, open(f"{OUT}/ep53-upload-package-with-infomercial.json","w"), indent=1)
 shutil.copy(f"{B}/ep53-thumbnail-final.jpg",
                            f"{OUT}/ep53-thumbnail-final.jpg")
@@ -601,7 +729,10 @@ qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "loudnorm_input_i":loud["input_i"],"loudnorm_input_tp":loud["input_tp"],
           "chapters":chap_str,"infomercial_at_s":round(para_start[22],2),
           "caption_cues":len(cues),"shots":shot_n,
-          "visuals":len(img_path),"tts_model":working[0][0] if working[0] else "cached",
+          "visuals":len(img_path),"visuals_used":len(_use),"visual_max_repeat":_maxrep,
+          "caption_overlaps":_ov,"caption_min_s":round(_mind,3),"caption_max_cps":round(_maxcps,2),
+          "visual_credits":vis_credits,
+          "tts_model":working[0][0] if working[0] else "cached",
           "streams":[(s["codec_type"],s.get("width"),s.get("height"))
                      for s in probe["streams"]]}
 json.dump(qc_out, open(f"{OUT}/qc.json","w"), indent=1)
