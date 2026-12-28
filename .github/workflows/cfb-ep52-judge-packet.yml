@@ -1,0 +1,180 @@
+name: cfb-ep52-judge-packet
+# Judge access only: decrypt inside runner, upload small evidence packet.
+# No final mp4 / plaintext master in packet, no YouTube upload, no render.
+on:
+  workflow_dispatch:
+    inputs:
+      render_run_id: {description: 'render run id', required: true, type: string, default: '52323535943'}
+permissions: {contents: read, actions: read}
+concurrency: {group: cfb-ep52-judge-packet, cancel-in-progress: false}
+jobs:
+  packet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Download render artifact ${{ inputs.render_run_id }}
+        uses: actions/download-artifact@v4
+        with:
+          name: cfb-ep52-render-${{ inputs.render_run_id }}
+          run-id: ${{ inputs.render_run_id }}
+          github-token: ${{ github.token }}
+          path: art
+      - name: Install ffmpeg + pillow
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q pillow numpy
+      - name: Decrypt, verify, build judge packet
+        env:
+          EP52_PACKET_PASS: "${{ secrets.EP52_PACKET_PASS }}"
+          RENDER_RUN_ID: "${{ inputs.render_run_id }}"
+        run: |
+          set -euo pipefail
+          ls -lh art
+          mkdir -p packet/frames work
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP52_PACKET_PASS -in art/final-ep52-4k.mp4.enc -out work/final-ep52-4k.mp4
+          SHA=$(python3 -c "import json;print(json.load(open('art/qc.json'))['sha256'])"); echo "$SHA  work/final-ep52-4k.mp4" | sha256sum -c -; echo "SHA=$SHA" >> "$GITHUB_ENV"
+          ffprobe -v error -show_format -show_streams -of json work/final-ep52-4k.mp4 > packet/ffprobe.json
+          # Frames every 15s
+          ffmpeg -v error -i work/final-ep52-4k.mp4 -vf "fps=1/15,scale=480:270" -q:v 6 packet/frames/f%04d.jpg
+          ls packet/frames | wc -l
+          # Audio stats: loudness, silence, black/freeze (visual pacing evidence)
+          ffmpeg -i work/final-ep52-4k.mp4 -vn -af loudnorm=print_format=json -f null - 2> packet/loudnorm.txt || true
+          ffmpeg -i work/final-ep52-4k.mp4 -vn -af "silencedetect=noise=-45dB:d=1.5" -f null - 2> packet/silence.txt || true
+          grep -E "silence_(start|end)" packet/silence.txt > packet/silence-events.txt || true
+          ffmpeg -i work/final-ep52-4k.mp4 -an -vf "blackdetect=d=1:pix_th=0.10,freezedetect=n=-60dB:d=5" -f null - 2> packet/black-freeze.txt || true
+          grep -E "black_|freeze_" packet/black-freeze.txt > packet/black-freeze-events.txt || true
+          rm packet/silence.txt packet/black-freeze.txt
+          # Copy small evidence from artifact (no enc, no mp4, no tts cache)
+          for f in qc.json ep52-upload-package-with-infomercial.json ep52-thumbnail-final.jpg ep52-captions-with-infomercial.srt contact-every60s.jpg contact-chapters.jpg asr-qc.json; do
+            if [ -f "art/$f" ]; then cp "art/$f" "packet/$f"; else echo "MISSING $f"; fi
+          done
+          python3 - <<'PY'
+          import json, re, statistics, os, glob
+          from PIL import Image, ImageDraw
+          # Contact sheets, labeled timestamps, 20 frames/sheet (4 cols x 5 rows)
+          frames = sorted(glob.glob('packet/frames/f*.jpg'))
+          sheets = []
+          for si in range(0, len(frames), 20):
+              chunk = frames[si:si+20]
+              W, H, LH = 480, 270, 28
+              sheet = Image.new('RGB', (4*W, 5*(H+LH)), 'black')
+              d = ImageDraw.Draw(sheet)
+              for j, fp in enumerate(chunk):
+                  idx = si + j  # frame idx, t = idx*15 approx (fps filter)
+                  t = idx * 15
+                  label = f"{t//3600:02d}:{(t%3600)//60:02d}:{t%60:02d}  ({t}s)"
+                  im = Image.open(fp).resize((W, H))
+                  x, y = (j % 4) * W, (j // 4) * (H + LH)
+                  sheet.paste(im, (x, y + LH))
+                  d.text((x + 8, y + 6), label, fill='yellow')
+              out = f'packet/contact-15s-{si//20+1:02d}.jpg'
+              sheet.save(out, quality=82)
+              sheets.append(out)
+          # Caption cue stats
+          srt = open('packet/ep52-captions-with-infomercial.srt', encoding='utf-8', errors='replace').read()
+          cues = []
+          for m in re.finditer(r'(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)\s*\n(.*?)(?=\n\s*\n|\Z)', srt, re.S):
+              g = [int(x) for x in m.groups()[:8]]
+              start = g[0]*3600+g[1]*60+g[2]+g[3]/1000
+              end = g[4]*3600+g[5]*60+g[6]+g[7]/1000
+              text = re.sub(r'<[^>]+>', '', m.group(9)).strip()
+              cues.append((start, end, text))
+          durs = [e-s for s, e, _ in cues]
+          gaps = [cues[i+1][0]-cues[i][1] for i in range(len(cues)-1)]
+          cps = [len(t)/max(e-s, 0.01) for s, e, t in cues]
+          cap = {
+              'cues': len(cues),
+              'first_start_s': cues[0][0] if cues else None,
+              'last_end_s': cues[-1][1] if cues else None,
+              'dur_min_s': round(min(durs),3) if durs else None,
+              'dur_max_s': round(max(durs),3) if durs else None,
+              'dur_mean_s': round(statistics.mean(durs),3) if durs else None,
+              'gap_max_s': round(max(gaps),3) if gaps else None,
+              'overlaps': sum(1 for g in gaps if g < 0),
+              'cps_max': round(max(cps),1) if cps else None,
+              'cps_over_25': sum(1 for c in cps if c > 25),
+              'words': sum(len(t.split()) for _,_,t in cues),
+              'empty_cues': sum(1 for _,_,t in cues if not t),
+              'multiline_cues': sum(1 for _,_,t in cues if '\n' in t),
+          }
+          json.dump(cap, open('packet/caption-stats.json','w'), indent=2)
+          # Loudness tail parse
+          loud = open('packet/loudnorm.txt').read()
+          m = re.search(r'\{\s*"input_i".*?\}', loud, re.S)
+          loudj = json.loads(m.group(0)) if m else {}
+          sil = open('packet/silence-events.txt').read()
+          sil_durs = [float(x) for x in re.findall(r'silence_duration: ([\d.]+)', sil)]
+          bf = open('packet/black-freeze-events.txt').read()
+          probe = json.load(open('packet/ffprobe.json'))
+          summary = {
+              'source_run_id': int(os.environ.get('RENDER_RUN_ID','0')),
+              'artifact': 'cfb-ep52-render-'+os.environ.get('RENDER_RUN_ID',''),
+              'sha256_verified': os.environ.get('SHA',''),
+              'format': probe.get('format', {}),
+              'streams': [{k: s.get(k) for k in ('codec_type','codec_name','width','height','avg_frame_rate','sample_rate','channels','duration')} for s in probe.get('streams', [])],
+              'frames_15s': len(frames),
+              'contact_sheets': sheets,
+              'caption_stats': cap,
+              'loudnorm': loudj,
+              'silence_events': len(sil_durs),
+              'silence_total_s': round(sum(sil_durs),2),
+              'silence_max_s': round(max(sil_durs),2) if sil_durs else 0,
+              'black_events': bf.count('black_start'),
+              'freeze_events': bf.count('freeze_start'),
+          }
+          json.dump(summary, open('packet/judge-summary.json','w'), indent=2)
+          print(json.dumps(summary, indent=2)[:4000])
+          PY
+          # Voice provenance + prosody (cure2): decode audio, F0/RMS/pause metrics
+          ffmpeg -v error -i work/final-ep52-4k.mp4 -vn -ar 16000 -ac 1 work/audio16k.wav
+          python3 - <<'PY2'
+          import json, subprocess, wave, statistics
+          import numpy as np
+          w=wave.open('work/audio16k.wav'); n=w.getnframes(); sr=w.getframerate()
+          x=np.frombuffer(w.readframes(n),dtype=np.int16).astype(float)/32768
+          qc=json.load(open('art/qc.json'))
+          win=int(sr*0.5); rms=[float(np.sqrt(np.mean(x[i:i+win]**2))) for i in range(0,len(x)-win,win)]
+          db=[20*np.log10(max(r,1e-6)) for r in rms]
+          pauses=sum(1 for d in db if d<-45); 
+          f0=[]
+          for i in range(0,len(x)-2048,4096):
+              seg=x[i:i+2048]; seg=seg-seg.mean()
+              if np.sqrt(np.mean(seg**2))<0.02: continue
+              ac=np.correlate(seg,seg,'full')[2047:]; ac/=max(ac[0],1e-9)
+              lo,hi=int(sr/300),int(sr/60); lag=lo+int(np.argmax(ac[lo:hi]))
+              if ac[lag]>0.35: f0.append(sr/lag)
+          med=float(np.median(f0)) if f0 else 0
+          pros={'tts_engine':qc.get('tts_engine'),'tts_model':qc.get('tts_model'),'tts_voice':qc.get('tts_voice'),
+           'tts_reuse_run_id':qc.get('tts_reuse_run_id'),'tts_revoice_count':qc.get('tts_revoice_count'),
+           'cluster_max_5min':qc.get('cluster_max_5min'),'opening_distinct':qc.get('opening_distinct'),
+           'opening_shots':qc.get('opening_shots'),'cta_distinct':qc.get('cta_distinct'),
+           'cta_shots':qc.get('cta_shots'),'chapter_fit_pct':qc.get('chapter_fit_pct'),
+           'banned_used':qc.get('banned_used'),'visual_max_repeat':qc.get('visual_max_repeat'),
+           'f0_median_hz':round(med,1),'f0_p10_hz':round(float(np.percentile(f0,10)),1) if f0 else None,
+           'f0_p90_hz':round(float(np.percentile(f0,90)),1) if f0 else None,
+           'f0_semitone_sd':round(float(np.std(12*np.log2(np.array(f0)/med))),2) if f0 and med else None,
+           'voiced_frames':len(f0),'rms_db_p10':round(float(np.percentile(db,10)),1),
+           'rms_db_p90':round(float(np.percentile(db,90)),1),
+           'pause_halfsec_below_-45db':pauses,'duration_s':round(len(x)/sr,1)}
+          pros['qc_full']=qc
+          try: pros['asr_qc']=json.load(open('art/asr-qc.json'))
+          except Exception as e: pros['asr_qc']=str(e)
+          json.dump(pros,open('packet/prosody-voice.json','w'),indent=2)
+          print('PROSODY',json.dumps(pros))
+          print('TTS_PROVENANCE qc=',json.dumps(qc))
+          PY2
+          rm -f work/audio16k.wav
+          # Remove plaintext before upload step
+          rm -f work/final-ep52-4k.mp4
+          rm -rf work art
+          find packet -type f -printf "%s %p\n" | sort -k2
+          du -sh packet
+          # Guard: no mp4/enc in packet
+          test -z "$(find packet -name '*.mp4' -o -name '*.enc' | head -1)"
+      - name: Upload judge packet only
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep52-judge-packet-${{ github.run_id }}
+          path: packet/
+          retention-days: 7
+          if-no-files-found: error
