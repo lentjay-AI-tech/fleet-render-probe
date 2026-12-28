@@ -33,8 +33,19 @@ PATH_RE=re.compile(r"(?:/home/hatch/workspace/[^\s'\"]+|(?:work|shorts|clips|ass
 def referenced_paths(p, root):
     """All file/dir paths the cmd touches, rewritten to runner paths. Redirect targets excluded (outputs)."""
     text=" ".join(p["cmd"]); out=set()
+    # assemble_narration.py argv contract: plan_file audio_dir OUT
+    # (plan_file, audio_dir, out = sys.argv[1], sys.argv[2], sys.argv[3]) --
+    # final token is the file the cmd CREATES. Its packets carry no
+    # outputs[] declaration, so the check SEND_BACKed its own output
+    # (stoic-focus ep02 run 52238529063; tsf day99/100/103 same shape).
+    # Narrow exemption: only this script, only its final token; every
+    # other referenced path (plan, audio dir, script) stays required.
+    derived_outputs=set()
+    if len(p["cmd"])>=4 and any(pathlib.PurePosixPath(str(c)).name=="assemble_narration.py" for c in p["cmd"]):
+        derived_outputs.add(str(p["cmd"][-1]))
     for m in PATH_RE.finditer(text):
         raw=m.group(0).rstrip(";,)")
+        if raw in derived_outputs: continue
         before=text[:m.start()].rstrip()
         if before.endswith(">") or before.endswith("--out") or before.endswith("--workdir"): continue
         if pathlib.PurePosixPath(raw).name in OUTPUT_BASENAMES: continue
