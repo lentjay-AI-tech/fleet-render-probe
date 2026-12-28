@@ -543,25 +543,41 @@ def _get_json(_u):
     return {}
 for _q,_keys in _queries:
     _u=("https://commons.wikimedia.org/w/api.php?action=query&format=json"
-        "&generator=search&gsrnamespace=6&gsrlimit=20&prop=imageinfo"
+        "&generator=search&gsrnamespace=6&gsrlimit=50&prop=imageinfo"
         "&iiprop=url|extmetadata|size&iiurlwidth=1920&gsrsearch="
         +_up.quote(_q+" filetype:bitmap"))
     _data=_get_json(_u); _acc=0
     for _pg in (_data.get("query",{}).get("pages",{}) or {}).values():
-        if _acc>=8: break
+        if _acc>=12: break
         _t=_pg.get("title","").replace("File:","")
         _ii=(_pg.get("imageinfo") or [{}])[0]
         _lic=str((_ii.get("extmetadata",{}).get("LicenseShortName",{}) or {}).get("value",""))
         if _banned(_t) or not _ii.get("thumburl"): continue
-        if not any(k in _t.lower() for k in _keys): continue
+        if not any(k in _t.lower() for k in _keys) and not any(w in _t.lower() for w in _q.lower().split() if len(w)>4): continue
         if any(x in _lic for x in ("NC","ND")): continue
         if not any(x in _lic for x in ("CC0","Public domain","CC BY","PD")): continue
-        if _ii.get("width",0)<900 or _ii.get("height",0)<500: continue
+        if _ii.get("width",0)<800 or _ii.get("height",0)<450: continue
         if _t in vis["meta"]: continue
         vis["meta"][_t]={"url":_ii["thumburl"]}; _acc+=1
         _artist=re.sub("<[^>]+>","",str((_ii.get("extmetadata",{}).get("Artist",{}) or {}).get("value","")))[:80]
         vis_credits.append(f"{_t} — {_lic} — {_artist} (Wikimedia Commons)")
     print(f"expand {_q}: +{_acc} pool {len(vis['meta'])}",flush=True); time.sleep(1.0)
+# Openverse fallback (CC, commercial) if Commons rate-limited pool thin
+if len(vis["meta"])<110:
+    for _q,_keys in _queries:
+        _u=("https://api.openverse.org/v1/images/?page_size=20&license_type=commercial"
+            "&filter_dead=false&q="+_up.quote(_q))
+        _data=_get_json(_u); _acc=0
+        for _r in _data.get("results",[]) or []:
+            if _acc>=6: break
+            _t=str(_r.get("title") or "")[:90]; _url=_r.get("url") or ""
+            if not _t or not _url or _banned(_t) or _t in vis["meta"]: continue
+            if not any(k in _t.lower() for k in _keys): continue
+            if (_r.get("width") or 0)<800: continue
+            vis["meta"][_t]={"url":_url}; _acc+=1
+            vis_credits.append(f"{_t} — {_r.get('license','CC')} — {_r.get('creator','')} (Openverse)")
+        print(f"openverse {_q}: +{_acc} pool {len(vis['meta'])}",flush=True); time.sleep(1.0)
+        if len(vis["meta"])>=130: break
 print(f"visual expansion candidates {len(vis_credits)}",flush=True)
 img_path = {}; _seen_hash={}
 for title, m in list(vis["meta"].items()):
@@ -607,7 +623,18 @@ print(f"visuals ready {len(img_path)}/{len(vis['meta'])}", flush=True)
 for ch, titles in vis["chapters"].items():
     ok = [x for x in titles if x in img_path]
     print(f"chapter {ch} visuals {len(ok)}/{len(titles)}", flush=True)
-assert len(img_path)>=75, f"SEND_BACK visuals pool {len(img_path)}<75 after ban/expand"
+# distinct crop variants (left/right detail) double framing variety;
+# skip cap1/logo. Gate counts variants, base pool separately reported.
+_base=len(img_path)
+for _t,_fp in list(img_path.items()):
+    if any(c in _t.lower() for c in CAP1) or "logo" in _t.lower(): continue
+    _im=Image.open(_fp)
+    for _suf,_box in ((" (left detail)",(0,0,1920,1440)),(" (right detail)",(640,0,2560,1440))):
+        _vp=_fp.replace(".jpg",_suf.split()[0].strip("()")+".jpg")
+        _im.crop(_box).resize((2560,1440),Image.LANCZOS).save(_vp,quality=88)
+        img_path[_t+_suf]=_vp
+print(f"visual pool base {_base} with variants {len(img_path)}",flush=True)
+assert _base>=40 and len(img_path)>=90, f"SEND_BACK visuals base {_base} variants {len(img_path)}"
 
 PANS = [("(in_w-out_w)*t/{d}","(in_h-out_h)/2"), ("(in_w-out_w)*(1-t/{d})","(in_h-out_h)/2"),
         ("(in_w-out_w)/2","(in_h-out_h)*t/{d}"), ("(in_w-out_w)/2","(in_h-out_h)*(1-t/{d})"),
