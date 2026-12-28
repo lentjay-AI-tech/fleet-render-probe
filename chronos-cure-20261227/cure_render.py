@@ -25,17 +25,17 @@ CTA = ("Before you close this ledger, open the sources yourself. "
 # (voiceforge preset, spoken) Scribe=Guy->Puck inside VoiceForge, Merchant=Ryan->Iapetus
 SKIT = [
  ("en-US-GuyNeural", "Ten copper. One tin. Read it back to me."),
- ("en-US-RyanNeural", "Ten copper... one tin. Same as last month, same as always."),
+ ("en-GB-RyanNeural", "Ten copper... one tin. Same as last month, same as always."),
  ("en-US-GuyNeural", "And the tin shipment from the east?"),
- ("en-US-RyanNeural", "Delayed. The caravan master says the road is — well. He says a lot of things."),
+ ("en-GB-RyanNeural", "Delayed. The caravan master says the road is — well. He says a lot of things."),
  ("en-US-GuyNeural", "Delayed how long?"),
- ("en-US-RyanNeural", "Long enough that he stopped giving me a date."),
+ ("en-GB-RyanNeural", "Long enough that he stopped giving me a date."),
  ("en-US-GuyNeural", "Then write what we have. Not what we were promised."),
- ("en-US-RyanNeural", "The palace wants bronze for the chariots by the festival."),
+ ("en-GB-RyanNeural", "The palace wants bronze for the chariots by the festival."),
  ("en-US-GuyNeural", "The palace can want. I can only count. No tin, no bronze — the ledger doesn't care what the palace wants."),
- ("en-US-RyanNeural", "So what do I tell them?"),
+ ("en-GB-RyanNeural", "So what do I tell them?"),
  ("en-US-GuyNeural", "Tell them the truth, in order. Copper: plenty. Tin: missing. And a kingdom that needs both... only has one."),
- ("en-US-RyanNeural", "They won't like that."),
+ ("en-GB-RyanNeural", "They won't like that."),
  ("en-US-GuyNeural", "Nobody likes an honest ledger. That's why it matters."),
 ]
 
@@ -124,6 +124,14 @@ def main():
     mdur = dur(MASTER); print("MASTER", mdur, h.hexdigest(), flush=True)
 
     # --- VoiceForge segments (CTA Algenib via Eric preset; skit 2 voices) ---
+    # Prevention gate 2026-12-28: validate every preset against VoiceForge
+    # profiles BEFORE any TTS/key burn (run 52262332002 died on en-US-RyanNeural;
+    # real profile is en-GB-RyanNeural -> Iapetus).
+    sys.path.insert(0, "chronos-cure-20261227"); import voiceforge as _vf
+    _known={v["voice_id"] for v in _vf.profiles()}
+    _want={"en-US-EricNeural"} | {preset for preset,_ in SKIT}
+    assert _want <= _known, f"SEND_BACK unknown VoiceForge presets {_want-_known}"
+    print("PREFLIGHT presets ok", sorted(_want), flush=True)
     metas = [synth_voiceforge(CTA, "en-US-EricNeural", W/"cta.wav")]
     skit_parts = []
     for i, (preset, line) in enumerate(SKIT):
