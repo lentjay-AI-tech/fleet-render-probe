@@ -20,7 +20,7 @@ jobs:
           EP91_PACKET_PASS: ${{ secrets.EP91_PACKET_PASS }}
         run: |
           mkdir -p packet-workspace
-          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/octet-stream" "$BUNDLE_URL" -o /tmp/bundle.enc
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors "$BUNDLE_URL" -o /tmp/bundle.enc
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:EP91_PACKET_PASS -in /tmp/bundle.enc -out /tmp/bundle.zip
           unzip -q -o /tmp/bundle.zip -d packet-workspace
           test -f packet-workspace/ep91/build.py || { echo "SEND_BACK bundle missing ep91/build.py"; exit 3; }
