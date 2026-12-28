@@ -71,20 +71,43 @@ _VIS_Q2 = ["grocery storefront Ohio","supermarket aisle shelves","cash register 
  "grocery warehouse loading dock","leveraged buyout office building","credit card checkout",
  "going out of business grocery","empty grocery store interior","Ohio downtown storefronts",
  "supermarket parking lot","historic grocery store building","closed supermarket building"]
+# Rebuild-fix 2026-12-28 (run 52355410334 pool 123<140): specific queries
+# returned +0 on ch1/2/6/9/10/12 and 429 killed ch8/ch13 after 3 short
+# retries. Cure: broader FIT fallback tiers per chapter + global top-up
+# to a 180 buffer, gsrlimit 100, 6 paced retries w/ 429 backoff honoring
+# Retry-After (Ep51 18a6b0b pattern). Denylist/FIT/size gates unchanged.
+_VIS_Q3 = ["supermarket interior","grocery store interior","supermarket shelves",
+ "checkout lanes supermarket","grocery produce department","meat department supermarket",
+ "shopping carts store","strip mall storefronts","grocery distribution warehouse",
+ "store closing sale","discount supermarket","supermarket freezer aisle",
+ "abandoned store interior","main street storefronts","vacant retail store"]
+_VIS_TOPUP = ["supermarket","grocery store","supermarket aisle","grocery shelves",
+ "checkout counter store","shopping cart supermarket","produce section store",
+ "supermarket parking lot cars","grocery storefront","retail store interior",
+ "supermarket employees","grocery delivery truck","warehouse forklift pallets",
+ "empty store shelves","closed store sign","small town grocery","Ohio storefront",
+ "supermarket entrance","grocery bakery","deli counter supermarket"]
 def _commons(_q, _ci, _cap):
     _added = 0
-    for _try in range(3):
+    for _try in range(6):
         try:
             _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
-                    "&generator=search&gsrnamespace=6&gsrlimit=40"
+                    "&generator=search&gsrnamespace=6&gsrlimit=100"
                     "&gsrsearch=" + _up.quote(_q + " filetype:bitmap") +
                     "&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1600")
             _req = urllib.request.Request(_url, headers={
                 "User-Agent":"ClosedForBusinessEp52/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
             _data = json.load(urllib.request.urlopen(_req, timeout=60)); break
         except Exception as _e:
-            print(f"visuals commons ch{_ci} try{_try} {type(_e).__name__} {str(_e)[:100]}", flush=True)
-            _data = {}; _time.sleep(20 if "429" in str(_e) else 5)
+            print(f"visuals commons ch{_ci} q={_q!r} try{_try} {type(_e).__name__} {str(_e)[:100]}", flush=True)
+            _data = {}
+            if "429" in str(_e):
+                _ra = 0
+                try: _ra = int(_e.headers.get("Retry-After") or 0)
+                except Exception: pass
+                _time.sleep(max(_ra, min(150, 20 * (2 ** _try))))
+            else:
+                _time.sleep(5 * (_try + 1))
     for _pg in sorted((_data.get("query",{}).get("pages",{}) or {}).values(),
                       key=lambda x: x.get("index", 99)):
         if _added >= _cap: break
@@ -101,10 +124,16 @@ def _commons(_q, _ci, _cap):
         vis["chapters"].setdefault(str(_ci), []).append(_title); _added += 1
     return _added
 for _ci, _q in enumerate(_VIS_Q, 1):
-    _added = _commons(_q, _ci, 12); _time.sleep(3)
-    if _added < 8:
-        _added += _commons(_VIS_Q2[_ci-1], _ci, 12-_added); _time.sleep(3)
+    _added = 0
+    for _qq in (_q, _VIS_Q2[_ci-1], _VIS_Q3[_ci-1]):
+        if _added >= 12: break
+        _added += _commons(_qq, _ci, 16-_added); _time.sleep(2)
     print(f"visuals commons ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
+_ti = 0
+while len(vis["meta"]) < 180 and _ti < len(_VIS_TOPUP):
+    _ci = (_ti % 15) + 1
+    _added = _commons(_VIS_TOPUP[_ti], _ci, 24); _time.sleep(2); _ti += 1
+    print(f"visuals commons topup{_ti} ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
 assert len(vis["meta"]) >= 140, f"SEND_BACK visuals pool {len(vis['meta'])} <140 distinct"
 script = open(f"{B}/ep52-script-fixed.md").read().strip()
 paras = [p.strip() for p in script.split("\n\n") if p.strip()]
