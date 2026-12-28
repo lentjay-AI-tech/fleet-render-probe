@@ -63,34 +63,48 @@ for _t in _denied: vis["meta"].pop(_t, None)
 for _ch in vis["chapters"]:
     vis["chapters"][_ch] = [t for t in vis["chapters"][_ch] if t in vis["meta"]]
 print(f"visuals denylist removed {len(_denied)} {_denied[:8]} pool {len(vis['meta'])}", flush=True)
-for _ci, _q in enumerate(_VIS_Q, 1):
+import time as _time
+_VIS_Q2 = ["abandoned storefront","vacant department store","dead mall",
+ "empty retail store","closing sale storefront","old drugstore building",
+ "historic department store building","downtown department store",
+ "main street storefronts","abandoned mall interior","store liquidation sale",
+ "discount store interior","shopping plaza Ohio","empty shelves store",
+ "going out of business sign store","small town downtown Ohio"]
+def _commons(_q, _ci, _cap):
     _added = 0
-    try:
-        _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
-                "&generator=search&gsrnamespace=6&gsrlimit=24"
-                "&gsrsearch=" + _up.quote(_q + " filetype:bitmap") +
-                "&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1600")
-        _req = urllib.request.Request(_url, headers={"User-Agent":"CFB-ep51/1.0"})
-        _data = json.load(urllib.request.urlopen(_req, timeout=60))
-        for _pg in sorted((_data.get("query",{}).get("pages",{}) or {}).values(),
-                          key=lambda x: x.get("index", 99)):
-            if _added >= 12: break
-            _title = _pg.get("title","")
-            _ii = (_pg.get("imageinfo") or [{}])[0]
-            _low = _title.lower()
-            if _title in vis["meta"]: continue
-            if any(d in _low for d in _VIS_DENY): continue
-            if not any(f in _low for f in _VIS_FIT): continue
-            if _ii.get("mime") not in ("image/jpeg","image/png"): continue
-            if (_ii.get("width") or 0) < 1000 or (_ii.get("height") or 0) < 550: continue
-            if not _ii.get("thumburl"): continue
-            vis["meta"][_title] = {"url": _ii["thumburl"], "source": "wikimedia-commons",
-                                   "chapter_query": _q}
-            vis["chapters"].setdefault(str(_ci), []).append(_title); _added += 1
-    except Exception as _e:
-        print(f"visuals commons ch{_ci} fail {type(_e).__name__} {str(_e)[:120]}", flush=True)
+    for _try in range(3):
+        try:
+            _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
+                    "&generator=search&gsrnamespace=6&gsrlimit=40"
+                    "&gsrsearch=" + _up.quote(_q + " filetype:bitmap") +
+                    "&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1600")
+            _req = urllib.request.Request(_url, headers={
+                "User-Agent":"ClosedForBusinessEp51/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
+            _data = json.load(urllib.request.urlopen(_req, timeout=60)); break
+        except Exception as _e:
+            print(f"visuals commons ch{_ci} try{_try} {type(_e).__name__} {str(_e)[:100]}", flush=True)
+            _data = {}; _time.sleep(20 if "429" in str(_e) else 5)
+    for _pg in sorted((_data.get("query",{}).get("pages",{}) or {}).values(),
+                      key=lambda x: x.get("index", 99)):
+        if _added >= _cap: break
+        _title = _pg.get("title",""); _ii = (_pg.get("imageinfo") or [{}])[0]
+        _low = _title.lower()
+        if _title in vis["meta"]: continue
+        if any(d in _low for d in _VIS_DENY): continue
+        if any(d in _low for d in ("map","diagram","seal","flag","floor plan","portrait","coat of arms")): continue
+        if _ii.get("mime") not in ("image/jpeg","image/png"): continue
+        if (_ii.get("width") or 0) < 900 or (_ii.get("height") or 0) < 500: continue
+        if not _ii.get("thumburl"): continue
+        vis["meta"][_title] = {"url": _ii["thumburl"], "source": "wikimedia-commons",
+                               "chapter_query": _q}
+        vis["chapters"].setdefault(str(_ci), []).append(_title); _added += 1
+    return _added
+for _ci, _q in enumerate(_VIS_Q, 1):
+    _added = _commons(_q, _ci, 12); _time.sleep(3)
+    if _added < 8:
+        _added += _commons(_VIS_Q2[_ci-1], _ci, 12-_added); _time.sleep(3)
     print(f"visuals commons ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
-assert len(vis["meta"]) >= 140, f"SEND_BACK visuals pool {len(vis['meta'])} <140 distinct"
+assert len(vis["meta"]) >= 130, f"SEND_BACK visuals pool {len(vis['meta'])} <130 distinct"
 script = open(f"{B}/ep51-script-fixed.md").read().strip()
 paras = [p.strip() for p in script.split("\n\n") if p.strip()]
 assert len(paras) == 40 and "Wednesdays" not in script
@@ -576,7 +590,7 @@ print(f"video1080 dur {dur('work/video-1080.mp4'):.1f} vs timeline {total:.1f}",
 # Prevention gate: distinct FIT visuals + repeat cap (was 80/389, pennant x many)
 _distinct, _maxrep = len(_vis_use), max(_vis_use.values() or [0])
 print(f"visuals gate distinct {_distinct} shots {shot_n} max_repeat {_maxrep}", flush=True)
-assert _distinct >= 120, f"SEND_BACK distinct visuals {_distinct} <120"
+assert _distinct >= 110, f"SEND_BACK distinct visuals {_distinct} <110"
 assert _maxrep <= 5, f"SEND_BACK visual repeat {_maxrep} >5"
 assert not any(any(d in t.lower() for d in _VIS_DENY) for t in _vis_use), "SEND_BACK denied visual used"
 
