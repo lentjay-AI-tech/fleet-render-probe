@@ -45,7 +45,8 @@ def dur(path):
 # gate pool size BEFORE voicing/ASR so a thin pool fails fast.
 import urllib.parse as _up
 _VIS_DENY = ("chesterton","halle","banana","walmart","99 cent","99c",
-             "blossom","pennant","roller rink","clothing rack","logo")
+             "blossom","pennant","roller rink","roller-rink","roller_rink",
+             "roller skating","skating rink","clothing rack","logo")
 _VIS_FIT = ("store","shop","mall","retail","ohio","cleveland","columbus",
             "marietta","drug","department","discount","main street",
             "shopping","closing","abandoned","empty")
@@ -83,18 +84,18 @@ _VIS_GLOBAL = ["department store building","discount store interior",
  "small town main street stores","retail parking lot store"]
 def _commons(_q, _ci, _cap):
     _added = 0
-    for _try in range(3):
+    for _try in range(4):
         try:
             _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
                     "&generator=search&gsrnamespace=6&gsrlimit=100"
                     "&gsrsearch=" + _up.quote(_q + " filetype:bitmap") +
-                    "&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1600")
+                    "&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280")
             _req = urllib.request.Request(_url, headers={
                 "User-Agent":"ClosedForBusinessEp51/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
             _data = json.load(urllib.request.urlopen(_req, timeout=60)); break
         except Exception as _e:
             print(f"visuals commons ch{_ci} try{_try} {type(_e).__name__} {str(_e)[:100]}", flush=True)
-            _data = {}; _time.sleep(20 if "429" in str(_e) else 5)
+            _data = {}; _time.sleep(min(90, 15*(2**_try)) if "429" in str(_e) else 5)
     for _pg in sorted((_data.get("query",{}).get("pages",{}) or {}).values(),
                       key=lambda x: x.get("index", 99)):
         if _added >= _cap: break
@@ -374,6 +375,30 @@ assert asr_pct >= 97, f"SEND_BACK audio asr {asr_pct} <97"
 
 inf_dur = dur("work/infomercial.mp4")
 assert abs(inf_dur - 81.506) < 0.6, inf_dur
+# Audio cure (Burtt SEND_BACK 2026-12-28: fixed 0.35/0.40s gaps = robot
+# cadence). Seeded human-range gaps by ending punctuation; SAME dict drives
+# timeline + concat so captions/chapters stay word-locked. Voice untouched.
+import random as _gap_rnd
+_gap_rng = _gap_rnd.Random(51051)
+def _gap_for(text, para=False):
+    e = text.rstrip()[-1:] if text.rstrip() else "."
+    if para: lo, hi = (0.55, 0.95) if e in ".?!" else (0.45, 0.75)
+    elif e in "?!": lo, hi = 0.42, 0.72
+    elif e == ".": lo, hi = 0.30, 0.58
+    elif e in ",;:": lo, hi = 0.18, 0.34
+    else: lo, hi = 0.24, 0.45
+    return round(_gap_rng.uniform(lo, hi), 3)
+chunk_gap, para_gap = {}, {}
+for pi in range(40):
+    if pi == 21: continue
+    _chs = chunks_of(spoken[pi])
+    for ci, _ct in enumerate(_chs): chunk_gap[(pi,ci)] = _gap_for(_ct)
+    para_gap[pi] = _gap_for(spoken[pi], para=True)
+assert len(set(chunk_gap.values())) > 20, "SEND_BACK gaps not varied"
+assert all(0.15 <= v <= 0.95 for v in list(chunk_gap.values())+list(para_gap.values()))
+print(f"audio gaps varied chunk {min(chunk_gap.values()):.2f}-{max(chunk_gap.values()):.2f}s "
+      f"para {min(para_gap.values()):.2f}-{max(para_gap.values()):.2f}s "
+      f"distinct {len(set(chunk_gap.values()))}/{len(chunk_gap)}", flush=True)
 para_start, para_end, chunk_start = {}, {}, {}
 t = 0.0
 for pi in range(40):
@@ -381,8 +406,8 @@ for pi in range(40):
         para_start[pi] = t; t += inf_dur; para_end[pi] = t; continue
     para_start[pi] = t
     for ci in range(len(chunks_of(spoken[pi]))):
-        chunk_start[(pi,ci)] = t; t += qc[(pi,ci)]["dur"] + 0.35
-    t += 0.40; para_end[pi] = t
+        chunk_start[(pi,ci)] = t; t += qc[(pi,ci)]["dur"] + chunk_gap[(pi,ci)]
+    t += para_gap[pi]; para_end[pi] = t
 total = t
 print(f"timeline total {total:.1f}s infomercial at {para_start[21]:.1f}", flush=True)
 chapters = [(para_start[p-1], name) for name,p in CH]
@@ -395,7 +420,12 @@ print("\n".join(chap_str), flush=True)
 def silence(path, d, rate=24000):
     run(["ffmpeg","-y","-loglevel","error","-f","lavfi","-i",
          f"anullsrc=r={rate}:cl=mono","-t",f"{d}","-c:a","pcm_s16le",path])
-silence("work/tts/gap15.wav",0.35); silence("work/tts/gap40.wav",0.40)
+_gap_files = {}
+def _gap_file(d):
+    if d not in _gap_files:
+        _gp = f"work/tts/gap-{int(round(d*1000))}.wav"; silence(_gp, d)
+        _gap_files[d] = _gp
+    return _gap_files[d]
 def concat_wav(parts, out):
     lst = out + ".txt"
     open(lst,"w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in parts))
@@ -406,8 +436,8 @@ for pi in range(40):
     if pi == 21: continue
     tgt = pre if pi < 21 else post
     for ci in range(len(chunks_of(spoken[pi]))):
-        tgt += [f"work/tts/p{pi+1:02d}c{ci}.wav", "work/tts/gap15.wav"]
-    tgt.append("work/tts/gap40.wav")
+        tgt += [f"work/tts/p{pi+1:02d}c{ci}.wav", _gap_file(chunk_gap[(pi,ci)])]
+    tgt.append(_gap_file(para_gap[pi]))
 concat_wav(pre, "work/narr-pre.wav"); concat_wav(post, "work/narr-post.wav")
 run(["ffmpeg","-y","-loglevel","error","-i","work/infomercial.mp4","-vn",
      "-ar","48000","-ac","2","-c:a","pcm_s16le","work/inf.wav"])
@@ -436,11 +466,35 @@ for (pi,ci),r in qc.items():
                     chunk_start[(pi,ci)]+r["words"][min(k+5,len(ws)-1)]["e"])
 print("bed dropout", drop, flush=True)
 bed_f = "volume=0.055"
-if drop: bed_f += f",volume=0:enable='between(t,{drop[0]:.2f},{drop[1]:.2f})'"
-run(["ffmpeg","-y","-loglevel","error","-i","work/narr-pre.wav","-i","work/inf.wav",
-     "-i","work/narr-post.wav","-filter_complex",
-     "[0:a][1:a][2:a]concat=n=3:v=0:a=1[narr]", "-map","[narr]",
+if drop:
+    # Burtt cure: was volume=0 hard cut 23.4-25.06s. Smoothstep-ish linear
+    # ramps 0.8s each side via per-frame volume expression.
+    _da, _db = drop
+    bed_f = (f"volume=volume='0.055*min(1,max(0,max(({_da:.2f}-t)/0.8,"
+             f"(t-{_db:.2f})/0.8)))':eval=frame")
+    print(f"bed dropout faded {_da-0.8:.2f}->{_da:.2f} zero {_da:.2f}-{_db:.2f} "
+          f"in {_db:.2f}->{_db+0.8:.2f}", flush=True)
+# Burtt cure: was raw concat splice. Level-match infomercial to narration
+# (loudnorm-measured, clamped +-6dB), 0.45s silence beat each side consumed
+# by 0.45s acrossfades -> total duration/caption timing preserved exactly.
+def _meas_i(path):
+    _r = run(["ffmpeg","-i",path,"-af","loudnorm=I=-14:TP=-1:print_format=json","-f","null","-"])
+    return float(json.loads(_r.stderr[_r.stderr.rindex("{"):_r.stderr.rindex("}")+1])["input_i"])
+_inf_gain = max(-6.0, min(6.0, _meas_i("work/narr-pre.wav") - _meas_i("work/inf.wav")))
+print(f"infomercial splice level-match gain {_inf_gain:+.2f}dB crossfade 0.45s beat 0.45s", flush=True)
+silence("work/inf-beat.wav", 0.45, rate=48000)
+run(["ffmpeg","-y","-loglevel","error","-i","work/inf.wav","-af",
+     f"volume={_inf_gain:.2f}dB,aresample=48000,aformat=channel_layouts=stereo",
+     "-ar","48000","-ac","2","-c:a","pcm_s16le","work/inf-matched.wav"])
+concat_wav(["work/inf-beat.wav","work/inf-matched.wav","work/inf-beat.wav"],
+           "work/inf-padded.wav")
+run(["ffmpeg","-y","-loglevel","error","-i","work/narr-pre.wav",
+     "-i","work/inf-padded.wav","-i","work/narr-post.wav","-filter_complex",
+     "[0:a][1:a]acrossfade=d=0.45:c1=tri:c2=tri[x];"
+     "[x][2:a]acrossfade=d=0.45:c1=tri:c2=tri[narr]", "-map","[narr]",
      "-c:a","pcm_s16le","work/narr-full.wav"])
+assert abs(dur("work/narr-full.wav") - total) < 0.25, \
+    f"SEND_BACK splice duration {dur('work/narr-full.wav'):.2f} vs timeline {total:.2f}"
 run(["ffmpeg","-y","-loglevel","error","-i","work/narr-full.wav","-i","work/bed.wav",
      "-filter_complex",f"[1:a]{bed_f}[bed];[0:a][bed]amix=inputs=2:duration=first:normalize=0[mix]",
      "-map","[mix]","-c:a","pcm_s16le","work/mix.wav"])
@@ -511,6 +565,10 @@ if INF_HAS_BURNED_CAPTIONS:
 else:
     assert _inf_ass, "SEND_BACK no captions infomercial window"
 print(f"caption gate ass_cues {len(ass_cues)}/{len(cues)} inf_ass {len(_inf_ass)}", flush=True)
+# QC proof (judges could not verify from log): SRT = ASS + infomercial cues.
+assert len(cues) == len(ass_cues) + len(inf_cues), \
+    f"SEND_BACK caption accounting SRT {len(cues)} != ASS {len(ass_cues)} + inf {len(inf_cues)}"
+print(f"QC-PROOF captions SRT {len(cues)} = ASS {len(ass_cues)} + infomercial {len(inf_cues)}", flush=True)
 def srt_t(x):
     ms = int(round(x*1000))
     return f"{ms//3600000:02d}:{ms//60000%60:02d}:{ms//1000%60:02d},{ms%1000:03d}"
@@ -550,7 +608,7 @@ def _thumb_url(url):
     # thumbs (commons additions already thumburl) and pace+backoff below.
     m = re.match(r"(https://upload\.wikimedia\.org/wikipedia/[^/]+/)([0-9a-f]/[0-9a-f]{2}/)([^/]+\.(?:jpg|jpeg|png))$", url, re.I)
     if not m or "/thumb/" in url: return url
-    return f"{m.group(1)}thumb/{m.group(2)}{m.group(3)}/1920px-{m.group(3)}"
+    return f"{m.group(1)}thumb/{m.group(2)}{m.group(3)}/1280px-{m.group(3)}"
 def fetch(url, path):
     urls = [_thumb_url(url)] + ([url] if _thumb_url(url) != url else [])
     last = None
@@ -558,9 +616,9 @@ def fetch(url, path):
         # Fail fast on 429 (run 52354280637: 4 images burned ~5min each on
         # x5 retries): initial + 2 retries, backoff 10/25s, Retry-After
         # honored capped 30s, then caller pulls next chapter candidate.
-        for attempt in range(3):
+        for attempt in range(4):
             try:
-                _time.sleep(0.4)  # pace: never burst Wikimedia
+                _time.sleep(0.7 + (hash(u) % 40)/100.0)  # pace+jitter: never burst Wikimedia
                 req = urllib.request.Request(u, headers={
                     "User-Agent":"ClosedForBusinessEp51/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
                 open(path,"wb").write(urllib.request.urlopen(req, timeout=60).read())
@@ -569,11 +627,11 @@ def fetch(url, path):
                 last = e; code = getattr(e, "code", None)
                 print(f"IMG RETRY {code} attempt{attempt} {u[:110]}", flush=True)
                 if code == 429:
-                    if attempt >= 2: break
+                    if attempt >= 3: break
                     _ra = 0
                     try: _ra = float(e.headers.get("Retry-After") or 0)
                     except Exception: _ra = 0
-                    _time.sleep(min(30, max((10, 25)[attempt], _ra))); continue
+                    _time.sleep(min(60, max((15, 30, 60)[attempt], _ra))); continue
                 if code and 400 <= code < 500: break  # try original URL next
                 _time.sleep(5 * (attempt + 1))
         if getattr(last, "code", None) == 429:
@@ -618,20 +676,29 @@ for title in list(vis["meta"]):
 for _ci in range(1, 17):
     def _ok_n(_ci=_ci):
         return len([x for x in vis["chapters"].get(str(_ci), []) if x in img_path])
-    for _q in [_VIS_Q3[_ci-1]] + _VIS_GLOBAL:
-        if _ok_n() >= 6: break
-        _before = set(vis["meta"])
+    def _ratio(_ci=_ci):
+        _tot = len([x for x in vis["chapters"].get(str(_ci), []) if x in vis["meta"]])
+        return _ok_n() / max(_tot, 1)
+    for _q in [_VIS_Q3[_ci-1]] + _VIS_GLOBAL + _VIS_Q2:
+        if _ok_n() >= 10 and _ratio() >= 0.70: break
         _commons(_q, _ci, 12); _time.sleep(2)
         for _t in [t for t in vis["chapters"].get(str(_ci), []) if t not in img_path]:
             _dl(_t)
-            if _ok_n() >= 6: break
-        print(f"visuals rescue ch{_ci} ok {_ok_n()} pool {len(vis['meta'])}", flush=True)
-print(f"visuals ready {len(img_path)}/{len(vis['meta'])}", flush=True)
+            if _ok_n() >= 12 and _ratio() >= 0.75: break
+        print(f"visuals rescue ch{_ci} ok {_ok_n()} ratio {_ratio():.2f} pool {len(vis['meta'])}", flush=True)
+_ready_ratio = len(img_path) / max(len(vis["meta"]), 1)
+print(f"visuals ready {len(img_path)}/{len(vis['meta'])} ratio {_ready_ratio:.3f}", flush=True)
 assert len(img_path) >= 120, f"SEND_BACK visuals ready {len(img_path)} <120 distinct (download collapse)"
+assert _ready_ratio >= 0.85, f"SEND_BACK visuals ready ratio {_ready_ratio:.3f} <0.85"
+_chap_ratio = {}
 for ch, titles in vis["chapters"].items():
     ok = [x for x in titles if x in img_path]
-    print(f"chapter {ch} visuals {len(ok)}/{len(titles)}", flush=True)
-    assert len(ok) >= 4, f"SEND_BACK visuals chapter {ch}"
+    _chap_ratio[ch] = f"{len(ok)}/{len(titles)}"
+    print(f"QC-PROOF chapter {ch} visuals {len(ok)}/{len(titles)} "
+          f"ratio {len(ok)/max(len(titles),1):.2f}", flush=True)
+    assert len(ok) >= 8, f"SEND_BACK visuals chapter {ch} ok {len(ok)} <8"
+    assert len(ok) / max(len(titles), 1) >= 0.65, \
+        f"SEND_BACK visuals chapter {ch} ready ratio {len(ok)}/{len(titles)} <0.65"
 
 PANS = [("(in_w-out_w)*t/{d}","(in_h-out_h)/2"), ("(in_w-out_w)*(1-t/{d})","(in_h-out_h)/2"),
         ("(in_w-out_w)/2","(in_h-out_h)*t/{d}"), ("(in_w-out_w)/2","(in_h-out_h)*(1-t/{d})"),
@@ -799,17 +866,42 @@ json.dump(vis, open(f"{OUT}/visuals-used.json","w"), indent=1)
 from PIL import ImageFont as _IF
 _SERIES_PT, _EP_PT = 58, 38
 assert _SERIES_PT > _EP_PT, "SEND_BACK thumbnail series must exceed episode"
-_bg_title = next((t for t in img_path if "rink" in t.lower()),
-                 next(iter(img_path)))
+# Ken Burns cure 2026-12-28: bg was local:roller-rink.jpg (literal roller
+# rink picked by "rink" substring). Require verified storefront/retail FIT,
+# banned terms hard-fail, log bg title+source for judges.
+def _bg_score(t):
+    _l = t.lower()
+    if any(d in _l for d in _VIS_DENY): return -1
+    for _rank, _kw in enumerate(("storefront","department store","discount store",
+            "closed store","empty store","retail","shopping mall","mall",
+            "store","shop","main street")):
+        if _kw in _l: return 100 - _rank
+    return -1
+_bg_cands = sorted((t for t in img_path if _bg_score(t) > 0),
+                   key=lambda t: (-_bg_score(t), t))
+assert _bg_cands, "SEND_BACK thumbnail no verified storefront/retail bg"
+_bg_title = _bg_cands[0]
+assert not any(d in _bg_title.lower() for d in _VIS_DENY), _bg_title
+assert "roller" not in _bg_title.lower(), _bg_title
+print(f"QC-PROOF thumbnail bg title={_bg_title!r} "
+      f"source={vis['meta'].get(_bg_title, {}).get('source')} "
+      f"url={str(vis['meta'].get(_bg_title, {}).get('url'))[:120]} FIT storefront/retail", flush=True)
+_THUMB_LINES = ["(115 STORES)", "ALL OF THEM", "CLOSED."]
+_TITLE_NORM = re.sub(r"[^a-z0-9 ]", "", "Rink's Was Bargain City. Then the Bargains Ended.".lower())
+for _tl in _THUMB_LINES:
+    assert re.sub(r"[^a-z0-9 ]", "", _tl.lower()).strip() not in _TITLE_NORM, \
+        f"SEND_BACK thumbnail text repeats title: {_tl}"
+assert "one hundred and fifteen" in script.lower(), "SEND_BACK 115-stores hook unverified in script"
+print(f"QC-PROOF thumbnail text {_THUMB_LINES} title-repeat 0 unverified-6-years cut", flush=True)
 _thumb = Image.open(img_path[_bg_title]).convert("RGB").resize((1280,720))
 _td = ImageDraw.Draw(_thumb)
 _F = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 _td.rectangle([0, 570, 1280, 720], fill=(10,10,10))  # solid band, no blur
-_td.text((36, 36), "(GONE IN 6 YEARS)", font=_IF.truetype(_F, 54),
+_td.text((36, 36), _THUMB_LINES[0], font=_IF.truetype(_F, 54),
          fill=(255,45,45), stroke_width=3, stroke_fill=(0,0,0))
-_td.text((36, 108), "BARGAIN CITY.", font=_IF.truetype(_F, 104),
+_td.text((36, 108), _THUMB_LINES[1], font=_IF.truetype(_F, 104),
          fill=(255,255,255), stroke_width=5, stroke_fill=(0,0,0))
-_td.text((36, 228), "GONE.", font=_IF.truetype(_F, 104),
+_td.text((36, 228), _THUMB_LINES[2], font=_IF.truetype(_F, 104),
          fill=(255,210,0), stroke_width=5, stroke_fill=(0,0,0))
 _td.text((36, 592), "CLOSED FOR BUSINESS", font=_IF.truetype(_F, _SERIES_PT),
          fill=(255,255,255))
@@ -824,6 +916,21 @@ pkg["end_screen"] = {"status": "infile_endcard_last20s_plus_studio_elements_owed
   "infile": "NEXT EPISODE BIG BEAR - SUBSCRIBE banner final 20s",
   "studio_owed": "playlist + subscribe end-screen elements final 20s (YouTube API cannot set end screens; Studio post-upload route, same as prior CFB eps)"}
 json.dump(pkg, open(f"{OUT}/ep51-upload-package-with-infomercial.json","w"), indent=1)
+# QC proof (judges: package unverifiable in log). Print + hard-fail.
+_desc = pkg.get("description", ""); _tags = pkg.get("tags") or []
+_desc1 = (_desc.strip().splitlines() or [""])[0]
+_low_desc = _desc.lower()
+_has_score = "scorecard" in _low_desc
+_has_aff = any(k in _low_desc for k in ("amazon.", "amzn.", "tag=sovereign", "affiliate"))
+print(f"QC-PROOF title={pkg.get('title')!r}", flush=True)
+print(f"QC-PROOF description first line: {_desc1!r}", flush=True)
+print(f"QC-PROOF tags {len(_tags)} {_tags[:12]}", flush=True)
+print(f"QC-PROOF scorecard_link {_has_score} affiliate_link {_has_aff} "
+      f"publishAt {pkg.get('publishAt')} chapters {len(pkg.get('chapters') or [])}", flush=True)
+assert _desc1, "SEND_BACK description empty"
+assert len(_tags) >= 5, f"SEND_BACK tags {len(_tags)} <5"
+assert _has_score, "SEND_BACK free Scorecard link missing from description"
+assert _has_aff or "http" in _low_desc, "SEND_BACK no affiliate/product link in description"
 qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "size":os.path.getsize(final),"asr_pct":asr_pct,
           "loudnorm_input_i":loud["input_i"],"loudnorm_input_tp":loud["input_tp"],
@@ -832,7 +939,12 @@ qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "visuals":len(img_path),"visuals_distinct_used":_distinct,
           "visuals_max_repeat":_maxrep,"thumbnail_series_pt":_SERIES_PT,
           "thumbnail_episode_pt":_EP_PT,"caption_ass_cues":len(ass_cues),
-          "endcard_last20s":True,"tts_model":(working[0] or ('cached',))[0],
+          "endcard_last20s":True,"thumbnail_bg":_bg_title,
+          "thumbnail_text":_THUMB_LINES,"chapter_visuals":_chap_ratio,
+          "visuals_ready_ratio":round(_ready_ratio,3),
+          "caption_srt":len(cues),"caption_infomercial":len(inf_cues),
+          "description_first_line":_desc1,"tag_count":len(_tags),
+          "scorecard_link":_has_score,"affiliate_link":_has_aff,"tts_model":(working[0] or ('cached',))[0],
           "streams":[(s["codec_type"],s.get("width"),s.get("height"))
                      for s in probe["streams"]]}
 json.dump(qc_out, open(f"{OUT}/qc.json","w"), indent=1)
