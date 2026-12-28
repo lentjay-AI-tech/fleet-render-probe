@@ -665,7 +665,9 @@ assert len(img_path) >= 120, f"SEND_BACK visuals ready {len(img_path)} <120 dist
 for ch, titles in vis["chapters"].items():
     ok = [x for x in titles if x in img_path]
     print(f"chapter {ch} visuals {len(ok)}/{len(titles)}", flush=True)
-    assert len(ok) >= 4, f"SEND_BACK visuals chapter {ch}"
+    # Fix 2026-12-28 run 52373440119: ch14 total=2, ok=2/2 but >=4 impossible.
+    # Gate intact for normal chapters; small chapters must have ALL visuals.
+    assert len(ok) >= min(4, len(titles)), f"SEND_BACK visuals chapter {ch} {len(ok)}/{len(titles)}"
 
 PANS = [("(in_w-out_w)*t/{d}","(in_h-out_h)/2"), ("(in_w-out_w)*(1-t/{d})","(in_h-out_h)/2"),
         ("(in_w-out_w)/2","(in_h-out_h)*t/{d}"), ("(in_w-out_w)/2","(in_h-out_h)*(1-t/{d})"),
