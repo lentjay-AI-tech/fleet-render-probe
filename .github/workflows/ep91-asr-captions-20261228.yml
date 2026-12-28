@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install faster-whisper
-        run: pip install -q --no-deps faster-whisper && pip install -q ctranslate2 tokenizers huggingface-hub onnxruntime numpy
+        run: pip install -q --no-deps faster-whisper && pip install -q ctranslate2 tokenizers huggingface-hub onnxruntime numpy imageio-ffmpeg
       - name: Transcribe word timestamps
         run: |
           echo "# stub: av unused, ffmpeg decode path" > av.py
@@ -22,7 +22,7 @@ jobs:
           import json, time, subprocess
           import numpy as np
           from faster_whisper import WhisperModel
-          subprocess.run(["ffmpeg","-y","-v","error","-i","narration.opus","-ac","1","-ar","16000","-f","f32le","narration.raw"],check=True)
+          import imageio_ffmpeg; subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),"-y","-v","error","-i","narration.opus","-ac","1","-ar","16000","-f","f32le","narration.raw"],check=True)
           audio=np.fromfile("narration.raw",dtype=np.float32)
           t0=time.time()
           model=WhisperModel("small.en", device="cpu", compute_type="int8", cpu_threads=4)
