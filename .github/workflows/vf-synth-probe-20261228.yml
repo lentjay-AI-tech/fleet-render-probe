@@ -1,0 +1,29 @@
+name: vf-synth-probe-20261228
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q edge-tts
+      - name: 1-chunk VoiceForge synth probe Sulafat (counts/statuses only)
+        env: {GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}", GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}", GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}", GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}", GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}", GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}", GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}", GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}", GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}", GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}", VF_EXCLUDE_EXHAUSTED: "1"}
+        run: |
+          python3 - <<'PY'
+          import sys, json
+          sys.path.insert(0,'rhr')
+          import voiceforge
+          pool=voiceforge._gemini_keys()
+          print(f"voiceforge pool fresh={len(pool)} exhausted_1_8_excluded=1 (counts only)")
+          out,meta=voiceforge.synth("Say: VoiceForge quota probe ok.","Sulafat",engine="voiceforge")
+          print("VF_PROBE engine="+meta["engine"])
+          print("VF_PROBE statuses="+json.dumps(meta["gemini_statuses"]))
+          print("VF_PROBE errors="+json.dumps(meta.get("gemini_errors",[])))
+          print("VF_PROBE fallback="+str(meta["fallback_labeled"]))
+          ok=meta["engine"].startswith("voiceforge-gemini-3.8-inside:") and meta["engine"].endswith(":Sulafat") and 200 in meta["gemini_statuses"] and not meta["fallback_labeled"]
+          print("VF_PROBE_PASS" if ok else "VF_PROBE_SEND_BACK")
+          sys.exit(0 if ok else 3)
+          PY
