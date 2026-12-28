@@ -61,7 +61,25 @@ def _gemini_keys():
             benched|={k for k,v in (d.get('keys') or {}).items() if isinstance(v,dict) and v.get('benched')}
         except Exception: pass
     ordered=[k for k in rank if k in pool]+[k for k in pool if k not in rank]
-    return [(k,pool[k]) for k in ordered if k not in benched]
+    pairs=[(k,pool[k]) for k in ordered if k not in benched]
+    # Pool rotation 2026-12-28 (Jez Humble auto-fix): GEMINI_KEY_1..8 exhausted
+    # (429, chronos 5782ceb907); exclude their VALUES (any alias) fresh-first
+    # when fresh alternatives exist; dedupe by value. Counts only, never values.
+    exhausted={os.environ.get(f'GEMINI_KEY_{i}','') for i in range(1,9)}-{''}
+    fresh=[(k,v) for k,v in pairs if v not in exhausted]
+    if fresh and os.environ.get('VF_EXCLUDE_EXHAUSTED','1')!='0': pairs=fresh
+    seen=set(); out=[]
+    for k,v in pairs:
+        if v not in seen: seen.add(v); out.append((k,v))
+    return out
+LAST_GEMINI_ERRORS=[]
+def _sanitized_error(e,key):
+    try:
+        d=json.loads(e.read().decode('utf-8','ignore')); err=d.get('error') or {}
+        msg=re.sub(r'AIza[0-9A-Za-z_-]+','<redacted>',str(err.get('message',''))[:240])
+        if key: msg=msg.replace(key,'<redacted>')
+        return f"{e.code}:{err.get('status','')}:{msg}"
+    except Exception: return f"{e.code}:" 
 def _gemini_tts(text,voice_name,out,max_attempts=None):
     """3.8 INSIDE VoiceForge: flash-tts then flash-lite-tts, rotate key pool
     on 429/403/402 (and other failures). Returns (ok,statuses,model).
@@ -86,7 +104,9 @@ def _gemini_tts(text,voice_name,out,max_attempts=None):
                                      '-i',str(raw),'-codec:a','libmp3lame',str(out)],check=True)
                 finally: raw.unlink(missing_ok=True)
                 statuses.append(200); return True,statuses,model
-            except urllib.error.HTTPError as e: statuses.append(e.code)  # 429/403/402 -> rotate
+            except urllib.error.HTTPError as e:
+                statuses.append(e.code)  # 429/403/402 -> rotate
+                LAST_GEMINI_ERRORS.append(_sanitized_error(e,key))
             except Exception: statuses.append('error')
     return False,statuses,None
 def profiles():
@@ -193,7 +213,7 @@ def synth(text,voice_id,stability=.5,similarity=.75,style=0.0,speaker_boost=True
     for p in parts: p.unlink(missing_ok=True)
     meta={"id":out.stem,"voice_id":voice_id,"chars":len(text),"file":out.name,
           "engine":'+'.join(dict.fromkeys(engines_used)),
-          "gemini_attempts":len(gemini_statuses),"gemini_statuses":gemini_statuses,
+          "gemini_attempts":len(gemini_statuses),"gemini_statuses":gemini_statuses,"gemini_errors":list(LAST_GEMINI_ERRORS),
           "fallback_labeled":any('fallback' in e or 'flite' in e for e in engines_used),
           **meta_extra,
           "stability":stability,"similarity":similarity,"style":style,"ts":int(time.time())}
