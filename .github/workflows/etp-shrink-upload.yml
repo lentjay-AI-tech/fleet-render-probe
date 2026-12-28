@@ -1,0 +1,125 @@
+name: etp-shrink-upload
+on:
+  workflow_dispatch:
+    inputs:
+      part: {required: true, type: string}
+      artifact_id: {required: true, type: string}
+      expected_sha256: {required: true, type: string}
+concurrency: {group: "etp-shrink-upload-${{ inputs.part }}", cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  shrink:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: 4k
+            width: 3840
+            height: 2160
+            preset: medium
+            vf: "format=yuv420p"
+          - variant: 1080
+            width: 1920
+            height: 1080
+            preset: slow
+            vf: "scale=1920:1080:flags=lanczos,format=yuv420p"
+    steps:
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: fetch, verify, encode 820k 2-pass, verify
+        env:
+          ARTIFACT_ID: "${{ inputs.artifact_id }}"
+          EXPECTED_SHA256: "${{ inputs.expected_sha256 }}"
+          PART: "${{ inputs.part }}"
+          VARIANT: "${{ matrix.variant }}"
+          WIDTH: "${{ matrix.width }}"
+          HEIGHT: "${{ matrix.height }}"
+          PRESET: "${{ matrix.preset }}"
+          VF: "${{ matrix.vf }}"
+          GH_TOKEN: "${{ github.token }}"
+        run: |
+          set -euo pipefail
+          gh api "repos/${{ github.repository }}/actions/artifacts/${ARTIFACT_ID}/zip" > art.zip
+          unzip -o -q art.zip && rm -f art.zip
+          ls -lh
+          mv "final-${PART}-4k.mp4" source.mp4
+          SRC_SHA=$(sha256sum source.mp4 | cut -d' ' -f1)
+          echo "source_sha256=$SRC_SHA"
+          test "$SRC_SHA" = "$EXPECTED_SHA256"
+          OUT="final-${PART}-${VARIANT}-upload110.mp4"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+          # 820k video + 192.9k copied audio = ~106.4MB at 840s (<=110MB target)
+          ffmpeg -y -v error -stats -i source.mp4 -vf "$VF" -c:v libx264 -preset "$PRESET" \
+            -b:v 820k -maxrate 1230k -bufsize 2460k -profile:v high -r 30 \
+            -pass 1 -passlogfile x264 -an -f null -
+          ffmpeg -y -v error -stats -i source.mp4 -vf "$VF" -c:v libx264 -preset "$PRESET" \
+            -b:v 820k -maxrate 1230k -bufsize 2460k -profile:v high -r 30 \
+            -pass 2 -passlogfile x264 -c:a copy -movflags +faststart "$OUT"
+          ls -lh "$OUT"
+          ffprobe -v error -show_entries format=duration,size,bit_rate \
+            -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels,bit_rate \
+            -of json "$OUT" > probe.json
+          cat probe.json
+          # full decode, must be error-free
+          ffmpeg -v error -i "$OUT" -f null - 2> decode-errors.txt || true
+          echo "decode_errors_bytes=$(stat -c%s decode-errors.txt)"
+          cat decode-errors.txt
+          test ! -s decode-errors.txt
+          # loudness (audio stream-copied, expect ~-14.39 LUFS)
+          ffmpeg -i "$OUT" -vn -af loudnorm=print_format=json -f null - 2> loudnorm.txt || true
+          tail -20 loudnorm.txt
+          # SSIM vs source at output resolution
+          ffmpeg -v info -i "$OUT" -i source.mp4 \
+            -filter_complex "[1:v]${VF}[ref];[0:v][ref]ssim" -an -f null - 2> ssim.txt || true
+          grep -o 'SSIM.*' ssim.txt | tail -1 > ssim-line.txt || true
+          cat ssim-line.txt
+          # frames for visual caption/artifact check
+          mkdir -p frames
+          for t in 60 420 800; do
+            ffmpeg -v error -y -ss $t -i "$OUT" -frames:v 1 -vf scale=1280:720 -q:v 3 "frames/${VARIANT}-$t.jpg"
+          done
+          rm -f source.mp4 x264-0.log x264-0.log.mbtree
+          python3 - <<'PY'
+          import json, os, hashlib, re
+          part, variant = os.environ["PART"], os.environ["VARIANT"]
+          out = os.environ["OUT"]
+          d = json.load(open("probe.json"))
+          v = [s for s in d["streams"] if s["codec_type"] == "video"][0]
+          a = [s for s in d["streams"] if s["codec_type"] == "audio"][0]
+          size = os.path.getsize(out)
+          assert (v["width"], v["height"]) == (int(os.environ["WIDTH"]), int(os.environ["HEIGHT"])), v
+          assert size <= 110_000_000, size
+          dur = float(d["format"]["duration"])
+          assert 839.0 <= dur <= 841.0, dur
+          loud = open("loudnorm.txt").read()
+          m = re.search(r'\{\s*"input_i".*?\}', loud, re.S)
+          loudj = json.loads(m.group(0)) if m else {}
+          ssim = open("ssim-line.txt").read().strip()
+          h = hashlib.sha256()
+          with open(out, "rb") as f:
+              for chunk in iter(lambda: f.read(1 << 20), b""):
+                  h.update(chunk)
+          qc = {"part": part, "variant": variant, "file": out, "sha256": h.hexdigest(),
+                "size_bytes": size, "duration_s": dur,
+                "width": v["width"], "height": v["height"],
+                "video_codec": v["codec_name"], "video_bit_rate": v.get("bit_rate"),
+                "audio_codec": a["codec_name"], "audio_bit_rate": a.get("bit_rate"),
+                "audio_sample_rate": a.get("sample_rate"), "audio_channels": a.get("channels"),
+                "audio_copied": True, "preset": os.environ["PRESET"],
+                "encode": "libx264 2-pass b:v=820k maxrate=1230k bufsize=2460k",
+                "source_sha256": os.environ["EXPECTED_SHA256"],
+                "decode_errors": 0, "loudnorm": loudj, "ssim_line": ssim}
+          json.dump(qc, open(f"qc-{part}-{variant}-upload110.json", "w"), indent=2)
+          print(json.dumps(qc, indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: "etp-upload110-${{ inputs.part }}-${{ matrix.variant }}"
+          path: |
+            ${{ env.OUT }}
+            qc-${{ inputs.part }}-${{ matrix.variant }}-upload110.json
+            frames/
+          retention-days: 7
+          compression-level: 0
