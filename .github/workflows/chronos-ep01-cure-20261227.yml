@@ -12,8 +12,21 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core >/dev/null
-          pip install -q faster-whisper edge-tts
+          pip install -q 'faster-whisper==1.2.1' 'av==18.1.1' edge-tts
           df -h /
+      - name: Smoke faster-whisper decode_audio (pre-VoiceForge fail-fast)
+        run: |
+          python3 - <<'PYEOF'
+          import wave, struct, importlib.metadata as m
+          print("faster-whisper", m.version("faster-whisper"), "av", m.version("av"))
+          with wave.open("/tmp/tiny.wav", "wb") as w:
+              w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+              w.writeframes(b"".join(struct.pack("<h", 0) for _ in range(1600)))
+          from faster_whisper.audio import decode_audio
+          a = decode_audio("/tmp/tiny.wav", sampling_rate=16000)
+          assert len(a) > 0, "decode_audio returned no samples"
+          print("decode_audio smoke OK samples", len(a))
+          PYEOF
       - name: Fetch master (encrypted release v2), decrypt, sha-verify
         env: {PACKET_PASS: "${{ secrets.CHRONOS_EP01_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
         run: |
