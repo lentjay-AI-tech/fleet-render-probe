@@ -54,7 +54,7 @@ jobs:
       # VoiceForge ONLY: pool secrets below are consumed inside bundle/voiceforge.py; pipeline code never calls a TTS provider direct
       - name: revoice (humanizer script + VoiceForge named voice Sulafat, 3.8 inside + bound evidence)
         if: startsWith(inputs.mode, 'revoice')
-        env: {GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}", GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}", GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}", GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}", GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}", GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}", GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}", GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}", GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}", GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"}
+        env: {VF_EXCLUDE_EXHAUSTED: "1", GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}", GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}", GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}", GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}", GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}", GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}", GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}", GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}", GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}", GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"}
         run: |
           pip install -q faster-whisper
           cd bundle
