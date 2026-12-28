@@ -417,9 +417,10 @@ def fmt(x):
 chap_str = [f"{fmt(x)} {n}" for x,n in chapters]
 print("\n".join(chap_str), flush=True)
 
-def silence(path, d, rate=24000):
+def silence(path, d, rate=24000, channels=1):
+    _cl = "stereo" if channels == 2 else "mono"
     run(["ffmpeg","-y","-loglevel","error","-f","lavfi","-i",
-         f"anullsrc=r={rate}:cl=mono","-t",f"{d}","-c:a","pcm_s16le",path])
+         f"anullsrc=r={rate}:cl={_cl}","-t",f"{d}","-c:a","pcm_s16le",path])
 _gap_files = {}
 def _gap_file(d):
     if d not in _gap_files:
@@ -482,12 +483,29 @@ def _meas_i(path):
     return float(json.loads(_r.stderr[_r.stderr.rindex("{"):_r.stderr.rindex("}")+1])["input_i"])
 _inf_gain = max(-6.0, min(6.0, _meas_i("work/narr-pre.wav") - _meas_i("work/inf.wav")))
 print(f"infomercial splice level-match gain {_inf_gain:+.2f}dB crossfade 0.45s beat 0.45s", flush=True)
-silence("work/inf-beat.wav", 0.45, rate=48000)
+# Root-cause fix (52409736968 +81.14s): beat MUST be stereo like
+# inf-matched.wav; mono beat made concat demuxer read stereo PCM as
+# mono, doubling infomercial duration in inf-padded.wav.
+silence("work/inf-beat.wav", 0.45, rate=48000, channels=2)
 run(["ffmpeg","-y","-loglevel","error","-i","work/inf.wav","-af",
      f"volume={_inf_gain:.2f}dB,aresample=48000,aformat=channel_layouts=stereo",
      "-ar","48000","-ac","2","-c:a","pcm_s16le","work/inf-matched.wav"])
 concat_wav(["work/inf-beat.wav","work/inf-matched.wav","work/inf-beat.wav"],
            "work/inf-padded.wav")
+# Prevention gate BEFORE splice render: segment durations must match
+# timeline exactly, expected spliced = pre+padded+post-2*0.45 crossfade.
+_pre_d, _pad_d, _post_d = dur("work/narr-pre.wav"), dur("work/inf-padded.wav"), dur("work/narr-post.wav")
+assert abs(_pad_d - (inf_dur + 0.90)) < 0.25, \
+    f"SEND_BACK inf-padded {_pad_d:.2f} vs inf+beats {inf_dur+0.90:.2f}"
+assert abs(_pre_d - para_start[21]) < 0.25, \
+    f"SEND_BACK narr-pre {_pre_d:.2f} vs timeline {para_start[21]:.2f}"
+assert abs(_post_d - (total - para_end[21])) < 0.25, \
+    f"SEND_BACK narr-post {_post_d:.2f} vs timeline {total-para_end[21]:.2f}"
+_expected_splice = _pre_d + _pad_d + _post_d - 0.90
+assert abs(_expected_splice - total) < 0.25, \
+    f"SEND_BACK expected splice {_expected_splice:.2f} vs timeline {total:.2f}"
+print(f"splice prevention pre {_pre_d:.2f} padded {_pad_d:.2f} post {_post_d:.2f} "
+      f"expected {_expected_splice:.2f} timeline {total:.2f}", flush=True)
 run(["ffmpeg","-y","-loglevel","error","-i","work/narr-pre.wav",
      "-i","work/inf-padded.wav","-i","work/narr-post.wav","-filter_complex",
      "[0:a][1:a]acrossfade=d=0.45:c1=tri:c2=tri[x];"
