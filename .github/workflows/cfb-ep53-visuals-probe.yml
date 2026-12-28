@@ -1,0 +1,26 @@
+name: cfb-ep53-visuals-probe
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: List bundle visual titles
+        env:
+          EP53_PACKET_PASS: "${{ secrets.EP53_PACKET_PASS }}"
+          GH_TOKEN: "${{ github.token }}"
+        run: |
+          set -euo pipefail
+          mkdir -p work/bundle
+          gh release download cfb-ep53-enc-20261225 -R "${{ github.repository }}" -p "ep53-bundle.tar.enc" -O work/bundle.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP53_PACKET_PASS -in work/bundle.tar.enc -out work/bundle.tar
+          tar -xf work/bundle.tar -C work/bundle
+          python3 - <<'PY'
+          import json
+          v=json.load(open("work/bundle/visuals.json"))
+          for t,m in v["meta"].items(): print("TITLE",t,"|",str(m.get("url",""))[:160])
+          print("CHAPTERS",json.dumps(v["chapters"]))
+          PY
+          rm -rf work
