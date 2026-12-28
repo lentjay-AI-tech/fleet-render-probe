@@ -87,53 +87,85 @@ _VIS_TOPUP = ["supermarket","grocery store","supermarket aisle","grocery shelves
  "supermarket employees","grocery delivery truck","warehouse forklift pallets",
  "empty store shelves","closed store sign","small town grocery","Ohio storefront",
  "supermarket entrance","grocery bakery","deli counter supermarket"]
-def _commons(_q, _ci, _cap):
-    _added = 0
-    for _try in range(6):
+# Fix 2026-12-28 run 52365119142 pool 107<140: Commons +0 x9, topup 20/20 +0.
+# Causes: (a) no gsroffset pagination - same first page re-fetched, top hits
+# already in base pool / filtered, never reaching fresh results; (b) images
+# 900-1600px wide often have no thumburl at iiurlwidth=1600 and were dropped
+# despite passing size gate - fall back to original url; (c) API error JSON
+# (maxlag/ratelimit) silently yielded +0 - now retryable w/ backoff + reject
+# stats logged. Fresh Q4 tier + offset rounds until >=180 buffer. Gates
+# unchanged: pool>=140 distinct>=120 repeat<=5 denied=0, denylist intact.
+_VIS_Q4 = ["grocery market Ohio","food store shelves","cashier supermarket",
+ "grocery bags checkout","food market interior","supermarket customers shopping",
+ "grocery store sign","Ohio town main street","warehouse shelves boxes forklift",
+ "retail closing liquidation","discount store shelves","frozen food aisle grocery",
+ "vacant storefront","downtown Ohio shops","empty retail space"]
+_VIS_TOPUP2 = ["grocery","food store","market shelves","cashier checkout",
+ "shopping basket grocery","supermarket people","grocery clerk","store shelves food",
+ "retail warehouse","Ohio grocery","supermarket sign","grocery parking",
+ "food warehouse","storefront retail","market interior","grocery aisle shopping"]
+def _commons(_q, _ci, _cap, _off=0):
+    _added = 0; _rej = {}
+    for _try in range(5):
         try:
             _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
-                    "&generator=search&gsrnamespace=6&gsrlimit=100"
-                    "&gsrsearch=" + _up.quote(_q + " filetype:bitmap") +
+                    "&generator=search&gsrnamespace=6&gsrlimit=100&gsroffset=" + str(_off) +
+                    "&maxlag=5&gsrsearch=" + _up.quote(_q + " filetype:bitmap") +
                     "&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1600")
             _req = urllib.request.Request(_url, headers={
                 "User-Agent":"ClosedForBusinessEp52/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
-            _data = json.load(urllib.request.urlopen(_req, timeout=60)); break
+            _data = json.load(urllib.request.urlopen(_req, timeout=60))
+            if _data.get("error"): raise RuntimeError("api " + str(_data["error"])[:80])
+            break
         except Exception as _e:
-            print(f"visuals commons ch{_ci} q={_q!r} try{_try} {type(_e).__name__} {str(_e)[:100]}", flush=True)
+            print(f"visuals commons ch{_ci} q={_q!r} off{_off} try{_try} {type(_e).__name__} {str(_e)[:100]}", flush=True)
             _data = {}
-            if "429" in str(_e):
-                _ra = 0
-                try: _ra = int(_e.headers.get("Retry-After") or 0)
-                except Exception: pass
-                _time.sleep(max(_ra, min(150, 20 * (2 ** _try))))
-            else:
-                _time.sleep(5 * (_try + 1))
-    for _pg in sorted((_data.get("query",{}).get("pages",{}) or {}).values(),
-                      key=lambda x: x.get("index", 99)):
+            _ra = 0
+            try: _ra = int(_e.headers.get("Retry-After") or 0)
+            except Exception: pass
+            _time.sleep(max(_ra, min(120, 15 * (2 ** _try))) if ("429" in str(_e) or "api" in str(_e)) else 5 * (_try + 1))
+    _pages = sorted((_data.get("query",{}).get("pages",{}) or {}).values(),
+                    key=lambda x: x.get("index", 99))
+    for _pg in _pages:
         if _added >= _cap: break
         _title = _pg.get("title",""); _ii = (_pg.get("imageinfo") or [{}])[0]
         _low = _title.lower()
-        if _title in vis["meta"]: continue
-        if any(d in _low for d in _VIS_DENY): continue
-        if any(d in _low for d in ("map","diagram","seal","flag","floor plan","portrait","coat of arms")): continue
-        if _ii.get("mime") not in ("image/jpeg","image/png"): continue
-        if (_ii.get("width") or 0) < 900 or (_ii.get("height") or 0) < 500: continue
-        if not _ii.get("thumburl"): continue
-        vis["meta"][_title] = {"url": _ii["thumburl"], "source": "wikimedia-commons",
+        def _no(_r):
+            _rej[_r] = _rej.get(_r, 0) + 1
+        if _title in vis["meta"]:
+            # Ep51 pattern: share pooled duplicate into this chapter too
+            _lst = vis["chapters"].setdefault(str(_ci), [])
+            if _title not in _lst and len(_lst) < 24: _lst.append(_title)
+            _no("pooled"); continue
+        if any(d in _low for d in _VIS_DENY): _no("deny"); continue
+        if any(d in _low for d in ("map","diagram","seal","flag","floor plan","portrait","coat of arms")): _no("type"); continue
+        if _ii.get("mime") not in ("image/jpeg","image/png"): _no("mime"); continue
+        if (_ii.get("width") or 0) < 900 or (_ii.get("height") or 0) < 500: _no("size"); continue
+        _u = _ii.get("thumburl") or _ii.get("url")
+        if not _u: _no("nourl"); continue
+        vis["meta"][_title] = {"url": _u, "source": "wikimedia-commons",
                                "chapter_query": _q}
         vis["chapters"].setdefault(str(_ci), []).append(_title); _added += 1
+    print(f"visuals commons ch{_ci} q={_q!r} off{_off} pages{len(_pages)} +{_added} rej{_rej}", flush=True)
     return _added
 for _ci, _q in enumerate(_VIS_Q, 1):
+    if len(vis['meta']) >= 210: break
     _added = 0
-    for _qq in (_q, _VIS_Q2[_ci-1], _VIS_Q3[_ci-1]):
+    for _qq in (_q, _VIS_Q2[_ci-1], _VIS_Q3[_ci-1], _VIS_Q4[_ci-1]):
         if _added >= 12: break
-        _added += _commons(_qq, _ci, 16-_added); _time.sleep(2)
+        for _off in (0, 100, 200):
+            if _added >= 12: break
+            _n = _commons(_qq, _ci, 16-_added, _off); _added += _n; _time.sleep(3)
+            if _n == 0 and _off == 0: pass  # deeper page may still yield fresh
     print(f"visuals commons ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
 _ti = 0
-while len(vis["meta"]) < 180 and _ti < len(_VIS_TOPUP):
-    _ci = (_ti % 15) + 1
-    _added = _commons(_VIS_TOPUP[_ti], _ci, 24); _time.sleep(2); _ti += 1
-    print(f"visuals commons topup{_ti} ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
+for _off in (0, 100, 200, 300):
+    for _q in _VIS_TOPUP + _VIS_TOPUP2:
+        if len(vis["meta"]) >= 180: break
+        _ci = (_ti % 15) + 1; _ti += 1
+        _added = _commons(_q, _ci, 24, _off); _time.sleep(3)
+        print(f"visuals commons topup{_ti} ch{_ci} off{_off} +{_added} pool {len(vis['meta'])}", flush=True)
+    if len(vis["meta"]) >= 180: break
 assert len(vis["meta"]) >= 140, f"SEND_BACK visuals pool {len(vis['meta'])} <140 distinct"
 script = open(f"{B}/ep52-script-fixed.md").read().strip()
 paras = [p.strip() for p in script.split("\n\n") if p.strip()]
