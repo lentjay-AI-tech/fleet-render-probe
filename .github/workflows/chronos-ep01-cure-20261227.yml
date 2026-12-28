@@ -46,17 +46,23 @@ jobs:
           umask 077
           python3 - <<'PYEOF'
           import os
-          exhausted={os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)}-{""}
+          import datetime
+          exhausted=[os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)]
+          exhausted=[v for v in dict.fromkeys(exhausted) if v]
           fresh=[]
           for line in os.environ.get("GEMINI_KEYS_ENV","").splitlines():
               line=line.strip()
               if not line: continue
               v=line.split("=",1)[1].strip().strip('"\'') if "=" in line else line
               if v and v not in exhausted and v not in fresh: fresh.append(v)
-          assert fresh, "SEND_BACK no fresh VoiceForge keys distinct from exhausted pool"
+          # Prevention gate 2026-12-28 (cure 52267225966): 1..8 exhausted pre-reset;
+          # after 2026-12-28T08:00Z (03:00 ET quota reset) they rejoin AFTER fresh.
+          reset_passed=datetime.datetime.now(datetime.timezone.utc)>=datetime.datetime(2026,12,28,8,0,tzinfo=datetime.timezone.utc)
+          pool=fresh+(exhausted if reset_passed else [])
+          assert pool, "SEND_BACK no VoiceForge keys in pool"
           with open("work/vf-keys.env","w") as f:
-              for i,v in enumerate(fresh,1): f.write(f"GEMINI_KEY_{i}={v}\n")
-          print(f"voiceforge pool rotated: fresh={len(fresh)} exhausted_excluded={len(exhausted)} (counts only)")
+              for i,v in enumerate(pool,1): f.write(f"GEMINI_KEY_{i}={v}\n")
+          print(f"voiceforge pool: fresh={len(fresh)} reset_rejoined={len(exhausted) if reset_passed else 0} total={len(pool)} (counts only)")
           PYEOF
           echo "voiceforge pool keys provisioned: $(wc -l < work/vf-keys.env) (names/status only)"
           python3 chronos-cure-20261227/cure_render.py
