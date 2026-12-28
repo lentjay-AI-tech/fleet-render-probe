@@ -427,6 +427,16 @@ def _sanitize(cues):
             c[1]=min(max(c[1],want),max(c[1],nxt-0.04)) if i+1<len(cs) else min(max(c[1],want),total)
             if i+1<len(cs) and c[1]>nxt-0.04: c[1]=max(c[0]+0.2,nxt-0.04)
         return cs
+    # CURE5: merge <3-word cues into neighbours (single-word cue defect)
+    def merge_short(cs):
+        i=0
+        while len(cs)>1 and i<len(cs):
+            if len(cs[i][2].split())<3:
+                if i>0: cs[i-1:i+1]=[merge(cs[i-1],cs[i])]; i=max(0,i-1)
+                else: cs[i:i+2]=[merge(cs[i],cs[i+1])]
+            else: i+=1
+        return cs
+    cues=merge_short(cues)
     # resolve overlaps by merging overlapping neighbours
     i=0
     while i<len(cues)-1:
@@ -458,12 +468,24 @@ def _sanitize(cues):
                 mid=c[0]+(c[1]-c[0])*len(" ".join(w[:h]))/len(c[2])
                 cues[i:i+1]=[[c[0],mid-0.02," ".join(w[:h]),t1],[mid+0.02,c[1]," ".join(w[h:]),t2]]
                 changed=True;break
+    cues=merge_short(cues); cues=extend(cues)
+    # merged-short may breach cps/min: re-merge violators, never split <3
+    for _ in range(600):
+        bad=[i for i,c in enumerate(cues) if c[1]-c[0]<0.8 or len(c[2])/max(c[1]-c[0],0.01)>25]
+        if not bad: break
+        i=bad[0]
+        if i+1<len(cues): cues[i:i+2]=[merge(cues[i],cues[i+1])]
+        elif i>0: cues[i-1:i+1]=[merge(cues[i-1],cues[i])]
+        else: break
+        cues=extend(cues)
+    cues=merge_short(cues)
     return [tuple(c) for c in cues]
 cues=_sanitize(cues)
 _ov=sum(1 for i in range(len(cues)-1) if cues[i][1]>cues[i+1][0]+0.001)
 _mind=min(c[1]-c[0] for c in cues); _maxcps=max(len(c[2])/(c[1]-c[0]) for c in cues)
-print(f"caption gate cues {len(cues)} overlaps {_ov} min {_mind:.2f} maxcps {_maxcps:.1f}",flush=True)
-assert _ov==0 and _mind>=0.8 and _maxcps<=25.01, f"SEND_BACK captions ov{_ov} min{_mind} cps{_maxcps}"
+_minw=min(len(c[2].split()) for c in cues)
+print(f"caption gate cues {len(cues)} overlaps {_ov} min {_mind:.2f} maxcps {_maxcps:.1f} minwords {_minw}",flush=True)
+assert _ov==0 and _mind>=0.8 and _maxcps<=25.01 and _minw>=3, f"SEND_BACK captions ov{_ov} min{_mind} cps{_maxcps} minwords{_minw}"
 def srt_t(x):
     ms = int(round(x*1000))
     return f"{ms//3600000:02d}:{ms//60000%60:02d}:{ms//1000%60:02d},{ms%1000:03d}"
@@ -530,13 +552,24 @@ BAN=("apple store","apple inc","police","palm","citywalk","select city","meny",
      "hudson","snow","becky","cafe","parking","toronto","santa","neon",
      "garage","pipes","pipe","plumbing","dog","hitter","store closing",
      "closing down sale","bed bath","british home stores","galeria",
-     "franklin farm","christmas in","holiday window","xmas")
+     "franklin farm","christmas in","holiday window","xmas",
+     # CURE5 legible-text purge: profanity/foreign/wrong-brand signage
+     "bershka","miniso","hinterleiter","xpect","bellbowrie","mabley","venta",
+     "castle","polar","graffiti","boarded","fuck","shit","bitch","chinese",
+     "hong kong","shenzhen","sweden","netherlands","utrecht","rotterdam",
+     "brighton","london road","berlin","karstadt","panamá","asunción",
+     "brasilia","hamilton ontario","allentown","hess brothers","cromwell",
+     "vases","rock arch","aeon","wing on","wellcome supermarket","guangfu",
+     "aldi","dhl","teddy bear","red owl","(house)","log building","kisatchie",
+     "tip tray","co-op department","centro comercial","mariscal",
+     "hoog catharijne","markthal","hk np","hk sw","grocery")
 BAN_SLUGS={"department-store-era","barcode-checkout","target-store","christmas-retail"}
 CAP1=("liquidation-sale",)
 _meta_text={}; _tag={}
 def _banned(t):
     x=(t+" "+_meta_text.get(t,"")).lower()
-    return t in BAN_SLUGS or any(b in x for b in BAN)
+    return (t in BAN_SLUGS or any(b in x for b in BAN)
+            or any(ord(c)>0x2e7f for c in t))  # CJK signage = foreign-sign gate
 vis_credits=[]
 import urllib.parse as _up
 _CHQ={
@@ -650,14 +683,14 @@ if os.path.exists(_manifest_path):
         vis_credits.append(f"{_t} \u2014 {_a['license']} \u2014 {_a['credit']} ({_a['source']})")
         _seeded+=1
 print(f"visual manifest seeded {_seeded} pool {len(vis['meta'])}",flush=True)
-assert _seeded>=270, f"SEND_BACK visual manifest {_seeded}<270 pre-encode abort"
+assert _seeded>=320, f"SEND_BACK visual manifest {_seeded}<320 pre-encode abort"
 # Resume-cursor live top-up ONLY if pool<270: single flattened task list,
 # cursor moves forward only (no pass restart/duplicates); on 429 cool down
 # 120-300s then resume the SAME cursor once before moving on.
 _tasks=[("commons",_commons,_ch,_q,_keys) for _ch,_qs in _CHQ.items() for _q,_keys in _qs]
 _tasks+=[("openverse",_openverse,_ch,_q,_keys) for _ch,_qs in _CHQ.items() for _q,_keys in _qs]
 _cursor=0; _cooldowns=0
-while _cursor<len(_tasks) and len(vis["meta"])<270:
+while _cursor<len(_tasks) and len(vis["meta"])<320:
     _src,_fn,_ch,_q,_keys=_tasks[_cursor]
     _r429=_429[_src]; _fn(_ch,_q,_keys)
     if _429[_src]>_r429:
@@ -725,17 +758,48 @@ def _cluster(t):
         if k in x: return v
     return _series(x).split()[0] if _series(x).split() else "other"
 _use={}; _log=[]; _plan=[]; _chap_open=[]
+# CURE5 legible-text gate: opening 60s + every chapter opening ONLY from
+# curated subject-matched subset (era brands/subject), never generic/tagged.
+_CURATED={"Cold Open":["gold circle","kmart","lazarus","federated"],
+ "The Empire That Built It":["lazarus","federated","columbus"],
+ "The Discount Threat":["kmart","target","woolworth","montgomery ward","discount"],
+ "Founded 1967":["gold circle","lazarus","federated","columbus"],
+ "The Seventies Spread":["mall","plaza","penney","sears","department store"],
+ "Outgunned in the Middle":["kmart","target","hills","sears","kohl"],
+ "The Barcode Coup":["barcode","checkout","register","upc"],
+ "The Worthington Machine":["warehouse","distribution","loading dock","forklift"],
+ "Christmas, Staff and Circulars":["window display","christmas","advertising","circular","lazarus"],
+ "The Ground Target Took":["target"],
+ "The Trap Closes":["federated","macy","bloomingdale","filene"],
+ "The Six-Billion-Dollar Debt":["federated","macy","bloomingdale","bank"],
+ "The Takeover Battle":["federated","macy","bloomingdale","sears"],
+ "Liquidation Autumn":["liquidation","empty","vacant","abandoned","auction"],
+ "The Stores Became Hills":["hills","kmart","target"],
+ "Aftershocks":["empty","vacant","abandoned","closed"],
+ "What Might Have Been":["department store","mall","main street"],
+ "Share of Trust":["lazarus","columbus","gold circle"],
+ "What Gold Circle Proved":["gold circle","lazarus","kmart"]}
+# chapter-card mismatch ban (Target/Hills under 1967 etc), all shots in chapter
+_CH_BAN={"Cold Open":("target","hills"),"The Empire That Built It":("target","hills","kmart"),
+ "Founded 1967":("target","hills"),"The Ground Target Took":("hills",)}
+def _curated(t,name):
+    return any(k in t.lower() for k in _CURATED.get(name,[]))
 def _is_fit(t,preferred,name):
-    return t in preferred or name in _tag.get(t,()) or any(k in t.lower() for k in _FIT.get(name,[]))
+    return (t in preferred or name in _tag.get(t,()) or _curated(t,name)
+            or any(k in t.lower() for k in _FIT.get(name,[])))
 def _pick(preferred,tcur,name,chap_opening):
     opening=tcur<75; cta=tcur>=para_start[42]
     fit=[t for t in img_path if _is_fit(t,preferred,name)]
     ctap=[t for t in img_path if any(k in t.lower() for k in ("gold circle","logo","sign","lazarus","federated","hills","kmart"))]
     tagged=[t for t in img_path if t in preferred or name in _tag.get(t,())]
+    curated=[t for t in img_path if _curated(t,name)]
     pools=[tagged,fit,ctap,list(img_path)] if cta else [tagged,fit,list(img_path)]
+    if tcur<60 or chap_opening: pools=[curated]  # no generic fallback
     recent=[x for x in _log if tcur-x[0]<300]
     def ok(t,relax=0):
         if _banned(t): return False
+        if any(b in t.lower() for b in _CH_BAN.get(name,())): return False
+        if (tcur<60 or chap_opening) and not _curated(t,name): return False
         if _use.get(t,0)>=4: return False
         if any(x[1]==t and tcur-x[0]<600 for x in _log): return False
         if chap_opening and t in _chap_open: return False
@@ -779,6 +843,9 @@ assert _fitpct>=85, f"SEND_BACK chapter_fit {_fitpct}<85 pool_base {_base_n} pre
 assert _maxrep<=4 and (_mingap is None or _mingap>=600) and not _banned_used, f"SEND_BACK visual gate rep{_maxrep} mingap{_mingap} banned{_banned_used}"
 assert len(set(_chap_open))==len(_chap_open)>=18, "SEND_BACK chapter-opening distinct"
 assert len(set(x[1] for x in _open))==len(_open)>=12, "SEND_BACK opening distinct"
+_open60=[x for x in _log if x[0]<60]
+assert _open60 and all(_curated(x[1],x[3]) for x in _open60), f"SEND_BACK opening60 curated {_open60}"
+print(f"cure5 curated opening60 {len(_open60)}/{len(_open60)} chap_open {len(_chap_open)} (curated-pool enforced in _pick)",flush=True)
 assert len(set(x[1] for x in _cta))==len(_cta), "SEND_BACK cta distinct"
 shot_files=[]; shot_n=0
 for s,e,name,k,_t in _plan:
@@ -907,7 +974,7 @@ qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "chapters":chap_str,"infomercial_at_s":round(para_start[22],2),
           "caption_cues":len(cues),"shots":shot_n,
           "visuals":len(img_path),"visuals_used":len(_use),"visual_max_repeat":_maxrep,
-          "caption_overlaps":_ov,"caption_min_s":round(_mind,3),"caption_max_cps":round(_maxcps,2),
+          "caption_overlaps":_ov,"caption_min_words":_minw,"caption_min_s":round(_mind,3),"caption_max_cps":round(_maxcps,2),
           "visual_credits":vis_credits,
           "tts_model":working[0][0] if working[0] else "cached",
           "tts_engine":(lambda es: es[0] if len(es)==1 else "+".join(es))(
@@ -919,7 +986,7 @@ qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "cta_shots":len(_cta),"chapter_fit_pct":_fitpct,"banned_used":_banned_used,
           "visual_pool_base":_base_n,"min_repeat_gap_s":_mingap,
           "chapter_opening_distinct":len(set(_chap_open)),"chapter_opening_shots":len(_chap_open),
-          "visual_manifest_seeded":_seeded,"sourcing_cursor":_cursor,
+          "visual_manifest_seeded":_seeded,"cure5_opening60_curated":len(_open60),"sourcing_cursor":_cursor,
           "sourcing_cooldowns":_cooldowns,"fetch_429_skips":_fetch_429[0],
           "shot_log":_log,
           "streams":[(s["codec_type"],s.get("width"),s.get("height"))
