@@ -10,7 +10,7 @@ Path rewrite: /home/hatch/workspace/ -> $PACKET_ROOT (default ./packet-workspace
 Secrets: names only, read from env (GEMINI_API_KEY PIXABAY_API_KEY PEXELS_API_KEY
 COVERR_API_KEY GOOGLE_DRIVE_ACCESS_TOKEN PACKET_ASSET_BUNDLE_URL). No values logged.
 """
-import argparse, json, os, re, subprocess, sys, pathlib
+import argparse, hashlib, json, os, re, subprocess, sys, pathlib, zipfile
 
 LOCAL_PREFIX="/home/hatch/workspace/"
 # Chain order law: Day95 pillar3 render -> whisper -> gates. Lower runs first.
@@ -30,6 +30,50 @@ def rewrite(s, root):
     if s=="/home/hatch": return str(pathlib.Path(root).parent)
     return s.replace(LOCAL_PREFIX, root.rstrip("/")+"/")
 PATH_RE=re.compile(r"(?:/home/hatch/workspace/[^\s'\"]+|(?:work|shorts|clips|assets)/[^\s'\"]+)")
+
+def derived_outputs(p):
+    """Files the cmd CREATES by argv contract (assemble_narration.py
+    plan audio_dir OUT). Same narrow rule as referenced_paths."""
+    if len(p.get("cmd") or [])>=4 and any(pathlib.PurePosixPath(str(c)).name=="assemble_narration.py" for c in p["cmd"]):
+        return [str(p["cmd"][-1])]
+    return []
+def declared_outputs(p):
+    return [str(o) for o in (p.get("outputs") or [])
+            if not str(o).endswith(".enc")]
+def collect_outputs(p, cwd_rewritten):
+    """Output-return (2026-12-28 Varda): DONE on runner != landed
+    locally. Zip declared+derived outputs into
+    <cwd>/outputs/result.zip.enc (existing convention: plain zip,
+    auth-gated artifact, public-bound content; workflow uploads
+    packet-workspace/**/outputs/*.enc). Arcnames are cwd-relative so
+    consumer places them back under packet cwd. Cmds that already
+    wrote result.zip.enc themselves (SRW renders) are left untouched.
+    Returns (returned_list, missing_list)."""
+    cwd=pathlib.Path(cwd_rewritten); targets=[]
+    for rel in declared_outputs(p)+derived_outputs(p):
+        if rel not in targets: targets.append(rel)
+    enc=cwd/"outputs"/"result.zip.enc"
+    if not targets:
+        if enc.is_file() and enc.stat().st_size>0:
+            return [{"path":"outputs/result.zip.enc","size":enc.stat().st_size,"self_written":True}],[]
+        return [],[]
+    missing=[]; found=[]
+    for rel in targets:
+        f=pathlib.Path(rel) if pathlib.PurePosixPath(rel).is_absolute() else cwd/rel
+        if not f.is_file() or f.stat().st_size==0: missing.append(rel)
+        else: found.append((rel,f))
+    if missing: return [],missing
+    enc.parent.mkdir(parents=True,exist_ok=True)
+    manifest=[]
+    with zipfile.ZipFile(enc,"w",zipfile.ZIP_DEFLATED) as z:
+        for rel,f in found:
+            arc=rel if not pathlib.PurePosixPath(rel).is_absolute() else f.name
+            z.write(f,arc)
+            manifest.append({"path":arc,"size":f.stat().st_size,
+                             "sha256":hashlib.sha256(f.read_bytes()).hexdigest()})
+        z.writestr("outputs-manifest.json",json.dumps(
+            {"intent_id":p["intent_id"],"outputs":manifest},indent=1))
+    return manifest,[]
 def referenced_paths(p, root):
     """All file/dir paths the cmd touches, rewritten to runner paths. Redirect targets excluded (outputs)."""
     text=" ".join(p["cmd"]); out=set()
@@ -40,12 +84,10 @@ def referenced_paths(p, root):
     # (stoic-focus ep02 run 52238529063; tsf day99/100/103 same shape).
     # Narrow exemption: only this script, only its final token; every
     # other referenced path (plan, audio dir, script) stays required.
-    derived_outputs=set()
-    if len(p["cmd"])>=4 and any(pathlib.PurePosixPath(str(c)).name=="assemble_narration.py" for c in p["cmd"]):
-        derived_outputs.add(str(p["cmd"][-1]))
+    derived=set(derived_outputs(p))
     for m in PATH_RE.finditer(text):
         raw=m.group(0).rstrip(";,)")
-        if raw in derived_outputs: continue
+        if raw in derived: continue
         before=text[:m.start()].rstrip()
         if before.endswith(">") or before.endswith("--out") or before.endswith("--workdir"): continue
         if pathlib.PurePosixPath(raw).name in OUTPUT_BASENAMES: continue
@@ -107,6 +149,15 @@ def main():
     env={**os.environ,"HOME":str(home),"HF_HOME":str(rootp/".cache/huggingface"),"HF_HUB_OFFLINE":"0","TRANSFORMERS_OFFLINE":"0","PACKET_ROOT":str(rootp)}
     r=subprocess.run(pl["cmd_rewritten"],cwd=pl["cwd_rewritten"],env=env)
     result.update(status="DONE" if r.returncode==0 else "FAILED",exit_code=r.returncode)
+    if r.returncode==0:
+        returned,missing_out=collect_outputs(p,pl["cwd_rewritten"])
+        result["outputs_returned"]=returned
+        if missing_out:  # fail-closed: rc0 without its output is not DONE
+            result.update(status="SEND_BACK_OUTPUT_MISSING",
+                          missing_outputs=missing_out)
+            pathlib.Path("packet-result.json").write_text(json.dumps(result,indent=1))
+            print("SEND_BACK declared/derived outputs missing after rc0:",missing_out)
+            return 4
     pathlib.Path("packet-result.json").write_text(json.dumps(result,indent=1))
     return r.returncode
 if __name__=="__main__": sys.exit(main())
