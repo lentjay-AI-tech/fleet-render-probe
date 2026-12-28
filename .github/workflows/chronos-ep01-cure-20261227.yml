@@ -102,6 +102,8 @@ jobs:
           name: chronos-ep01-cure-20261227-proof
           path: |
             out/proof.json
+            out/master-words.json
+            out/cured-words.json
             out/cured-probe.json
             out/captions-cured.ass
             out/frame-*.jpg
