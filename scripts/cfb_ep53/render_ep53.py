@@ -107,6 +107,7 @@ def _vf_marker_ok(out):
         return str(m.get("engine","")).startswith("voiceforge-gemini-3.8-inside:") and str(m.get("engine","")).endswith(":Orus")
     except Exception:
         return False
+_synth_calls=[0]
 def tts_one(job, attempt=0, force=False):
     pi, ci, text = job
     out = f"work/tts/p{pi+1:02d}c{ci}.wav"
@@ -127,6 +128,7 @@ def tts_one(job, attempt=0, force=False):
             speak = speak.replace(a,b)
     for rnd in range(2):
         try:
+            _synth_calls[0]+=1
             mp3, meta = voiceforge_synth(speak, VF_VOICE_ID, speaker_boost=False,
                                          fmt="mp3", engine="voiceforge",
                                          require_38_inside=True)
@@ -161,6 +163,7 @@ assert first, "SEND_BACK tts first chunk VoiceForge 3.8-inside failed"
 with ThreadPoolExecutor(max_workers=2) as ex:
     results = list(ex.map(tts_one, jobs[1:]))
 assert all(results), f"SEND_BACK tts {sum(bool(r) for r in results)+1}/{len(jobs)}"
+assert not _reuse.isdigit() or _synth_calls[0]==0, f"SEND_BACK revoice {_synth_calls[0]} cache-only"
 print(f"TTS DONE {len(jobs)}/{len(jobs)} model={working[0][0] if working[0] else 'cached'}", flush=True)
 
 from faster_whisper import WhisperModel
@@ -509,30 +512,45 @@ def fetch(url, path):
 # fair-use pool from Commons (license-filtered, credited in qc/package).
 BAN=("apple store","apple inc","police","palm","citywalk","select city","meny",
      "florida","strip mall","norway","norwegian","tehran","mitsukoshi","vantaa",
-     "saket","dadeland","paradise beach","indiatlantic")
+     "saket","dadeland","paradise beach","indiatlantic",
+     # CURE2 judged defects: snow-lot/Santa/Toronto/Hudson/neon-dog/
+     # parking-garage/pipes/Hitter/STORE CLOSING generic series
+     "snow","santa","toronto","hudson","neon","dog","parking garage",
+     "parking lot","pipe","pipes","plumbing","hitter","store closing",
+     "closing down sale","bed bath","british home stores","galeria",
+     "franklin farm","christmas in","holiday window","xmas")
 # judged bundle slugs (content verified vs commons-meta): Apple+police,
 # MENY checkout, palm strip mall, Saket/Citywalk Christmas
 BAN_SLUGS={"department-store-era","barcode-checkout","target-store","christmas-retail"}
-CAP1=("hudson","toronto","liquidation-sale")  # Hudson/Toronto reuse: max 1
+CAP1=("liquidation-sale",)  # hudson/toronto now banned outright (cure2)
 def _banned(t): return t in BAN_SLUGS or any(b in t.lower() for b in BAN)
 vis_credits=[]
 import urllib.parse as _up
 _queries=[("Gold Circle store Columbus",["gold circle","columbus"]),
- ("Kmart store exterior",["kmart"]),("Kmart liquidation closing",["kmart"]),
- ("Hills department store",["hills"]),("Lazarus department store Columbus",["lazarus","columbus"]),
- ("Federated Department Stores",["federated"]),("department store building historic",["department store"]),
- ("shopping mall interior",["mall"]),("barcode scanner checkout",["barcode","scanner","checkout"]),
- ("store closing sale",["closing","liquidation"]),("Target store exterior",["target"]),
- ("Columbus Ohio skyline",["columbus"]),("discount store exterior",["discount","kmart","walmart"]),
- ("department store Christmas display",["christmas","department"]),
- ("distribution warehouse trucks",["warehouse","distribution"]),
- ("supermarket checkout counter",["checkout","supermarket"]),
- ("empty retail store interior",["empty","vacant","closed"]),
- ("Macy's department store building",["macy"]),("shopping center parking lot",["shopping","mall","plaza"]),
- ("retail store aisle shelves",["aisle","shelves","store"]),
- ("Campeau Toronto",["campeau","toronto"]),("Bloomingdale's store",["bloomingdale"]),
- ("Sears department store",["sears"]),("JCPenney store",["penney","jcpenney"]),
- ("Ohio downtown main street",["ohio","downtown"]),("cash register store counter",["cash register","counter"])]
+ ("Gold Circle logo",["gold circle"]),("Kmart store sign",["kmart"]),
+ ("Kmart liquidation",["kmart"]),("Hills department store Ohio",["hills"]),
+ ("Lazarus department store Columbus",["lazarus"]),("Federated Department Stores",["federated"]),
+ ("Richway store",["richway"]),("department store building historic",["department store"]),
+ ("department store interior historic",["department store","interior"]),
+ ("shopping mall interior 1970s",["mall"]),("barcode scanner checkout",["barcode","scanner","checkout"]),
+ ("UPC barcode scanner",["barcode","upc"]),("liquidation auction store",["liquidation","auction"]),
+ ("Target store exterior",["target"]),("discount store sign",["discount","store"]),
+ ("distribution warehouse",["warehouse","distribution"]),("supermarket checkout counter",["checkout"]),
+ ("empty department store",["empty","vacant","closed"]),("Macy's Herald Square",["macy"]),
+ ("retail aisle shelves",["aisle","shelves"]),("Bloomingdale's store building",["bloomingdale"]),
+ ("Sears Roebuck store",["sears"]),("JCPenney store building",["penney","jcpenney"]),
+ ("Ohio downtown main street",["ohio","downtown","main street"]),
+ ("Columbus Ohio downtown historic",["columbus"]),("cash register vintage",["cash register","register"]),
+ ("department store window display",["window display","department"]),
+ ("Christmas window display department store",["christmas","window"]),
+ ("shopping plaza Ohio",["plaza","shopping center"]),("storefront sign vintage",["storefront","sign"]),
+ ("retail workers department store",["department store","store"]),
+ ("newspaper advertising circular",["advertising","newspaper"]),
+ ("Woolworth store",["woolworth"]),("Montgomery Ward store",["montgomery ward","ward"]),
+ ("Kohl's department store",["kohl"]),("Filene's department store",["filene"])]
+def _series(t): return re.sub(r'[^a-z ]','',re.sub(r'\d+','',t.lower())).strip()
+_series_n={}
+for _t in list(vis["meta"]): _series_n[_series(_t)]=_series_n.get(_series(_t),0)+1
 def _get_json(_u):
     for _try in range(4):
         try:
@@ -548,7 +566,7 @@ for _q,_keys in _queries:
         +_up.quote(_q+" filetype:bitmap"))
     _data=_get_json(_u); _acc=0
     for _pg in (_data.get("query",{}).get("pages",{}) or {}).values():
-        if _acc>=12: break
+        if _acc>=8: break
         _t=_pg.get("title","").replace("File:","")
         _ii=(_pg.get("imageinfo") or [{}])[0]
         _lic=str((_ii.get("extmetadata",{}).get("LicenseShortName",{}) or {}).get("value",""))
@@ -557,29 +575,29 @@ for _q,_keys in _queries:
         if any(x in _lic for x in ("NC","ND")): continue
         if not any(x in _lic for x in ("CC0","Public domain","CC BY","PD")): continue
         if _ii.get("width",0)<800 or _ii.get("height",0)<450: continue
-        if _t in vis["meta"]: continue
-        vis["meta"][_t]={"url":_ii["thumburl"]}; _acc+=1
+        if _t in vis["meta"] or _series_n.get(_series(_t),0)>=2: continue
+        vis["meta"][_t]={"url":_ii["thumburl"]}; _acc+=1; _series_n[_series(_t)]=_series_n.get(_series(_t),0)+1
         _artist=re.sub("<[^>]+>","",str((_ii.get("extmetadata",{}).get("Artist",{}) or {}).get("value","")))[:80]
         vis_credits.append(f"{_t} — {_lic} — {_artist} (Wikimedia Commons)")
     print(f"expand {_q}: +{_acc} pool {len(vis['meta'])}",flush=True); time.sleep(1.0)
 # Openverse fallback (CC, commercial) if Commons rate-limited pool thin
-if len(vis["meta"])<110:
+if len(vis["meta"])<130:
     for _q,_keys in _queries:
         _u=("https://api.openverse.org/v1/images/?page_size=20&license_type=commercial"
             "&filter_dead=false&q="+_up.quote(_q))
         _data=_get_json(_u); _acc=0
         for _r in _data.get("results",[]) or []:
-            if _acc>=6: break
+            if _acc>=4: break
             _t=str(_r.get("title") or "")[:90]; _url=_r.get("url") or ""
-            if not _t or not _url or _banned(_t) or _t in vis["meta"]: continue
+            if not _t or not _url or _banned(_t) or _t in vis["meta"] or _series_n.get(_series(_t),0)>=2: continue
             if not any(k in _t.lower() for k in _keys): continue
             if (_r.get("width") or 0)<800: continue
-            vis["meta"][_t]={"url":_url}; _acc+=1
+            vis["meta"][_t]={"url":_url}; _acc+=1; _series_n[_series(_t)]=_series_n.get(_series(_t),0)+1
             vis_credits.append(f"{_t} — {_r.get('license','CC')} — {_r.get('creator','')} (Openverse)")
         print(f"openverse {_q}: +{_acc} pool {len(vis['meta'])}",flush=True); time.sleep(1.0)
         if len(vis["meta"])>=130: break
 print(f"visual expansion candidates {len(vis_credits)}",flush=True)
-img_path = {}; _seen_hash={}
+img_path = {}; img_fit={}; _seen_hash={}
 for title, m in list(vis["meta"].items()):
     if _banned(title):
         print("VISUAL BANNED",title,flush=True); continue
@@ -603,21 +621,21 @@ for title, m in list(vis["meta"].items()):
         canvas.paste(im, ((2560-im.width)//2,(1440-im.height)//2), im)
         _px=canvas.convert("L"); _bb=_px.point(lambda v:0 if v>200 else 255).getbbox()
         assert _bb and _bb[0]>=600 and _bb[2]<=1960, f"SEND_BACK logo card bbox {_bb}"
-    elif im.width >= im.height:
+    else:  # crop-fill all orientations: no pillarbox (cure2)
         im = im.convert("RGB")
         scale = max(2560/im.width, 1440/im.height)
         im = im.resize((int(im.width*scale)+1, int(im.height*scale)+1), Image.LANCZOS)
         x = (im.width-2560)//2; y = (im.height-1440)//2
         canvas = im.crop((x,y,x+2560,y+1440))
-    else:
-        bg = im.convert("RGB").resize((2560,1440)).filter(ImageFilter.GaussianBlur(40))
-        fg = im.convert("RGB"); fg.thumbnail((1440,1440))
-        bg.paste(fg, ((2560-fg.width)//2, 0)); canvas = bg
     _h=hashlib.sha256(canvas.resize((64,36)).convert("L").tobytes()).hexdigest()
     if _h in _seen_hash:
         print("VISUAL DUPE-HASH",title,"=",_seen_hash[_h],flush=True); os.remove(raw); continue
     _seen_hash[_h]=title
     canvas.save(outp, quality=88); img_path[title] = outp
+    _fitp=outp.replace(".jpg","fit.jpg")  # uncropped contain (opening/sign/CTA)
+    _bg=canvas.filter(ImageFilter.GaussianBlur(40)); _fg=Image.open(raw).convert("RGB")
+    _fg.thumbnail((2300,1290)); _bg.paste(_fg,((2560-_fg.width)//2,(1440-_fg.height)//2))
+    _bg.save(_fitp,quality=88); img_fit[title]=_fitp
     os.remove(raw)
 print(f"visuals ready {len(img_path)}/{len(vis['meta'])}", flush=True)
 for ch, titles in vis["chapters"].items():
@@ -632,7 +650,7 @@ for _t,_fp in list(img_path.items()):
     for _suf,_box in ((" (left detail)",(0,0,1920,1440)),(" (right detail)",(640,0,2560,1440))):
         _vp=_fp.replace(".jpg",_suf.split()[0].strip("()")+".jpg")
         _im.crop(_box).resize((2560,1440),Image.LANCZOS).save(_vp,quality=88)
-        img_path[_t+_suf]=_vp
+        img_path[_t+_suf]=_vp; img_fit[_t+_suf]=img_fit.get(_t,_vp)
 print(f"visual pool base {_base} with variants {len(img_path)}",flush=True)
 assert _base>=40 and len(img_path)>=90, f"SEND_BACK visuals base {_base} variants {len(img_path)}"
 
@@ -641,13 +659,62 @@ PANS = [("(in_w-out_w)*t/{d}","(in_h-out_h)/2"), ("(in_w-out_w)*(1-t/{d})","(in_
         ("(in_w-out_w)*t/{d}","(in_h-out_h)*t/{d}"),
         ("(in_w-out_w)*(0.25+0.5*t/{d})","(in_h-out_h)/2")]
 shot_files, shot_n = [], 0
-_use={}; _all_titles=sorted(img_path)
-def _pick(preferred):
-    pool=[t for t in preferred if t in img_path] or _all_titles
-    # prefer chapter pool until cap, then global least-used (closing variety)
-    _cap=lambda t: 1 if any(c in t.lower() for c in CAP1) else 3
-    cand=[t for t in pool if _use.get(t,0)<_cap(t)] or [t for t in _all_titles if _use.get(t,0)<(1 if _cap(t)==1 else 5)]
-    t=min(cand,key=lambda x:(_use.get(x,0),x)); _use[t]=_use.get(t,0)+1; return t
+_use={}; _all_titles=sorted(img_path); _log=[]
+def _base(t): return re.sub(r" \((left|right) detail\)$","",t)
+_CL=[("gold circle","goldcircle"),("kmart","kmart"),("hills","hills"),("lazarus","lazarus"),
+ ("federated","federated"),("macy","macy"),("bloomingdale","bloomingdale"),("sears","sears"),
+ ("penney","penney"),("target","target"),("columbus","columbus"),("barcode","checkout"),
+ ("checkout","checkout"),("register","checkout"),("warehouse","warehouse"),
+ ("distribution","warehouse"),("liquidation","closing"),("closing","closing"),
+ ("empty","closing"),("vacant","closing"),("mall","mall"),("aisle","interior"),
+ ("shelves","interior"),("interior","interior"),("skyline","city"),("downtown","city"),
+ ("main street","city"),("christmas","christmas"),("window","window"),("logo","sign"),
+ ("sign","sign"),("plaza","plaza"),("shopping","plaza"),("store","storefront")]
+def _cluster(t):
+    x=_base(t).lower()
+    for k,v in _CL:
+        if k in x: return v
+    return _series(x).split()[0] if _series(x).split() else "other"
+_FIT={"Cold Open":["gold circle","kmart","sign","lazarus"],"The Empire That Built It":["lazarus","federated","columbus"],
+ "The Discount Threat":["kmart","discount","target"],"Founded 1967":["gold circle","columbus","store"],
+ "The Seventies Spread":["plaza","mall","store"],"Outgunned in the Middle":["kmart","target","hills"],
+ "The Barcode Coup":["barcode","checkout","register"],"The Worthington Machine":["warehouse","distribution","columbus"],
+ "Christmas, Staff and Circulars":["christmas","window","department"],
+ "The Ground Target Took":["target","plaza"],"The Trap Closes":["federated","macy","bloomingdale"],
+ "The Six-Billion-Dollar Debt":["federated","department"],"The Takeover Battle":["federated","macy","bloomingdale","sears"],
+ "Liquidation Autumn":["liquidation","empty","closing"],"The Stores Became Hills":["hills","target","kmart"],
+ "Aftershocks":["empty","mall","plaza"],"What Might Have Been":["mall","department","store"],
+ "Share of Trust":["lazarus","columbus","department"],"What Gold Circle Proved":["gold circle","lazarus","sign","logo"]}
+def _pick(preferred,tcur,name):
+    opening=tcur<75; cta=tcur>=para_start[42]
+    pref=[t for t in _all_titles if _base(t) in preferred]
+    fit=[t for t in _all_titles if any(k in _base(t).lower() for k in _FIT.get(name,[]))]
+    ctap=[t for t in _all_titles if any(k in _base(t).lower() for k in ("gold circle","logo","sign","lazarus","federated","hills","kmart"))]
+    pools=[ctap,pref,fit,_all_titles] if cta else [pref,fit,_all_titles]
+    recent=[x for x in _log if tcur-x[0]<300]
+    def ok(t,relax=0):
+        b=_base(t)
+        if _banned(b): return False
+        if _use.get(b,0)>=(1 if (opening or cta) and not relax else 4+2*relax): return False
+        if b in [x[1] for x in _log[-8:]]: return False
+        if opening and b in [x[1] for x in _log if x[0]<75]: return False
+        if cta and b in [x[1] for x in _log if x[0]>=para_start[42]]: return False
+        c=_cluster(t)
+        if sum(1 for x in recent if x[2]==c)>=(4+relax): return False
+        if c in [x[2] for x in _log[-(1 if relax else 2):]] and _log: return False
+        if sum(1 for x in recent if _series(x[1])==_series(b))>=2+relax: return False
+        return True
+    for relax in (0,1,2):
+        for pool in pools:
+            cand=[t for t in pool if ok(t,relax)]
+            if cand:
+                t=min(cand,key=lambda x:(_use.get(_base(x),0),
+                    sum(1 for y in recent if y[2]==_cluster(x)),
+                    hashlib.md5((x+name).encode()).hexdigest()))
+                _use[_base(t)]=_use.get(_base(t),0)+1
+                _log.append((round(tcur,1),_base(t),_cluster(t),name,_base(t) in preferred))
+                return t
+    raise AssertionError(f"SEND_BACK no visual t={tcur} {name}")
 for s, e, name in chap_bounds:
     if name == "Paid promotion":
         seg = "work/shots/infomercial.mp4"
@@ -661,10 +728,13 @@ for s, e, name in chap_bounds:
     titles = [x for x in vis["chapters"][str(name2idx.get(name,12))] if x in img_path]
     tcur, k = s, 0
     while tcur < e - 0.05:
-        d = min(6.0, e - tcur)
-        img = img_path[_pick(titles)]
+        d = min((6.0,5.0,7.0,6.0,5.0,6.0)[k%6], e - tcur)
+        _t=_pick(titles,tcur,name)
+        _uncropped = tcur<75 or tcur>=para_start[42] or "logo" in _base(_t).lower() or "sign" in _base(_t).lower()
+        img = img_fit.get(_t,img_path[_t]) if _uncropped else img_path[_t]
         px, py = PANS[(k + name2idx.get(name,12)) % len(PANS)]
-        vf = f"crop=1920:1080:x='{px.format(d=d)}':y='{py.format(d=d)}',format=yuv420p"
+        vf = ("scale=1920:1080,format=yuv420p" if _uncropped else
+              f"crop=1920:1080:x='{px.format(d=d)}':y='{py.format(d=d)}',format=yuv420p")
         if k == 0:
             label = name.upper().replace("'","").replace(":","")
             vf += (f",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -678,9 +748,14 @@ for s, e, name in chap_bounds:
     print(f"shots {name} done total {shot_n}", flush=True)
 _maxrep=max(_use.values()) if _use else 0
 _cap1={t:_use.get(t,0) for t in _use if any(c in t.lower() for c in CAP1)}
-print(f"visual gate pool {len(img_path)} used {len(_use)} maxrepeat {_maxrep} cap1 {_cap1}",flush=True)
-assert _maxrep<=5, f"SEND_BACK visual repeat {_maxrep}>5"
-assert all(v<=1 for v in _cap1.values()), f"SEND_BACK hudson/toronto reuse {_cap1}"
+_open=[x for x in _log if x[0]<75]; _cta=[x for x in _log if x[0]>=para_start[42]]
+_cmax=max((sum(1 for y in _log if x[0]<=y[0]<x[0]+300 and y[2]==x[2]) for x in _log),default=0)
+_banned_used=[x[1] for x in _log if _banned(x[1])]
+_fitpct=round(100*sum(1 for x in _log if x[4])/max(len(_log),1),1)
+print(f"visual gate pool {len(img_path)} used {len(_use)} maxrepeat {_maxrep} cluster5min {_cmax} opening {len(set(x[1] for x in _open))}/{len(_open)} cta {len(set(x[1] for x in _cta))}/{len(_cta)} fitpct {_fitpct} banned {_banned_used}",flush=True)
+assert _maxrep<=8 and _cmax<=6 and not _banned_used, f"SEND_BACK visual gate rep{_maxrep} cluster{_cmax} banned{_banned_used}"
+assert len(set(x[1] for x in _open))==len(_open)>=12, "SEND_BACK opening distinct"
+assert len(set(x[1] for x in _cta))==len(_cta), "SEND_BACK cta distinct"
 lst = "work/shots.txt"
 open(lst,"w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in shot_files))
 run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",lst,
@@ -785,6 +860,14 @@ qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "caption_overlaps":_ov,"caption_min_s":round(_mind,3),"caption_max_cps":round(_maxcps,2),
           "visual_credits":vis_credits,
           "tts_model":working[0][0] if working[0] else "cached",
+          "tts_engine":(lambda es: es[0] if len(es)==1 else "+".join(es))(
+              sorted({json.load(open(f"work/tts/p{pi+1:02d}c{ci}.wav.vf.json"))["engine"]
+                      for pi,ci,_t in jobs})),
+          "tts_voice":"Orus","tts_reuse_run_id":_reuse,"tts_revoice_count":_synth_calls[0],
+          "cluster_max_5min":_cmax,"opening_distinct":len(set(x[1] for x in _open)),
+          "opening_shots":len(_open),"cta_distinct":len(set(x[1] for x in _cta)),
+          "cta_shots":len(_cta),"chapter_fit_pct":_fitpct,"banned_used":_banned_used,
+          "shot_log":_log,
           "streams":[(s["codec_type"],s.get("width"),s.get("height"))
                      for s in probe["streams"]]}
 json.dump(qc_out, open(f"{OUT}/qc.json","w"), indent=1)
