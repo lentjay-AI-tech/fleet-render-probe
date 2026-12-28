@@ -70,12 +70,23 @@ _VIS_Q2 = ["abandoned storefront","vacant department store","dead mall",
  "main street storefronts","abandoned mall interior","store liquidation sale",
  "discount store interior","shopping plaza Ohio","empty shelves store",
  "going out of business sign store","small town downtown Ohio"]
+_VIS_Q3 = ["department store","discount store","shopping mall","retail store",
+ "storefront main street","closed store storefront","empty store interior",
+ "drugstore building","shopping center stores","general store storefront",
+ "variety store","five and dime store","supermarket storefront",
+ "hardware store storefront","furniture store storefront","old store building Ohio"]
+_VIS_GLOBAL = ["department store building","discount store interior",
+ "abandoned shopping mall interior","empty department store","closed retail store",
+ "main street storefronts Ohio","vintage department store","dead mall interior",
+ "going out of business sale","vacant storefront","shopping plaza stores",
+ "historic retail building","empty shopping center","store closing sale sign",
+ "small town main street stores","retail parking lot store"]
 def _commons(_q, _ci, _cap):
     _added = 0
     for _try in range(3):
         try:
             _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
-                    "&generator=search&gsrnamespace=6&gsrlimit=40"
+                    "&generator=search&gsrnamespace=6&gsrlimit=100"
                     "&gsrsearch=" + _up.quote(_q + " filetype:bitmap") +
                     "&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1600")
             _req = urllib.request.Request(_url, headers={
@@ -89,7 +100,13 @@ def _commons(_q, _ci, _cap):
         if _added >= _cap: break
         _title = _pg.get("title",""); _ii = (_pg.get("imageinfo") or [{}])[0]
         _low = _title.lower()
-        if _title in vis["meta"]: continue
+        if _title in vis["meta"]:
+            # already pooled under another chapter: share as candidate here
+            # (ch7 starved to 1 candidate in run 52354280637 this way)
+            _lst = vis["chapters"].setdefault(str(_ci), [])
+            if _title not in _lst and len(_lst) < 16:
+                _lst.append(_title)
+            continue
         if any(d in _low for d in _VIS_DENY): continue
         if any(d in _low for d in ("map","diagram","seal","flag","floor plan","portrait","coat of arms")): continue
         if _ii.get("mime") not in ("image/jpeg","image/png"): continue
@@ -104,7 +121,25 @@ for _ci, _q in enumerate(_VIS_Q, 1):
     if _added < 8:
         _added += _commons(_VIS_Q2[_ci-1], _ci, 12-_added); _time.sleep(3)
     print(f"visuals commons ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
+# Per-chapter candidate floor BEFORE downloads (run 52354280637: pool
+# 141/145 ready yet chapter 7 had 1 candidate -> ok 1<4 SEND_BACK).
+# Top every chapter up to >=8 FIT candidates via broader Q3/global tiers
+# so chapter>=4 downloaded stays reachable after download failures.
+def _chap_n(_ci):
+    return len([t for t in vis["chapters"].get(str(_ci), []) if t in vis["meta"]])
+for _ci in range(1, 17):
+    for _q in [_VIS_Q3[_ci-1]] + _VIS_GLOBAL:
+        if _chap_n(_ci) >= 8: break
+        _commons(_q, _ci, max(4, 12 - _chap_n(_ci))); _time.sleep(2)
+    print(f"visuals chapter {_ci} candidates {_chap_n(_ci)} pool {len(vis['meta'])}", flush=True)
+# Global buffer so 429/download failures pull substitutes, not gate death
+for _q in _VIS_GLOBAL:
+    if len(vis["meta"]) >= 160: break
+    _commons(_q, 1, 16); _time.sleep(2)
+print(f"visuals pool after top-up {len(vis['meta'])}", flush=True)
 assert len(vis["meta"]) >= 130, f"SEND_BACK visuals pool {len(vis['meta'])} <130 distinct"
+for _ci in range(1, 17):
+    assert _chap_n(_ci) >= 6, f"SEND_BACK visuals chapter {_ci} candidates {_chap_n(_ci)} <6 pre-download"
 script = open(f"{B}/ep51-script-fixed.md").read().strip()
 paras = [p.strip() for p in script.split("\n\n") if p.strip()]
 assert len(paras) == 40 and "Wednesdays" not in script
@@ -520,24 +555,34 @@ def fetch(url, path):
     urls = [_thumb_url(url)] + ([url] if _thumb_url(url) != url else [])
     last = None
     for u in urls:
-        for attempt in range(5):
+        # Fail fast on 429 (run 52354280637: 4 images burned ~5min each on
+        # x5 retries): initial + 2 retries, backoff 10/25s, Retry-After
+        # honored capped 30s, then caller pulls next chapter candidate.
+        for attempt in range(3):
             try:
                 _time.sleep(0.4)  # pace: never burst Wikimedia
                 req = urllib.request.Request(u, headers={
                     "User-Agent":"ClosedForBusinessEp51/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
-                open(path,"wb").write(urllib.request.urlopen(req, timeout=120).read())
+                open(path,"wb").write(urllib.request.urlopen(req, timeout=60).read())
                 return
             except Exception as e:
                 last = e; code = getattr(e, "code", None)
                 print(f"IMG RETRY {code} attempt{attempt} {u[:110]}", flush=True)
                 if code == 429:
-                    _time.sleep(min(90, 15 * (2 ** attempt))); continue
+                    if attempt >= 2: break
+                    _ra = 0
+                    try: _ra = float(e.headers.get("Retry-After") or 0)
+                    except Exception: _ra = 0
+                    _time.sleep(min(30, max((10, 25)[attempt], _ra))); continue
                 if code and 400 <= code < 500: break  # try original URL next
                 _time.sleep(5 * (attempt + 1))
+        if getattr(last, "code", None) == 429:
+            break  # same host: original URL would 429 too, substitute instead
     raise last
 img_path = {}
-for title, m in vis["meta"].items():
-    if not m.get("url"): continue
+def _dl(title):
+    m = vis["meta"].get(title) or {}
+    if not m.get("url") or title in img_path: return title in img_path
     h = hashlib.md5(title.encode()).hexdigest()[:10]
     raw = f"work/img/{h}.raw"; outp = f"work/img/{h}.jpg"
     try:
@@ -547,7 +592,7 @@ for title, m in vis["meta"].items():
             fetch(m["url"], raw)
         im = Image.open(raw).convert("RGBA")
     except Exception as e:
-        print("IMG FAIL", title, e, flush=True); continue
+        print("IMG FAIL", title, e, flush=True); return False
     is_logo = ("logo" in title.lower() or title.lower().endswith(".svg")
                or "Halle" in title)
     if is_logo:
@@ -565,7 +610,22 @@ for title, m in vis["meta"].items():
         fg = im.convert("RGB"); fg.thumbnail((1440,1440))
         bg.paste(fg, ((2560-fg.width)//2, 0)); canvas = bg
     canvas.save(outp, quality=88); img_path[title] = outp
-    os.remove(raw)
+    os.remove(raw); return True
+for title in list(vis["meta"]):
+    _dl(title)
+# Substitute rescue: any chapter under 6 downloaded pulls fresh candidates
+# from broader tiers and downloads those, instead of dying at chapter>=4.
+for _ci in range(1, 17):
+    def _ok_n(_ci=_ci):
+        return len([x for x in vis["chapters"].get(str(_ci), []) if x in img_path])
+    for _q in [_VIS_Q3[_ci-1]] + _VIS_GLOBAL:
+        if _ok_n() >= 6: break
+        _before = set(vis["meta"])
+        _commons(_q, _ci, 12); _time.sleep(2)
+        for _t in [t for t in vis["chapters"].get(str(_ci), []) if t not in img_path]:
+            _dl(_t)
+            if _ok_n() >= 6: break
+        print(f"visuals rescue ch{_ci} ok {_ok_n()} pool {len(vis['meta'])}", flush=True)
 print(f"visuals ready {len(img_path)}/{len(vis['meta'])}", flush=True)
 assert len(img_path) >= 120, f"SEND_BACK visuals ready {len(img_path)} <120 distinct (download collapse)"
 for ch, titles in vis["chapters"].items():
