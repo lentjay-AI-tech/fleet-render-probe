@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install faster-whisper
-        run: pip install -q --no-deps faster-whisper && pip install -q ctranslate2 tokenizers huggingface-hub onnxruntime numpy imageio-ffmpeg
+        run: pip install -q --no-deps faster-whisper && pip install -q ctranslate2 "tokenizers==0.21.0" huggingface-hub onnxruntime numpy imageio-ffmpeg
       - name: Transcribe word timestamps
         run: |
           echo "# stub: av unused, ffmpeg decode path" > av.py
