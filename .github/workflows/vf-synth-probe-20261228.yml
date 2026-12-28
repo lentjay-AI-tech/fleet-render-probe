@@ -24,6 +24,7 @@ jobs:
               if line: vals.append(line.split("=",1)[1].strip().strip('"\'') if "=" in line else line)
           print(f"counts keys_env_entries={len(vals)} distinct={len(set(vals))} distinct_from_exhausted={len([v for v in set(vals) if v not in exh])} exhausted_present={len(exh)} api_present={bool(os.environ.get('GEMINI_API_KEY'))} api_distinct_from_exhausted={os.environ.get('GEMINI_API_KEY','') not in exh}")
           pool=voiceforge._gemini_keys()
+          print(f"pool_names={[k for k,_ in pool]} val_lens={sorted(len(v) for v in vals)}")
           print(f"voiceforge pool fresh={len(pool)} exhausted_1_8_excluded=1 (counts only)")
           out,meta=voiceforge.synth("Say: VoiceForge quota probe ok.","Sulafat",engine="voiceforge")
           print("VF_PROBE engine="+meta["engine"])
