@@ -1,0 +1,37 @@
+name: vf-keypool-probe-20261227
+on: {workflow_dispatch: {}}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+      GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
+      GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+      GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
+      GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
+      GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
+      GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
+      GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
+      GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
+      GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
+      CFB_SHORTS4546_GEMINI: "${{ secrets.CFB_SHORTS4546_GEMINI }}"
+    steps:
+      - name: Counts only, values never printed
+        run: |
+          python3 - <<'PY'
+          import os
+          pool=[os.environ.get(f"GEMINI_KEY_{i}","") for i in range(1,9)]
+          pool=[v for v in pool if v]
+          print(f"pool_present={len(pool)}/8 pool_distinct={len(set(pool))}")
+          for name in ["GEMINI_API_KEY","CFB_SHORTS4546_GEMINI"]:
+              v=os.environ.get(name,"")
+              print(f"{name} present={bool(v)} distinct_from_pool={bool(v) and v not in pool}")
+          raw=os.environ.get("GEMINI_KEYS_ENV","")
+          vals=[]
+          for line in raw.splitlines():
+              line=line.strip()
+              if not line: continue
+              vals.append(line.split("=",1)[1].strip().strip('"\'') if "=" in line else line)
+          vals=[v for v in vals if v]
+          print(f"GEMINI_KEYS_ENV present={bool(raw)} entries={len(vals)} distinct={len(set(vals))} distinct_from_pool={len([v for v in set(vals) if v not in pool])}")
+          PY
