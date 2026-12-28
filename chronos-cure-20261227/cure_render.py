@@ -180,11 +180,16 @@ def main():
     words = whisper_words(W/"master16k.wav")
     json.dump(words, open(OUT/"master-words.json","w"))
     print("WORDS", len(words), flush=True)
-    i_skit = find_phrase_end(words, "marched north to meet it",
+    # Anchors bound to ACTUAL master ASR (artifact 18047012572, run
+    # 52287347417): script chunks 290/580 phrases are NOT spoken verbatim
+    # in this master ("marched north"/"silence keeps" absent, 8996 words).
+    # Act2->3 break spoken ending = "...written in ash." (~2570.9s, 60.5%);
+    # spoken ending before truncated tease = "...never reached its king".
+    i_skit = find_phrase_end(words, "written in ash",
                              after=mdur*0.30, before=mdur*0.70,
-                             fallbacks=("north to meet it", "north to meet"))
-    i_tail = find_phrase_end(words, "silence keeps the final account", after=mdur-300,
-                             fallbacks=("keeps the final account", "the final account", "final account"))
+                             fallbacks=("be written in ash",))
+    i_tail = find_phrase_end(words, "never reached its king", after=mdur-300,
+                             fallbacks=("reached its king",))
     if i_skit is None or i_tail is None:
         raise SystemExit(f"SEND_BACK anchor missing skit={i_skit} tail={i_tail}")
     cut_skit = words[i_skit]["e"] + 0.30
@@ -194,10 +199,40 @@ def main():
     tail_words = [x["w"] for x in words[i_tail+1:]]
     print("CUTS skit_at", cut_skit, "tail_at", cut_tail, "removed_tail_words", tail_words, flush=True)
 
+    # --- excise spoken instruction-leakage segments (same ASR artifact) ---
+    # L1 ~2572-2589s refusal/summary offer; L2 ~2685-2688s summary offer.
+    # Fail-closed: known defects must be located+removed, never shipped.
+    leaks = []
+    for start_ph, end_ph in [
+            ("would you like the summary of the next",
+             "broader late bronze age collapse"),
+            ("would you like a summary of the chapter",
+             "this historical narrative")]:
+        i_end_start = find_phrase_end(words, start_ph, after=cut_skit, before=cut_tail)
+        i_end = find_phrase_end(words, end_ph, after=cut_skit, before=cut_tail)
+        assert i_end_start is not None and i_end is not None, \
+            f"SEND_BACK leakage segment not located {start_ph!r}"
+        i_start = i_end_start - len(start_ph.split()) + 1
+        lo = max(cut_skit, words[i_start]["s"] - 0.20)
+        hi = min(cut_tail, words[i_end]["e"] + 0.30)
+        assert lo < hi, "SEND_BACK leakage interval empty"
+        leaks.append({"start_s": lo, "end_s": hi, "i_start": i_start, "i_end": i_end,
+                      "words": [x["w"] for x in words[i_start:i_end+1]]})
+    leaks.sort(key=lambda x: x["start_s"])
+    assert all(leaks[i]["end_s"] < leaks[i+1]["start_s"] for i in range(len(leaks)-1)), \
+        "SEND_BACK leakage intervals overlap"
+    keep_b, cursor = [], cut_skit
+    for lk in leaks:
+        if lk["start_s"] > cursor: keep_b.append((cursor, lk["start_s"]))
+        cursor = max(cursor, lk["end_s"])
+    if cursor < cut_tail: keep_b.append((cursor, cut_tail))
+    print("LEAK_EXCISIONS", [(round(x["start_s"],2), round(x["end_s"],2)) for x in leaks],
+          "keep_b", [(round(a,2), round(b,2)) for a,b in keep_b], flush=True)
+
     # --- caption word list on cured timeline ---
     GAP = 0.6; HOLD = 2.0
     skit_start = cut_skit + GAP; skit_end = skit_start + skit_d
-    b_start = skit_end + GAP; b_dur = cut_tail - cut_skit
+    b_start = skit_end + GAP; b_dur = sum(b - a for a, b in keep_b)
     cta_start = b_start + b_dur + GAP; total = cta_start + cta_d + HOLD
     cured_words = [dict(x) for x in words[:i_skit+1]]
     for audio, off, label in [(W/"skit.wav", skit_start, "skit"), (W/"cta.wav", cta_start, "cta")]:
@@ -205,10 +240,18 @@ def main():
         for x in whisper_words(W/f"{label}16k.wav"):
             cured_words.append({"w": x["w"], "s": x["s"]+off, "e": x["e"]+off})
         if label == "skit":
-            for x in words[i_skit+1:i_tail+1]:
-                cured_words.append({"w": x["w"], "s": x["s"]-cut_skit+b_start,
-                                    "e": x["e"]-cut_skit+b_start})
+            off = b_start
+            for a, b in keep_b:
+                for x in words[i_skit+1:i_tail+1]:
+                    if a - 0.05 <= x["s"] < b:
+                        cured_words.append({"w": x["w"], "s": x["s"]-a+off,
+                                            "e": x["e"]-a+off})
+                off += b - a
     cured_words.sort(key=lambda x: x["s"])
+    _ctext = " ".join(norm(x["w"]) for x in cured_words)
+    for _bad in ("would you like", "copyrighted script", "summary of the next",
+                 "summary of the chapter"):
+        assert _bad not in _ctext, f"SEND_BACK leakage survived cure: {_bad}"
     n_events = make_ass(cured_words, W/"captions-cured.ass")
     json.dump(cured_words, open(OUT/"cured-words.json","w"))
     print("CAPTIONS events", n_events, "words", len(cured_words), "total_dur", total, flush=True)
@@ -221,11 +264,15 @@ def main():
 
     # --- assemble audio first (loudnorm measure), then one 4K video pass ---
     # audio: A + gap + skit + gap + B + gap + cta + hold
-    fc_a = (f"[0:a]atrim=0:{cut_skit:.3f},asetpts=PTS-STARTPTS[a0];"
-            f"[0:a]atrim={cut_skit:.3f}:{cut_tail:.3f},asetpts=PTS-STARTPTS[a2];"
-            f"[1:a]adelay={int(GAP*1000)}:all=1,apad=pad_dur={GAP}[a1];"
-            f"[2:a]adelay={int(GAP*1000)}:all=1,apad=pad_dur={HOLD}[a3];"
-            f"[a0][a1][a2][a3]concat=n=4:v=0:a=1[aout]")
+    _a_parts = [f"[0:a]atrim=0:{cut_skit:.3f},asetpts=PTS-STARTPTS[a0];",
+                f"[1:a]adelay={int(GAP*1000)}:all=1,apad=pad_dur={GAP}[a1];"]
+    _a_labels = ["[a0]", "[a1]"]
+    for _i, (_a, _b) in enumerate(keep_b):
+        _a_parts.append(f"[0:a]atrim={_a:.3f}:{_b:.3f},asetpts=PTS-STARTPTS[ab{_i}];")
+        _a_labels.append(f"[ab{_i}]")
+    _a_parts.append(f"[2:a]adelay={int(GAP*1000)}:all=1,apad=pad_dur={HOLD}[a3];")
+    _a_labels.append("[a3]")
+    fc_a = "".join(_a_parts) + "".join(_a_labels) + f"concat=n={len(_a_labels)}:v=0:a=1[aout]"
     run(["ffmpeg","-v","error","-y","-i",str(MASTER),"-i",str(W/"skit.wav"),"-i",str(W/"cta.wav"),
          "-filter_complex",fc_a,"-map","[aout]","-ar","48000","-ac","1",str(W/"cured-audio.wav")])
     r = subprocess.run(["ffmpeg","-i",str(W/"cured-audio.wav"),"-vn","-af",
@@ -238,9 +285,12 @@ def main():
     print("LOUD measured", mi, "tp", mtp, "gain", gain, flush=True)
 
     skit_seg_d = GAP + skit_d + GAP; cta_seg_d = GAP + cta_d + HOLD
+    _v_b = "".join(f"[0:v]trim={_a:.3f}:{_b:.3f},setpts=PTS-STARTPTS,fps=30,scale=3840:2160[vb{_i}];"
+                   for _i, (_a, _b) in enumerate(keep_b))
+    _v_labels = "[v0][v1]" + "".join(f"[vb{_i}]" for _i in range(len(keep_b))) + "[v3]"
     fc_v = (f"[0:v]trim=0:{cut_skit:.3f},setpts=PTS-STARTPTS,fps=30,scale=3840:2160[v0];"
             f"[1:v]scale=3840:2160,fps=30,trim=0:{skit_seg_d:.3f},setpts=PTS-STARTPTS[v1];"
-            f"[0:v]trim={cut_skit:.3f}:{cut_tail:.3f},setpts=PTS-STARTPTS,fps=30,scale=3840:2160[v2];"
+            + _v_b +
             f"[2:v]scale=3840:2160,fps=30,trim=0:{cta_seg_d:.3f},setpts=PTS-STARTPTS,"
             f"drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
             f"text='Primary Source and Historical Systems Vault':fontsize=110:fontcolor=white:"
@@ -251,7 +301,7 @@ def main():
             f"drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:"
             f"text='Links in the description below':fontsize=84:fontcolor=white:"
             f"borderw=5:bordercolor=black:x=(w-text_w)/2:y=500[v3];"
-            f"[v0][v1][v2][v3]concat=n=4:v=1:a=0,subtitles={W/'captions-cured.ass'}[vout]")
+            + _v_labels + f"concat=n={2+len(keep_b)+1}:v=1:a=0,subtitles={W/'captions-cured.ass'}[vout]")
     cured = OUT/"chronos-ep01-cured-4k.mp4"
     run(["ffmpeg","-v","error","-y","-i",str(MASTER),
          "-loop","1","-framerate","30","-i",str(W/"skit-plate.jpg"),
@@ -286,6 +336,8 @@ def main():
              "-vf","scale=960:-1",str(OUT/f"frame-{t}.jpg")])
     proof = {"master_sha256": EXPECT_SHA, "master_duration_s": mdur,
              "cut_skit_s": cut_skit, "cut_tail_s": cut_tail, "removed_tail_words": tail_words,
+             "leak_excisions": [{k: x[k] for k in ("start_s","end_s","words")} for x in leaks],
+             "keep_b": keep_b,
              "skit_s": skit_d, "cta_s": cta_d, "cured_duration_s": float(pj["format"]["duration"]),
              "cured_size": int(pj["format"]["size"]), "cured_sha256": h.hexdigest(),
              "width": 3840, "height": 2160, "loudness_lufs": li, "true_peak": ltp,
