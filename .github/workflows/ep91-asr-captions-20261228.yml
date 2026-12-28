@@ -14,15 +14,18 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install faster-whisper
-        run: pip install -q faster-whisper "av==14.4.0"
+        run: pip install -q --no-deps faster-whisper && pip install -q ctranslate2 tokenizers huggingface-hub onnxruntime numpy
       - name: Transcribe word timestamps
         run: |
           cat > asr.py <<'PY'
-          import json, time
+          import json, time, subprocess
+          import numpy as np
           from faster_whisper import WhisperModel
+          subprocess.run(["ffmpeg","-y","-v","error","-i","narration.opus","-ac","1","-ar","16000","-f","f32le","narration.raw"],check=True)
+          audio=np.fromfile("narration.raw",dtype=np.float32)
           t0=time.time()
           model=WhisperModel("small.en", device="cpu", compute_type="int8", cpu_threads=4)
-          segments, info = model.transcribe("narration.opus", language="en", beam_size=5,
+          segments, info = model.transcribe(audio, language="en", beam_size=5,
               word_timestamps=True, vad_filter=True, condition_on_previous_text=False,
               initial_prompt="Anthropic, OpenAI, Victor Locke, AI Automation, Kospi, Nikkei, Nasdaq, CoinDesk, GPT-6.2 Astra, Simmtech, Aikido.")
           words=[]
