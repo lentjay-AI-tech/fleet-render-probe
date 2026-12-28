@@ -1,0 +1,37 @@
+name: ep91-qc-20261228
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id: {required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  qc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: actions/download-artifact@v4
+        with:
+          name: ep91-render-${{ inputs.source_run_id }}
+          path: src
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+      - name: verify final
+        run: |
+          set -e; V=$(find src -name ep91_final_4k.mp4 | head -1); echo "$V"; ls -lh "$V"
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels -show_entries format=duration,size -of json "$V" | tee qc-probe.json
+          sha256sum "$V" | tee qc-sha.txt
+          ffmpeg -hide_banner -i "$V" -af loudnorm=print_format=json -f null - 2>&1 | tail -20
+          ffmpeg -v error -i "$V" -f null - && echo DECODE_FULL_OK
+          for t in 8 450 1150 1812; do ffmpeg -v error -y -ss $t -i "$V" -frames:v 1 -vf scale=960:540 frame-$t.jpg; done
+          cat src/**/ep91_render_qc.json 2>/dev/null || find src -name ep91_render_qc.json -exec cat {} \;
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ep91-qc-${{ github.run_id }}
+          path: |
+            qc-probe.json
+            qc-sha.txt
+            frame-*.jpg
+            src/**/contact.jpg
+            src/**/ep91_render_qc.json
+          if-no-files-found: warn
