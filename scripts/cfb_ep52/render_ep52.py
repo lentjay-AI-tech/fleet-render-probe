@@ -478,24 +478,62 @@ cues.sort(key=lambda c:c[0])
 # progressive reveal running ahead of SRT), infomercial cues excluded
 # from ASS (master already burned), 0 cues >25cps, min duration sane.
 def _cps(c): return len(c[2]) / max(c[1]-c[0], 0.01)
-def _mergeable(a, b):
-    return (a[3] is None) == (b[3] is None) and len(a[2])+1+len(b[2]) <= 64
-for _pass in range(4000):
-    # extend ends into following gap first (no overlap)
-    cues = [(s, max(e, min(cues[i+1][0] if i+1 < len(cues) else e,
-                           s + max(0.8, len(txt)/20.0))), txt, toks)
-            for i,(s,e,txt,toks) in enumerate(cues)]
-    bad = [i for i,c in enumerate(cues) if _cps(c) > 25 or c[1]-c[0] < 0.8]
-    if not bad: break
-    i = max(bad, key=lambda j: _cps(cues[j]))
-    j = i+1 if i+1 < len(cues) and _mergeable(cues[i], cues[i+1]) else i-1
-    if j < 0 or not _mergeable(cues[min(i,j)], cues[max(i,j)]):
-        break
-    a, b = cues[min(i,j)], cues[max(i,j)]
-    cues[min(i,j):max(i,j)+1] = [(a[0], b[1], a[2]+" "+b[2],
-                                  (a[3]+b[3]) if a[3] and b[3] else None)]
-cues = [(s, min(e, cues[i+1][0]) if i+1 < len(cues) else e, txt, toks)
-        for i,(s,e,txt,toks) in enumerate(cues)]
+# CPS cure by construction (Varda 2026-12-28, run 52357729304: merging
+# fast cues cannot lower cps when speech itself is >25cps): split every
+# cue at word boundaries to <=26 chars (word-for-word text preserved,
+# sub-cue times from its own tokens; infomercial split proportionally),
+# then queue-retime each segment (pre / infomercial / post separately):
+# start = max(original speech start, previous cue end) -- never ahead
+# of speech, never overlapping; end floored at start+max(0.8s,
+# len/22cps), extending into following gap and borrowing forward time
+# that drains in pauses (avg ~16cps). If a segment would overrun its
+# cap (infomercial start/end, timeline end), retry that segment at a
+# higher floor up to 24.8cps -- still under the unchanged 25cps assert.
+def _split_cue(c):
+    s, e, txt, toks = c
+    if toks:
+        out, cur = [], []
+        for tk in toks:
+            if cur and len(" ".join(x["w"] for x in cur)) + 1 + len(tk["w"]) > 26:
+                out.append(cur); cur = []
+            cur.append(tk)
+        if cur: out.append(cur)
+        return [(l[0]["s"], l[-1]["e"], " ".join(x["w"] for x in l), l)
+                for l in out]
+    words, groups, cur = txt.split(), [], []
+    for w in words:
+        if cur and len(" ".join(cur)) + 1 + len(w) > 26:
+            groups.append(cur); cur = []
+        cur.append(w)
+    if cur: groups.append(cur)
+    out, done = [], 0
+    for g in groups:
+        t = " ".join(g)
+        out.append((s + (e-s)*done/max(len(txt),1),
+                    s + (e-s)*(done+len(t))/max(len(txt),1), t, None))
+        done += len(t) + 1
+    return out
+cues = [sc for c in cues for sc in _split_cue(c)]
+def _retime(seg, cap):
+    for target, min_dur in ((22.0,0.8),(23.0,0.8),(24.0,0.7),(24.8,0.55)):
+        out, prev_end, ok = [], None, True
+        for s, e, txt, toks in seg:
+            s2 = s if prev_end is None else max(s, prev_end)
+            e2 = max(e, s2 + max(min_dur, len(txt)/target))
+            if e2 > cap + 0.01: ok = False; break
+            out.append((s2, e2, txt, toks)); prev_end = e2
+        if ok: return out
+    return seg  # cap overrun: unchanged asserts below SEND_BACK honestly
+_segs, _cur = [], [cues[0]]
+for c in cues[1:]:
+    if (c[3] is None) == (_cur[-1][3] is None): _cur.append(c)
+    else: _segs.append(_cur); _cur = [c]
+_segs.append(_cur)
+cues = []
+for _seg in _segs:
+    _cap = para_end[23] if _seg[0][3] is None else (
+        para_start[23] if _seg[-1][1] <= para_start[23] + 0.5 else total)
+    cues += _retime(_seg, _cap)
 _over = [c for c in cues if _cps(c) > 25.01]
 assert not _over, f"SEND_BACK captions {len(_over)} cues >25cps {_over[:3]}"
 assert all(c[1]-c[0] >= 0.5 for c in cues), "SEND_BACK caption min duration"
