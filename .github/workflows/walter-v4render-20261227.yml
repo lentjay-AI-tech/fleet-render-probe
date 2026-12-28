@@ -1,0 +1,29 @@
+name: walter-v4render-20261227
+on:
+  workflow_dispatch:
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip > /dev/null
+      - name: fetch bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download walter-v4-20261227-1855 -R lentjay-AI-tech/fleet-render-probe -p 'walter-v4-bundle.zip' -D /tmp
+          mkdir -p /tmp/bundle && unzip -q -o /tmp/walter-v4-bundle.zip -d /tmp/bundle && ls -lh /tmp/bundle
+      - name: render
+        run: cd /tmp/bundle && bash render.sh && cat render-qc-v4.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: walter-v4-final
+          path: |
+            /tmp/bundle/final-v4-3840x2160.mp4
+            /tmp/bundle/render-qc-v4.json
+            /tmp/bundle/final.sha256
+          retention-days: 7
+          if-no-files-found: error
