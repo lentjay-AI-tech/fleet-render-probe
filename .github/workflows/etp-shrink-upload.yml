@@ -48,7 +48,7 @@ jobs:
           SRC_SHA=$(sha256sum source.mp4 | cut -d' ' -f1)
           echo "source_sha256=$SRC_SHA"
           test "$SRC_SHA" = "$EXPECTED_SHA256"
-          OUT="final-${PART}-${VARIANT}-upload110.mp4"
+          export OUT="final-${PART}-${VARIANT}-upload110.mp4"
           echo "OUT=$OUT" >> "$GITHUB_ENV"
           # 820k video + 192.9k copied audio = ~106.4MB at 840s (<=110MB target)
           ffmpeg -y -v error -stats -i source.mp4 -vf "$VF" -c:v libx264 -preset "$PRESET" \
