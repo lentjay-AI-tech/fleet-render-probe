@@ -40,6 +40,13 @@ jobs:
           echo "52f98f49bb93e1b3bee04ae64370dffc8f420c16ca524214fe43462001c1ca5f  work/master.mp4" | sha256sum -c -
           test "$(stat -c%s work/master.mp4)" = "10693776741"
           df -h /
+      - name: Restore VoiceForge segment cache (prevention 2026-12-28, run 52293103189 pool exhaustion)
+        uses: actions/cache/restore@v4
+        with:
+          path: work/seg-cache
+          key: chronos-ep01-vf-segments-v1-${{ github.run_id }}
+          restore-keys: |
+            chronos-ep01-vf-segments-v1-
       - name: Cure render (VoiceForge CTA+skit, captions burn, -14 LUFS, 4K)
         env:
           GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
@@ -82,6 +89,12 @@ jobs:
           python3 chronos-cure-20261227/cure_render.py
           rm -f work/vf-keys.env work/master.mp4 work/master16k.wav work/cured-audio.wav
           ls -lh out/; cat out/proof.json; df -h /
+      - name: Save VoiceForge segment cache (always, even on SEND_BACK)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: work/seg-cache
+          key: chronos-ep01-vf-segments-v1-${{ github.run_id }}
       - name: Store cured final encrypted release v3 (NO youtube, NO delete/swap)
         env: {PACKET_PASS: "${{ secrets.CHRONOS_EP01_PACKET_PASS }}", GH_TOKEN: "${{ github.token }}"}
         run: |
