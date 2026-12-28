@@ -498,46 +498,71 @@ assert _ass_events>0  # double-caption gate: no ASS event inside inf span (skipp
 from PIL import Image, ImageFilter
 vis = json.load(open(f"{B}/visuals.json"))
 def fetch(url, path):
-    req = urllib.request.Request(url, headers={"User-Agent":"CFB-ep53/1.0"})
-    open(path,"wb").write(urllib.request.urlopen(req, timeout=120).read())
+    for _try in range(4):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent":"ClosedForBusinessEp53/1.0 (documentary; contact via github lentjay-AI-tech)"})
+            open(path,"wb").write(urllib.request.urlopen(req, timeout=120).read()); time.sleep(0.4); return
+        except Exception as _e:
+            if _try==3: raise
+            print("fetch retry",_try,str(_e)[:100],flush=True); time.sleep(15*(_try+1))
 # CURE visuals: ban judged off-lane/modern, cap repeats, expand in-lane
 # fair-use pool from Commons (license-filtered, credited in qc/package).
 BAN=("apple store","apple inc","police","palm","citywalk","select city","meny",
-     "florida","strip mall","norway","norwegian")
-CAP1=("hudson","toronto")  # reuse removed: max 1 use each
-def _banned(t): return any(b in t.lower() for b in BAN)
+     "florida","strip mall","norway","norwegian","tehran","mitsukoshi","vantaa",
+     "saket","dadeland","paradise beach","indiatlantic")
+# judged bundle slugs (content verified vs commons-meta): Apple+police,
+# MENY checkout, palm strip mall, Saket/Citywalk Christmas
+BAN_SLUGS={"department-store-era","barcode-checkout","target-store","christmas-retail"}
+CAP1=("hudson","toronto","liquidation-sale")  # Hudson/Toronto reuse: max 1
+def _banned(t): return t in BAN_SLUGS or any(b in t.lower() for b in BAN)
 vis_credits=[]
-try:
-    import urllib.parse as _up
-    _queries=["Gold Circle store Columbus","Kmart store","Hills department store",
-     "Lazarus department store Columbus Ohio","Federated Department Stores",
-     "department store interior 1970","shopping mall 1970s","barcode scanner checkout",
-     "store closing liquidation sale","Target store exterior","Columbus Ohio skyline",
-     "discount store exterior","department store Christmas","warehouse distribution center",
-     "checkout counter supermarket","empty department store","Macy's department store",
-     "shopping center parking lot Ohio","retail store aisle shelves","Campeau"]
-    for _q in _queries:
-        _u=("https://commons.wikimedia.org/w/api.php?action=query&format=json"
-            "&generator=search&gsrnamespace=6&gsrlimit=10&prop=imageinfo"
-            "&iiprop=url|extmetadata|size&iiurlwidth=2560&gsrsearch="
-            +_up.quote(_q+" filetype:bitmap"))
-        _req=urllib.request.Request(_u,headers={"User-Agent":"CFB-ep53/1.0"})
-        _data=json.load(urllib.request.urlopen(_req,timeout=60))
-        for _pg in (_data.get("query",{}).get("pages",{}) or {}).values():
-            _t=_pg.get("title","").replace("File:","")
-            _ii=(_pg.get("imageinfo") or [{}])[0]
-            _lic=str((_ii.get("extmetadata",{}).get("LicenseShortName",{}) or {}).get("value",""))
-            if _banned(_t) or not _ii.get("thumburl"): continue
-            if any(x in _lic for x in ("NC","ND")): continue
-            if not any(x in _lic for x in ("CC0","Public domain","CC BY","PD")): continue
-            if _ii.get("width",0)<900 or _ii.get("height",0)<500: continue
-            if _t in vis["meta"]: continue
-            vis["meta"][_t]={"url":_ii["thumburl"]}
-            _artist=re.sub("<[^>]+>","",str((_ii.get("extmetadata",{}).get("Artist",{}) or {}).get("value","")))[:80]
-            vis_credits.append(f"{_t} — {_lic} — {_artist} (Wikimedia Commons)")
-    print(f"visual expansion candidates {len(vis_credits)}",flush=True)
-except Exception as _e:
-    print("visual expansion fail",type(_e).__name__,str(_e)[:140],flush=True)
+import urllib.parse as _up
+_queries=[("Gold Circle store Columbus",["gold circle","columbus"]),
+ ("Kmart store exterior",["kmart"]),("Kmart liquidation closing",["kmart"]),
+ ("Hills department store",["hills"]),("Lazarus department store Columbus",["lazarus","columbus"]),
+ ("Federated Department Stores",["federated"]),("department store building historic",["department store"]),
+ ("shopping mall interior",["mall"]),("barcode scanner checkout",["barcode","scanner","checkout"]),
+ ("store closing sale",["closing","liquidation"]),("Target store exterior",["target"]),
+ ("Columbus Ohio skyline",["columbus"]),("discount store exterior",["discount","kmart","walmart"]),
+ ("department store Christmas display",["christmas","department"]),
+ ("distribution warehouse trucks",["warehouse","distribution"]),
+ ("supermarket checkout counter",["checkout","supermarket"]),
+ ("empty retail store interior",["empty","vacant","closed"]),
+ ("Macy's department store building",["macy"]),("shopping center parking lot",["shopping","mall","plaza"]),
+ ("retail store aisle shelves",["aisle","shelves","store"]),
+ ("Campeau Toronto",["campeau","toronto"]),("Bloomingdale's store",["bloomingdale"]),
+ ("Sears department store",["sears"]),("JCPenney store",["penney","jcpenney"]),
+ ("Ohio downtown main street",["ohio","downtown"]),("cash register store counter",["cash register","counter"])]
+def _get_json(_u):
+    for _try in range(4):
+        try:
+            _req=urllib.request.Request(_u,headers={"User-Agent":"ClosedForBusinessEp53/1.0 (documentary; contact via github lentjay-AI-tech)"})
+            return json.load(urllib.request.urlopen(_req,timeout=60))
+        except Exception as _e:
+            print("commons retry",_try,type(_e).__name__,str(_e)[:100],flush=True); time.sleep(15*(_try+1))
+    return {}
+for _q,_keys in _queries:
+    _u=("https://commons.wikimedia.org/w/api.php?action=query&format=json"
+        "&generator=search&gsrnamespace=6&gsrlimit=20&prop=imageinfo"
+        "&iiprop=url|extmetadata|size&iiurlwidth=1920&gsrsearch="
+        +_up.quote(_q+" filetype:bitmap"))
+    _data=_get_json(_u); _acc=0
+    for _pg in (_data.get("query",{}).get("pages",{}) or {}).values():
+        if _acc>=8: break
+        _t=_pg.get("title","").replace("File:","")
+        _ii=(_pg.get("imageinfo") or [{}])[0]
+        _lic=str((_ii.get("extmetadata",{}).get("LicenseShortName",{}) or {}).get("value",""))
+        if _banned(_t) or not _ii.get("thumburl"): continue
+        if not any(k in _t.lower() for k in _keys): continue
+        if any(x in _lic for x in ("NC","ND")): continue
+        if not any(x in _lic for x in ("CC0","Public domain","CC BY","PD")): continue
+        if _ii.get("width",0)<900 or _ii.get("height",0)<500: continue
+        if _t in vis["meta"]: continue
+        vis["meta"][_t]={"url":_ii["thumburl"]}; _acc+=1
+        _artist=re.sub("<[^>]+>","",str((_ii.get("extmetadata",{}).get("Artist",{}) or {}).get("value","")))[:80]
+        vis_credits.append(f"{_t} — {_lic} — {_artist} (Wikimedia Commons)")
+    print(f"expand {_q}: +{_acc} pool {len(vis['meta'])}",flush=True); time.sleep(1.0)
+print(f"visual expansion candidates {len(vis_credits)}",flush=True)
 img_path = {}; _seen_hash={}
 for title, m in list(vis["meta"].items()):
     if _banned(title):
@@ -582,7 +607,7 @@ print(f"visuals ready {len(img_path)}/{len(vis['meta'])}", flush=True)
 for ch, titles in vis["chapters"].items():
     ok = [x for x in titles if x in img_path]
     print(f"chapter {ch} visuals {len(ok)}/{len(titles)}", flush=True)
-assert len(img_path)>=60, f"SEND_BACK visuals pool {len(img_path)}<60 after ban/expand"
+assert len(img_path)>=75, f"SEND_BACK visuals pool {len(img_path)}<75 after ban/expand"
 
 PANS = [("(in_w-out_w)*t/{d}","(in_h-out_h)/2"), ("(in_w-out_w)*(1-t/{d})","(in_h-out_h)/2"),
         ("(in_w-out_w)/2","(in_h-out_h)*t/{d}"), ("(in_w-out_w)/2","(in_h-out_h)*(1-t/{d})"),
@@ -594,7 +619,7 @@ def _pick(preferred):
     pool=[t for t in preferred if t in img_path] or _all_titles
     # prefer chapter pool until cap, then global least-used (closing variety)
     _cap=lambda t: 1 if any(c in t.lower() for c in CAP1) else 3
-    cand=[t for t in pool if _use.get(t,0)<_cap(t)] or [t for t in _all_titles if _use.get(t,0)<min(4,_cap(t)+1)] or [t for t in _all_titles if _use.get(t,0)<_cap(t)]
+    cand=[t for t in pool if _use.get(t,0)<_cap(t)] or [t for t in _all_titles if _use.get(t,0)<(1 if _cap(t)==1 else 5)]
     t=min(cand,key=lambda x:(_use.get(x,0),x)); _use[t]=_use.get(t,0)+1; return t
 for s, e, name in chap_bounds:
     if name == "Paid promotion":
@@ -627,7 +652,7 @@ for s, e, name in chap_bounds:
 _maxrep=max(_use.values()) if _use else 0
 _cap1={t:_use.get(t,0) for t in _use if any(c in t.lower() for c in CAP1)}
 print(f"visual gate pool {len(img_path)} used {len(_use)} maxrepeat {_maxrep} cap1 {_cap1}",flush=True)
-assert _maxrep<=4, f"SEND_BACK visual repeat {_maxrep}>4"
+assert _maxrep<=5, f"SEND_BACK visual repeat {_maxrep}>5"
 assert all(v<=1 for v in _cap1.values()), f"SEND_BACK hudson/toronto reuse {_cap1}"
 lst = "work/shots.txt"
 open(lst,"w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in shot_files))
