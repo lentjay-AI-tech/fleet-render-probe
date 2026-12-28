@@ -20,7 +20,10 @@ jobs:
           gh release download alexa-wire-20261227-0100-v4render -R lentjay-AI-tech/fleet-render-probe -p 'v4-bundle.zip' -D /tmp
           mkdir -p /tmp/bundle && unzip -q -o /tmp/v4-bundle.zip -d /tmp/bundle && gh release download alexa-wire-20261227-0100-v4render -R lentjay-AI-tech/fleet-render-probe -p 'Q6B2G34unuQ.mp4' -D /tmp/bundle/src --clobber && ls -lh /tmp/bundle /tmp/bundle/src
       - name: capture docs + render v4 3840x2160 AAC stream-copy
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          gh api repos/lentjay-AI-tech/fleet-render-probe/contents/render/alexa-wire-v4/render_v4.py --jq .content | base64 -d > /tmp/bundle/render_v4.py
           cd /tmp/bundle && python3 capture_docs.py && python3 render_v4.py
           ls -lh final-v4-3840x2160.mp4 render-qc-v4.json
           zip -qr /tmp/v4-final.zip final-v4-3840x2160.mp4 render-qc-v4.json segments-v4.json captions-v4.ass docs-match-v4.json frames
