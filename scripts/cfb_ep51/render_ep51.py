@@ -349,7 +349,7 @@ print("loudnorm meas", meas, flush=True)
 run(["ffmpeg","-y","-loglevel","error","-i","work/mix.wav","-af",
      f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={meas['input_i']}:"
      f"measured_TP={meas['input_tp']}:measured_LRA={meas['input_lra']}:"
-     f"measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=false,aresample=192000,alimiter=limit=0.794:level=false:attack=5:release=50,aresample=48000",
+     f"measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=false,aresample=192000,alimiter=limit=0.63:level=false:attack=5:release=50,aresample=48000",
      "-ar","48000","-c:a","pcm_s16le","work/final-audio.wav"])
 
 tokens = []
@@ -524,12 +524,17 @@ loud = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}")+1])
 # Bob Katz TP guard (2026-12-26): AAC encode overshoot pushed TP to -0.24 vs
 # -0.9 gate. Ceiling now -2.0 loudnorm + oversampled limiter; this loop is
 # the prevention gate: re-encode audio-only with exact cut if TP still hot.
-for _tp_try in range(2):
-    if float(loud["input_tp"]) <= -0.9: break
-    _cut = -1.3 - float(loud["input_tp"])
-    print(f"TP FIX cut {_cut:.2f}dB tp={loud['input_tp']}", flush=True)
+for _tp_try in range(3):
+    if float(loud["input_tp"]) <= -0.9 and abs(float(loud["input_i"]) + 14) <= 0.6: break
+    # Prevention gate (2026-12-28 run 52299174040): plain TP volume cut
+    # -1.52dB dragged integrated -14.23 -> -15.75, failing -14+-0.6.
+    # Correct integrated toward -14 through a -4dB oversampled limiter
+    # (AAC overshoot headroom); iterate so limiter loss is compensated
+    # while TP stays capped. Assert below unchanged.
+    _cut = max(-3.0, min(3.0, -14.0 - float(loud["input_i"])))
+    print(f"TP FIX gain {_cut:.2f}dB tp={loud['input_tp']} i={loud['input_i']}", flush=True)
     run(["ffmpeg","-y","-loglevel","error","-i",final,"-map","0:v","-map","0:a",
-         "-c:v","copy","-af",f"volume={_cut:.2f}dB,aresample=192000,alimiter=limit=0.794:level=false:attack=5:release=50,aresample=48000",
+         "-c:v","copy","-af",f"volume={_cut:.2f}dB,aresample=192000,alimiter=limit=0.63:level=false:attack=5:release=50,aresample=48000",
          "-c:a","aac","-b:a","192k","-ar","48000","-movflags","+faststart",final+".tpfix.mp4"])
     os.replace(final+".tpfix.mp4", final)
     sha = hashlib.sha256(open(final,"rb").read()).hexdigest()
