@@ -11,7 +11,7 @@ jobs:
           curl -sL -o narration.opus "https://github.com/lentjay-AI-tech/fleet-render-probe/releases/download/ep91-asr-20261228/ep91_narration_16k.opus"
           ls -lh narration.opus
       - name: Install faster-whisper
-        run: pip install -q faster-whisper
+        run: pip install -q faster-whisper "av==12.3.0"
       - name: Transcribe word timestamps
         run: |
           cat > asr.py <<'PY'
