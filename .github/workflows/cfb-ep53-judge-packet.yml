@@ -22,7 +22,7 @@ jobs:
       - name: Install ffmpeg + pillow
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          pip install -q pillow
+          pip install -q pillow numpy
       - name: Decrypt, verify, build judge packet
         env:
           EP53_PACKET_PASS: "${{ secrets.EP53_PACKET_PASS }}"
@@ -125,6 +125,43 @@ jobs:
           json.dump(summary, open('packet/judge-summary.json','w'), indent=2)
           print(json.dumps(summary, indent=2)[:4000])
           PY
+          # Voice provenance + prosody (cure2): decode audio, F0/RMS/pause metrics
+          ffmpeg -v error -i work/final-ep53-4k.mp4 -vn -ar 16000 -ac 1 work/audio16k.wav
+          python3 - <<'PY2'
+          import json, subprocess, wave, statistics
+          import numpy as np
+          w=wave.open('work/audio16k.wav'); n=w.getnframes(); sr=w.getframerate()
+          x=np.frombuffer(w.readframes(n),dtype=np.int16).astype(float)/32768
+          qc=json.load(open('art/qc.json'))
+          win=int(sr*0.5); rms=[float(np.sqrt(np.mean(x[i:i+win]**2))) for i in range(0,len(x)-win,win)]
+          db=[20*np.log10(max(r,1e-6)) for r in rms]
+          pauses=sum(1 for d in db if d<-45); 
+          f0=[]
+          for i in range(0,len(x)-2048,4096):
+              seg=x[i:i+2048]; seg=seg-seg.mean()
+              if np.sqrt(np.mean(seg**2))<0.02: continue
+              ac=np.correlate(seg,seg,'full')[2047:]; ac/=max(ac[0],1e-9)
+              lo,hi=int(sr/300),int(sr/60); lag=lo+int(np.argmax(ac[lo:hi]))
+              if ac[lag]>0.35: f0.append(sr/lag)
+          med=float(np.median(f0)) if f0 else 0
+          pros={'tts_engine':qc.get('tts_engine'),'tts_voice':qc.get('tts_voice'),
+           'tts_reuse_run_id':qc.get('tts_reuse_run_id'),'tts_revoice_count':qc.get('tts_revoice_count'),
+           'cluster_max_5min':qc.get('cluster_max_5min'),'opening_distinct':qc.get('opening_distinct'),
+           'opening_shots':qc.get('opening_shots'),'cta_distinct':qc.get('cta_distinct'),
+           'cta_shots':qc.get('cta_shots'),'chapter_fit_pct':qc.get('chapter_fit_pct'),
+           'banned_used':qc.get('banned_used'),'visual_max_repeat':qc.get('visual_max_repeat'),
+           'f0_median_hz':round(med,1),'f0_p10_hz':round(float(np.percentile(f0,10)),1) if f0 else None,
+           'f0_p90_hz':round(float(np.percentile(f0,90)),1) if f0 else None,
+           'f0_semitone_sd':round(float(np.std(12*np.log2(np.array(f0)/med))),2) if f0 and med else None,
+           'voiced_frames':len(f0),'rms_db_p10':round(float(np.percentile(db,10)),1),
+           'rms_db_p90':round(float(np.percentile(db,90)),1),
+           'pause_halfsec_below_-45db':pauses,'duration_s':round(len(x)/sr,1)}
+          json.dump(pros,open('packet/prosody-voice.json','w'),indent=2)
+          print('PROSODY',json.dumps(pros))
+          assert qc.get('tts_revoice_count')==0, qc.get('tts_revoice_count')
+          assert str(qc.get('tts_engine','')).startswith('voiceforge-gemini-3.8-inside:') and ':Orus' in str(qc.get('tts_engine','')), qc.get('tts_engine')
+          PY2
+          rm -f work/audio16k.wav
           # Remove plaintext before upload step
           rm -f work/final-ep53-4k.mp4
           rm -rf work art
