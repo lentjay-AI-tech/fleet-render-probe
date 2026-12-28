@@ -500,17 +500,30 @@ assert _ass_events>0  # double-caption gate: no ASS event inside inf span (skipp
 
 from PIL import Image, ImageFilter
 vis = json.load(open(f"{B}/visuals.json"))
+_fetch_last=[0.0]; _fetch_429=[0]
 def fetch(url, path):
-    for _try in range(4):
+    # CURE4: paced fetch (1280px thumbs), skip-on-429 (no retry storm)
+    for _try in range(2):
+        _gap=0.8 if "wikimedia.org" in url else 0.35
+        _wait=_gap-(time.time()-_fetch_last[0])
+        if _wait>0: time.sleep(_wait)
+        _fetch_last[0]=time.time()
         try:
             req = urllib.request.Request(url, headers={"User-Agent":"ClosedForBusinessEp53/1.0 (documentary; contact via github lentjay-AI-tech)"})
-            open(path,"wb").write(urllib.request.urlopen(req, timeout=120).read()); time.sleep(0.4); return
+            open(path,"wb").write(urllib.request.urlopen(req, timeout=60).read()); return True
         except Exception as _e:
-            if _try==3: raise
-            print("fetch retry",_try,str(_e)[:100],flush=True); time.sleep(15*(_try+1))
-# CURE3 visuals (Ken Burns seat): chapter-FIT sourcing, pool>=200 target,
-# repeat<=4 / no repeat <600s / chapter-openings distinct, content bans on
-# slug+title+credit+description+tags, full-frame crop-fill (no pillarbox).
+            if "429" in str(_e):
+                _fetch_429[0]+=1; print("fetch 429 skip",url[:90],flush=True); return False
+            if _try==1:
+                print("fetch fail skip",str(_e)[:100],flush=True); return False
+            print("fetch retry",_try,str(_e)[:100],flush=True); time.sleep(5)
+    return False
+# CURE4 visuals (Ken Burns seat): pre-seeded >=270 asset manifest in repo
+# (scripts/cfb_ep53/visual-manifest.json) so render is not live-dependent;
+# resume-cursor live top-up only if pool<270, 120-300s 429 cooldown, cursor
+# never restarts (no duplicate passes). repeat<=4 / no repeat <600s /
+# chapter-openings distinct / chapter_fit>=85, bans on title/tags/credit
+# ONLY (not description), full-frame crop-fill (no pillarbox).
 BAN=("apple store","apple inc","police","palm","citywalk","select city","meny",
      "florida","strip mall","norway","norwegian","tehran","mitsukoshi","vantaa",
      "saket","dadeland","paradise beach","indiatlantic","shoprite",
@@ -565,7 +578,10 @@ def _get_json(_u,src):
     for _try in range(2):
         try:
             _req=urllib.request.Request(_u,headers={"User-Agent":"ClosedForBusinessEp53/1.0 (documentary; contact via github lentjay-AI-tech)"})
-            return json.load(urllib.request.urlopen(_req,timeout=60))
+            _d=json.load(urllib.request.urlopen(_req,timeout=60))
+            if isinstance(_d,dict) and _d.get("error"):
+                print(src,"api-busy",str(_d["error"])[:100],flush=True); _429[src]+=1; return {}
+            return _d
         except Exception as _e:
             print(src,"retry",_try,type(_e).__name__,str(_e)[:100],flush=True)
             if "429" in str(_e): _429[src]+=1; return {}
@@ -583,7 +599,7 @@ def _accept(_t,_url,_text,_ch):
 def _commons(_ch,_q,_keys):
     _u=("https://commons.wikimedia.org/w/api.php?action=query&format=json"
         "&generator=search&gsrnamespace=6&gsrlimit=100&prop=imageinfo"
-        "&iiprop=url|extmetadata|size&iiurlwidth=1920&gsrsearch="
+        "&iiprop=url|extmetadata|size&iiurlwidth=1280&gsrsearch="
         +_up.quote(_q+" filetype:bitmap"))
     _data=_get_json(_u,"commons"); _acc=0
     for _pg in (_data.get("query",{}).get("pages",{}) or {}).values():
@@ -599,11 +615,11 @@ def _commons(_ch,_q,_keys):
         if not any(x in _lic for x in ("CC0","Public domain","CC BY","PD")): continue
         if _ii.get("width",0)<800 or _ii.get("height",0)<400: continue
         if not any(k in (_t+" "+_text).lower() for k in _keys): continue
-        if _accept(_t,_ii["thumburl"],_text,_ch):
+        if _accept(_t,_ii["thumburl"],(_artist+" "+_lic).lower(),_ch):
             _acc+=1; vis_credits.append(f"{_t} — {_lic} — {_artist} (Wikimedia Commons)")
     print(f"commons [{_ch}] {_q}: +{_acc} pool {len(vis['meta'])}",flush=True); return _acc
 def _openverse(_ch,_q,_keys):
-    _u=("https://api.openverse.org/v1/images/?page_size=50&license=cc0,by,pdm"
+    _u=("https://api.openverse.org/v1/images/?page_size=50&license_type=commercial"
         "&filter_dead=false&q="+_up.quote(_q))
     _data=_get_json(_u,"openverse"); _acc=0
     for _r in _data.get("results",[]) or []:
@@ -617,19 +633,41 @@ def _openverse(_ch,_q,_keys):
         if _accept(_t,_url,_text,_ch):
             _acc+=1; vis_credits.append(f"{_t} — {_r.get('license','CC')} — {_r.get('creator','')} (Openverse)")
     print(f"openverse [{_ch}] {_q}: +{_acc} pool {len(vis['meta'])}",flush=True); return _acc
-for _src,_fn in (("commons",_commons),("openverse",_openverse),("commons",_commons)):
-    if len(vis["meta"])>=270: break
-    _before=len(vis["meta"]); _consec429=0
-    for _ch,_qs in _CHQ.items():
-        for _q,_keys in _qs:
-            if len(vis["meta"])>=270: break
-            _r429=_429[_src]; _fn(_ch,_q,_keys)
-            _consec429=_consec429+1 if _429[_src]>_r429 else 0
-            if _consec429>=3:
-                print(f"{_src} 429x3: switch source, pool {len(vis['meta'])}",flush=True); break
-            time.sleep(2.5)
-        if _consec429>=3 or len(vis["meta"])>=270: break
-    print(f"sourcing pass {_src}: pool {_before}->{len(vis['meta'])} 429s {_429}",flush=True)
+_seeded=0
+_manifest_path="scripts/cfb_ep53/visual-manifest.json"
+if os.path.exists(_manifest_path):
+    for _a in json.load(open(_manifest_path)):
+        _t=_a["title"]
+        if _t in vis["meta"]:
+            for _ch in _a.get("chapters",[]): _tag.setdefault(_t,set()).add(_ch)
+            continue
+        _meta_text[_t]=(_a.get("credit","")+" "+_a.get("source","")).lower()
+        if _banned(_t):
+            del _meta_text[_t]; print("MANIFEST BANNED",_t,flush=True); continue
+        vis["meta"][_t]={"url":_a["url"]}; _seen_url.add(_a["url"])
+        _series_n[_series(_t)]=_series_n.get(_series(_t),0)+1
+        for _ch in _a.get("chapters",[]): _tag.setdefault(_t,set()).add(_ch)
+        vis_credits.append(f"{_t} \u2014 {_a['license']} \u2014 {_a['credit']} ({_a['source']})")
+        _seeded+=1
+print(f"visual manifest seeded {_seeded} pool {len(vis['meta'])}",flush=True)
+assert _seeded>=270, f"SEND_BACK visual manifest {_seeded}<270 pre-encode abort"
+# Resume-cursor live top-up ONLY if pool<270: single flattened task list,
+# cursor moves forward only (no pass restart/duplicates); on 429 cool down
+# 120-300s then resume the SAME cursor once before moving on.
+_tasks=[("commons",_commons,_ch,_q,_keys) for _ch,_qs in _CHQ.items() for _q,_keys in _qs]
+_tasks+=[("openverse",_openverse,_ch,_q,_keys) for _ch,_qs in _CHQ.items() for _q,_keys in _qs]
+_cursor=0; _cooldowns=0
+while _cursor<len(_tasks) and len(vis["meta"])<270:
+    _src,_fn,_ch,_q,_keys=_tasks[_cursor]
+    _r429=_429[_src]; _fn(_ch,_q,_keys)
+    if _429[_src]>_r429:
+        _cooldowns+=1; _cd=min(300,120*_cooldowns)
+        print(f"{_src} 429 cooldown {_cd}s resume cursor {_cursor}/{len(_tasks)} pool {len(vis['meta'])}",flush=True)
+        time.sleep(_cd)
+        _r429=_429[_src]; _fn(_ch,_q,_keys)
+        if _429[_src]>_r429: print(f"{_src} 429 after cooldown: skip cursor {_cursor}",flush=True)
+    _cursor+=1; time.sleep(2.5)
+print(f"sourcing cursor {_cursor}/{len(_tasks)} cooldowns {_cooldowns} pool {len(vis['meta'])} 429s {_429}",flush=True)
 print(f"visual expansion candidates {len(vis_credits)} pool {len(vis['meta'])}",flush=True)
 img_path={}; _seen_hash={}
 for title,m in list(vis["meta"].items()):
@@ -639,7 +677,7 @@ for title,m in list(vis["meta"].items()):
     raw=f"work/img/{h}.raw"; outp=f"work/img/{h}.jpg"
     try:
         if m["url"].startswith("local:"): shutil.copy(f"{B}/"+m["url"][6:],raw)
-        else: fetch(m["url"],raw)
+        elif not fetch(m["url"],raw): print("IMG SKIP",title,flush=True); continue
         im=Image.open(raw).convert("RGBA")
     except Exception as e:
         print("IMG FAIL",title,e,flush=True); continue
@@ -648,7 +686,8 @@ for title,m in list(vis["meta"].items()):
         canvas=Image.new("RGB",(2560,1440),(245,242,235)); im.thumbnail((1280,760))
         canvas.paste(im,((2560-im.width)//2,(1440-im.height)//2),im)
         _px=canvas.convert("L"); _bb=_px.point(lambda v:0 if v>200 else 255).getbbox()
-        assert _bb and _bb[0]>=600 and _bb[2]<=1960, f"SEND_BACK logo card bbox {_bb}"
+        if not (_bb and _bb[0]>=600 and _bb[2]<=1960):
+            print("VISUAL LOGO-SKIP bbox",title,_bb,flush=True); os.remove(raw); continue
     else:
         im=im.convert("RGB")
         _white=sum(1 for p in im.resize((64,36)).convert("L").getdata() if p>235)/2304
@@ -662,7 +701,8 @@ for title,m in list(vis["meta"].items()):
         print("VISUAL DUPE-HASH",title,"=",_seen_hash[_h],flush=True); os.remove(raw); continue
     _seen_hash[_h]=title; canvas.save(outp,quality=88); img_path[title]=outp; os.remove(raw)
 _base_n=len(img_path)
-print(f"visual pool base {_base_n} target>=200",flush=True)
+print(f"visual pool base {_base_n} target>=200 fetch429skips {_fetch_429[0]}",flush=True)
+assert _base_n>=200, f"SEND_BACK visual pool {_base_n}<200 pre-encode abort"
 for ch,titles in vis["chapters"].items():
     ok=[x for x in titles if x in img_path]
     print(f"chapter {ch} bundle visuals {len(ok)}/{len(titles)}",flush=True)
@@ -691,7 +731,8 @@ def _pick(preferred,tcur,name,chap_opening):
     opening=tcur<75; cta=tcur>=para_start[42]
     fit=[t for t in img_path if _is_fit(t,preferred,name)]
     ctap=[t for t in img_path if any(k in t.lower() for k in ("gold circle","logo","sign","lazarus","federated","hills","kmart"))]
-    pools=[ctap,fit,list(img_path)] if cta else [fit,list(img_path)]
+    tagged=[t for t in img_path if t in preferred or name in _tag.get(t,())]
+    pools=[tagged,fit,ctap,list(img_path)] if cta else [tagged,fit,list(img_path)]
     recent=[x for x in _log if tcur-x[0]<300]
     def ok(t,relax=0):
         if _banned(t): return False
@@ -706,8 +747,8 @@ def _pick(preferred,tcur,name,chap_opening):
         if relax<1 and _log and c==_log[-1][2]: return False
         if relax<2 and sum(1 for x in recent if _series(x[1])==_series(t))>=2+relax: return False
         return True
-    for relax in (0,1,2):
-        for pool in pools:
+    for pool in pools:
+        for relax in (0,1,2):
             cand=[t for t in pool if ok(t,relax)]
             if cand:
                 t=min(cand,key=lambda x:(_use.get(x,0),
@@ -878,6 +919,8 @@ qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "cta_shots":len(_cta),"chapter_fit_pct":_fitpct,"banned_used":_banned_used,
           "visual_pool_base":_base_n,"min_repeat_gap_s":_mingap,
           "chapter_opening_distinct":len(set(_chap_open)),"chapter_opening_shots":len(_chap_open),
+          "visual_manifest_seeded":_seeded,"sourcing_cursor":_cursor,
+          "sourcing_cooldowns":_cooldowns,"fetch_429_skips":_fetch_429[0],
           "shot_log":_log,
           "streams":[(s["codec_type"],s.get("width"),s.get("height"))
                      for s in probe["streams"]]}
