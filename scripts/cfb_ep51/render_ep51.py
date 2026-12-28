@@ -639,8 +639,55 @@ PANS = [("(in_w-out_w)*t/{d}","(in_h-out_h)/2"), ("(in_w-out_w)*(1-t/{d})","(in_
         ("(in_w-out_w)*(0.25+0.5*t/{d})","(in_h-out_h)/2")]
 shot_files, shot_n = [], 0
 import random as _random
+# Repeat-cap cure (Ken Burns 2026-12-28, run 52362434200: distinct 158/389
+# but max_repeat 9>5). Root cause: per-chapter round-robin titles[k % len]
+# repeats a small chapter pool unbounded, and titles shared across chapters
+# accumulate. Fix by construction: precompute the whole shot assignment
+# BEFORE rendering any shot -- least-used-first within the chapter pool
+# (FIT first), hard cap 4 uses per title globally, overflow to the
+# least-used title in the global ready pool, no reuse inside a 12-shot
+# window when an alternative exists. Feasible by the gates above:
+# ready>=120 titles x cap4 = >=480 slots > ~389 shots, so a title under
+# cap always exists. Plan asserted pre-render; post-render gate unchanged.
+_VIS_CAP = 4
+_vis_plan = {}
 _vis_use = {}
-for s, e, name in chap_bounds:
+_vis_recent = []
+for _pi, (_ps, _pe, _pname) in enumerate(chap_bounds):
+    if _pname == "Paid promotion":
+        continue
+    _ptitles = [x for x in vis["chapters"][str(name2idx[_pname])] if x in img_path]
+    _random.Random(5100 + name2idx[_pname]).shuffle(_ptitles)
+    _porder = {t: i for i, t in enumerate(_ptitles)}
+    _pn = 0; _pt = _ps
+    while _pt < _pe - 0.05:
+        _pn += 1; _pt += min(6.0, _pe - _pt)
+    _picks = []
+    for _ in range(_pn):
+        _cand = [t for t in _ptitles if _vis_use.get(t, 0) < _VIS_CAP]
+        _fresh = [t for t in _cand if t not in _vis_recent[-12:]]
+        if _fresh:
+            _cand = _fresh
+        if _cand:
+            _pick = min(_cand, key=lambda t: (_vis_use.get(t, 0), _porder[t]))
+        else:
+            _glob = [t for t in img_path if _vis_use.get(t, 0) < _VIS_CAP]
+            _gfresh = [t for t in _glob if t not in _vis_recent[-12:]]
+            if _gfresh:
+                _glob = _gfresh
+            assert _glob, "SEND_BACK visuals repeat-cap plan exhausted global pool"
+            _pick = min(_glob, key=lambda t: (_vis_use.get(t, 0), t))
+        _picks.append(_pick)
+        _vis_use[_pick] = _vis_use.get(_pick, 0) + 1
+        _vis_recent.append(_pick)
+    _vis_plan[_pi] = _picks
+_plan_max = max(_vis_use.values() or [0])
+print(f"visuals plan distinct {len(_vis_use)} shots {sum(len(v) for v in _vis_plan.values())} max_repeat {_plan_max} cap {_VIS_CAP}", flush=True)
+assert _plan_max <= _VIS_CAP, f"SEND_BACK visuals plan repeat {_plan_max} >{_VIS_CAP}"
+assert len(_vis_use) >= 110, f"SEND_BACK visuals plan distinct {len(_vis_use)} <110"
+assert not any(any(d in t.lower() for d in _VIS_DENY) for t in _vis_use), "SEND_BACK denied visual in plan"
+_vis_use = {}
+for _ci2, (s, e, name) in enumerate(chap_bounds):
     if name == "Paid promotion":
         seg = "work/shots/infomercial.mp4"
         run(["ffmpeg","-y","-loglevel","error","-i","work/infomercial.mp4",
@@ -648,12 +695,11 @@ for s, e, name in chap_bounds:
                    "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p",
              "-an","-c:v","libx264","-preset","veryfast","-crf","20","-r","24",seg])
         shot_files.append(seg); continue
-    titles = [x for x in vis["chapters"][str(name2idx[name])] if x in img_path]
-    _random.Random(5100 + name2idx[name]).shuffle(titles)
+    titles = _vis_plan[_ci2]
     tcur, k = s, 0
     while tcur < e - 0.05:
         d = min(6.0, e - tcur)
-        _t = titles[k % len(titles)]; _vis_use[_t] = _vis_use.get(_t, 0) + 1
+        _t = titles[k]; _vis_use[_t] = _vis_use.get(_t, 0) + 1
         img = img_path[_t]
         px, py = PANS[(k + name2idx[name]) % len(PANS)]
         vf = f"crop=1920:1080:x='{px.format(d=d)}':y='{py.format(d=d)}',format=yuv420p"
