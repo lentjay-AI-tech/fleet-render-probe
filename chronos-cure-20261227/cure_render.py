@@ -6,7 +6,7 @@ Master sha-bound -> VoiceForge CTA+skit (fail-closed on edge fallback)
 -> 3840x2160 cured final + proof.json. NO YouTube, NO delete/swap.
 Dedupe unresolved: R0vwheHll_s / FrO94ibVdLY / qMfrv3Cd1kg.
 """
-import json, os, re, subprocess, sys
+import hashlib, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 W = Path("work"); W.mkdir(exist_ok=True); OUT = Path("out"); OUT.mkdir(exist_ok=True)
@@ -51,6 +51,19 @@ def dur(p):
 def synth_voiceforge(text, preset, dst):
     """VoiceForge ONLY. Eric preset maps to Algenib narrator inside VoiceForge.
     Fail-closed: any edge/flite fallback = SEND_BACK (monetized primary)."""
+    # Prevention gate 2026-12-28 (cure 52293103189): pool exhausted mid-skit
+    # after repeated reruns re-synthesized identical CTA+13 lines, burning
+    # quota each time. Cache every passed segment keyed by preset+text hash;
+    # a rerun reuses cached segments and spends ZERO TTS on them.
+    cache = W / "seg-cache"; cache.mkdir(exist_ok=True)
+    ckey = hashlib.sha256((preset + "\x00" + text).encode()).hexdigest()[:16]
+    cwav, cmeta = cache / f"{ckey}.wav", cache / f"{ckey}.json"
+    if cwav.exists() and cwav.stat().st_size > 0 and cmeta.exists():
+        meta = json.loads(cmeta.read_text())
+        if not meta.get("fallback_labeled") and "voiceforge-gemini-3.8-inside" in meta.get("engine", ""):
+            shutil.copyfile(cwav, dst)
+            print("VOICEFORGE CACHE HIT", preset, ckey, meta["engine"], flush=True)
+            return meta
     sys.path.insert(0, "chronos-cure-20261227")
     import voiceforge
     out, meta = voiceforge.synth(text, preset, engine="voiceforge")
@@ -59,6 +72,10 @@ def synth_voiceforge(text, preset, dst):
     if meta["fallback_labeled"] or "voiceforge-gemini-3.8-inside" not in meta["engine"]:
         raise SystemExit(f"SEND_BACK VoiceForge fallback/non-primary: {meta['engine']}")
     run(["ffmpeg","-v","error","-y","-i",str(out),"-ar","48000","-ac","1",str(dst)])
+    shutil.copyfile(dst, cwav)
+    cmeta.write_text(json.dumps({"engine": meta["engine"],
+        "fallback_labeled": meta["fallback_labeled"], "preset": preset}))
+    print("VOICEFORGE CACHE STORE", preset, ckey, flush=True)
     return meta
 
 def whisper_words(audio):
