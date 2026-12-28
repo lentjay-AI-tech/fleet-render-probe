@@ -56,7 +56,7 @@ def _record_key(name,status,ok=False):
     if ok:
         k['usage_count']=k.get('usage_count',0)+1; k['last_used_ts']=now
         k['state']='healthy'; k.pop('cooldown_until_ts',None); k.pop('exhausted_status',None)
-    elif status in (429,403,401,402):
+    elif status in (400,429,403,401,402):  # 400 key-specific (cure 52267225966: 4 keys 400x2 every line, 5th 200) bench, no re-burn
         k['state']='exhausted'; k['exhausted_status']=status
         k['cooldown_until_ts']=_next_reset_ts(now)  # backoff until reset, never hammer
     else: k['state']='error'
@@ -156,7 +156,7 @@ def _gemini_tts(text,voice_name,out,max_attempts=None):
                 _record_key(name,200,ok=True); statuses.append(200); return True,statuses,model
             except urllib.error.HTTPError as e:
                 statuses.append(e.code); _record_key(name,e.code)
-                if e.code in (429,403,401,402): break  # exhausted: next key, no same-key retry
+                if e.code in (400,429,403,401,402): break  # benched/exhausted: next key, no same-key/model retry
             except Exception:
                 statuses.append('error'); _record_key(name,'error'); break
     return False,statuses,None
