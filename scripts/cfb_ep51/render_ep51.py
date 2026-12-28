@@ -507,9 +507,34 @@ print(f"captions cues {len(cues)} last {cues[-1][1]:.1f} total {total:.1f}", flu
 
 from PIL import Image, ImageFilter
 # vis already cured/expanded + gated above; do not reload bundle copy
+def _thumb_url(url):
+    # Root-cause fix 2026-12-28 (runs 52346670748/52347837471): unpaced
+    # full-size upload.wikimedia.org downloads -> HTTP 429 burst ->
+    # chapter 7 visuals <4 SEND_BACK. Wikimedia 429 body itself directs
+    # clients to listed thumbnail sizes; convert originals to 1920px
+    # thumbs (commons additions already thumburl) and pace+backoff below.
+    m = re.match(r"(https://upload\.wikimedia\.org/wikipedia/[^/]+/)([0-9a-f]/[0-9a-f]{2}/)([^/]+\.(?:jpg|jpeg|png))$", url, re.I)
+    if not m or "/thumb/" in url: return url
+    return f"{m.group(1)}thumb/{m.group(2)}{m.group(3)}/1920px-{m.group(3)}"
 def fetch(url, path):
-    req = urllib.request.Request(url, headers={"User-Agent":"CFB-ep51/1.0"})
-    open(path,"wb").write(urllib.request.urlopen(req, timeout=120).read())
+    urls = [_thumb_url(url)] + ([url] if _thumb_url(url) != url else [])
+    last = None
+    for u in urls:
+        for attempt in range(5):
+            try:
+                _time.sleep(0.4)  # pace: never burst Wikimedia
+                req = urllib.request.Request(u, headers={
+                    "User-Agent":"ClosedForBusinessEp51/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
+                open(path,"wb").write(urllib.request.urlopen(req, timeout=120).read())
+                return
+            except Exception as e:
+                last = e; code = getattr(e, "code", None)
+                print(f"IMG RETRY {code} attempt{attempt} {u[:110]}", flush=True)
+                if code == 429:
+                    _time.sleep(min(90, 15 * (2 ** attempt))); continue
+                if code and 400 <= code < 500: break  # try original URL next
+                _time.sleep(5 * (attempt + 1))
+    raise last
 img_path = {}
 for title, m in vis["meta"].items():
     if not m.get("url"): continue
@@ -542,6 +567,7 @@ for title, m in vis["meta"].items():
     canvas.save(outp, quality=88); img_path[title] = outp
     os.remove(raw)
 print(f"visuals ready {len(img_path)}/{len(vis['meta'])}", flush=True)
+assert len(img_path) >= 120, f"SEND_BACK visuals ready {len(img_path)} <120 distinct (download collapse)"
 for ch, titles in vis["chapters"].items():
     ok = [x for x in titles if x in img_path]
     print(f"chapter {ch} visuals {len(ok)}/{len(titles)}", flush=True)
