@@ -1,0 +1,50 @@
+name: ep91-audiofix-20261228
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id: {required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: actions/download-artifact@v4
+        with:
+          name: ep91-render-${{ inputs.source_run_id }}
+          path: src
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+      - name: TP cure (video copy, loudnorm TP=-2 re-measure)
+        run: |
+          set -e; V=$(find src -name ep91_final_4k.mp4 | head -1)
+          python3 - "$V" <<'PY'
+          import subprocess,sys,re,json,os,hashlib
+          v=sys.argv[1]
+          def meas(f):
+              r=subprocess.run(["ffmpeg","-hide_banner","-i",f,"-af","loudnorm=print_format=json","-f","null","-"],capture_output=True,text=True)
+              return json.loads(re.findall(r'\{[^{}]*"input_i"[^{}]*\}',r.stderr,re.S)[-1])
+          m=meas(v); print("before",m["input_i"],m["input_tp"],flush=True)
+          ln=f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=false,alimiter=limit=0.70"
+          subprocess.run(["ffmpeg","-v","error","-y","-i",v,"-c:v","copy","-af",ln,"-c:a","aac","-b:a","192k","-ar","48000","-movflags","+faststart","ep91_final_4k.mp4"],check=True)
+          m2=meas("ep91_final_4k.mp4"); print("after",m2["input_i"],m2["input_tp"],flush=True)
+          assert -15.0<=float(m2["input_i"])<=-13.0 and float(m2["input_tp"])<=-1.0, m2
+          sha=hashlib.sha256(open("ep91_final_4k.mp4","rb").read()).hexdigest()
+          probe=json.loads(subprocess.run(["ffprobe","-v","error","-show_entries","stream=codec_type,codec_name,width,height,r_frame_rate:format=duration,size","-of","json","ep91_final_4k.mp4"],capture_output=True,text=True).stdout)
+          qc={"source_run":"52334507576","fix":"TP cure video-copy loudnorm TP=-2 + limiter 0.70","loudness_I":m2["input_i"],"true_peak":m2["input_tp"],"sha256":sha,"size":os.path.getsize("ep91_final_4k.mp4"),"probe":probe}
+          json.dump(qc,open("ep91_render_qc_fixed.json","w"),indent=1); print(json.dumps(qc,indent=1))
+          PY
+          ffmpeg -v error -i ep91_final_4k.mp4 -f null - && echo DECODE_FULL_OK
+          for t in 8 1812; do ffmpeg -v error -y -ss $t -i ep91_final_4k.mp4 -frames:v 1 -vf scale=960:540 frame-$t.jpg; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ep91-render-fixed-${{ github.run_id }}
+          path: |
+            ep91_final_4k.mp4
+            ep91_render_qc_fixed.json
+            frame-*.jpg
+            src/**/contact.jpg
+            src/**/ep91_captions_1line.ass
+            src/**/thumbnail_ep91_v3.jpg
+          if-no-files-found: error
