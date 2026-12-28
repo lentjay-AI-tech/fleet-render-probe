@@ -29,6 +29,7 @@ BED = {1:"inescapable",2:"event-departure",3:"inception",4:"heaven-and-hell",
        12:"inception",13:"inescapable",14:"event-departure",
        15:"heaven-and-hell",16:"requiem-in-cello"}
 INF_SHA = "305e9884b6a604321b54c5a5e8bcb9943b39fed75b1459afed573006d3fd1890"
+INF_HAS_BURNED_CAPTIONS = True  # infomercial master captions in pixels; ASS must not re-burn (judge SEND_BACK 2026-12-28)
 
 def run(cmd, **kw):
     r = subprocess.run(cmd, capture_output=True, text=True, **kw)
@@ -38,6 +39,58 @@ def run(cmd, **kw):
 def dur(path):
     return float(run(["ffprobe","-v","error","-show_entries","format=duration",
                       "-of","csv=p=0",path]).stdout.strip())
+# --- Visuals cure (Ken Burns, judge SEND_BACK 2026-12-28: 80 visuals/389
+# shots, repeated generic/mismatched). Denylist judge-named mismatches,
+# expand pool with real/fair-use Wikimedia Commons FIT stills per chapter,
+# gate pool size BEFORE voicing/ASR so a thin pool fails fast.
+import urllib.parse as _up
+_VIS_DENY = ("chesterton","halle","banana","walmart","99 cent","99c",
+             "blossom","pennant","roller rink","clothing rack","logo")
+_VIS_FIT = ("store","shop","mall","retail","ohio","cleveland","columbus",
+            "marietta","drug","department","discount","main street",
+            "shopping","closing","abandoned","empty")
+_VIS_Q = ["discount store storefront Ohio","department store Ohio",
+ "closed department store","empty shopping mall interior",
+ "going out of business store sale","drugstore storefront Ohio",
+ "Cleveland department store","Columbus Ohio department store",
+ "small town main street Ohio stores","abandoned shopping mall",
+ "retail store closing sale","vintage discount store",
+ "Ohio shopping center","empty store retail shelves",
+ "store closing bankruptcy sale","Marietta Ohio downtown stores"]
+vis = json.load(open(f"{B}/visuals.json"))
+_denied = [t for t in list(vis["meta"]) if any(d in t.lower() for d in _VIS_DENY)]
+for _t in _denied: vis["meta"].pop(_t, None)
+for _ch in vis["chapters"]:
+    vis["chapters"][_ch] = [t for t in vis["chapters"][_ch] if t in vis["meta"]]
+print(f"visuals denylist removed {len(_denied)} {_denied[:8]} pool {len(vis['meta'])}", flush=True)
+for _ci, _q in enumerate(_VIS_Q, 1):
+    _added = 0
+    try:
+        _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
+                "&generator=search&gsrnamespace=6&gsrlimit=24"
+                "&gsrsearch=" + _up.quote(_q + " filetype:bitmap") +
+                "&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1600")
+        _req = urllib.request.Request(_url, headers={"User-Agent":"CFB-ep51/1.0"})
+        _data = json.load(urllib.request.urlopen(_req, timeout=60))
+        for _pg in sorted((_data.get("query",{}).get("pages",{}) or {}).values(),
+                          key=lambda x: x.get("index", 99)):
+            if _added >= 12: break
+            _title = _pg.get("title","")
+            _ii = (_pg.get("imageinfo") or [{}])[0]
+            _low = _title.lower()
+            if _title in vis["meta"]: continue
+            if any(d in _low for d in _VIS_DENY): continue
+            if not any(f in _low for f in _VIS_FIT): continue
+            if _ii.get("mime") not in ("image/jpeg","image/png"): continue
+            if (_ii.get("width") or 0) < 1000 or (_ii.get("height") or 0) < 550: continue
+            if not _ii.get("thumburl"): continue
+            vis["meta"][_title] = {"url": _ii["thumburl"], "source": "wikimedia-commons",
+                                   "chapter_query": _q}
+            vis["chapters"].setdefault(str(_ci), []).append(_title); _added += 1
+    except Exception as _e:
+        print(f"visuals commons ch{_ci} fail {type(_e).__name__} {str(_e)[:120]}", flush=True)
+    print(f"visuals commons ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
+assert len(vis["meta"]) >= 140, f"SEND_BACK visuals pool {len(vis['meta'])} <140 distinct"
 script = open(f"{B}/ep51-script-fixed.md").read().strip()
 paras = [p.strip() for p in script.split("\n\n") if p.strip()]
 assert len(paras) == 40 and "Wednesdays" not in script
@@ -400,6 +453,15 @@ cues += [(l[0]["s"],l[-1]["e"]," ".join(x["w"] for x in l),l) for l in group(pos
 cues.sort(key=lambda c:c[0])
 cues=[(s,min(e,cues[i+1][0]) if i+1<len(cues) else e,t,toks) for i,(s,e,t,toks) in enumerate(cues)]
 cues=[c for c in cues if c[1]>c[0]]
+# Prevention gate (Varda): single caption source in infomercial window.
+ass_cues = [c for c in cues if not (c[3] is None and INF_HAS_BURNED_CAPTIONS)]
+assert all(ass_cues[i][1] <= ass_cues[i+1][0] + 0.01 for i in range(len(ass_cues)-1)), "SEND_BACK overlapping burned caption cues"
+_inf_ass = [c for c in ass_cues if c[0] < para_end[21] and c[1] > para_start[21]]
+if INF_HAS_BURNED_CAPTIONS:
+    assert not _inf_ass, f"SEND_BACK double captions infomercial window {_inf_ass[:3]}"
+else:
+    assert _inf_ass, "SEND_BACK no captions infomercial window"
+print(f"caption gate ass_cues {len(ass_cues)}/{len(cues)} inf_ass {len(_inf_ass)}", flush=True)
 def srt_t(x):
     ms = int(round(x*1000))
     return f"{ms//3600000:02d}:{ms//60000%60:02d}:{ms//1000%60:02d},{ms%1000:03d}"
@@ -418,7 +480,7 @@ with open("work/captions.ass","w") as f:
             "Style: Default,DejaVu Sans,60,&H00FFFFFF,&H000000FF,&H00000000,"
             "&H00000000,-1,0,0,0,100,100,0,0,1,1,0,2,40,40,24,1\n\n[Events]\n"
             "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
-    for s,e,txt,toks in cues:
+    for s,e,txt,toks in ass_cues:
         if toks:
             for k in range(len(toks)):
                 st = toks[k]["s"]; en = toks[k+1]["s"] if k+1 < len(toks) else e
@@ -430,7 +492,7 @@ with open("work/captions.ass","w") as f:
 print(f"captions cues {len(cues)} last {cues[-1][1]:.1f} total {total:.1f}", flush=True)
 
 from PIL import Image, ImageFilter
-vis = json.load(open(f"{B}/visuals.json"))
+# vis already cured/expanded + gated above; do not reload bundle copy
 def fetch(url, path):
     req = urllib.request.Request(url, headers={"User-Agent":"CFB-ep51/1.0"})
     open(path,"wb").write(urllib.request.urlopen(req, timeout=120).read())
@@ -476,6 +538,8 @@ PANS = [("(in_w-out_w)*t/{d}","(in_h-out_h)/2"), ("(in_w-out_w)*(1-t/{d})","(in_
         ("(in_w-out_w)*t/{d}","(in_h-out_h)*t/{d}"),
         ("(in_w-out_w)*(0.25+0.5*t/{d})","(in_h-out_h)/2")]
 shot_files, shot_n = [], 0
+import random as _random
+_vis_use = {}
 for s, e, name in chap_bounds:
     if name == "Paid promotion":
         seg = "work/shots/infomercial.mp4"
@@ -485,10 +549,12 @@ for s, e, name in chap_bounds:
              "-an","-c:v","libx264","-preset","veryfast","-crf","20","-r","24",seg])
         shot_files.append(seg); continue
     titles = [x for x in vis["chapters"][str(name2idx[name])] if x in img_path]
+    _random.Random(5100 + name2idx[name]).shuffle(titles)
     tcur, k = s, 0
     while tcur < e - 0.05:
         d = min(6.0, e - tcur)
-        img = img_path[titles[k % len(titles)]]
+        _t = titles[k % len(titles)]; _vis_use[_t] = _vis_use.get(_t, 0) + 1
+        img = img_path[_t]
         px, py = PANS[(k + name2idx[name]) % len(PANS)]
         vf = f"crop=1920:1080:x='{px.format(d=d)}':y='{py.format(d=d)}',format=yuv420p"
         if k == 0:
@@ -507,10 +573,20 @@ open(lst,"w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in shot_files
 run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",lst,
      "-c","copy","work/video-1080.mp4"])
 print(f"video1080 dur {dur('work/video-1080.mp4'):.1f} vs timeline {total:.1f}", flush=True)
+# Prevention gate: distinct FIT visuals + repeat cap (was 80/389, pennant x many)
+_distinct, _maxrep = len(_vis_use), max(_vis_use.values() or [0])
+print(f"visuals gate distinct {_distinct} shots {shot_n} max_repeat {_maxrep}", flush=True)
+assert _distinct >= 120, f"SEND_BACK distinct visuals {_distinct} <120"
+assert _maxrep <= 5, f"SEND_BACK visual repeat {_maxrep} >5"
+assert not any(any(d in t.lower() for d in _VIS_DENY) for t in _vis_use), "SEND_BACK denied visual used"
 
 run(["ffmpeg","-y","-loglevel","error","-i","work/video-1080.mp4",
      "-i","work/final-audio.wav","-filter_complex",
-     "[0:v]ass=work/captions.ass,scale=3840:2160:flags=lanczos,format=yuv420p[v]",
+     f"[0:v]ass=work/captions.ass,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+     f":text='NEXT EPISODE BIG BEAR - SUBSCRIBE':fontsize=44:fontcolor=white"
+     f":borderw=3:bordercolor=black:box=1:boxcolor=black@0.55:boxborderw=16"
+     f":x=(w-text_w)/2:y=48:enable='between(t,{max(total-20,0):.1f},{total:.1f})'"
+     ",scale=3840:2160:flags=lanczos,format=yuv420p[v]",
      "-map","[v]","-map","1:a","-c:v","libx264","-preset","veryfast","-crf","28",
      "-r","24","-c:a","aac","-b:a","192k","-ar","48000","-shortest",
      "-movflags","+faststart",f"{OUT}/final-ep51-4k.mp4"])
@@ -570,14 +646,47 @@ pkg["blockers"] = []
 json.dump(pkg, open(f"{OUT}/ep51-upload-package-with-infomercial.json","w"), indent=1)
 shutil.copy("work/captions.ass", f"{OUT}/ep51-captions.ass")
 json.dump(vis, open(f"{OUT}/visuals-used.json","w"), indent=1)
-shutil.copy(f"{B}/ep51-thumbnail-final.jpg",
-                           f"{OUT}/ep51-thumbnail-final.jpg")
+# Thumbnail cure (Saul Bass, judge SEND_BACK: green strikethrough through
+# STARTED IN, blur gradient behind bottom wording, series < episode text).
+# Regenerate in-code: NO blur/gradient/strikethrough anywhere, solid bottom
+# band, series text BIGGER than episode text, CFB bottom text LEFT.
+from PIL import ImageFont as _IF
+_SERIES_PT, _EP_PT = 58, 38
+assert _SERIES_PT > _EP_PT, "SEND_BACK thumbnail series must exceed episode"
+_bg_title = next((t for t in img_path if "rink" in t.lower()),
+                 next(iter(img_path)))
+_thumb = Image.open(img_path[_bg_title]).convert("RGB").resize((1280,720))
+_td = ImageDraw.Draw(_thumb)
+_F = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+_td.rectangle([0, 570, 1280, 720], fill=(10,10,10))  # solid band, no blur
+_td.text((36, 36), "(GONE IN 6 YEARS)", font=_IF.truetype(_F, 54),
+         fill=(255,45,45), stroke_width=3, stroke_fill=(0,0,0))
+_td.text((36, 108), "BARGAIN CITY.", font=_IF.truetype(_F, 104),
+         fill=(255,255,255), stroke_width=5, stroke_fill=(0,0,0))
+_td.text((36, 228), "GONE.", font=_IF.truetype(_F, 104),
+         fill=(255,210,0), stroke_width=5, stroke_fill=(0,0,0))
+_td.text((36, 592), "CLOSED FOR BUSINESS", font=_IF.truetype(_F, _SERIES_PT),
+         fill=(255,255,255))
+_ep_txt = "EP51 RINK'S"
+_td.text((1280-36-_td.textlength(_ep_txt, font=_IF.truetype(_F, _EP_PT)), 668),
+         _ep_txt, font=_IF.truetype(_F, _EP_PT), fill=(255,210,0))
+_thumb.save(f"{OUT}/ep51-thumbnail-final.jpg", quality=90)
+assert os.path.getsize(f"{OUT}/ep51-thumbnail-final.jpg") < 2_000_000
+print(f"thumbnail regenerated bg={_bg_title} series{_SERIES_PT}>ep{_EP_PT} "
+      f"blur0 strikethrough0", flush=True)
+pkg["end_screen"] = {"status": "infile_endcard_last20s_plus_studio_elements_owed",
+  "infile": "NEXT EPISODE BIG BEAR - SUBSCRIBE banner final 20s",
+  "studio_owed": "playlist + subscribe end-screen elements final 20s (YouTube API cannot set end screens; Studio post-upload route, same as prior CFB eps)"}
+json.dump(pkg, open(f"{OUT}/ep51-upload-package-with-infomercial.json","w"), indent=1)
 qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "size":os.path.getsize(final),"asr_pct":asr_pct,
           "loudnorm_input_i":loud["input_i"],"loudnorm_input_tp":loud["input_tp"],
           "chapters":chap_str,"infomercial_at_s":round(para_start[21],2),
           "caption_cues":len(cues),"shots":shot_n,
-          "visuals":len(img_path),"tts_model":(working[0] or ('cached',))[0],
+          "visuals":len(img_path),"visuals_distinct_used":_distinct,
+          "visuals_max_repeat":_maxrep,"thumbnail_series_pt":_SERIES_PT,
+          "thumbnail_episode_pt":_EP_PT,"caption_ass_cues":len(ass_cues),
+          "endcard_last20s":True,"tts_model":(working[0] or ('cached',))[0],
           "streams":[(s["codec_type"],s.get("width"),s.get("height"))
                      for s in probe["streams"]]}
 json.dump(qc_out, open(f"{OUT}/qc.json","w"), indent=1)
