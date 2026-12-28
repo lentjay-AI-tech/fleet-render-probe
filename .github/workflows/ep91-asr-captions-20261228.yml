@@ -17,6 +17,7 @@ jobs:
         run: pip install -q --no-deps faster-whisper && pip install -q ctranslate2 tokenizers huggingface-hub onnxruntime numpy
       - name: Transcribe word timestamps
         run: |
+          echo "# stub: av unused, ffmpeg decode path" > av.py
           cat > asr.py <<'PY'
           import json, time, subprocess
           import numpy as np
