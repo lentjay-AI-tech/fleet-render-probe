@@ -26,13 +26,13 @@ jobs:
               r=subprocess.run(["ffmpeg","-hide_banner","-i",f,"-af","loudnorm=print_format=json","-f","null","-"],capture_output=True,text=True)
               return json.loads(re.findall(r'\{[^{}]*"input_i"[^{}]*\}',r.stderr,re.S)[-1])
           m=meas(v); print("before",m["input_i"],m["input_tp"],flush=True)
-          ln=f"loudnorm=I=-14:TP=-2.0:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=false,alimiter=limit=0.70"
+          ln="volume=-0.7dB,alimiter=limit=0.70:attack=5:release=50"
           subprocess.run(["ffmpeg","-v","error","-y","-i",v,"-c:v","copy","-af",ln,"-c:a","aac","-b:a","192k","-ar","48000","-movflags","+faststart","ep91_final_4k.mp4"],check=True)
           m2=meas("ep91_final_4k.mp4"); print("after",m2["input_i"],m2["input_tp"],flush=True)
           assert -15.0<=float(m2["input_i"])<=-13.0 and float(m2["input_tp"])<=-1.0, m2
           sha=hashlib.sha256(open("ep91_final_4k.mp4","rb").read()).hexdigest()
           probe=json.loads(subprocess.run(["ffprobe","-v","error","-show_entries","stream=codec_type,codec_name,width,height,r_frame_rate:format=duration,size","-of","json","ep91_final_4k.mp4"],capture_output=True,text=True).stdout)
-          qc={"source_run":"52334507576","fix":"TP cure video-copy loudnorm TP=-2 + limiter 0.70","loudness_I":m2["input_i"],"true_peak":m2["input_tp"],"sha256":sha,"size":os.path.getsize("ep91_final_4k.mp4"),"probe":probe}
+          qc={"source_run":"52334507576","fix":"TP cure video-copy volume-0.7dB + limiter 0.70","loudness_I":m2["input_i"],"true_peak":m2["input_tp"],"sha256":sha,"size":os.path.getsize("ep91_final_4k.mp4"),"probe":probe}
           json.dump(qc,open("ep91_render_qc_fixed.json","w"),indent=1); print(json.dumps(qc,indent=1))
           PY
           ffmpeg -v error -i ep91_final_4k.mp4 -f null - && echo DECODE_FULL_OK
