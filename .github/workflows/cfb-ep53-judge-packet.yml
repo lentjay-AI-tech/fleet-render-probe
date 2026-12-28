@@ -3,6 +3,8 @@ name: cfb-ep53-judge-packet
 # No final mp4 / plaintext master in packet, no YouTube upload, no render.
 on:
   workflow_dispatch:
+    inputs:
+      render_run_id: {description: 'render run id', required: true, type: string, default: '52265942817'}
 permissions: {contents: read, actions: read}
 concurrency: {group: cfb-ep53-judge-packet, cancel-in-progress: false}
 jobs:
@@ -10,11 +12,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Download render artifact 52265942817
+      - name: Download render artifact ${{ inputs.render_run_id }}
         uses: actions/download-artifact@v4
         with:
-          name: cfb-ep53-render-52265942817
-          run-id: 52265942817
+          name: cfb-ep53-render-${{ inputs.render_run_id }}
+          run-id: ${{ inputs.render_run_id }}
           github-token: ${{ github.token }}
           path: art
       - name: Install ffmpeg + pillow
@@ -24,12 +26,13 @@ jobs:
       - name: Decrypt, verify, build judge packet
         env:
           EP53_PACKET_PASS: "${{ secrets.EP53_PACKET_PASS }}"
+          RENDER_RUN_ID: "${{ inputs.render_run_id }}"
         run: |
           set -euo pipefail
           ls -lh art
           mkdir -p packet/frames work
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP53_PACKET_PASS -in art/final-ep53-4k.mp4.enc -out work/final-ep53-4k.mp4
-          echo "a2daaf4e221142f2c3610c3b7461f6464869e632eb37faee134f0583172fe94f  work/final-ep53-4k.mp4" | sha256sum -c -
+          SHA=$(python3 -c "import json;print(json.load(open('art/qc.json'))['sha256'])"); echo "$SHA  work/final-ep53-4k.mp4" | sha256sum -c -; echo "SHA=$SHA" >> "$GITHUB_ENV"
           ffprobe -v error -show_format -show_streams -of json work/final-ep53-4k.mp4 > packet/ffprobe.json
           # Frames every 15s
           ffmpeg -v error -i work/final-ep53-4k.mp4 -vf "fps=1/15,scale=480:270" -q:v 6 packet/frames/f%04d.jpg
@@ -104,9 +107,9 @@ jobs:
           bf = open('packet/black-freeze-events.txt').read()
           probe = json.load(open('packet/ffprobe.json'))
           summary = {
-              'source_run_id': 52265942817,
-              'artifact': 'cfb-ep53-render-52265942817',
-              'sha256_verified': 'a2daaf4e221142f2c3610c3b7461f6464869e632eb37faee134f0583172fe94f',
+              'source_run_id': int(os.environ.get('RENDER_RUN_ID','0')),
+              'artifact': 'cfb-ep53-render-'+os.environ.get('RENDER_RUN_ID',''),
+              'sha256_verified': os.environ.get('SHA',''),
               'format': probe.get('format', {}),
               'streams': [{k: s.get(k) for k in ('codec_type','codec_name','width','height','avg_frame_rate','sample_rate','channels','duration')} for s in probe.get('streams', [])],
               'frames_15s': len(frames),
