@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install faster-whisper
-        run: pip install -q faster-whisper
+        run: pip install -q faster-whisper "av==14.4.0"
       - name: Transcribe word timestamps
         run: |
           cat > asr.py <<'PY'
