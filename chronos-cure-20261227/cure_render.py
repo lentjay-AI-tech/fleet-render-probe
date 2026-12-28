@@ -73,12 +73,39 @@ def whisper_words(audio):
 
 def norm(w): return re.sub(r"[^a-z0-9']", "", w.lower())
 
-def find_phrase_end(words, phrase, after=0.0):
-    want = [norm(x) for x in phrase.split()]
+def find_phrase_end(words, phrase, after=0.0, before=None, fallbacks=()):
+    """Fuzzy anchor gate (2026-12-28, run 52275003010): exact phrase first,
+    then <=1 word mismatch in position window, then shorter unique fallback
+    anchors. ASR variants must not SEND_BACK a passed VoiceForge cure.
+    On miss, print nearest-context windows for diagnosis."""
     seq = [norm(x["w"]) for x in words]
-    for i in range(len(seq) - len(want) + 1):
-        if seq[i:i+len(want)] == want and words[i]["s"] >= after:
-            return i + len(want) - 1  # index of last word
+    def scan(ph, max_miss):
+        want = [norm(x) for x in ph.split()]
+        best = None
+        for i in range(len(seq) - len(want) + 1):
+            if words[i]["s"] < after or (before is not None and words[i]["s"] > before):
+                continue
+            miss = sum(1 for a, b in zip(seq[i:i+len(want)], want) if a != b)
+            if miss == 0:
+                return i + len(want) - 1, 0, i
+            if best is None or miss < best[1]:
+                best = (i + len(want) - 1, miss, i)
+        if best and best[1] <= max_miss:
+            return best
+        return None, (best[1] if best else 99), (best[2] if best else -1)
+    idx, miss, at = scan(phrase, 1)
+    if idx is not None:
+        print(f"ANCHOR {phrase!r} hit end_idx={idx} t={words[idx]['e']:.2f} mismatches={miss}", flush=True)
+        return idx
+    for fb in fallbacks:
+        idx, miss, at = scan(fb, 0)
+        if idx is not None:
+            print(f"ANCHOR fallback {fb!r} for {phrase!r} hit end_idx={idx} t={words[idx]['e']:.2f}", flush=True)
+            return idx
+    if at >= 0:
+        lo, hi = max(0, at - 8), min(len(words), at + len(phrase.split()) + 8)
+        ctx = " ".join(x["w"] for x in words[lo:hi])
+        print(f"ANCHOR MISS {phrase!r} nearest_mismatches={miss} at t={words[at]['s']:.2f} context: {ctx}", flush=True)
     return None
 
 def ass_time(t):
@@ -153,8 +180,11 @@ def main():
     words = whisper_words(W/"master16k.wav")
     json.dump(words, open(OUT/"master-words.json","w"))
     print("WORDS", len(words), flush=True)
-    i_skit = find_phrase_end(words, "marched north to meet it")
-    i_tail = find_phrase_end(words, "silence keeps the final account", after=mdur-300)
+    i_skit = find_phrase_end(words, "marched north to meet it",
+                             after=mdur*0.30, before=mdur*0.70,
+                             fallbacks=("north to meet it", "north to meet"))
+    i_tail = find_phrase_end(words, "silence keeps the final account", after=mdur-300,
+                             fallbacks=("keeps the final account", "the final account", "final account"))
     if i_skit is None or i_tail is None:
         raise SystemExit(f"SEND_BACK anchor missing skit={i_skit} tail={i_tail}")
     cut_skit = words[i_skit]["e"] + 0.30
