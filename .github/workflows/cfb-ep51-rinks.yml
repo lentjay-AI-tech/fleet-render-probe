@@ -27,6 +27,15 @@ jobs:
       CFB_SHORTS4546_GEMINI: "${{ secrets.CFB_SHORTS4546_GEMINI }}"
     steps:
       - uses: actions/checkout@v4
+      - name: Fail fast if Ep51 secrets missing (prevention gate 2026-12-29)
+        env:
+          EP51_PACKET_PASS: "${{ secrets.EP51_PACKET_PASS }}"
+          EP51_INF_PASS: "${{ secrets.EP51_INF_PASS }}"
+        run: |
+          missing=0
+          [ -n "$EP51_PACKET_PASS" ] || { echo "::error::EP51_PACKET_PASS secret is empty/missing - restore repo secret before dispatch"; missing=1; }
+          [ -n "$EP51_INF_PASS" ] || { echo "::error::EP51_INF_PASS secret is empty/missing - restore repo secret before dispatch"; missing=1; }
+          exit $missing
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - name: Install ffmpeg + deps
