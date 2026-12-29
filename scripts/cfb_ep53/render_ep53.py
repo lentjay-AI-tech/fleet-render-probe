@@ -909,7 +909,7 @@ def _pick(preferred,tcur,name,chap_opening):
             if cand:
                 _scarce=("The Barcode Coup","The Worthington Machine","Outgunned in the Middle","Liquidation Autumn","The Ground Target Took","The Stores Became Hills","The Discount Threat")
                 def _pen(x):
-                    _p=0 if name in _scarce else (1 if any(_is_fit(x,_c) for _c in _scarce) else 0)
+                    _p=0 if name in _scarce else (1 if any(_is_fit(x,[],_c) for _c in _scarce) else 0)
                     if not chap_opening and any(_curated(x,_c) for _c in _OPEN9 if _c!=name): _p+=2
                     return _p
                 t=min(cand,key=lambda x:(_pen(x),_use.get(x,0),
