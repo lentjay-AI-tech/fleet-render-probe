@@ -794,6 +794,10 @@ import random as _random
 # ready>=120 titles x cap4 = >=480 slots > ~389 shots, so a title under
 # cap always exists. Plan asserted pre-render; post-render gate unchanged.
 _VIS_CAP = 1  # NO-REPEAT LAW 2026-12-29: every shot a distinct asset
+def _is_fit(_t):
+    _m = vis["meta"].get(_t) or {}
+    return (_t.startswith("local:") or bool(_m.get("chapter_query"))
+            or any(f in _t.lower() for f in _VIS_FIT))
 _vis_plan = {}
 _vis_use = {}
 _vis_recent = []
@@ -815,7 +819,7 @@ for _pi, (_ps, _pe, _pname) in enumerate(chap_bounds):
         if _cand:
             _pick = min(_cand, key=lambda t: (_vis_use.get(t, 0), _porder[t]))
         else:
-            _glob = [t for t in img_path if _vis_use.get(t, 0) < _VIS_CAP]
+            _glob = [t for t in img_path if _vis_use.get(t, 0) < _VIS_CAP and _is_fit(t)] or [t for t in img_path if _vis_use.get(t, 0) < _VIS_CAP]
             _gfresh = [t for t in _glob if t not in _vis_recent[-12:]]
             if _gfresh:
                 _glob = _gfresh
@@ -855,7 +859,7 @@ for _ci2, (s, e, name) in enumerate(chap_bounds):
                    f":text='{label}':fontsize=54:fontcolor=white:borderw=3:bordercolor=black"
                    f":box=1:boxcolor=black@0.45:boxborderw=18:x=64:y=h-190")
         _m = vis["meta"].get(_t) or {}
-        _pieces.append({"shot":shot_n,"chapter":name,"start_s":round(tcur,3),"end_s":round(tcur+d,3),"asset":_t,"license":_m.get("license") or "","artist":_m.get("artist") or "Unknown author (see source page)","source_url":_m.get("source_url") or ("https://commons.wikimedia.org/wiki/"+_up.quote(_t.replace(" ","_")) if _t.startswith("File:") else "")})
+        _pieces.append({"shot":shot_n,"chapter":name,"start_s":round(tcur,3),"end_s":round(tcur+d,3),"asset":_t,"license":_m.get("license") or "","artist":_m.get("artist") or "Unknown author (see source page)","source_url":_m.get("source_url") or ("https://commons.wikimedia.org/wiki/"+_up.quote(_t.replace(" ","_")) if _t.startswith("File:") else ""),"fit":_is_fit(_t)})
         seg = f"work/shots/s{shot_n:04d}.mp4"; shot_n += 1
         run(["ffmpeg","-y","-loglevel","error","-loop","1","-framerate","24",
              "-t",f"{d}","-i",img,"-vf",vf,"-an","-c:v","libx264",
@@ -875,7 +879,8 @@ assert _maxrep <= 1, f"SEND_BACK visual repeat {_maxrep} >1 NO-REPEAT"
 assert not any(any(d in t.lower() for d in _VIS_DENY) for t in _vis_use), "SEND_BACK denied visual used"
 _shot_pieces=[x for x in _pieces if "shot" in x]
 assert len(_shot_pieces)==shot_n and len({x["asset"] for x in _shot_pieces})==shot_n, "SEND_BACK piece manifest no-repeat"
-assert all(x["license"] and x["artist"] for x in _shot_pieces), "SEND_BACK per-asset credit missing"
+assert all(x["license"] and x["artist"] and x["source_url"] for x in _shot_pieces), "SEND_BACK per-asset credit missing"
+assert all(x.get("fit") is True for x in _shot_pieces), "SEND_BACK FIT unverified asset used"
 json.dump({"slots":shot_n,"distinct":len({x["asset"] for x in _shot_pieces}),"max_repeat":1,"no_repeat_gate":"PASS","pieces":_pieces},open(f"{OUT}/piece-manifest.json","w"),indent=1)
 open(f"{OUT}/credits.txt","w").write("\n".join(f"{x['start_s']:.1f}-{x['end_s']:.1f}s | {x['asset']} | {x['artist']} | {x['license']} | {x['source_url']}" for x in _pieces)+"\n")
 print(f"NO-REPEAT GATE PASS slots {shot_n} distinct {_distinct} max_repeat {_maxrep} credits {len(_shot_pieces)}/{shot_n} manifest {len(_pieces)} pieces",flush=True)

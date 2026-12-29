@@ -1,5 +1,5 @@
 name: cfb-ep51-rinks
-# Ep51 Rink's Dec29 20:00 ET slot. Public repo: masters AES-encrypted,
+# Ep51 Rink's Dec30 20:00 ET cure slot, publishAt 2026-12-31T01:00:00Z. Public repo: masters AES-encrypted,
 # secrets only as Actions secrets, never in repo/logs. Orus named voice.
 on:
   workflow_dispatch:
@@ -27,6 +27,13 @@ jobs:
       CFB_SHORTS4546_GEMINI: "${{ secrets.CFB_SHORTS4546_GEMINI }}"
     steps:
       - uses: actions/checkout@v4
+      - name: Prevention gate inputs + judge verdict exists (upload)
+        run: |
+          case "${{ inputs.mode }}" in render|upload) ;; *) echo "::error::mode must be render|upload"; exit 1;; esac
+          if [ "${{ inputs.mode }}" = upload ]; then
+            case "${{ inputs.render_run_id }}" in ''|*[!0-9]*) echo "::error::upload requires numeric render_run_id"; exit 1;; esac
+            test -f "scripts/cfb_ep51/judge-verdict-${{ inputs.render_run_id }}.json" || { echo "::error::no committed judge verdict for render ${{ inputs.render_run_id }} - upload barred until PASS >90 every part"; exit 1; }
+          fi
       - name: Fail fast if Ep51 secrets missing (prevention gate 2026-12-29)
         env:
           EP51_PACKET_PASS: "${{ secrets.EP51_PACKET_PASS }}"
@@ -123,6 +130,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP51_PACKET_PASS -in work/a/final-ep51-4k.mp4.enc -out work/a/final-ep51-4k.mp4
           rm work/a/final-ep51-4k.mp4.enc
           sha256sum work/a/final-ep51-4k.mp4
+          python3 scripts/cfb_gate/prevention_gate.py --episode 51 --render-run-id "${{ inputs.render_run_id }}" --work work/a
           python3 scripts/cfb_ep51/upload_ep51.py
           python3 - <<'PY'
           import json,os
@@ -135,6 +143,8 @@ jobs:
           pl=s.get("https://www.googleapis.com/youtube/v3/playlistItems",params={"part":"snippet","playlistId":"PLT41D7aO35xQ","maxResults":50}).json()
           print("PLAYLIST_HAS",vid in [i["snippet"]["resourceId"]["videoId"] for i in pl.get("items",[])])
           v=s.get("https://www.googleapis.com/youtube/v3/videos",params={"part":"snippet,status","id":vid}).json()["items"][0]
+          assert v["status"].get("privacyStatus")=="private", v["status"]
+          assert v["status"].get("publishAt")=="2026-12-31T01:00:00Z", v["status"]
           print("FINAL_VERIFY",json.dumps({"id":vid,"privacy":v["status"].get("privacyStatus"),"publishAt":v["status"].get("publishAt"),"madeForKids":v["status"].get("madeForKids"),"thumbnails":list(v["snippet"].get("thumbnails",{}).keys())}))
           PY
           rm -f work/a/final-ep51-4k.mp4

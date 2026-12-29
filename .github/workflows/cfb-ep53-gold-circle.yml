@@ -26,6 +26,13 @@ jobs:
       GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
     steps:
       - uses: actions/checkout@v4
+      - name: Prevention gate inputs + judge verdict exists (upload)
+        run: |
+          case "${{ inputs.mode }}" in render|upload) ;; *) echo "::error::mode must be render|upload"; exit 1;; esac
+          if [ "${{ inputs.mode }}" = upload ]; then
+            case "${{ inputs.render_run_id }}" in ''|*[!0-9]*) echo "::error::upload requires numeric render_run_id"; exit 1;; esac
+            test -f "scripts/cfb_ep53/judge-verdict-${{ inputs.render_run_id }}.json" || { echo "::error::no committed judge verdict for render ${{ inputs.render_run_id }} - upload barred until PASS >90 every part"; exit 1; }
+          fi
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - name: Install ffmpeg + deps
@@ -112,6 +119,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP53_PACKET_PASS -in work/a/final-ep53-4k.mp4.enc -out work/a/final-ep53-4k.mp4
           rm work/a/final-ep53-4k.mp4.enc
           sha256sum work/a/final-ep53-4k.mp4
+          python3 scripts/cfb_gate/prevention_gate.py --episode 53 --render-run-id "${{ inputs.render_run_id }}" --work work/a
           python3 scripts/cfb_ep53/upload_ep53.py
           python3 - <<'PY'
           import json,os
@@ -124,6 +132,8 @@ jobs:
           pl=s.get("https://www.googleapis.com/youtube/v3/playlistItems",params={"part":"snippet","playlistId":"PLT41D7aO35xQ","maxResults":50}).json()
           print("PLAYLIST_HAS",vid in [i["snippet"]["resourceId"]["videoId"] for i in pl.get("items",[])])
           v=s.get("https://www.googleapis.com/youtube/v3/videos",params={"part":"snippet,status","id":vid}).json()["items"][0]
+          assert v["status"].get("privacyStatus")=="private", v["status"]
+          assert v["status"].get("publishAt")=="2027-01-01T01:00:00Z", v["status"]
           print("FINAL_VERIFY",json.dumps({"id":vid,"privacy":v["status"].get("privacyStatus"),"publishAt":v["status"].get("publishAt"),"madeForKids":v["status"].get("madeForKids"),"thumbnails":list(v["snippet"].get("thumbnails",{}).keys())}))
           PY
           rm -f work/a/final-ep53-4k.mp4

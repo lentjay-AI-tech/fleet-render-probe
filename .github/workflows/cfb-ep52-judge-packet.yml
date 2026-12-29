@@ -6,7 +6,9 @@ on:
     inputs:
       render_run_id: {description: 'render run id', required: true, type: string, default: '52323535943'}
 permissions: {contents: read, actions: read}
-concurrency: {group: cfb-ep52-judge-packet, cancel-in-progress: false}
+concurrency:
+  group: cfb-ep52-judge-packet-${{ inputs.render_run_id }}
+  cancel-in-progress: false
 jobs:
   packet:
     runs-on: ubuntu-latest
