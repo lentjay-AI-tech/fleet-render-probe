@@ -16,8 +16,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download alexa-wire-20261229-0836 -R lentjay-AI-tech/fleet-render-probe -p 'aw0836-bundle.zip' -D /tmp
-          mkdir -p /tmp/bundle && unzip -q -o /tmp/aw0836-bundle.zip -d /tmp/bundle && ls -lh /tmp/bundle
+          gh release download alexa-wire-20261229-0836b -R lentjay-AI-tech/fleet-render-probe -p 'aw0836-bundle2.zip' -D /tmp
+          mkdir -p /tmp/bundle && unzip -q -o /tmp/aw0836-bundle2.zip -d /tmp/bundle && ls -lh /tmp/bundle
       - name: render 3840x2160
         run: |
           cd /tmp/bundle && python3 render_github.py
