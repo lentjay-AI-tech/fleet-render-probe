@@ -19,7 +19,8 @@ jobs:
           python3 -m py_compile magi2/render_magi2.py
           ffmpeg -v error -y -f lavfi -i color=c=blue:s=1280x720 -f lavfi -i color=c=red@0.5:s=1920x1080,format=rgba -filter_complex "[0:v]scale=768:432,split=2[za][zb];[za]zoompan=z='1+0.08*on/24':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=24:s=640x360:fps=12[va];[zb]zoompan=z='1.14+0.08*on/24':x='(iw-iw/zoom)*0.75':y='(ih-ih/zoom)*0.3':d=24:s=640x360:fps=12[vb];[va][vb]concat=n=2:v=1:a=0[v0];[1:v]scale=640:360,format=rgba[ov1];[v0][ov1]overlay=0:0:enable='between(t,0,2)'[vout]" -map "[vout]" -frames:v 48 -c:v libx264 -preset ultrafast /tmp/probe-still.mp4
           ffmpeg -v error -y -f lavfi -i testsrc2=s=1280x720:r=24:d=2 -filter_complex "[0:v]scale=640:360,fps=12,trim=end_frame=24,setpts=PTS-STARTPTS,split=2[pa][pb];[pb]reverse[pr];[pa][pr]concat=n=2:v=1:a=0,loop=loop=-1:size=48,trim=end_frame=72,setpts=PTS-STARTPTS,format=yuv420p[v0]" -map "[v0]" -frames:v 72 -c:v libx264 -preset ultrafast /tmp/probe-pp.mp4
-          for f in /tmp/probe-still.mp4 /tmp/probe-pp.mp4; do ffprobe -v error -count_frames -show_entries stream=nb_read_frames -of csv=p=0 $f; done
+          ffmpeg -v error -y -f lavfi -i color=c=0x334455:s=3840x2160:r=12:d=2 -f lavfi -i color=c=navy:s=8000x72:r=12:d=2 -filter_complex "[1:v]split=2[ta][tb];[ta][tb]hstack=inputs=2,format=rgba,crop=w=1560:h=72:x='mod((t+100)*150\\,8000)':y=0,scale=3120:144:flags=bilinear[tk];[0:v][tk]overlay=720:0[v]" -map "[v]" -frames:v 24 -c:v libx264 -preset ultrafast /tmp/probe-ticker.mp4
+          for f in /tmp/probe-still.mp4 /tmp/probe-pp.mp4 /tmp/probe-ticker.mp4; do ffprobe -v error -count_frames -show_entries stream=nb_read_frames -of csv=p=0 $f; done
           echo PROBE_OK
       - name: fetch bundle
         if: ${{ !inputs.probe_only }}
