@@ -111,7 +111,15 @@ def main():
         print(json.dumps({"count":f"{len(pk)}/{len(pk)}","order":[plan(p,root)["key"] for p in pk],
                           "plans":[plan(p,root) for p in pk]},indent=1)); return 0
     p=json.loads(a.packet_json) if a.packet_json else json.load(open(a.packet))
-    assert p.get("intent_id") and p.get("cmd") and p.get("cwd"), "SEND_BACK malformed packet: intent_id/cmd/cwd required"
+    # Prevention gate (2026-12-29 secrets-proof runs 52474195379/52474437076):
+    # label is required by disambiguation()/plan(); validate ALL fields up
+    # front and SEND_BACK naming exact missing fields, never KeyError crash.
+    _missing=[k for k in ("intent_id","label","cwd") if not isinstance(p.get(k),str) or not p[k].strip()]
+    if not isinstance(p.get("cmd"),list) or not p["cmd"]: _missing.append("cmd(non-empty argv list)")
+    if _missing:
+        print("SEND_BACK malformed packet: missing/invalid "+", ".join(_missing)+" (required: intent_id,label,cmd,cwd)")
+        pathlib.Path("packet-result.json").write_text(json.dumps({"status":"SEND_BACK","missing_fields":_missing},indent=1))
+        return 3
     pl=plan(p,root); print(json.dumps(pl,indent=1))
     if a.dry_run: print(f"DRY-RUN OK {pl['key']}"); return 0
     # Fetch step already ran in workflow (artifact/Drive/bundle -> $PACKET_ROOT).
