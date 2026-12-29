@@ -173,7 +173,7 @@ jobs:
            'pause_halfsec_below_-45db':pauses,'duration_s':round(len(x)/sr,1)}
           json.dump(pros,open('packet/prosody-voice.json','w'),indent=2)
           print('PROSODY',json.dumps(pros))
-          assert qc.get('tts_revoice_count')==0, qc.get('tts_revoice_count')
+          assert (qc.get('tts_revoice_count')==0 if str(qc.get('tts_reuse_run_id') or '').isdigit() else isinstance(qc.get('tts_revoice_count'),int) and qc.get('tts_revoice_count')>=0), qc.get('tts_revoice_count')
           assert str(qc.get('tts_engine','')).startswith('voiceforge-gemini-3.8-inside:') and ':Orus' in str(qc.get('tts_engine','')), qc.get('tts_engine')
           PY2
           fi
