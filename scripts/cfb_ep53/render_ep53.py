@@ -590,8 +590,14 @@ BAN=("apple store","apple inc","police","palm","citywalk","select city","meny",
      # European-painting/ceiling/flooded/scanner-closeup subjects+brands
      "woolworth","bellotto","dresden","zwinger","sotheby","painting","mausoleum",
      "cemetery","tomb","ace hardware","rock arch","natural arch","arches","se vende",
-     "flood","ccd barcode scanner","barcode-hand-scanner","hand scanner",
+     "flood","barcode-hand-scanner","hand scanner",
      "executive offices","oak molding","southglenn","primark","express store",
+     # CURE10 defect purge (judge cure9 PASS92 SEND_BACK89/88 visuals84-91):
+     # pink-house debt, antique register, Edwardian Christmas, vintage-car
+     # takeover, generic mall/office, JCPenney/Rio Grande repeats
+     "rio grande","albuquerque","new mexico","penney","jcpenney","office",
+     "antique","christmas shoppers","1898","edwardian","vintage car",
+     "classic car","crested butte","ski season","small, redecorated",
      "markthal","rotterdam","phuket","clearview mall","american dream","giovanni","randall park")
 BAN_SLUGS={"department-store-era","barcode-checkout","target-store","christmas-retail",
  # CURE6 bundle purge: logo card + profanity/boarded Kmart bundle asset +
@@ -601,7 +607,7 @@ BAN_SLUGS={"department-store-era","barcode-checkout","target-store","christmas-r
  "toronto-takeover"}
 CAP1=("liquidation-sale",)
 _meta_text={}; _tag={}
-_DENY_RE=re.compile(r"\b(cat|kitten|bench|house|houses|door|doorway|mask|masked|cafe|owl|tank|hotel|bar|tavern|pub|saloon|ace)\b|\b202[0-2]\b|202[0-2]-\d{2}-\d{2}|\b202[0-2]\d{4}\b")  # cure9 bar/ACE/COVID-era dates
+_DENY_RE=re.compile(r"\b(cat|kitten|bench|house|houses|door|doorway|mask|masked|cafe|owl|tank|hotel|bar|tavern|pub|saloon|ace|edwardian)\b|\b202[0-2]\b|202[0-2]-\d{2}-\d{2}|\b202[0-2]\d{4}\b")  # cure9 bar/ACE/COVID-era dates
 def _banned(t):
     x=(t+" "+_meta_text.get(t,"")).lower()
     return (t in BAN_SLUGS or any(b in x for b in BAN) or bool(_DENY_RE.search(x))
@@ -635,16 +641,16 @@ _FIT={"Cold Open":["gold circle","kmart","lazarus","federated"],
  "Founded 1967":["gold circle","lazarus","federated","plaza","department store","columbus"],
  "The Seventies Spread":["mall","plaza","department store","sears","penney","shopping center"],
  "Outgunned in the Middle":["kmart","target","hills","sears","discount","department store","plaza"],
- "The Barcode Coup":["barcode","upc","checkout","cash register","register"],
+ "The Barcode Coup":["barcode","upc","checkout","scanner","cash register","register"],
  "The Worthington Machine":["warehouse","loading dock","distribution","forklift"],
- "Christmas, Staff and Circulars":["christmas","window display","lazarus","circular","newspaper"],
+ "Christmas, Staff and Circulars":["christmas window","window display","lazarus","circular","newspaper"],
  "The Ground Target Took":["target","plaza","shopping center","mall"],
  "The Trap Closes":["federated","macy","bloomingdale","filene","department store"],
- "The Six-Billion-Dollar Debt":["federated","macy","bloomingdale","department store","bank building"],
- "The Takeover Battle":["federated","filene","bloomingdale","macy","department store","lazarus"],
- "Liquidation Autumn":["liquidation","vacant","empty","abandoned","auction","dead mall","former","closing","storefront","closed"],
- "The Stores Became Hills":["hills","kmart","target","department store","plaza"],
- "Aftershocks":["dead mall","vacant","empty","abandoned","mall","former"],
+ "The Six-Billion-Dollar Debt":["bank","corporate headquarters","federated","bloomingdale","department store"],
+ "The Takeover Battle":["boardroom","corporate headquarters","federated","filene","bloomingdale","department store","lazarus"],
+ "Liquidation Autumn":["liquidation","store closing","closing sale","vacant","empty","abandoned","dead mall","former"],
+ "The Stores Became Hills":["hills department","kmart","target","department store","plaza"],
+ "Aftershocks":["dead mall","abandoned","vacant","former","liquidation","store closing","mall"],
  "What Might Have Been":["department store","mall","lazarus","window display","plaza"],
  "Share of Trust":["lazarus","department store","columbus","main street"],
  "What Gold Circle Proved":["gold circle","lazarus","kmart","federated","department store"]}
@@ -728,14 +734,14 @@ if os.path.exists(_manifest_path):
         vis_credits.append(f"{_t} \u2014 {_a['license']} \u2014 {_a['credit']} ({_a['source']})")
         _seeded+=1
 print(f"visual manifest seeded {_seeded} pool {len(vis['meta'])}",flush=True)
-assert _seeded>=270 or len(vis["meta"])>=300, f"SEND_BACK cure9 visual manifest seeded {_seeded}<270 and pool {len(vis['meta'])}<300 pre-encode abort"  # cure9 purged manifest309 deterministic
+assert _seeded>=260 or len(vis["meta"])>=285, f"SEND_BACK cure10 visual manifest seeded {_seeded}<260 and pool {len(vis['meta'])}<285 pre-encode abort"  # cure10 manifest321 deterministic
 # Resume-cursor live top-up ONLY if pool<270: single flattened task list,
 # cursor moves forward only (no pass restart/duplicates); on 429 cool down
 # 120-300s then resume the SAME cursor once before moving on.
 _tasks=[("commons",_commons,_ch,_q,_keys) for _ch,_qs in _CHQ.items() for _q,_keys in _qs]
 _tasks+=[("openverse",_openverse,_ch,_q,_keys) for _ch,_qs in _CHQ.items() for _q,_keys in _qs]
 _cursor=0; _cooldowns=0
-while _cursor<len(_tasks) and len(vis["meta"])<300:  # cure9: no live top-up at/above 300 (defect re-entry risk)
+while _cursor<len(_tasks) and len(vis["meta"])<270:  # cure10: no live top-up at/above 270 (defect re-entry risk)
     _src,_fn,_ch,_q,_keys=_tasks[_cursor]
     _r429=_429[_src]; _fn(_ch,_q,_keys)
     if _429[_src]>_r429:
@@ -817,7 +823,9 @@ _OPEN_SUBJ=("gold circle","kmart","k-mart","lazarus","federated","department sto
  "plaza","mall","barcode","cash register","warehouse","loading dock","christmas",
  "window","target","macy","bloomingdale","filene","hills","vacant","empty",
  "abandoned","storefront","columbus","main street","sears","discount",
- "circular","newspaper","store","sign","building","checkout","register")
+ "circular","newspaper","store","sign","building","checkout","register",
+ "bank","boardroom","corporate headquarters","liquidation","store closing",
+ "closing sale","scanner","distribution warehouse")
 _OPEN_BAD=("interior","inside","floor","construction","eastland","cloud line","ashland",
  "columbus, ohio c.","stair","elevator","escalator","ceiling","parcel","lancome",
  "penney","dirt","basement","warehouse property (whittier)","national cash register buidling","excavation","school","photography department")
@@ -828,21 +836,45 @@ def _subject_ok(t):
 # brands only open their home chapter (Target=Ground/Hills, Macy=Trap,
 # JCPenney never opens) so openings cannot consume the brand cap early.
 _OPEN9={"Cold Open":["gold circle","kmart"],"The Empire That Built It":["lazarus","federated"],
- "The Discount Threat":["kmart","discount","sears"],"Founded 1967":["gold circle","lazarus","federated","plaza"],
- "The Seventies Spread":["mall","plaza","department store","sears"],"Outgunned in the Middle":["kmart","sears","hills"],
- "The Barcode Coup":["barcode","checkout","cash register"],"The Worthington Machine":["warehouse","loading dock","distribution"],
- "Christmas, Staff and Circulars":["christmas","window display","lazarus"],"The Ground Target Took":["target","plaza","shopping center"],
- "The Trap Closes":["federated","filene","bloomingdale","macy"],"The Six-Billion-Dollar Debt":["federated","bloomingdale","department store","bank building"],
- "The Takeover Battle":["federated","filene","bloomingdale","department store"],"Liquidation Autumn":["vacant","empty","abandoned","liquidation","dead mall"],
- "The Stores Became Hills":["hills","kmart","target"],"Aftershocks":["dead mall","vacant","empty","abandoned","mall"],
- "What Might Have Been":["department store","mall","lazarus"],"Share of Trust":["lazarus","department store"],
- "What Gold Circle Proved":["gold circle","lazarus","kmart"]}
+ "The Discount Threat":["kmart","sears"],"Founded 1967":["gold circle","indianola plaza","plaza"],
+ "The Seventies Spread":["mall","plaza","shopping center"],"Outgunned in the Middle":["kmart","sears","hills department"],
+ "The Barcode Coup":["barcode","checkout scanner","self service checkout"],"The Worthington Machine":["distribution warehouse","loading dock","distribution-warehouse"],
+ "Christmas, Staff and Circulars":["christmas window","circular"],"The Ground Target Took":["target"],
+ "The Trap Closes":["federated","bloomingdale","filene"],"The Six-Billion-Dollar Debt":["bank","corporate headquarters"],
+ "The Takeover Battle":["boardroom","corporate headquarters"],"Liquidation Autumn":["liquidation","store closing","closing sale"],
+ "The Stores Became Hills":["hills department","kmart","target","department store","plaza"],"Aftershocks":["dead mall","abandoned","vacant","former"],
+ "What Might Have Been":["lazarus","department store"],"Share of Trust":["lazarus"],
+ "What Gold Circle Proved":["gold circle"]}
+# CURE10 exact chapter-opening titles ONLY (priority order per chapter).
+_OPEN10={
+ "Cold Open":["Gold circle olentangy rd columbus 08-1989 01a.jpg","Gold circle morse rd columbus 08-1989 03.jpg","Gold circle olentangy rd columbus 1989 wiki.JPG","Gold circle westerville mall wiki.JPG"],
+ "The Empire That Built It":["Columbus- Lazarus Building (COAF).jpg","Columbus- Lazarus Building (COAF) - 5915703335.jpg","Cincinnati-federated-building.jpg","F. & R. Lazarus Company building photograph - DPLA - 52f0ea620100dd507c1f877a75fb2423.jpg"],
+ "The Discount Threat":["Big Kmart, Ontario, Oregon 2006.jpeg","Astor Place Kmart 2 vc.jpg","2006 Sears Hawthorn Center.jpg","Kmart - Chantilly, VA (3831391405).jpg"],
+ "Founded 1967":["Indianola Plaza - DPLA - 35c659a8ad42872e91d81924ad25d1ef.jpg","Gold circle westerville mall 02 wiki.JPG","Driving Park Plaza - DPLA - 726d3121a24bc225e4bbc3161f093cd1.jpg","Mount Vernon Plaza - DPLA - 41bc0da4f7a22cc4314b762b5330b3d4.jpg"],
+ "The Seventies Spread":["Fairlane Town Center mall in Dearborn, MIchigan - DPLA - 92a6c9ac9f4ba395ab6842fda95ae32f.jpg","Brunswick Square Shopping Mall.jpg","Entrance to Upper Valley Mall, Springfield, OH.jpg","Findlay mall.jpg"],
+ "Outgunned in the Middle":["Kmart -4429 Monroeville (9330132491).jpg","Hills department store sign.jpg","2006 Sears Hawthorn Center.jpg","K-Mart at Lake Street and Nicollet Avenue - Minneapolis (50782674188).jpg"],
+ "The Barcode Coup":["Self checkout scanner (Ica Maxi).jpg","Self service checkout counter.jpg","ESYPOS Barcode Scanner.jpg","Barcode-scanner.jpg"],
+ "The Worthington Machine":["Conair Distribution Warehouse (53713864043).jpg","distribution-warehouse","Loading Dock (14040923789).jpg","2016 366 280 Loading Dock (30047823052).jpg"],
+ "Christmas, Staff and Circulars":["F. & R. Lazarus Company building, photographs of the Christmas Window Display - DPLA - a7f63a89d42effff6f2bc9aee03e90e5 (page 1).jpg","Macy's Christmas Window Displays (303026711).jpg","F. & R. Lazarus Company building, photographs of the Christmas Window Display - DPLA - a7f63a89d42effff6f2bc9aee03e90e5 (page 2).jpg","Advertising circular from Casa-Loma, Cherokee and Iowa, ca. 1958 - DPLA - aed5b3359dccddc9d6c654773b49da9f (page 1).jpg","Christmas trees and wreaths in store window display LCCN2017877954.tif"],
+ "The Ground Target Took":["Entrance to Target department store (55024864114).jpg","Brooklyn Center Target Store (55005178947).jpg","Target Erie, PA.jpg","New Target store at Belmont and Clark (37265329464).jpg"],
+ "The Trap Closes":["Cincinnati-federated-building.jpg","Bloomingdale's Retail Store in Chevy Chase Maryland.jpg","FilenesBoston2.JPG","Bloomingdales.jpg"],
+ "The Six-Billion-Dollar Debt":["Bank of America Building Baltimore MD1.jpg","City National Bank Building -- Houston, Texas.jpg","Compassus corporate headquarters building in Brentwood, Tennessee.jpg","Laitram, L.L.C. USA, Corporate Headquarters (Laitram Machinery Building).jpg"],
+ "The Takeover Battle":["Croft boardroom.jpg","Compassus corporate headquarters building in Brentwood, Tennessee.jpg","Laitram, L.L.C. USA, Corporate Headquarters (Laitram Machinery Building).jpg","Cincinnati-federated-building.jpg"],
+ "Liquidation Autumn":["Big Kmart liquidation (Levittown, NY).jpg","Sears store closing.JPG","Store closing sale (26037002023).jpg","Hulen Mall, Sears Liquidation 2.jpg"],
+ "The Stores Became Hills":["Hills department store sign.jpg","Kmart - Chantilly, VA (3831391405).jpg","Entrance to Target department store (55024864114).jpg","Kmart -3895 Pittsburgh (9323214039).jpg"],
+ "Aftershocks":["Dead mall- Landmark, Alexandria, Va. (16756377203).jpg","Abandoned Macy's at the Chesterfield Mall.jpg","Former Sears Department store at Salem Mall, Trotwood, Ohio.jpg","Vacant Storefronts in Tonopah, Nevada.jpg","Former Lazarus Department Store, Pittsburgh, 2015-07-11, 01.jpg"],
+ "What Might Have Been":["F. & R. Lazarus Company building photograph - DPLA - 9be2558c1ca431f3b8a7c3bdee578467.jpg","A. Polsky Co. Department Store, Akron, OH (27953503247).jpg","Lazarus Department Store - DPLA - f2dfc87e983d702213c97e8e54f594cb.jpg","Columbus- Lazarus Building (COAF) - 5916262882.jpg"],
+ "Share of Trust":["F. & R. Lazarus Company building photograph - DPLA - 52f0ea620100dd507c1f877a75fb2423.jpg","Columbus- Lazarus Building (COAF) - 5916264372.jpg","Lazarus Department Store - DPLA - a24980336d8d89b4e33fd48a882fed3a.jpg"],
+ "What Gold Circle Proved":["Gold circle morse rd columbus 08-1989 03.jpg","Gold circle olentangy rd columbus 1989 wiki.JPG","Gold circle westerville mall wiki.JPG","Gold circle olentangy rd columbus 08-1989 01a.jpg"]}
+_OPEN10_ALL={t for v in _OPEN10.values() for t in v}
 def _curated(t,name):
     x=t.lower()
+    if t in _OPEN10.get(name,[]):
+        return _subject_ok(t) and any(k in x for k in _OPEN9.get(name,_OPEN_SUBJ))
     if t not in _ALLOW.get(name,[]) or not _subject_ok(t): return False
     if not any(k in x for k in _OPEN9.get(name,_OPEN_SUBJ)): return False
     if "target" in x and name not in ("The Ground Target Took","The Stores Became Hills"): return False
-    if "macy" in x and name!="The Trap Closes": return False
+    if "macy" in x and name not in ("The Trap Closes","Christmas, Staff and Circulars","Aftershocks"): return False
     if "penney" in x or "jcp" in x: return False
     if name not in ("Liquidation Autumn","Aftershocks") and any(k in x for k in ("former","vacant","empty","abandoned")): return False
     return True
@@ -854,7 +886,9 @@ for _n,_ks in _OPEN9.items():
     for _t in img_path:
         if _t not in _ALLOW[_n] and _subject_ok(_t) and any(_k in _t.lower() for _k in _ks):
             _ALLOW[_n].append(_t)
-print("cure9 opening allowlist sizes",{k:len(v) for k,v in _ALLOW.items()},flush=True)
+print("cure10 opening allowlist sizes",{k:len(v) for k,v in _ALLOW.items()},flush=True)
+print("cure10 exact opening supply",{k:[t for t in v if t in img_path] for k,v in _OPEN10.items()},flush=True)
+assert all(any(t in img_path for t in v) for v in _OPEN10.values()), "SEND_BACK cure10 exact opening title missing from pool"
 # CURE7 per-brand cap <=2 shots TOTAL each (judge repeated JCPenney/Target/Macys)
 _BRANDS=(("jcpenney",("penney","jcp")),("target",("target",)),("macys",("macy",)))  # cure9 caps kept <=2
 _brand_n={}
@@ -873,7 +907,8 @@ def _pick(preferred,tcur,name,chap_opening):
     tagged=[t for t in img_path if t in preferred or name in _tag.get(t,())]
     curated=[t for t in img_path if _curated(t,name)]
     pools=[tagged,fit,ctap] if cta else [tagged,fit]  # CURE9 no generic/unfit fallback
-    if tcur<60 or chap_opening: pools=[curated]  # no generic fallback
+    if chap_opening: pools=[[t for t in _OPEN10.get(name,[]) if t in img_path]]  # CURE10 exact titles only
+    elif tcur<60: pools=[curated]  # no generic fallback
     recent=[x for x in _log if tcur-x[0]<300]
     _order=[n for n,_p in CH]
     _order.insert(_order.index("Liquidation Autumn"),"The Takeover Battle")
@@ -884,11 +919,13 @@ def _pick(preferred,tcur,name,chap_opening):
         if relax<3 and not chap_opening and tcur>=60 and t in _reserve and t not in _chap_open: return False
         if _banned(t): return False
         if any(b in t.lower() for b in _CH_BAN.get(name,())): return False
-        _SCK={"The Barcode Coup":("barcode","upc","checkout","register"),"The Worthington Machine":("warehouse","loading dock"),
+        _SCK={"The Barcode Coup":("barcode","upc","checkout","register","scanner"),"The Six-Billion-Dollar Debt":("bank","corporate headquarters"),"The Takeover Battle":("boardroom","corporate headquarters"),"Christmas, Staff and Circulars":("christmas window","circular"),"The Worthington Machine":("warehouse","loading dock"),
          "Outgunned in the Middle":("kmart","sears","target","hills"),"Liquidation Autumn":("vacant","empty","abandoned","dead mall","liquidation","former"),
          "The Ground Target Took":("target",),"The Stores Became Hills":("hills","kmart"),"The Discount Threat":("kmart","target")}
         if relax<4 and not chap_opening and name not in _SCK and any(any(k in t.lower() for k in ks) for ks in _SCK.values()): return False  # cure9 scarce-subject reserve
-        if (tcur<60 or chap_opening) and not _curated(t,name): return False
+        if chap_opening and t not in _OPEN10.get(name,[]): return False
+        if not chap_opening and tcur>=60 and t in _OPEN10_ALL and not all(_c in [x[0] for x in _chap_open_pairs] for _c,_v in _OPEN10.items() if t in _v): return False  # cure10 future exact-opening reserve, hard all relax
+        if tcur<60 and not chap_opening and not _curated(t,name): return False
         if _use.get(t,0)>=4: return False
         _br=_brand_of(t)
         if _br and _brand_n.get(_br,0)>=(2 if chap_opening else 1): return False  # CURE7 cap<=2, reserve opening slot
@@ -898,14 +935,21 @@ def _pick(preferred,tcur,name,chap_opening):
         if cta and t in [x[1] for x in _log if x[0]>=para_start[42]]: return False
         if any(c in t.lower() for c in CAP1) and _use.get(t,0)>=1: return False
         c=_cluster(t)
-        if relax<3 and sum(1 for x in recent if x[2]==c)>=(4+relax): return False
-        if relax<1 and _log and c==_log[-1][2]: return False
-        if relax<3 and sum(1 for x in recent if _series(x[1])==_series(t))>=2+relax: return False
+        if not chap_opening and relax<3 and sum(1 for x in recent if x[2]==c)>=(4+relax): return False
+        if not chap_opening and relax<1 and _log and c==_log[-1][2]: return False
+        if not chap_opening and relax<3 and sum(1 for x in recent if _series(x[1])==_series(t))>=2+relax: return False
         # relax>=3: cluster/series/reserve lifted; repeat/gap/brand/ban/fit stay hard
         return True
     for relax in (0,1,2,3,4):
         for pool in pools:
             cand=[t for t in pool if ok(t,relax)]
+            if cand and chap_opening:
+                t=cand[0]
+                _use[t]=_use.get(t,0)+1; _br=_brand_of(t)
+                if _br: _brand_n[_br]=_brand_n.get(_br,0)+1
+                _log.append((round(tcur,1),t,_cluster(t),name,_is_fit(t,preferred,name)))
+                _chap_open.append(t); _chap_open_pairs.append((name,t))
+                return t
             if cand:
                 _scarce=("The Barcode Coup","The Worthington Machine","Outgunned in the Middle","Liquidation Autumn","The Ground Target Took","The Stores Became Hills","The Discount Threat")
                 def _pen(x):
@@ -939,12 +983,12 @@ _fitpct=round(100*sum(1 for x in _log if x[4])/max(len(_log),1),1)
 _gaps=[b[0]-a[0] for t in _use for a,b in zip([x for x in _log if x[1]==t],[x for x in _log if x[1]==t][1:])]
 _mingap=round(min(_gaps),1) if _gaps else None
 print(f"visual gate pool_base {_base_n} used {len(_use)} shots {len(_log)} maxrepeat {_maxrep} mingap {_mingap} cluster5min {_cmax} opening {len(set(x[1] for x in _open))}/{len(_open)} chap_open {len(set(_chap_open))}/{len(_chap_open)} cta {len(set(x[1] for x in _cta))}/{len(_cta)} chapter_fit_pct {_fitpct} banned {_banned_used}",flush=True)
-assert _fitpct>92, f"SEND_BACK cure9 predicted chapter_fit {_fitpct}<=92 pool_base {_base_n} pre-render abort"
+assert _fitpct>92, f"SEND_BACK cure10 predicted chapter_fit {_fitpct}<=92 pool_base {_base_n} pre-render abort"
 _chfit={}
 for _x in _log: _chfit.setdefault(_x[3],[]).append(_x[4])
 _chfitpct={_c:round(100*sum(_v)/len(_v),1) for _c,_v in _chfit.items()}
-assert all(_v>92 for _v in _chfitpct.values()), f"SEND_BACK cure9 per-chapter predicted fit {_chfitpct} pre-render abort"
-print(f"cure9 predicted fit {_fitpct} per-chapter {_chfitpct}",flush=True)
+assert all(_v>92 for _v in _chfitpct.values()), f"SEND_BACK cure10 per-chapter predicted fit {_chfitpct} pre-render abort"
+print(f"cure10 predicted fit {_fitpct} per-chapter {_chfitpct}",flush=True)
 assert _maxrep<=4 and (_mingap is None or _mingap>=600) and not _banned_used, f"SEND_BACK visual gate rep{_maxrep} mingap{_mingap} banned{_banned_used}"
 assert len(set(_chap_open))==len(_chap_open)>=18, "SEND_BACK chapter-opening distinct"
 assert len(set(x[1] for x in _open))==len(_open)>=12, "SEND_BACK opening distinct"
@@ -962,9 +1006,12 @@ assert all(_subject_ok(t) for t in _chap_open), f"SEND_BACK cure7 chap-open subj
 _C9BAN=("woolworth","bellotto","dresden","zwinger","sotheby","painting","mausoleum","ace hardware","rock arch","natural arch","arches","se vende","venta","flood","ccd barcode scanner","barcode-hand-scanner","hand scanner","executive offices","oak molding","ceiling")
 _c9bad=[x[1] for x in _log if any(k in x[1].lower() for k in _C9BAN) or _DENY_RE.search(x[1].lower())]
 assert not _c9bad, f"SEND_BACK cure9 defect blacklist {_c9bad}"
-_open_pairs=list(_chap_open_pairs)  # cure9 opening pairs recorded at pick time
-assert all(_curated(t,c) for c,t in _open_pairs), f"SEND_BACK cure9 chapter-opening subject {_open_pairs}"
-print(f"cure9 blacklist_used {len(_c9bad)} chap_open_subject_true {len(_open_pairs)}/{len(_chap_open)}",flush=True)
+_open_pairs=list(_chap_open_pairs)  # cure10 opening pairs recorded at pick time
+assert len(_open_pairs)==19 and all(t in _OPEN10.get(c,[]) for c,t in _open_pairs), f"SEND_BACK cure10 exact chapter-opening {_open_pairs}"
+_C10BAN=("rio grande","albuquerque","penney","jcpenney","office","antique","christmas shoppers","1898","edwardian","vintage car","crested butte")
+_c10bad=[x[1] for x in _log if any(k in x[1].lower() for k in _C10BAN)]
+assert not _c10bad, f"SEND_BACK cure10 defect blacklist {_c10bad}"
+print(f"cure10 blacklist_used {len(_c10bad)} exact_chap_open {len(_open_pairs)}/19 pairs={_open_pairs}",flush=True)
 print(f"cure7 brand_counts {_brand_n} blacklist_used {len(_c7bad)} chap_open_subject {len(_chap_open)}/{len(_chap_open)}",flush=True)
 assert len(set(x[1] for x in _cta))==len(_cta), "SEND_BACK cta distinct"
 shot_files=[]; shot_n=0
@@ -1205,7 +1252,7 @@ qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "cta_shots":len(_cta),"chapter_fit_pct":_fitpct,"banned_used":_banned_used,
           "visual_pool_base":_base_n,"min_repeat_gap_s":_mingap,
           "chapter_opening_distinct":len(set(_chap_open)),"chapter_opening_shots":len(_chap_open),
-          "visual_manifest_seeded":_seeded,"cure7_brand_counts":dict(_brand_n),"cure7_blacklist_used":_c7bad,"cure7_chapter_opening_subject":len(_chap_open),"cure7_thumbnail_gate":_thumb_gate,"cure9_predicted_fit_pct":_fitpct,"cure9_per_chapter_fit_pct":_chfitpct,"cure9_blacklist_used":_c9bad,"cure9_chapter_opening_subject_true":len(_open_pairs),"cure6_opening60_allowlist":len(_open60),"cure6_opening60_titles":[x[1] for x in _open60],"cure6_chapter_opening_titles":_chap_open,"sourcing_cursor":_cursor,
+          "visual_manifest_seeded":_seeded,"cure7_brand_counts":dict(_brand_n),"cure7_blacklist_used":_c7bad,"cure7_chapter_opening_subject":len(_chap_open),"cure7_thumbnail_gate":_thumb_gate,"cure10_predicted_fit_pct":_fitpct,"cure10_per_chapter_fit_pct":_chfitpct,"cure10_blacklist_used":_c10bad,"cure10_exact_chapter_openings":_open_pairs,"cure9_predicted_fit_pct":_fitpct,"cure9_per_chapter_fit_pct":_chfitpct,"cure9_blacklist_used":_c9bad,"cure9_chapter_opening_subject_true":len(_open_pairs),"cure6_opening60_allowlist":len(_open60),"cure6_opening60_titles":[x[1] for x in _open60],"cure6_chapter_opening_titles":_chap_open,"sourcing_cursor":_cursor,
           "sourcing_cooldowns":_cooldowns,"fetch_429_skips":_fetch_429[0],
           "shot_log":_log,
           "streams":[(s["codec_type"],s.get("width"),s.get("height"))
