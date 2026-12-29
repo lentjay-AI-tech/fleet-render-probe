@@ -45,7 +45,7 @@ jobs:
           grep -E "black_|freeze_" packet/black-freeze.txt > packet/black-freeze-events.txt || true
           rm packet/silence.txt packet/black-freeze.txt
           # Copy small evidence from artifact (no enc, no mp4, no tts cache)
-          for f in qc.json ep51-upload-package-with-infomercial.json ep51-thumbnail-final.jpg ep51-captions-with-infomercial.srt contact-every60s.jpg contact-chapters.jpg asr-qc.json; do
+          for f in qc.json ep51-upload-package-with-infomercial.json ep51-thumbnail-final.jpg ep51-captions-with-infomercial.srt contact-every60s.jpg contact-chapters.jpg asr-qc.json piece-manifest.json credits.txt visuals-used.json; do
             if [ -f "art/$f" ]; then cp "art/$f" "packet/$f"; else echo "MISSING $f"; fi
           done
           python3 - <<'PY'
