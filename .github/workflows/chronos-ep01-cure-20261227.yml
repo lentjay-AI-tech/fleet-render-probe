@@ -76,9 +76,11 @@ jobs:
               if not line: continue
               v=line.split("=",1)[1].strip().strip('"\'') if "=" in line else line
               if v and v not in exhausted and v not in fresh: fresh.append(v)
-          # Prevention gate 2026-12-28 (cure 52267225966): 1..8 exhausted pre-reset;
-          # after 2026-12-28T08:00Z (03:00 ET quota reset) they rejoin AFTER fresh.
-          reset_passed=datetime.datetime.now(datetime.timezone.utc)>=datetime.datetime(2026,12,28,8,0,tzinfo=datetime.timezone.utc)
+          # Prevention gate 2026-12-28 21:13 ET (Robert Rodriguez seat): pool re-exhausted
+          # 2026-12-28T07:54-05:00, fresh 0/9, reset 2026-12-29T03:00-05:00. Stale
+          # 2026-12-28 reset would re-admit dead keys and hammer them; fail closed until
+          # 2026-12-29T08:00Z, then exhausted rejoin AFTER fresh.
+          reset_passed=datetime.datetime.now(datetime.timezone.utc)>=datetime.datetime(2026,12,29,8,0,tzinfo=datetime.timezone.utc)
           pool=fresh+(exhausted if reset_passed else [])
           assert pool, "SEND_BACK no VoiceForge keys in pool"
           with open("work/vf-keys.env","w") as f:
