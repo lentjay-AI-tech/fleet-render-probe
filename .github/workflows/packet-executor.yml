@@ -43,6 +43,19 @@ jobs:
       GOOGLE_DRIVE_ACCESS_TOKEN: ${{ secrets.GOOGLE_DRIVE_ACCESS_TOKEN }}
       BUNDLE_KEY: ${{ secrets.BUNDLE_KEY }}
     steps:
+      - name: Validate packet fields (prevention gate, fail fast)
+        env: {PACKET_JSON: "${{ inputs.packet_json }}", INTENT_ID: "${{ inputs.intent_id }}"}
+        run: |
+          python3 - <<'PY'
+          import json,os,sys
+          try: p=json.loads(os.environ['PACKET_JSON'])
+          except Exception as e: print(f"::error::SEND_BACK packet_json not JSON: {e}"); sys.exit(1)
+          m=[k for k in ('intent_id','label','cwd') if not isinstance(p.get(k),str) or not p[k].strip()]
+          if not isinstance(p.get('cmd'),list) or not p['cmd']: m.append('cmd(non-empty argv list)')
+          if p.get('intent_id') and p['intent_id']!=os.environ['INTENT_ID']: m.append('intent_id!=workflow input')
+          if m: print('::error::SEND_BACK malformed packet missing/invalid: '+', '.join(m)+' (required intent_id,label,cmd,cwd)'); sys.exit(1)
+          print('packet validate PASS intent='+p['intent_id']+' label='+p['label'])
+          PY
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
