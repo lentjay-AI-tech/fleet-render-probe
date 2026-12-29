@@ -56,7 +56,8 @@ def dur(path):
                       "-of","csv=p=0",path]).stdout.strip())
 
 
-script = open(f"{B}/SCRIPT.md").read().strip()
+_script_path = f"{B}/ep54-script-fixed.md" if os.path.exists(f"{B}/ep54-script-fixed.md") else f"{B}/SCRIPT.md"
+script = open(_script_path).read().strip()
 paras = [p.strip() for p in script.split("\n\n") if p.strip()]
 assert len(paras) == NPARA, f"SEND_BACK SCRIPT.md paras {len(paras)} != {NPARA}"
 assert paras[OPEN_PARA].startswith("Subscribe to Closed for Business"), paras[OPEN_PARA][:80]
@@ -68,8 +69,10 @@ assert "Lazarus" in paras[0] and "Value City" in paras[33]
 # Wednesdays/Saturdays. Prevention asserts fail rather than ship defective.
 paras[CTA_PARA] = paras[CTA_PARA].replace(
     "new case files drop Wednesdays and Saturdays at eight",
-    "new case files drop here every night at 8")
-assert "every night at 8" in paras[CTA_PARA]
+    "new case files drop here every night at eight").replace(
+    "new case files drop every night at eight o'clock",
+    "new case files drop here every night at eight")
+assert "every night at eight" in paras[CTA_PARA]
 _old = "One more time on the product, Collapse Case Files"
 _new = ("And the plug, one more time, because it is how these files get made. "
  "First, free: grab the free Collapse Scorecard, five warning signs and a fill-in "
@@ -1090,7 +1093,8 @@ def sheet(pattern, out, cols=6):
     im.save(out,quality=82); print(out, len(files), flush=True)
 sheet("work/frames/f*.jpg", f"{OUT}/contact-every60s.jpg")
 sheet("work/frames/ch*.jpg", f"{OUT}/contact-chapters.jpg")
-pkg = json.load(open(f"{B}/upload-package.json"))
+_pkg_path = f"{B}/ep54-upload-package.json" if os.path.exists(f"{B}/ep54-upload-package.json") else f"{B}/upload-package.json"
+pkg = json.load(open(_pkg_path))
 assert pkg.get("channel_id") == "UCqcJIG2GMOYmv3eYwItKdqQ", pkg.get("channel_id")
 assert pkg.get("playlist_id") == "PLT41D7aO35xQ", pkg.get("playlist_id")
 assert "Lazarus" in pkg.get("title", ""), pkg.get("title")
@@ -1189,7 +1193,8 @@ def _ep54_thumbnail(src, dst):
     return {"mode": "transform-local-photo", "bytes": os.path.getsize(dst),
             "hook": "154 YEARS. (ERASED) white bold square backgrounds",
             "bottom_bar": "black+gold CLOSED FOR BUSINESS / Lazarus"}
-_thumb_gate = _ep54_thumbnail(f"{B}/thumbnail.jpg", f"{OUT}/ep54-thumbnail-final.jpg")
+_thumb_src = f"{B}/ep54-thumbnail-final.jpg" if os.path.exists(f"{B}/ep54-thumbnail-final.jpg") else f"{B}/thumbnail.jpg"
+_thumb_gate = _ep54_thumbnail(_thumb_src, f"{OUT}/ep54-thumbnail-final.jpg")
 qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "size":os.path.getsize(final),"asr_pct":asr_pct,
           "loudnorm_input_i":loud["input_i"],"loudnorm_input_tp":loud["input_tp"],
