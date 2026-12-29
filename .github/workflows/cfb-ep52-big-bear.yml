@@ -7,12 +7,13 @@ on:
       mode: {description: "render|upload", required: true, type: string, default: "render"}
       render_run_id: {description: "render run id (upload mode)", required: false, type: string, default: ""}
       reuse_tts_run_id: {description: "prior render run id with tts cache", required: false, type: string, default: ""}
+      allow_fresh_tts: {description: "true only for intentional full revoice", required: false, type: string, default: "false"}
 concurrency: {group: cfb-ep52, cancel-in-progress: false}
 permissions: {contents: read, actions: read}
 jobs:
   ep52:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 180
     env:
       GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
       GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
@@ -41,7 +42,13 @@ jobs:
           run-id: ${{ inputs.reuse_tts_run_id }}
           github-token: ${{ github.token }}
           path: tts-cache-in
-      - name: Render Ep51
+      - name: Guard TTS cache reuse (prevention gate 2026-12-29)
+        if: inputs.mode == 'render' && inputs.reuse_tts_run_id == '' && inputs.allow_fresh_tts != 'true'
+        run: |
+          echo "::error::render without reuse_tts_run_id revoices 69 chunks and burns VoiceForge quota (run 52566690683). Pass reuse_tts_run_id or allow_fresh_tts=true."
+          exit 1
+      - name: Render Ep52
+        timeout-minutes: 165
         if: inputs.mode == 'render'
         env:
           EP52_PACKET_PASS: "${{ secrets.EP52_PACKET_PASS }}"

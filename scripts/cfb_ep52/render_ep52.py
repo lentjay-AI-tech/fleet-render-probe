@@ -91,6 +91,18 @@ for _ch in vis["chapters"]:
     vis["chapters"][_ch] = [t for t in vis["chapters"][_ch] if t in vis["meta"]]
 print(f"visuals denylist removed {len(_denied)} {_denied[:8]} pool {len(vis['meta'])}", flush=True)
 import time as _time
+# Prevention gate 2026-12-29 (Gene Dodaro watchdog, run 52566690683 >4h;
+# prior success 52452961279 spent 3h18/4h38 in Commons retries): bounded
+# visuals phase. Soft stop 50m once pool>=240, hard stop 75m once pool
+# passes the >=140 gate, absolute fail-fast 100m. Never burn to job timeout.
+_VIS_T0=_time.time(); _VIS_SOFT_S=50*60; _VIS_HARD_S=75*60; _VIS_ABS_S=100*60
+def _vis_deadline():
+    _el=_time.time()-_VIS_T0; _pool=len(vis['meta'])
+    print(f"HEARTBEAT visuals elapsed={_el/60:.1f}m pool={_pool}",flush=True)
+    if _el>=_VIS_ABS_S: return True
+    if _el>=_VIS_HARD_S and _pool>=140: return True
+    if _el>=_VIS_SOFT_S and _pool>=240: return True
+    return False
 _VIS_Q2 = ["grocery storefront Ohio","supermarket aisle shelves","cash register checkout vintage",
  "grocery shopping cart parking lot","meat counter grocery store","supermarket bakery counter",
  "grocery warehouse loading dock","leveraged buyout office building","credit card checkout",
@@ -131,7 +143,7 @@ _VIS_TOPUP2 = ["grocery","food store","market shelves","cashier checkout",
  "food warehouse","storefront retail","market interior","grocery aisle shopping"]
 def _commons(_q, _ci, _cap, _off=0):
     _added = 0; _rej = {}
-    for _try in range(5):
+    for _try in range(3):
         try:
             _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
                     "&generator=search&gsrnamespace=6&gsrlimit=100&gsroffset=" + str(_off) +
@@ -148,7 +160,7 @@ def _commons(_q, _ci, _cap, _off=0):
             _ra = 0
             try: _ra = int(_e.headers.get("Retry-After") or 0)
             except Exception: pass
-            _time.sleep(max(_ra, min(120, 15 * (2 ** _try))) if ("429" in str(_e) or "api" in str(_e)) else 5 * (_try + 1))
+            _time.sleep(min(30, max(_ra, 15 * (2 ** _try))) if ("429" in str(_e) or "api" in str(_e)) else 5 * (_try + 1))
     _pages = sorted((_data.get("query",{}).get("pages",{}) or {}).values(),
                     key=lambda x: x.get("index", 99))
     for _pg in _pages:
@@ -175,21 +187,22 @@ def _commons(_q, _ci, _cap, _off=0):
     print(f"visuals commons ch{_ci} q={_q!r} off{_off} pages{len(_pages)} +{_added} rej{_rej}", flush=True)
     return _added
 for _ci, _q in enumerate(_VIS_Q, 1):
-    if len(vis['meta']) >= 480: break
+    if len(vis['meta']) >= 480 or _vis_deadline(): break
     _added = 0
     for _qq in (_q, _VIS_Q2[_ci-1], _VIS_Q3[_ci-1], _VIS_Q4[_ci-1]):
         if _added >= 28: break
         for _off in (0, 100, 200, 300):
             if _added >= 28: break
-            _n = _commons(_qq, _ci, 28-_added, _off); _added += _n; _time.sleep(3)
+            if _vis_deadline(): break
+            _n = _commons(_qq, _ci, 28-_added, _off); _added += _n; _time.sleep(1)
             if _n == 0 and _off == 0: pass  # deeper page may still yield fresh
     print(f"visuals commons ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
 _ti = 0
 for _off in (0, 100, 200, 300, 400, 500):
     for _q in _VIS_TOPUP + _VIS_TOPUP2:
-        if len(vis["meta"]) >= 384: break
+        if len(vis["meta"]) >= 384 or _vis_deadline(): break
         _ci = (_ti % 15) + 1; _ti += 1
-        _added = _commons(_q, _ci, 24, _off); _time.sleep(3)
+        _added = _commons(_q, _ci, 24, _off); _time.sleep(1)
         print(f"visuals commons topup{_ti} ch{_ci} off{_off} +{_added} pool {len(vis['meta'])}", flush=True)
     if len(vis["meta"]) >= 384: break
 assert len(vis["meta"]) >= 140, f"SEND_BACK visuals pool {len(vis['meta'])} <140 distinct"

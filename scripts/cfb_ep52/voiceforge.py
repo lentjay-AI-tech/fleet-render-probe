@@ -79,7 +79,7 @@ def _gemini_tts(text,voice_name,out,max_attempts=None):
               f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
               data=body,headers={"Content-Type":"application/json","x-goog-api-key":key})
             try:
-                with urllib.request.urlopen(req,timeout=120) as r: resp=json.load(r)
+                with urllib.request.urlopen(req,timeout=60) as r: resp=json.load(r)
                 pcm=base64.b64decode(resp["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
                 if not pcm: raise ValueError('empty audio')
                 raw=Path(str(out)+'.pcm'); raw.write_bytes(pcm)
