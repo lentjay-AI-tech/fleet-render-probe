@@ -634,7 +634,7 @@ _FIT={"Cold Open":["gold circle","kmart","lazarus","federated"],
  "The Discount Threat":["kmart","target","discount","sears","montgomery ward"],
  "Founded 1967":["gold circle","lazarus","federated","plaza","department store","columbus"],
  "The Seventies Spread":["mall","plaza","department store","sears","penney","shopping center"],
- "Outgunned in the Middle":["kmart","target","hills","sears"],
+ "Outgunned in the Middle":["kmart","target","hills","sears","discount","department store","plaza"],
  "The Barcode Coup":["barcode","upc","checkout","cash register","register"],
  "The Worthington Machine":["warehouse","loading dock","distribution","forklift"],
  "Christmas, Staff and Circulars":["christmas","window display","lazarus","circular","newspaper"],
@@ -887,7 +887,7 @@ def _pick(preferred,tcur,name,chap_opening):
         _SCK={"The Barcode Coup":("barcode","upc","checkout","register"),"The Worthington Machine":("warehouse","loading dock"),
          "Outgunned in the Middle":("kmart","sears","target","hills"),"Liquidation Autumn":("vacant","empty","abandoned","dead mall","liquidation","former"),
          "The Ground Target Took":("target",),"The Stores Became Hills":("hills","kmart"),"The Discount Threat":("kmart","target")}
-        if relax<3 and not chap_opening and name not in _SCK and any(any(k in t.lower() for k in ks) for ks in _SCK.values()): return False  # cure9 scarce-subject reserve
+        if relax<4 and not chap_opening and name not in _SCK and any(any(k in t.lower() for k in ks) for ks in _SCK.values()): return False  # cure9 scarce-subject reserve
         if (tcur<60 or chap_opening) and not _curated(t,name): return False
         if _use.get(t,0)>=4: return False
         _br=_brand_of(t)
@@ -903,7 +903,7 @@ def _pick(preferred,tcur,name,chap_opening):
         if relax<3 and sum(1 for x in recent if _series(x[1])==_series(t))>=2+relax: return False
         # relax>=3: cluster/series/reserve lifted; repeat/gap/brand/ban/fit stay hard
         return True
-    for relax in (0,1,2,3):
+    for relax in (0,1,2,3,4):
         for pool in pools:
             cand=[t for t in pool if ok(t,relax)]
             if cand:
@@ -926,7 +926,7 @@ for s,e,name in chap_bounds:
     if name=="Paid promotion": _plan.append((s,e,name,0,None)); continue
     titles=[x for x in vis["chapters"][str(name2idx.get(name,12))] if x in img_path]
     tcur,k=s,0
-    _scale=1.9 if name in ("The Barcode Coup","The Worthington Machine") else (1.45 if name=="Christmas, Staff and Circulars" else (1.35 if name in ("Liquidation Autumn","Aftershocks") else 1.0))  # cure9 scarce distinct supply fit11
+    _scale=1.9 if name in ("The Barcode Coup","The Worthington Machine") else (1.45 if name=="Christmas, Staff and Circulars" else (1.35 if name in ("Liquidation Autumn","Aftershocks","Outgunned in the Middle") else 1.0))  # cure9 scarce distinct supply fit11
     while tcur<e-0.05:
         d=min((6.0,5.0,7.0,6.0,5.0,6.0)[k%6]*_scale,e-tcur)
         _plan.append((tcur,tcur+d,name,k,_pick(titles,tcur,name,k==0)))
