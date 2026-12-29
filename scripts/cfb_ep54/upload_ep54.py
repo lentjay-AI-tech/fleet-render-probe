@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Ep54 upload: private+publishAt 2027-01-02T01:00:00Z, dedupe exact title,
+thumb/captions/playlist/AI YES, verify. Modelled exactly on
+scripts/cfb_ep53/upload_ep53.py, adapted Gold Circle -> Lazarus/Macy's."""
+import json, os, sys, time
+from google.oauth2.credentials import Credentials
+from google.auth.transport.requests import AuthorizedSession
+W=os.environ.get("WORK","work/a")
+pkg=json.load(open(f"{W}/ep54-upload-package-with-infomercial.json"))
+# PREVENTION GATE: only Ep54 CTA-fixed artifact may upload (Scorecard-first
+# closing, no opening CTA); stale/other-episode artifacts held.
+assert pkg.get("cta_fix")=="2026-12-29-ep54-cta-v1", "HOLD: artifact predates Ep54 CTA fix, rebuild + fresh judge >90 every part required"
+assert "Lazarus" in pkg.get("title",""), pkg.get("title")
+
+# METADATA CURE modelled on Ep53 2026-12-28: canonical cured description+pin;
+# chapters16 incl Paid promotion + City Center, Scorecard first, disclosure.
+_DESC = "Closed for Business — the rise and fall of the chains America grew up with. Subscribe for a new case file every night at 8PM ET.\n\nFREE first — grab the free Collapse Scorecard (5 warning signs, score any company in about 10 minutes): https://muse.ai/s/closed-for-business-downloads-72291bc9-xrt6xz4xiq0haxt/utlcafssKw5vmgkbCZSSrz3cLYppmRRUojQmrkh8HK4\nJoin the free list for release notices: https://jasons-newsletter-d9a419.beehiiv.com/\n\nLazarus was Columbus for 154 years. Founded in 1851 in a one-room men's clothing shop, it became the city's living room, helped found Federated Department Stores in 1929 — Federated's first president was Fred Lazarus Jr. — and dominated central Ohio. Then, on March 6, 2005, the company Lazarus helped create retired its founding name and converted every store to Macy's. This is the full case file.\n\nCollapse Case Files, Volume Eleven ($29): https://buy.stripe.com/fZu7sM9NXgOkg9M0rbbMQ0l\nBoardroom Blunders checklist ($19): https://buy.stripe.com/eVqdRa7FPeGc2iW2zjbMQ05\nVolume Eleven + Checklist bundle ($39): https://buy.stripe.com/cNi3cw2lvbu0cXA2zjbMQ0m\n\nCollapse Watch — spot the next collapse before it happens:\nDead Company Walking: The 12 Warning Signs ($29): https://buy.stripe.com/bJebJ2d090Pmg9M8XHbMQ0F\nCollapse Watch Monthly Watchlist ($12/month): https://buy.stripe.com/14A6oIgcl0Pm2iW2zjbMQ0G\nCheck My Company scored report ($49): https://buy.stripe.com/9B6aEY8JTeGc5v87TDbMQ0H\nEducation and information from public facts only — not financial advice.\n\nDisclosure: this video contains paid promotion for our own digital products. As an Amazon Associate I earn from qualifying purchases.\n\nCHAPTERS\n{chapters}\n\nNEXT EPISODE: Value City — Columbus's off-price giant, 91 years from 1917 to its 2008 liquidation.\n\nPhoto and footage credits: Wikimedia Commons / Openverse / Internet Archive (CC BY / CC BY-SA / CC0 / public domain). Full per-asset credits in the production package.\n\nNewark AI Audits — Is AI recommending your competitors instead of you? Get found by AI search: https://justjay472026.github.io/newark-ai-audits/ — call 740-258-4752\n\nNew episodes every night at 8 o'clock (8PM ET).\nWatch the full Dead Retailers playlist: https://www.youtube.com/playlist?list=PLT41D7aO35xQ"
+_PIN = "FREE first — grab the free Collapse Scorecard (5 warning signs, score any company in about 10 minutes): https://muse.ai/s/closed-for-business-downloads-72291bc9-xrt6xz4xiq0haxt/utlcafssKw5vmgkbCZSSrz3cLYppmRRUojQmrkh8HK4\nCollapse Case Files, Volume Eleven ($29): https://buy.stripe.com/fZu7sM9NXgOkg9M0rbbMQ0l\nBoardroom Blunders checklist ($19): https://buy.stripe.com/eVqdRa7FPeGc2iW2zjbMQ05\nVolume Eleven + Checklist bundle ($39): https://buy.stripe.com/cNi3cw2lvbu0cXA2zjbMQ0m\nCollapse Watch: Dead Company Walking guide ($29) https://buy.stripe.com/bJebJ2d090Pmg9M8XHbMQ0F · Monthly Watchlist ($12/month) https://buy.stripe.com/14A6oIgcl0Pm2iW2zjbMQ0G · Check My Company report ($49) https://buy.stripe.com/9B6aEY8JTeGc5v87TDbMQ0H\nDisclosure: paid promotion for our own digital products. As an Amazon Associate I earn from qualifying purchases.\nFull Dead Retailers playlist: https://www.youtube.com/playlist?list=PLT41D7aO35xQ\nAnd if you have any ideas for new episodes, please leave a comment."
+def _cure_pkg(pkg, chapters):
+    assert len(chapters) == 16 and any(c.endswith("Paid promotion") for c in chapters) and any("City Center" in c for c in chapters), chapters
+    pkg["description"] = _DESC.format(chapters="\n".join(chapters))
+    pkg["comment_text"] = _PIN; pkg["metadata_cure"] = "2026-12-29-ep54-v1"
+    d = pkg["description"]
+    assert d.index("Collapse Scorecard") < d.index("buy.stripe.com")
+    assert d.count("buy.stripe.com") == 6 and pkg["comment_text"].count("buy.stripe.com") == 6
+    for m in ("As an Amazon Associate I earn from qualifying purchases", "PLT41D7aO35xQ", "justjay472026.github.io/newark-ai-audits"):
+        assert m in d and (m in pkg["comment_text"] or "newark" in m), m
+    assert pkg["comment_text"].startswith("FREE first")
+    assert pkg["privacy"] == "private" and pkg["publishAt"] == "2027-01-02T01:00:00Z"
+    return pkg
+_cure_pkg(pkg,pkg["chapters"])
+assert "Collapse Scorecard" in pkg["description"] and pkg["comment_text"].startswith("FREE first")
+assert pkg.get("end_screen",{}).get("required") is True
+assert pkg["privacy"]=="private" and pkg["publishAt"]=="2027-01-02T01:00:00Z"
+assert pkg["ai_disclosure"] is True and pkg["made_for_kids"] is False and pkg["paid_promotion"] is True
+video=f"{W}/final-ep54-4k.mp4"; thumb=f"{W}/ep54-thumbnail-final.jpg"; caps=f"{W}/ep54-captions-with-infomercial.srt"
+for p in (video,thumb,caps): assert os.path.getsize(p)>1000,p
+s=AuthorizedSession(Credentials.from_authorized_user_info(json.loads(os.environ["YT_TOKEN_CFB_JSON"])))
+r=s.get("https://www.googleapis.com/youtube/v3/channels",params={"part":"id,contentDetails","mine":"true"})
+if not r.ok: print("CHANNELS_ERR",r.status_code,r.text[:600],flush=True)
+r.raise_for_status()
+ch=r.json()["items"][0]; assert ch["id"]==pkg["channel_id"],ch["id"]
+uploads=ch["contentDetails"]["relatedPlaylists"]["uploads"]; page=None; n=0
+while True:
+    kw={"part":"snippet","playlistId":uploads,"maxResults":50}
+    if page: kw["pageToken"]=page
+    d=s.get("https://www.googleapis.com/youtube/v3/playlistItems",params=kw).json()
+    for it in d.get("items",[]):
+        n+=1
+        assert it["snippet"]["title"]!=pkg["title"],f"DUPLICATE {it['snippet']['resourceId']['videoId']}"
+    page=d.get("nextPageToken")
+    if not page: break
+print("dedupe scanned",n,"exact-title hits 0",flush=True)
+size=os.path.getsize(video)
+meta={"snippet":{"title":pkg["title"],"description":pkg["description"],"tags":pkg["tags"],
+"categoryId":pkg["category_id"],"defaultLanguage":"en"},
+"status":{"privacyStatus":"private","publishAt":pkg["publishAt"],
+"selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}
+r=s.post("https://www.googleapis.com/upload/youtube/v3/videos",
+ params={"uploadType":"resumable","part":"snippet,status"},
+ headers={"Content-Type":"application/json; charset=UTF-8","X-Upload-Content-Length":str(size),
+ "X-Upload-Content-Type":"video/mp4"},data=json.dumps(meta)); r.raise_for_status()
+loc=r.headers["Location"]; vid=None
+with open(video,"rb") as f:
+    off=0
+    while off<size:
+        data=f.read(8*1024*1024); end=off+len(data)-1
+        r=s.put(loc,headers={"Content-Length":str(len(data)),"Content-Range":f"bytes {off}-{end}/{size}"},data=data)
+        if r.status_code in (200,201): vid=r.json()["id"]; break
+        assert r.status_code==308,r.text[:300]
+        off=end+1; print(f"{off/size*100:.0f}%",flush=True)
+assert vid; print("UPLOAD_COMPLETE",vid,"https://www.youtube.com/watch?v="+vid,flush=True)
+json.dump({"video_id":vid,"url":"https://www.youtube.com/watch?v="+vid},open("result-ep54.json","w"))
+def retry(label,fn):
+    for i in range(5):
+        r=fn(); print(label,i+1,r.status_code,flush=True)
+        if r.status_code<300: return r
+        if r.status_code in (429,500,502,503) and i<4: time.sleep([60,180,300,600][i]); continue
+        print(label,"FAILED pending (never re-upload):",r.text[:200]); return r
+retry("thumbnail",lambda:s.post("https://www.googleapis.com/upload/youtube/v3/thumbnails/set",
+ params={"videoId":vid},headers={"Content-Type":"image/jpeg"},data=open(thumb,"rb").read()))
+srt=open(caps,"rb").read(); b="----cfbboundary"
+cap=json.dumps({"snippet":{"videoId":vid,"language":"en","name":"","isDraft":False}})
+body=(f"--{b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{cap}\r\n"
+ f"--{b}\r\nContent-Type: application/octet-stream\r\n\r\n").encode()+srt+f"\r\n--{b}--".encode()
+retry("captions",lambda:s.post("https://www.googleapis.com/upload/youtube/v3/captions",
+ params={"uploadType":"multipart","part":"snippet"},
+ headers={"Content-Type":f"multipart/related; boundary={b}"},data=body))
+retry("playlist",lambda:s.post("https://www.googleapis.com/youtube/v3/playlistItems",
+ params={"part":"snippet"},json={"snippet":{"playlistId":pkg["playlist_id"],
+ "resourceId":{"kind":"youtube#video","videoId":vid}}}))
+if pkg.get("comment_text"):
+    retry("comment",lambda:s.post("https://www.googleapis.com/youtube/v3/commentThreads",
+     params={"part":"snippet"},json={"snippet":{"videoId":vid,"topLevelComment":
+     {"snippet":{"textOriginal":pkg["comment_text"]}}}}))
+v=s.get("https://www.googleapis.com/youtube/v3/videos",params={"part":"snippet,status","id":vid}).json()["items"][0]
+print("VERIFY",json.dumps({"id":vid,"title":v["snippet"]["title"],"privacy":v["status"].get("privacyStatus"),
+"publishAt":v["status"].get("publishAt"),"madeForKids":v["status"].get("madeForKids"),
+"thumbnails":list(v["snippet"].get("thumbnails",{}).keys())}),flush=True)
+print("STUDIO-OWED paid promotion YES + end screen playlist/subscribe final20s + pin comment + AI toggle verify",vid)
