@@ -1,0 +1,57 @@
+name: etp-cure3-20261228
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url: {required: true, type: string}
+      src_url_base: {required: true, type: string}
+      cure3_url_base: {required: true, type: string}
+concurrency: {group: "etp-render-P1", cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  cure3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - name: fetch bundle v4 + cure2/cure3 sources
+        env:
+          BUNDLE_URL: "${{ inputs.bundle_url }}"
+          SRC: "${{ inputs.src_url_base }}"
+          CURE3: "${{ inputs.cure3_url_base }}"
+        run: |
+          mkdir -p bundle src
+          curl -fsSL --retry 3 "$BUNDLE_URL" -o /tmp/bundle.zip
+          unzip -q -o /tmp/bundle.zip -d bundle
+          for f in render-v8.py rebuild_clips.py dl-SHAXvnqmEzk-360_500.mp4 dl-yOlU_4pzft4-185_370.mp4 dl-H0qIlkgIlKY-0_180.mp4 dl-H0qIlkgIlKY-180_300.mp4 dl-H0qIlkgIlKY-300_470.mp4 dl-H0qIlkgIlKY-470_650.mp4 dl-3orZrYPCJpQ-0_180.mp4 dl-3orZrYPCJpQ-180_300.mp4 scout-LmVCjs4c-So-0_600.mp4 dl-sBaWiWknU6A-0_320.webm; do
+            curl -fsSL --retry 3 "$SRC/$f" -o "src/$f"
+          done
+          curl -fsSL --retry 3 "$CURE3/rebuild_cure3.py" -o src/rebuild_cure3.py
+          curl -fsSL --retry 3 "$CURE3/render-v8-cure3.py" -o src/render-v8-cure3.py
+          ls -la src bundle | head -60
+      - name: cure2 rebuild then cure3 rebuild, render v8 per-segment parity gate
+        run: |
+          cp src/render-v8-cure3.py bundle/render.py
+          cp src/rebuild_clips.py bundle/rebuild_clips.py
+          cp src/rebuild_cure3.py bundle/rebuild_cure3.py
+          cd bundle
+          python3 rebuild_clips.py
+          python3 rebuild_cure3.py
+          grep -c "{chapters}" config.json || echo "chapters placeholder absent OK"
+          grep -n "Style: Cap\|Style: Low" render.py
+          python3 render.py P1
+          ffprobe -v error -show_entries stream=codec_type,duration,nb_frames -show_entries format=duration,size -of default=nw=1 final-P1.mp4
+          for t in 70 162 189 218 402 462 686 833 836 839; do ffmpeg -v error -y -ss $t -i final-P1.mp4 -frames:v 1 -vf scale=640:360,format=yuvj420p defect-$t.jpg; done
+          ffmpeg -v error -y -i defect-70.jpg -i defect-162.jpg -i defect-189.jpg -i defect-218.jpg -i defect-402.jpg -filter_complex "hstack=inputs=5" defects1.jpg
+          ffmpeg -v error -y -i defect-462.jpg -i defect-686.jpg -i defect-833.jpg -i defect-836.jpg -i defect-839.jpg -filter_complex "hstack=inputs=5" defects2.jpg
+          ffmpeg -v error -y -i defects1.jpg -i defects2.jpg -filter_complex "vstack=inputs=2" defects.jpg
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-final-P1", path: "bundle/final-P1.mp4", retention-days: 7, compression-level: 0}
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-defects-P1", path: "bundle/defects.jpg", retention-days: 7}
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-qc-P1", path: "bundle/qc-P1.json", retention-days: 7}
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-meta-P1", path: "bundle/upload-metadata.json", retention-days: 7}
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-manifest-P1", path: "bundle/clips-manifest.json", retention-days: 7}
