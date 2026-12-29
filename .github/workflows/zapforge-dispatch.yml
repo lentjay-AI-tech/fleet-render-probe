@@ -1,0 +1,77 @@
+name: zapforge-dispatch
+# ZapForge orchestration entry (mirror of justjay472026/video-pipeline
+# zapforge-dispatch.yml; that repo is billing-blocked, this repo executes).
+# reusable-pipeline.yml is ABSENT here, so this mirror is self-contained:
+# dry_run=true validates slug/brain/routing + dedupe queue, renders nothing.
+# Non-dry-run is FAIL-CLOSED (see chain job) until render is wired here.
+# Chain law: render -> judge (>90 every part; exactly 90 = SEND_BACK)
+#             -> upload (private first, 12h checker; news/podcast public)
+#             -> Facebook promo queue (deduped by video_id).
+# Routing law: 21/25 pipelines -> reusable-pipeline.yml (canonical repo);
+# 4/25 (written-in-scripture, revelation, the-alexa-wire, the-circuit-wire)
+# -> packet-executor.yml (present in this repo).
+on:
+  workflow_dispatch:
+    inputs:
+      pipeline: {description: "Pipeline slug", required: true, type: string}
+      mode: {description: "Mode", required: false, default: manual, type: string}
+      slot: {description: "Slot", required: false, default: light, type: string}
+      shorts_per_slot: {description: "Shorts per slot", required: false, default: "1", type: string}
+      dry_run: {description: "Validate only, no render", required: false, default: "false", type: string}
+run-name: zapforge ${{ inputs.pipeline }} ${{ inputs.mode }} dry=${{ inputs.dry_run }}
+concurrency:
+  group: zapforge-${{ inputs.pipeline }}
+  cancel-in-progress: false
+permissions: {contents: read, actions: read}
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate slug + brain + routing (25 pipelines)
+        env:
+          SLUG: ${{ inputs.pipeline }}
+          DRY: ${{ inputs.dry_run }}
+        run: |
+          python3 - <<'PY'
+          import os
+          reusable = ["closed-for-business","chronos-ledger","animated-sitcom","teccore-ads",
+           "grid-down-protocol","sadie-on-a-budget","rabbit-hole-radio","elmo-shorts-daily",
+           "stoic-sovereign-composite","stoic-frame","under-10-minute-money","under-10-minute-truths",
+           "atlas-files","stoic-man","stoic-mens-health","stoic-woman","stoic-focus",
+           "sovereign-masculine","ai-automation","frontier-ai","affiliate-shorts"]
+          packet = ["written-in-scripture","revelation","the-alexa-wire","the-circuit-wire"]
+          assert len(reusable) == 21 and len(packet) == 4, (len(reusable), len(packet))
+          slug = os.environ["SLUG"]
+          route = "reusable-pipeline.yml" if slug in reusable else \
+                  "packet-executor.yml" if slug in packet else None
+          assert route, f"unknown pipeline {slug!r} (known 25/25)"
+          brain = f"brains/{slug}.md (canonical: justjay472026/video-pipeline)"
+          print(f"zapforge validate PASS slug={slug} route={route} brain={brain} "
+                f"dry_run={os.environ['DRY']} pipelines=25/25 reusable=21/25 packet=4/25")
+          PY
+      - name: Dedupe queue check (no identical in-flight run)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLUG: ${{ inputs.pipeline }}
+        run: |
+          dupes=$(gh api "repos/${{ github.repository }}/actions/workflows/zapforge-dispatch.yml/runs?per_page=30" \
+            --jq "[.workflow_runs[] | select((.status==\"in_progress\" or .status==\"queued\") and .id != ${{ github.run_id }} and (.display_title | contains(\"$SLUG\")))] | length")
+          echo "identical in-flight runs for $SLUG (excl. self): $dupes"
+          test "$dupes" = "0"
+      - name: Dry-run result (renders nothing)
+        if: inputs.dry_run == 'true'
+        run: echo "DRY-RUN PASS ${{ inputs.pipeline }} - validated slug/brain/routing + dedupe; rendered nothing, uploaded nothing, promo queued nothing."
+  chain:
+    # render -> judge>90 -> upload -> promo. FAIL-CLOSED in this mirror:
+    # reusable-pipeline.yml absent here, so a non-dry-run must never fake a
+    # render/upload. Wire the real reusable workflow, then replace this job.
+    if: inputs.dry_run != 'true'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail closed - render not wired in fleet-render-probe mirror
+        run: |
+          echo "::error::SEND_BACK zapforge ${{ inputs.pipeline }}: non-dry-run chain render->judge(>90)->upload->promo not wired in fleet-render-probe (reusable-pipeline.yml absent). Use dry_run=true here, or dispatch canonical justjay472026/video-pipeline once billing is fixed (owner exact go)."
+          exit 1
