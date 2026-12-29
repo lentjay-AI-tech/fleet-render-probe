@@ -802,7 +802,7 @@ def _cluster(t):
     for k,v in _CL:
         if k in x: return v
     return _series(x).split()[0] if _series(x).split() else "other"
-_use={}; _log=[]; _plan=[]; _chap_open=[]
+_use={}; _log=[]; _plan=[]; _chap_open=[]; _chap_open_pairs=[]
 # CURE6 explicit allowlist: chapter openings + opening60 ONLY these exact
 # curated titles per chapter subject (retail/department/Gold Circle/Kmart/
 # Hills-via-Target-Kmart/Federated/Lazarus/Columbus era); no logo cards,
@@ -919,7 +919,7 @@ def _pick(preferred,tcur,name,chap_opening):
                 _br=_brand_of(t)
                 if _br: _brand_n[_br]=_brand_n.get(_br,0)+1
                 _log.append((round(tcur,1),t,_cluster(t),name,_is_fit(t,preferred,name)))
-                if chap_opening: _chap_open.append(t)
+                if chap_opening: _chap_open.append(t); _chap_open_pairs.append((name,t))
                 return t
     raise AssertionError(f"SEND_BACK no visual t={tcur} {name} pool={_base_n} used={len(_use)}")
 for s,e,name in chap_bounds:
@@ -962,7 +962,7 @@ assert all(_subject_ok(t) for t in _chap_open), f"SEND_BACK cure7 chap-open subj
 _C9BAN=("woolworth","bellotto","dresden","zwinger","sotheby","painting","mausoleum","ace hardware","rock arch","natural arch","arches","se vende","venta","flood","ccd barcode scanner","barcode-hand-scanner","hand scanner","executive offices","oak molding","ceiling")
 _c9bad=[x[1] for x in _log if any(k in x[1].lower() for k in _C9BAN) or _DENY_RE.search(x[1].lower())]
 assert not _c9bad, f"SEND_BACK cure9 defect blacklist {_c9bad}"
-_open_pairs=[(x[3],x[1]) for x in _log if x[1] in _chap_open]
+_open_pairs=list(_chap_open_pairs)  # cure9 opening pairs recorded at pick time
 assert all(_curated(t,c) for c,t in _open_pairs), f"SEND_BACK cure9 chapter-opening subject {_open_pairs}"
 print(f"cure9 blacklist_used {len(_c9bad)} chap_open_subject_true {len(_open_pairs)}/{len(_chap_open)}",flush=True)
 print(f"cure7 brand_counts {_brand_n} blacklist_used {len(_c7bad)} chap_open_subject {len(_chap_open)}/{len(_chap_open)}",flush=True)
