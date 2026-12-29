@@ -15,7 +15,12 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-liberation && ffmpeg -version | head -1 && nproc && ls magi2/
       - name: probe
         if: ${{ inputs.probe_only }}
-        run: python3 -m py_compile magi2/render_magi2.py && echo PROBE_OK
+        run: |
+          python3 -m py_compile magi2/render_magi2.py
+          ffmpeg -v error -y -f lavfi -i color=c=blue:s=1280x720 -f lavfi -i color=c=red@0.5:s=1920x1080,format=rgba -filter_complex "[0:v]scale=768:432,split=2[za][zb];[za]zoompan=z='1+0.08*on/24':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=24:s=640x360:fps=12[va];[zb]zoompan=z='1.14+0.08*on/24':x='(iw-iw/zoom)*0.75':y='(ih-ih/zoom)*0.3':d=24:s=640x360:fps=12[vb];[va][vb]concat=n=2:v=1:a=0[v0];[1:v]scale=640:360,format=rgba[ov1];[v0][ov1]overlay=0:0:enable='between(t,0,2)'[vout]" -map "[vout]" -frames:v 48 -c:v libx264 -preset ultrafast /tmp/probe-still.mp4
+          ffmpeg -v error -y -f lavfi -i testsrc2=s=1280x720:r=24:d=2 -filter_complex "[0:v]scale=640:360,fps=12,trim=end_frame=24,setpts=PTS-STARTPTS,split=2[pa][pb];[pb]reverse[pr];[pa][pr]concat=n=2:v=1:a=0,loop=loop=-1:size=48,trim=end_frame=72,setpts=PTS-STARTPTS,format=yuv420p[v0]" -map "[v0]" -frames:v 72 -c:v libx264 -preset ultrafast /tmp/probe-pp.mp4
+          ffprobe -v error -count_frames -show_entries stream=nb_read_frames -of csv=p=0 /tmp/probe-still.mp4 /tmp/probe-pp.mp4
+          echo PROBE_OK
       - name: fetch bundle
         if: ${{ !inputs.probe_only }}
         env: {GH_TOKEN: "${{ github.token }}"}
@@ -23,7 +28,7 @@ jobs:
           gh release view "${{ inputs.bundle_tag }}" --repo "${{ github.repository }}" --json isDraft -q .isDraft | grep -qx false
           gh release download "${{ inputs.bundle_tag }}" --repo "${{ github.repository }}" --pattern 'magi2-bundle.tar.gz' --dir /tmp
           mkdir -p packet && tar -xzf /tmp/magi2-bundle.tar.gz -C packet
-          find packet -maxdepth 2 | head -60
+          find packet -maxdepth 3 | sort | head -80
           ffprobe -v error -show_entries format=duration,size -of csv=p=0 packet/audio.m4a
       - name: render
         if: ${{ !inputs.probe_only }}
@@ -34,8 +39,8 @@ jobs:
           ffprobe -v error -show_entries stream=codec_name,width,height,duration -show_entries format=duration,size -of default=noprint_wrappers=1 final-magi2-2200.mp4
           sha256sum final-magi2-2200.mp4
           time ffmpeg -v error -i final-magi2-2200.mp4 -f null - && echo DECODE_OK
-          for t in 3 30 150 300 450 590; do ffmpeg -v error -y -ss $t -i final-magi2-2200.mp4 -frames:v 1 -vf scale=640:360 frame-$t.jpg; done
-          ffmpeg -v error -y -i frame-3.jpg -i frame-30.jpg -i frame-150.jpg -i frame-300.jpg -i frame-450.jpg -i frame-590.jpg -filter_complex "[0][1][2][3][4][5]xstack=inputs=6:layout=0_0|640_0|1280_0|0_360|640_360|1280_360" final-frames.jpg
+          for t in 3 8 30 150 300 396 450 590; do ffmpeg -v error -y -ss $t -i final-magi2-2200.mp4 -frames:v 1 -vf scale=640:360 frame-$t.jpg; done
+          ffmpeg -v error -y -i frame-3.jpg -i frame-8.jpg -i frame-30.jpg -i frame-150.jpg -i frame-300.jpg -i frame-396.jpg -i frame-450.jpg -i frame-590.jpg -filter_complex "[0][1][2][3][4][5][6][7]xstack=inputs=8:layout=0_0|640_0|1280_0|1920_0|0_360|640_360|1280_360|1920_360" final-frames.jpg
           ffmpeg -v error -y -ss 30 -i final-magi2-2200.mp4 -frames:v 1 -vf scale=960:540 caption-proof.jpg
           ls -l final-magi2-2200.mp4 final-frames.jpg caption-proof.jpg
       - uses: actions/upload-artifact@v4
