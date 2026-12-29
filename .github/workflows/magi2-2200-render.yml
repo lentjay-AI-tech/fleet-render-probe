@@ -1,0 +1,49 @@
+name: magi2-2200-render
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_tag: {required: false, type: string, default: ""}
+      probe_only: {required: false, type: boolean, default: false}
+permissions: {contents: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-liberation && ffmpeg -version | head -1 && nproc && ls magi2/
+      - name: probe
+        if: ${{ inputs.probe_only }}
+        run: python3 -m py_compile magi2/render_magi2.py && echo PROBE_OK
+      - name: fetch bundle
+        if: ${{ !inputs.probe_only }}
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release view "${{ inputs.bundle_tag }}" --repo "${{ github.repository }}" --json isDraft -q .isDraft | grep -qx false
+          gh release download "${{ inputs.bundle_tag }}" --repo "${{ github.repository }}" --pattern 'magi2-bundle.tar.gz' --dir /tmp
+          mkdir -p packet && tar -xzf /tmp/magi2-bundle.tar.gz -C packet
+          find packet -maxdepth 2 | head -60
+          ffprobe -v error -show_entries format=duration,size -of csv=p=0 packet/audio.m4a
+      - name: render
+        if: ${{ !inputs.probe_only }}
+        run: time python3 magi2/render_magi2.py packet
+      - name: verify
+        if: ${{ !inputs.probe_only }}
+        run: |
+          ffprobe -v error -show_entries stream=codec_name,width,height,duration -show_entries format=duration,size -of default=noprint_wrappers=1 final-magi2-2200.mp4
+          sha256sum final-magi2-2200.mp4
+          time ffmpeg -v error -i final-magi2-2200.mp4 -f null - && echo DECODE_OK
+          for t in 3 30 150 300 450 590; do ffmpeg -v error -y -ss $t -i final-magi2-2200.mp4 -frames:v 1 -vf scale=640:360 frame-$t.jpg; done
+          ffmpeg -v error -y -i frame-3.jpg -i frame-30.jpg -i frame-150.jpg -i frame-300.jpg -i frame-450.jpg -i frame-590.jpg -filter_complex "[0][1][2][3][4][5]xstack=inputs=6:layout=0_0|640_0|1280_0|0_360|640_360|1280_360" final-frames.jpg
+          ffmpeg -v error -y -ss 30 -i final-magi2-2200.mp4 -frames:v 1 -vf scale=960:540 caption-proof.jpg
+          ls -l final-magi2-2200.mp4 final-frames.jpg caption-proof.jpg
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.probe_only }}
+        with:
+          name: magi2-2200-final
+          retention-days: 3
+          path: |
+            final-magi2-2200.mp4
+            final-frames.jpg
+            caption-proof.jpg
