@@ -63,7 +63,7 @@ jobs:
           cp scripts/cfb_ep52/fixes/visuals.json work/bundle/visuals.json
           echo "e9cb77b17746cfff2a46ca653fc6d1b44e659935010251ff3e90a1be9edb19dc  work/bundle/ep52-script-fixed.md" | sha256sum -c -
           echo "8592dc6653d09ee30a70e82ef4ba0f211f30ffcc75373295dbfacc821da22308  work/bundle/ep52-upload-package.json" | sha256sum -c -
-          echo "1257af58347c9dfd9bd1732075e4c2d669333eddcc0d47c9f6abf711b7a4659e  work/bundle/ep52-thumbnail-final.jpg" | sha256sum -c -
+          echo "e2ef79396e9975e54e34eb2ae7383fd6829c4e6c900f4d3beae0a964a0c4e195  work/bundle/ep52-thumbnail-final.jpg" | sha256sum -c -
           echo "23b4d8045c605a3007c256b794c192353f5b8df498560f1c3f2631bfcb79e179  work/bundle/visuals.json" | sha256sum -c -
           if [ -f tts-cache-in/tts-cache.tar.enc ]; then
             mkdir -p work/tts

@@ -51,16 +51,41 @@ _VIS_DENY = ("real canadian superstore","giant hypermarket","kota damansara",
              "sears","kroger","windsor family credit union","wfcu","commodore",
              "tegut","morrisons","ikea","sm supermarket","recife","jervis",
              "toronto","australian supermarket","delft","munich","hyderabad",
-             "belarus","moscow","tauberbischofsheim","wetherby","logo")
+             "belarus","moscow","tauberbischofsheim","wetherby","logo",
+             "aldi","jumbo","walmart","flybuys","publix","kmart","rite aid",
+             "dollar tree","dollar general","trader joe","iga","tesco",
+             "carrefour","lidl","safeway","albertsons","whole foods","costco",
+             "sam s club","spar","auchan","coles","woolworths","asda",
+             "sainsbury","waitrose","netto","ah delft","albert heijn",
+             "postcard","post card","toothbrush","toothpaste","sausage",
+             "berlin","quebec","ontario","edmonton","hangzhou","lancashire",
+             "geograph","london uk","london museum","pernambuco","brazil",
+             "australia","canadian","canada","germany","netherlands",
+             "nederland","dutch","slamannan","westmead","oka","alexandra hill")
 _VIS_FIT = ("supermarket","grocery","store","ohio","columbus","checkout",
-            "shopping cart","produce","butcher","warehouse","closing","empty")
+            "shopping cart","produce","butcher","warehouse","closing","empty",
+            "cashier","aisle","shelves","shelf","cart","market","bakery",
+            "deli","meat","freezer","parking","storefront","main street",
+            "downtown","office","bank","credit","register","clerk",
+            "customer","loading dock","forklift","pallets","liquidation",
+            "vacant","abandoned","retail","food")
+def _vis_norm(_s):
+    return re.sub(r"[^a-z0-9]+", " ", _up.unquote(str(_s or "")).lower()).strip()
+def _vis_banned(_title, _url=""):
+    _n = " " + _vis_norm(_title) + " " + _vis_norm(_url) + " "
+    return next((d for d in _VIS_DENY
+                 if re.search(r"\b" + re.escape(d) + r"\b", _n)), None)
+def _vis_fit(_title):
+    _n = " " + _vis_norm(_title) + " "
+    return any(re.search(r"\b" + re.escape(f) + r"\b", _n) for f in _VIS_FIT)
 _VIS_Q = ["Columbus Ohio supermarket","Ohio grocery store","vintage supermarket interior",
  "supermarket checkout counter","grocery store produce section","butcher shop counter vintage",
  "supermarket shopping carts","Ohio shopping center","supermarket warehouse forklift",
  "bankruptcy store closing sale","discount grocery store","empty supermarket shelves",
  "closed grocery store","small town Ohio main street stores","abandoned supermarket"]
 vis = json.load(open(f"{B}/visuals.json"))
-_denied = [t for t in list(vis["meta"]) if any(d in t.lower() for d in _VIS_DENY)]
+_denied = [t for t in list(vis["meta"])
+           if _vis_banned(t, vis["meta"][t].get("url", ""))]
 for _t in _denied: vis["meta"].pop(_t, None)
 for _ch in vis["chapters"]:
     vis["chapters"][_ch] = [t for t in vis["chapters"][_ch] if t in vis["meta"]]
@@ -110,7 +135,7 @@ def _commons(_q, _ci, _cap, _off=0):
         try:
             _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
                     "&generator=search&gsrnamespace=6&gsrlimit=100&gsroffset=" + str(_off) +
-                    "&maxlag=5&gsrsearch=" + _up.quote(_q + " filetype:bitmap") +
+                    "&maxlag=5&gsrsearch=" + _up.quote((_q if re.search(r"\b(ohio|columbus|united states|american|vintage|historic|1950s|1960s|1970s)\b", _q.lower()) else _q + " United States") + " filetype:bitmap") +
                     "&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1600")
             _req = urllib.request.Request(_url, headers={
                 "User-Agent":"ClosedForBusinessEp52/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
@@ -132,12 +157,13 @@ def _commons(_q, _ci, _cap, _off=0):
         _low = _title.lower()
         def _no(_r):
             _rej[_r] = _rej.get(_r, 0) + 1
+        _u0 = _ii.get("thumburl") or _ii.get("url") or ""
+        if _vis_banned(_title, _u0): _no("deny"); continue
         if _title in vis["meta"]:
-            # Ep51 pattern: share pooled duplicate into this chapter too
             _lst = vis["chapters"].setdefault(str(_ci), [])
-            if _title not in _lst and len(_lst) < 24: _lst.append(_title)
+            if _title not in _lst and len(_lst) < 40: _lst.append(_title)
             _no("pooled"); continue
-        if any(d in _low for d in _VIS_DENY): _no("deny"); continue
+        if not _vis_fit(_title): _no("fit"); continue
         if any(d in _low for d in ("map","diagram","seal","flag","floor plan","portrait","coat of arms")): _no("type"); continue
         if _ii.get("mime") not in ("image/jpeg","image/png"): _no("mime"); continue
         if (_ii.get("width") or 0) < 900 or (_ii.get("height") or 0) < 500: _no("size"); continue
@@ -149,23 +175,23 @@ def _commons(_q, _ci, _cap, _off=0):
     print(f"visuals commons ch{_ci} q={_q!r} off{_off} pages{len(_pages)} +{_added} rej{_rej}", flush=True)
     return _added
 for _ci, _q in enumerate(_VIS_Q, 1):
-    if len(vis['meta']) >= 210: break
+    if len(vis['meta']) >= 480: break
     _added = 0
     for _qq in (_q, _VIS_Q2[_ci-1], _VIS_Q3[_ci-1], _VIS_Q4[_ci-1]):
-        if _added >= 12: break
-        for _off in (0, 100, 200):
-            if _added >= 12: break
-            _n = _commons(_qq, _ci, 16-_added, _off); _added += _n; _time.sleep(3)
+        if _added >= 28: break
+        for _off in (0, 100, 200, 300):
+            if _added >= 28: break
+            _n = _commons(_qq, _ci, 28-_added, _off); _added += _n; _time.sleep(3)
             if _n == 0 and _off == 0: pass  # deeper page may still yield fresh
     print(f"visuals commons ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
 _ti = 0
-for _off in (0, 100, 200, 300):
+for _off in (0, 100, 200, 300, 400, 500):
     for _q in _VIS_TOPUP + _VIS_TOPUP2:
-        if len(vis["meta"]) >= 180: break
+        if len(vis["meta"]) >= 384: break
         _ci = (_ti % 15) + 1; _ti += 1
         _added = _commons(_q, _ci, 24, _off); _time.sleep(3)
         print(f"visuals commons topup{_ti} ch{_ci} off{_off} +{_added} pool {len(vis['meta'])}", flush=True)
-    if len(vis["meta"]) >= 180: break
+    if len(vis["meta"]) >= 384: break
 assert len(vis["meta"]) >= 140, f"SEND_BACK visuals pool {len(vis['meta'])} <140 distinct"
 script = open(f"{B}/ep52-script-fixed.md").read().strip()
 paras = [p.strip() for p in script.split("\n\n") if p.strip()]
@@ -591,7 +617,7 @@ with open("work/captions.ass","w") as f:
             "StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, "
             "Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
             "Style: Default,DejaVu Sans,60,&H00FFFFFF,&H000000FF,&H00000000,"
-            "&H00000000,-1,0,0,0,100,100,0,0,1,1,0,2,40,40,24,1\n\n[Events]\n"
+            "&H00000000,-1,0,0,0,100,100,0,0,3,8,0,2,40,40,24,1\n\n[Events]\n"
             "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     for s,e,txt,toks in ass_cues:  # burn == SRT timing/text exactly
         f.write(f"Dialogue: 0,{ass_t(s)},{ass_t(e)},Default,,0,0,0,,{txt}\n")
@@ -698,28 +724,58 @@ _vis_use = {}
 # 5/title, borrow least-used from the global ready pool when a chapter
 # pool is capped out, forecast gate BEFORE any shot ffmpeg runs.
 _MAX_REPEAT = 5
-_plan = {}
+_MIN_GAP_S = 120.0
+_banned_ready = {x for x in img_path
+                 if _vis_banned(x, vis["meta"].get(x, {}).get("url", ""))}
+if _banned_ready:
+    print(f"visuals planner excluding banned-ready {sorted(_banned_ready)[:8]}", flush=True)
+_slots = []
 for _s, _e, _name in chap_bounds:
     if _name == "Paid promotion": continue
-    _nshots = 0; _t = _s
+    _own = {x for x in vis["chapters"][str(name2idx[_name])] if x in img_path}
+    _t = _s
     while _t < _e - 0.05:
-        _t += min(6.0, _e - _t); _nshots += 1
-    _own = [x for x in vis["chapters"][str(name2idx[_name])] if x in img_path]
-    _random.Random(5200 + name2idx[_name]).shuffle(_own)
-    _seq = []
-    for _ in range(_nshots):
-        _cand = [x for x in _own if _vis_use.get(x, 0) < _MAX_REPEAT]
-        if not _cand:
-            _cand = [x for x in img_path if _vis_use.get(x, 0) < _MAX_REPEAT]
-        assert _cand, f"SEND_BACK visual pool exhausted cap {_MAX_REPEAT} at {_name}"
-        _pick = min(_cand, key=lambda x: (_vis_use.get(x, 0), _own.index(x) if x in _own else 999))
-        _vis_use[_pick] = _vis_use.get(_pick, 0) + 1; _seq.append(_pick)
-    _plan[_name] = _seq
+        _slots.append((_t, _name, _own)); _t += min(6.0, _e - _t)
+_plan = {n: [] for _, n, _ in _slots}
+_seq, _last = [], {}
+for _t, _name, _own in _slots:
+    _prev = [x[2] for x in _seq[-2:]]
+    _cand = [x for x in img_path
+             if x not in _banned_ready and x not in _prev
+             and _vis_use.get(x, 0) < _MAX_REPEAT
+             and _t - _last.get(x, -1e9) >= _MIN_GAP_S]
+    assert _cand, (f"SEND_BACK visual planner strict tier empty at {_name} "
+                   f"t={_t:.0f} pool={len(img_path)} used={len(_vis_use)}")
+    _pick = min(_cand, key=lambda x: (_vis_use.get(x, 0),
+                                      0 if x in _own else 1,
+                                      _last.get(x, -1e9), x))
+    _vis_use[_pick] = _vis_use.get(_pick, 0) + 1; _last[_pick] = _t
+    _seq.append((_t, _name, _pick)); _plan[_name].append(_pick)
 _fc_distinct, _fc_max = len(_vis_use), max(_vis_use.values() or [0])
 _fc_shots = sum(len(v) for v in _plan.values())
 print(f"visuals forecast distinct {_fc_distinct} shots {_fc_shots} max_repeat {_fc_max}", flush=True)
 assert _fc_max <= _MAX_REPEAT, f"SEND_BACK forecast visual repeat {_fc_max} >{_MAX_REPEAT}"
 assert _fc_distinct >= 120, f"SEND_BACK forecast distinct visuals {_fc_distinct} <120"
+_by_title = {}
+for _t, _n, _x in _seq: _by_title.setdefault(_x, []).append(_t)
+_gaps = [b - a for v in _by_title.values() for a, b in zip(v, v[1:])]
+_seq_titles = [x[2] for x in _seq]
+_gate = {"shots": len(_seq), "distinct": len(_by_title),
+         "distinct_ratio": round(len(_by_title) / max(1, len(_seq)), 4),
+         "min_gap_s": round(min(_gaps), 1) if _gaps else None,
+         "ping_pong": sum(1 for i in range(2, len(_seq_titles))
+                          if _seq_titles[i] == _seq_titles[i-2] != _seq_titles[i-1]),
+         "banned_used": sorted({x for x in _seq_titles
+                                if _vis_banned(x, vis["meta"].get(x, {}).get("url", ""))}),
+         "max_repeat": _fc_max, "pool_ready": len(img_path),
+         "banned_ready_excluded": sorted(_banned_ready)}
+print(f"visuals gate {json.dumps(_gate)}", flush=True)
+json.dump(_gate, open(f"{OUT}/visuals-gate.json", "w"), indent=1)
+assert not _gate["banned_used"], f"SEND_BACK banned visuals planned {_gate['banned_used'][:8]}"
+assert _gate["ping_pong"] == 0, f"SEND_BACK visual ping-pong {_gate['ping_pong']}"
+assert _gate["min_gap_s"] is None or _gate["min_gap_s"] >= 120, "SEND_BACK visual min-gap <120s"
+if _gate["distinct_ratio"] < 0.85:
+    print(f"WARN visuals distinct_ratio {_gate['distinct_ratio']} <0.85 pool_ready {len(img_path)}", flush=True)
 for s, e, name in chap_bounds:
     if name == "Paid promotion":
         seg = "work/shots/infomercial.mp4"
@@ -740,7 +796,7 @@ for s, e, name in chap_bounds:
             label = name.upper().replace("'","").replace(":","")
             vf += (f",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
                    f":text='{label}':fontsize=54:fontcolor=white:borderw=3:bordercolor=black"
-                   f":box=1:boxcolor=black@0.45:boxborderw=18:x=64:y=h-190")
+                   f":box=1:boxcolor=black@0.85:boxborderw=18:x=64:y=h-280")
         seg = f"work/shots/s{shot_n:04d}.mp4"; shot_n += 1
         run(["ffmpeg","-y","-loglevel","error","-loop","1","-framerate","24",
              "-t",f"{d}","-i",img,"-vf",vf,"-an","-c:v","libx264",
@@ -748,7 +804,11 @@ for s, e, name in chap_bounds:
         shot_files.append(seg); tcur += d; k += 1
     print(f"shots {name} done total {shot_n}", flush=True)
 # Clean >=20s NEXT EPISODE endcard tail (no narration/captions there)
-_end_title = next((t for t in img_path if "supermarket" in t.lower() or "grocery" in t.lower()), next(iter(img_path)))
+_end_cand = [t for t in img_path
+             if not _vis_banned(t, vis["meta"].get(t, {}).get("url", ""))
+             and ("supermarket" in t.lower() or "grocery" in t.lower())]
+assert _end_cand, "SEND_BACK endcard no FIT non-banned visual"
+_end_title = min(_end_cand, key=lambda t: (_vis_use.get(t, 0), t))
 run(["ffmpeg","-y","-loglevel","error","-loop","1","-framerate","24",
      "-t",f"{ENDCARD_S}","-i",img_path[_end_title],
      "-vf","crop=1920:1080,format=yuv420p,"
@@ -765,7 +825,8 @@ _distinct, _maxrep = len(_vis_use), max(_vis_use.values() or [0])
 print(f"visuals gate distinct {_distinct} shots {shot_n} max_repeat {_maxrep}", flush=True)
 assert _distinct >= 120, f"SEND_BACK distinct visuals {_distinct} <120"
 assert _maxrep <= 5, f"SEND_BACK visual repeat {_maxrep} >5"
-assert not any(any(d in t.lower() for d in _VIS_DENY) for t in _vis_use), "SEND_BACK denied visual used"
+assert not any(_vis_banned(t, vis["meta"].get(t, {}).get("url", ""))
+               for t in _vis_use), "SEND_BACK denied visual used"
 lst = "work/shots.txt"
 open(lst,"w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in shot_files))
 run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",lst,
@@ -777,6 +838,7 @@ run(["ffmpeg","-y","-loglevel","error","-i","work/video-1080.mp4",
      f"[0:v]ass=work/captions.ass,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
      f":text='Links below - Check My Company $49 - Watchlist $12/mo - Dead Company Walking $29'"
      f":fontsize=34:fontcolor=white:borderw=3:bordercolor=black"
+     f":box=1:boxcolor=black@0.85:boxborderw=12"
      f":x=(w-text_w)/2:y=36:enable='between(t,{para_start[23]:.1f},{para_end[23]:.1f})'"
      ",scale=3840:2160:flags=lanczos,format=yuv420p[v]",
      "-map","[v]","-map","1:a","-c:v","libx264","-preset","veryfast","-crf","28",
@@ -812,6 +874,14 @@ for _tp_try in range(3):
     loud = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}")+1])
     print("TP FIXED", sha, loud, flush=True)
 print("FINAL", sha, probe["format"]["duration"], loud, flush=True)
+_h = hashlib.sha256()
+with open(final, "rb") as _f:
+    for _chunk in iter(lambda: _f.read(1 << 20), b""): _h.update(_chunk)
+sha256_verified = {"verified": _h.hexdigest() == sha, "sha256": _h.hexdigest(),
+                   "algorithm": "sha256", "file": os.path.basename(final),
+                   "size": os.path.getsize(final)}
+assert sha256_verified["verified"], "SEND_BACK sha256 re-read mismatch"
+print("SHA256_VERIFIED", json.dumps(sha256_verified), flush=True)
 os.makedirs("work/frames", exist_ok=True)
 run(["ffmpeg","-y","-loglevel","error","-i",final,"-vf",
      "fps=1/60,scale=480:270","work/frames/f%03d.jpg"])
@@ -830,12 +900,44 @@ def sheet(pattern, out, cols=6):
     im.save(out,quality=82); print(out, len(files), flush=True)
 sheet("work/frames/f*.jpg", f"{OUT}/contact-every60s.jpg")
 sheet("work/frames/ch*.jpg", f"{OUT}/contact-chapters.jpg")
+def _sfx_between_words(path="work/narr-full.wav", thresh_dbfs=-42.0):
+    try:
+        import array, math
+        with wave.open(path, "rb") as wf:
+            rate, ch, n = wf.getframerate(), wf.getnchannels(), wf.getnframes()
+            raw = wf.readframes(n)
+        a = array.array("h"); a.frombytes(raw)
+        if ch > 1: a = a[::ch]
+        a = a[::4]; rate //= 4
+        gaps = []
+        for x, y in zip(tokens, tokens[1:]):
+            s, e = x["e"] + 0.07, y["s"] - 0.07
+            if e - s < 0.16: continue
+            if s < para_end[23] and e > para_start[23]: continue
+            seg = a[int(s * rate):int(e * rate)]
+            if not seg: continue
+            rms = (sum(v * v for v in seg) / len(seg)) ** 0.5
+            db = 20 * math.log10(rms / 32768) if rms else -120.0
+            gaps.append({"start_s": round(s, 3), "end_s": round(e, 3), "rms_dbfs": round(db, 2)})
+        flagged = [g for g in gaps if g["rms_dbfs"] > thresh_dbfs]
+        return {"detector": "gap_rms_narration_stem", "source": path,
+                "threshold_dbfs": thresh_dbfs, "gaps_checked": len(gaps),
+                "flagged": len(flagged),
+                "max_gap_rms_dbfs": max((g["rms_dbfs"] for g in gaps), default=None),
+                "worst_gaps": sorted(gaps, key=lambda g: -g["rms_dbfs"])[:10],
+                "status": "flagged" if flagged else "pass",
+                "note": "music bed excluded via narration stem; infomercial excluded; non-fatal"}
+    except Exception as e:
+        return {"detector": "gap_rms_narration_stem", "source": path,
+                "status": "error", "error": f"{type(e).__name__}: {e}"[:200]}
+sfx_between_words = _sfx_between_words()
+print("SFX_BETWEEN_WORDS", json.dumps(sfx_between_words), flush=True)
 pkg = json.load(open(f"{B}/ep52-upload-package.json"))
 old_ch = "\n".join(pkg["chapters"]); new_ch = "\n".join(chap_str)
 assert old_ch in pkg["description"]
 pkg["description"] = pkg["description"].replace(old_ch, new_ch)
 pkg["chapters"] = chap_str; pkg["publishAt"] = "2026-12-31T01:00:00Z"
-pkg["blockers"] = []
+pkg["blockers"] = list(pkg.get("blockers") or [])  # cure: never wipe; owed appends below
 # CTA parity (judge SEND_BACK): spoken infomercial products == linked
 # products; unpitched Vol11/Blunders/bundle removed from desc+comment.
 _SPOKEN = [("Check My Company scored report ($49)",
@@ -862,6 +964,13 @@ pkg["cta_parity"] = {"spoken_products": [n for n,_ in _SPOKEN],
 pkg["end_screen"] = {"status": "infile_endcard_last20s_plus_studio_elements_owed",
   "infile": "NEXT EPISODE GOLD CIRCLE - SUBSCRIBE clean final 20s tail",
   "studio_owed": "playlist + subscribe end-screen elements final 20s (YouTube API cannot set end screens; Studio post-upload route, same as prior CFB eps)"}
+if "owed" in pkg["end_screen"].get("status", "") or pkg["end_screen"].get("studio_owed"):
+    _owed_b = ("EP52_END_SCREEN_STUDIO_OWED: playlist + subscribe end-screen "
+               "elements final 20s not applied (Studio post-upload); verify in Studio before public")
+    if _owed_b not in pkg["blockers"]: pkg["blockers"].append(_owed_b)
+assert not pkg["end_screen"].get("studio_owed") or pkg["blockers"], "SEND_BACK blockers empty while end_screen owed"
+pkg["sha256_verified"] = sha256_verified
+pkg["sfx_between_words"] = sfx_between_words
 # Voice provenance populated, VoiceForge-only (judge SEND_BACK: was null)
 import glob as _glob
 _markers = [json.load(open(p)) for p in sorted(_glob.glob("work/tts/*.vf.json"))]
@@ -904,7 +1013,7 @@ _thumb.save(f"{OUT}/ep52-thumbnail-final.jpg", quality=90)
 assert os.path.getsize(f"{OUT}/ep52-thumbnail-final.jpg") < 2_000_000
 print(f"thumbnail regenerated bg={_bg_title} series{_SERIES_PT}>ep{_EP_PT} "
       f"slab0 blur0 gradient0", flush=True)
-qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
+qc_out = {"sha256":sha,"sha256_verified":sha256_verified,"duration_s":float(probe["format"]["duration"]),
           "size":os.path.getsize(final),"asr_pct":asr_pct,
           "loudnorm_input_i":loud["input_i"],"loudnorm_input_tp":loud["input_tp"],
           "chapters":chap_str,"infomercial_at_s":round(para_start[23],2),
@@ -913,7 +1022,9 @@ qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "visuals_max_repeat":_maxrep,"thumbnail_series_pt":_SERIES_PT,
           "thumbnail_episode_pt":_EP_PT,"caption_ass_cues":len(ass_cues),
           "caption_max_cps":round(max(_cps(c) for c in cues),2),
-          "endcard_last20s":True,"cta_parity":True,
+          "endcard_last20s":True,"cta_parity":True,"visuals_gate":_gate,
+          "end_screen":pkg["end_screen"],"blockers":pkg["blockers"],
+          "sfx_between_words":sfx_between_words,
           "voice_provenance":pkg["voice_provenance"],
           "tts_model":_engines[0] if _engines else "cached",
           "streams":[(s["codec_type"],s.get("width"),s.get("height"))
