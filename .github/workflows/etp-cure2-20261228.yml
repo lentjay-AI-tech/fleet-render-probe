@@ -1,0 +1,51 @@
+name: etp-cure2-20261228
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url: {required: true, type: string}
+      src_url_base: {required: true, type: string}
+concurrency: {group: "etp-render-P1", cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  cure2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - name: fetch bundle v2 + cure2 sources/scripts
+        env:
+          BUNDLE_URL: "${{ inputs.bundle_url }}"
+          SRC: "${{ inputs.src_url_base }}"
+        run: |
+          mkdir -p bundle src
+          curl -fsSL --retry 3 "$BUNDLE_URL" -o /tmp/bundle.zip
+          unzip -q -o /tmp/bundle.zip -d bundle
+          for f in render-v8.py rebuild_clips.py dl-SHAXvnqmEzk-360_500.mp4 dl-yOlU_4pzft4-185_370.mp4 dl-H0qIlkgIlKY-0_180.mp4 dl-H0qIlkgIlKY-180_300.mp4 dl-H0qIlkgIlKY-300_470.mp4 dl-H0qIlkgIlKY-470_650.mp4 dl-3orZrYPCJpQ-0_180.mp4 dl-3orZrYPCJpQ-180_300.mp4 scout-LmVCjs4c-So-0_600.mp4 dl-sBaWiWknU6A-0_320.webm; do
+            curl -fsSL --retry 3 "$SRC/$f" -o "src/$f" || curl -fsSL --retry 3 "$SRC/$f" -o "$f"
+          done
+          ls -la src bundle | head -60
+      - name: rebuild flagged clips + chapters fix, render v8 per-segment
+        run: |
+          cp src/render-v8.py bundle/render.py
+          cp src/rebuild_clips.py bundle/rebuild_clips.py
+          cd bundle
+          python3 rebuild_clips.py
+          grep -c "{chapters}" config.json || echo "chapters placeholder absent OK"
+          python3 render.py P1
+          ffprobe -v error -show_entries stream=codec_type,duration,nb_frames -show_entries format=duration,size -of default=nw=1 final-P1.mp4
+          D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 final-P1.mp4)
+          for f in 0.04 0.25 0.45 0.65 0.85 0.97; do t=$(python3 -c "print($D*$f)"); ffmpeg -v error -y -ss $t -i final-P1.mp4 -frames:v 1 -vf scale=426:240,format=yuvj420p frame-$f.jpg || true; done
+          ffmpeg -v error -y -i frame-0.04.jpg -i frame-0.25.jpg -i frame-0.45.jpg -i frame-0.65.jpg -i frame-0.85.jpg -i frame-0.97.jpg -filter_complex "hstack=inputs=6" contact.jpg || true
+          for t in 833 836 839; do ffmpeg -v error -y -ss $t -i final-P1.mp4 -frames:v 1 -vf scale=640:360,format=yuvj420p tail-$t.jpg; done
+          ffmpeg -v error -y -i tail-833.jpg -i tail-836.jpg -i tail-839.jpg -filter_complex "hstack=inputs=3" tail.jpg
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-final-P1", path: "bundle/final-P1.mp4", retention-days: 7}
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-contact-P1", path: "bundle/contact.jpg", retention-days: 7}
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-tail-P1", path: "bundle/tail.jpg", retention-days: 7}
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-qc-P1", path: "bundle/qc-P1.json", retention-days: 7}
+      - uses: actions/upload-artifact@v4
+        with: {name: "etp-meta-P1", path: "bundle/upload-metadata.json", retention-days: 7}
