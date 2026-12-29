@@ -1,0 +1,47 @@
+name: ep91-cure-v5-20261229
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url: {required: true, type: string}
+permissions: {contents: read, actions: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    environment: ep91-render
+    timeout-minutes: 350
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core
+          pip install -q pillow
+          df -h /
+      - name: fetch encrypted bundle (fail-closed)
+        env:
+          BUNDLE_URL: ${{ inputs.bundle_url }}
+          EP91_PACKET_PASS: ${{ secrets.EP91_PACKET_PASS }}
+        run: |
+          mkdir -p packet-workspace
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors "$BUNDLE_URL" -o /tmp/bundle.enc
+          EP91_PACKET_PASS=$(printf %s "$EP91_PACKET_PASS" | tr -d '\n\r')
+          export EP91_PACKET_PASS
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:EP91_PACKET_PASS -in /tmp/bundle.enc -out /tmp/bundle.zip
+          unzip -q -o /tmp/bundle.zip -d packet-workspace
+          test -f packet-workspace/ep91/build.py || { echo "SEND_BACK bundle missing ep91/build.py"; exit 3; }
+          test -f packet-workspace/ep91/manifest_v5.json || { echo "SEND_BACK bundle missing manifest_v5"; exit 3; }
+      - name: render Ep91 v5 4K
+        run: python3 packet-workspace/ep91/build.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: ep91-cure-v5-${{ github.run_id }}
+          path: |
+            packet-workspace/ep91/out/ep91_final_4k_v5.mp4
+            packet-workspace/ep91/out/ep91_render_qc_v5.json
+            packet-workspace/ep91/out/contact_v5.jpg
+            packet-workspace/ep91/out/credit_check*.jpg
+            packet-workspace/ep91/out/ep91_captions_1line.ass
+            packet-workspace/ep91/out/ep91_captions_sidecar.srt
+            packet-workspace/ep91/out/ep91_captions_sidecar.vtt
+            packet-workspace/ep91/thumbnail_ep91_v3.jpg
+          if-no-files-found: warn
