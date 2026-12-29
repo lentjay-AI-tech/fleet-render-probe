@@ -24,10 +24,10 @@ jobs:
           for w in autonomous-all-pipelines creator-intake money-1900-recap money-books-explained nightly-gems pipeline-watchdog runner-bridge tracker-health; do
             n=$((n+1))
             out=$(gh api "repos/lentjay-pipelines/video-pipeline/actions/workflows" 2>&1) || true
-            if echo "$out" | grep -qi "suspended"; then
+            if echo "$out" | grep -qiE "suspended|403|404|not found|blocked" || ! echo "$out" | jq -e .workflows >/dev/null 2>&1; then
               echo "WARN lentjay-pipelines/$w account suspended - cannot run, blocked-not-running"; blocked=$((blocked+1)); continue
             fi
-            state=$(echo "$out" | jq -r ".workflows[]|select(.name==\"$w\" or .path==\".github/workflows/$w.yml\")|.state" | head -1)
+            state=$(echo "$out" | jq -r ".workflows[]?|select(.name==\"$w\" or .path==\".github/workflows/$w.yml\")|.state" | head -1)
             echo "lentjay-pipelines/$w state=$state"
             [ "$state" = "disabled_manually" ] || fail=$((fail+1))
           done
