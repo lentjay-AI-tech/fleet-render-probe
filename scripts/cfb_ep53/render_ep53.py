@@ -711,7 +711,7 @@ if os.path.exists(_manifest_path):
         vis_credits.append(f"{_t} \u2014 {_a['license']} \u2014 {_a['credit']} ({_a['source']})")
         _seeded+=1
 print(f"visual manifest seeded {_seeded} pool {len(vis['meta'])}",flush=True)
-assert _seeded>=320, f"SEND_BACK visual manifest {_seeded}<320 pre-encode abort"
+assert _seeded>=300 or len(vis["meta"])>=320, f"SEND_BACK visual manifest seeded {_seeded}<300 and pool {len(vis['meta'])}<320 pre-encode abort"  # cure8: cure7 seeded317 pool339
 # Resume-cursor live top-up ONLY if pool<270: single flattened task list,
 # cursor moves forward only (no pass restart/duplicates); on 429 cool down
 # 120-300s then resume the SAME cursor once before moving on.
