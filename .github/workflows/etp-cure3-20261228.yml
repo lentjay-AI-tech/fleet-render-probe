@@ -2,9 +2,8 @@ name: etp-cure3-20261228
 on:
   workflow_dispatch:
     inputs:
-      bundle_url: {required: true, type: string}
+      bundle_url_base: {required: true, type: string}
       src_url_base: {required: true, type: string}
-      cure3_url_base: {required: true, type: string}
 concurrency: {group: "etp-render-P1", cancel-in-progress: false}
 permissions: {contents: read, actions: read}
 jobs:
@@ -16,18 +15,19 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
       - name: fetch bundle v4 + cure2/cure3 sources
         env:
-          BUNDLE_URL: "${{ inputs.bundle_url }}"
+          BUNDLE: "${{ inputs.bundle_url_base }}"
           SRC: "${{ inputs.src_url_base }}"
-          CURE3: "${{ inputs.cure3_url_base }}"
         run: |
           mkdir -p bundle src
-          curl -fsSL --retry 3 "$BUNDLE_URL" -o /tmp/bundle.zip
+          for i in 00 01 02 03 04 05 06 07 08 09; do curl -fsSL --retry 3 "$BUNDLE/bundle-v4.part$i" -o /tmp/bundle-v4.part$i & done; wait
+          cat /tmp/bundle-v4.part00 /tmp/bundle-v4.part01 /tmp/bundle-v4.part02 /tmp/bundle-v4.part03 /tmp/bundle-v4.part04 /tmp/bundle-v4.part05 /tmp/bundle-v4.part06 /tmp/bundle-v4.part07 /tmp/bundle-v4.part08 /tmp/bundle-v4.part09 > /tmp/bundle.zip
+          echo "35ef4701564da8d9e77fa510a92fe4845b7ce7678e4102561cab33c9d09ce1fa  /tmp/bundle.zip" | sha256sum -c -
           unzip -q -o /tmp/bundle.zip -d bundle
           for f in render-v8.py rebuild_clips.py dl-SHAXvnqmEzk-360_500.mp4 dl-yOlU_4pzft4-185_370.mp4 dl-H0qIlkgIlKY-0_180.mp4 dl-H0qIlkgIlKY-180_300.mp4 dl-H0qIlkgIlKY-300_470.mp4 dl-H0qIlkgIlKY-470_650.mp4 dl-3orZrYPCJpQ-0_180.mp4 dl-3orZrYPCJpQ-180_300.mp4 scout-LmVCjs4c-So-0_600.mp4 dl-sBaWiWknU6A-0_320.webm; do
             curl -fsSL --retry 3 "$SRC/$f" -o "src/$f"
           done
-          curl -fsSL --retry 3 "$CURE3/rebuild_cure3.py" -o src/rebuild_cure3.py
-          curl -fsSL --retry 3 "$CURE3/render-v8-cure3.py" -o src/render-v8-cure3.py
+          curl -fsSL --retry 3 "$BUNDLE/rebuild_cure3.py" -o src/rebuild_cure3.py
+          curl -fsSL --retry 3 "$BUNDLE/render-v8-cure3.py" -o src/render-v8-cure3.py
           ls -la src bundle | head -60
       - name: cure2 rebuild then cure3 rebuild, render v8 per-segment parity gate
         run: |
