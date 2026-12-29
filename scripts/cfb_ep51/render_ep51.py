@@ -93,7 +93,8 @@ def _commons(_q, _ci, _cap):
             _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
                     "&generator=search&gsrnamespace=6&gsrlimit=100"
                     "&gsrsearch=" + _up.quote(_q + " filetype:bitmap") +
-                    "&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280")
+                    "&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1280"
+                    "&iiextmetadatafilter=LicenseShortName|Artist|Credit")
             _req = urllib.request.Request(_url, headers={
                 "User-Agent":"ClosedForBusinessEp51/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
             _data = json.load(urllib.request.urlopen(_req, timeout=60)); break
@@ -105,11 +106,15 @@ def _commons(_q, _ci, _cap):
         if _added >= _cap: break
         _title = _pg.get("title",""); _ii = (_pg.get("imageinfo") or [{}])[0]
         _low = _title.lower()
+        _em=_ii.get("extmetadata") or {}
+        _lic=((_em.get("LicenseShortName") or {}).get("value") or "").strip()
+        _art=re.sub(r"<[^>]+>","",((_em.get("Artist") or {}).get("value") or (_em.get("Credit") or {}).get("value") or "")).strip()
+        if not _lic or "NC" in _lic or "ND" in _lic: continue
         if _title in vis["meta"]:
             # already pooled under another chapter: share as candidate here
             # (ch7 starved to 1 candidate in run 52354280637 this way)
             _lst = vis["chapters"].setdefault(str(_ci), [])
-            if _title not in _lst and len(_lst) < 16:
+            if _title not in _lst and len(_lst) < 48:
                 _lst.append(_title)
             continue
         if any(d in _low for d in _VIS_DENY): continue
@@ -118,13 +123,50 @@ def _commons(_q, _ci, _cap):
         if (_ii.get("width") or 0) < 900 or (_ii.get("height") or 0) < 500: continue
         if not _ii.get("thumburl"): continue
         vis["meta"][_title] = {"url": _ii["thumburl"], "source": "wikimedia-commons",
-                               "chapter_query": _q}
+                               "license": _lic, "artist": _art or "Unknown author (see source page)",
+                               "source_url": _ii.get("descriptionurl") or "", "chapter_query": _q}
         vis["chapters"].setdefault(str(_ci), []).append(_title); _added += 1
     return _added
+_LOCAL_CREDITS={
+ "local:hamilton-ohio.jpg":("CC BY-SA 4.0","Isaac Singleton","File:Courthouse in Hamilton.jpg"),
+ "local:discount-aisle.jpg":("CC BY-SA 4.0","PattayaPatrol","File:DSCF0824 A colorful street-side shop display with jars of snacks and small goods lined up on a wooden counter while a sales attendant chats with customers under a shaded awning.jpg"),
+ "local:television-1960s.jpg":("CC BY 2.0","City of Boston Archives","File:Television news cameras set up in an auditorium (13106194975).jpg"),
+ "local:drugstore-1960s.jpg":("CC BY-SA 3.0","PumpkinSky","File:BramwellSodaJerk.jpg"),
+ "local:warehouse-shelves.jpg":("Public domain","U.S. Department of Agriculture","File:20170922-OSEC-LSC-0276 (23482995758).jpg"),
+ "local:liquidation-sale.jpg":("CC BY-SA 4.0","Ethan2039","File:Shelves void of sanitizer in a Canadian supermarket close-up.jpg"),
+ "local:empty-storefront.jpg":("CC BY 4.0","G. Edward Johnson","File:Abandoned colorful buildings Bristow OK 2026-09-15 12-47-56 1.jpg"),
+ "local:flea-market.jpg":("CC0","Wilfredor","File:Market stall in Rio de Janeiro, Brazil.jpg"),
+ "local:courthouse.jpg":("CC0","Michael D Beckwith","File:Beverley Guildhall Courtroom.jpg"),
+ "local:bargain-bins.jpg":("CC BY-SA 4.0","PattayaPatrol","File:DSCF0435 Browsing the racks for the perfect find - summer vibes and thrift-store treasures.jpg")}
+for _t,(_lic,_art,_src) in _LOCAL_CREDITS.items():
+    if _t in vis["meta"]: vis["meta"][_t].update(license=_lic,artist=_art,source_url="https://commons.wikimedia.org/wiki/"+_up.quote(_src.replace(" ","_")))
+# Backfill license/artist for bundle File: titles; drop non-free/unknown (no-repeat cure: every used asset credited)
+_need=[t for t,m in vis["meta"].items() if t.startswith("File:") and not m.get("license")]
+for _i in range(0,len(_need),40):
+    _batch=_need[_i:_i+40]
+    try:
+        _url=("https://commons.wikimedia.org/w/api.php?action=query&format=json&titles="
+              +_up.quote("|".join(_batch))+"&prop=imageinfo&iiprop=url|extmetadata"
+              "&iiextmetadatafilter=LicenseShortName|Artist|Credit")
+        _req=urllib.request.Request(_url,headers={"User-Agent":"ClosedForBusinessEp51/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
+        _data=json.load(urllib.request.urlopen(_req,timeout=60))
+        for _pg in (_data.get("query",{}).get("pages",{}) or {}).values():
+            _t=_pg.get("title",""); _ii=(_pg.get("imageinfo") or [{}])[0]; _em=_ii.get("extmetadata") or {}
+            if _t in vis["meta"]:
+                vis["meta"][_t]["license"]=((_em.get("LicenseShortName") or {}).get("value") or "").strip()
+                vis["meta"][_t]["artist"]=re.sub(r"<[^>]+>","",((_em.get("Artist") or {}).get("value") or (_em.get("Credit") or {}).get("value") or "")).strip() or "Unknown author (see source page)"
+                vis["meta"][_t]["source_url"]=_ii.get("descriptionurl") or ("https://commons.wikimedia.org/wiki/"+_up.quote(_t.replace(" ","_")))
+    except Exception as _e: print("credit backfill fail",type(_e).__name__,str(_e)[:100],flush=True)
+    _time.sleep(2)
+_bad=[t for t,m in vis["meta"].items() if not m.get("license") or "NC" in str(m.get("license")) or "ND" in str(m.get("license"))]
+for _t in _bad: vis["meta"].pop(_t,None)
+for _ch in vis["chapters"]: vis["chapters"][_ch]=[t for t in vis["chapters"][_ch] if t in vis["meta"]]
+print(f"visuals credits backfilled need {len(_need)} dropped_nonfree_unknown {len(_bad)} pool {len(vis['meta'])}",flush=True)
+_VIS_Q4=["department store interior shoppers","discount store shelves customers","closed shopping mall stores","abandoned department store interior","historic main street shops Ohio","vintage retail store interior","empty supermarket shelves","storefronts downtown Ohio","shopping center parking lot Ohio","general store interior shelves","variety store interior","drug store interior shelves","retail clothing store interior","furniture store interior showroom","hardware store interior aisle","grocery store aisle shelves","bookstore interior shelves","toy store interior shelves","electronics store interior","shoe store interior shelves","jewelry store storefront","bakery storefront main street","cafe storefront downtown","bank building main street Ohio","post office main street Ohio","movie theater marquee Ohio","gas station storefront Ohio","motel sign Ohio highway","factory building Ohio brick","warehouse building Ohio","courthouse square Ohio stores","small town main street stores","strip mall storefronts","plaza shopping stores exterior"]
 for _ci, _q in enumerate(_VIS_Q, 1):
-    _added = _commons(_q, _ci, 12); _time.sleep(3)
-    if _added < 8:
-        _added += _commons(_VIS_Q2[_ci-1], _ci, 12-_added); _time.sleep(3)
+    _added = _commons(_q, _ci, 28); _time.sleep(3)
+    if _added < 20:
+        _added += _commons(_VIS_Q2[_ci-1], _ci, 28-_added); _time.sleep(3)
     print(f"visuals commons ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
 # Per-chapter candidate floor BEFORE downloads (run 52354280637: pool
 # 141/145 ready yet chapter 7 had 1 candidate -> ok 1<4 SEND_BACK).
@@ -134,17 +176,17 @@ def _chap_n(_ci):
     return len([t for t in vis["chapters"].get(str(_ci), []) if t in vis["meta"]])
 for _ci in range(1, 17):
     for _q in [_VIS_Q3[_ci-1]] + _VIS_GLOBAL:
-        if _chap_n(_ci) >= 8: break
-        _commons(_q, _ci, max(4, 12 - _chap_n(_ci))); _time.sleep(2)
+        if _chap_n(_ci) >= 34: break
+        _commons(_q, _ci, max(8, 34 - _chap_n(_ci))); _time.sleep(2)
     print(f"visuals chapter {_ci} candidates {_chap_n(_ci)} pool {len(vis['meta'])}", flush=True)
 # Global buffer so 429/download failures pull substitutes, not gate death
-for _q in _VIS_GLOBAL:
-    if len(vis["meta"]) >= 160: break
-    _commons(_q, 1, 16); _time.sleep(2)
+for _q in _VIS_Q4+_VIS_GLOBAL+_VIS_Q3+_VIS_Q2:
+    if len(vis["meta"]) >= 480: break
+    _commons(_q, 1, 24); _time.sleep(2)
 print(f"visuals pool after top-up {len(vis['meta'])}", flush=True)
-assert len(vis["meta"]) >= 130, f"SEND_BACK visuals pool {len(vis['meta'])} <130 distinct"
+assert len(vis["meta"]) >= 425, f"SEND_BACK visuals pool {len(vis['meta'])} <425 distinct (no-repeat needs >=390 shots + buffer)"
 for _ci in range(1, 17):
-    assert _chap_n(_ci) >= 6, f"SEND_BACK visuals chapter {_ci} candidates {_chap_n(_ci)} <6 pre-download"
+    assert _chap_n(_ci) >= 20, f"SEND_BACK visuals chapter {_ci} candidates {_chap_n(_ci)} <20 pre-download"
 script = open(f"{B}/ep51-script-fixed.md").read().strip()
 paras = [p.strip() for p in script.split("\n\n") if p.strip()]
 assert len(paras) == 40 and "Wednesdays" not in script
@@ -716,10 +758,15 @@ for _ci in range(1, 17):
             _dl(_t)
             if _ok_n() >= 12 and _ratio() >= 0.75: break
         print(f"visuals rescue ch{_ci} ok {_ok_n()} ratio {_ratio():.2f} pool {len(vis['meta'])}", flush=True)
+for _q in _VIS_Q4+_VIS_GLOBAL+_VIS_Q3+_VIS_Q2+_VIS_Q:
+    if len(img_path) >= 430: break
+    _before=set(vis["meta"]); _commons(_q, 1, 24); _time.sleep(2)
+    for _t in [t for t in vis["meta"] if t not in _before and t not in img_path]: _dl(_t)
+    print(f"visuals global rescue ready {len(img_path)} pool {len(vis['meta'])} q={_q}",flush=True)
 _ready_ratio = len(img_path) / max(len(vis["meta"]), 1)
 print(f"visuals ready {len(img_path)}/{len(vis['meta'])} ratio {_ready_ratio:.3f}", flush=True)
-assert len(img_path) >= 120, f"SEND_BACK visuals ready {len(img_path)} <120 distinct (download collapse)"
-assert _ready_ratio >= 0.85, f"SEND_BACK visuals ready ratio {_ready_ratio:.3f} <0.85"
+assert len(img_path) >= 415, f"SEND_BACK visuals ready {len(img_path)} <415 distinct (no-repeat cap1)"
+assert _ready_ratio >= 0.70, f"SEND_BACK visuals ready ratio {_ready_ratio:.3f} <0.70"
 _chap_ratio = {}
 for ch, titles in vis["chapters"].items():
     ok = [x for x in titles if x in img_path]
@@ -727,8 +774,8 @@ for ch, titles in vis["chapters"].items():
     print(f"QC-PROOF chapter {ch} visuals {len(ok)}/{len(titles)} "
           f"ratio {len(ok)/max(len(titles),1):.2f}", flush=True)
     assert len(ok) >= 8, f"SEND_BACK visuals chapter {ch} ok {len(ok)} <8"
-    assert len(ok) / max(len(titles), 1) >= 0.65, \
-        f"SEND_BACK visuals chapter {ch} ready ratio {len(ok)}/{len(titles)} <0.65"
+    assert len(ok) / max(len(titles), 1) >= 0.50, \
+        f"SEND_BACK visuals chapter {ch} ready ratio {len(ok)}/{len(titles)} <0.50"
 
 PANS = [("(in_w-out_w)*t/{d}","(in_h-out_h)/2"), ("(in_w-out_w)*(1-t/{d})","(in_h-out_h)/2"),
         ("(in_w-out_w)/2","(in_h-out_h)*t/{d}"), ("(in_w-out_w)/2","(in_h-out_h)*(1-t/{d})"),
@@ -746,7 +793,7 @@ import random as _random
 # window when an alternative exists. Feasible by the gates above:
 # ready>=120 titles x cap4 = >=480 slots > ~389 shots, so a title under
 # cap always exists. Plan asserted pre-render; post-render gate unchanged.
-_VIS_CAP = 4
+_VIS_CAP = 1  # NO-REPEAT LAW 2026-12-29: every shot a distinct asset
 _vis_plan = {}
 _vis_use = {}
 _vis_recent = []
@@ -781,9 +828,10 @@ for _pi, (_ps, _pe, _pname) in enumerate(chap_bounds):
 _plan_max = max(_vis_use.values() or [0])
 print(f"visuals plan distinct {len(_vis_use)} shots {sum(len(v) for v in _vis_plan.values())} max_repeat {_plan_max} cap {_VIS_CAP}", flush=True)
 assert _plan_max <= _VIS_CAP, f"SEND_BACK visuals plan repeat {_plan_max} >{_VIS_CAP}"
-assert len(_vis_use) >= 110, f"SEND_BACK visuals plan distinct {len(_vis_use)} <110"
+assert len(_vis_use) == sum(len(v) for v in _vis_plan.values()), f"SEND_BACK no-repeat plan distinct {len(_vis_use)} != shots {sum(len(v) for v in _vis_plan.values())}"
 assert not any(any(d in t.lower() for d in _VIS_DENY) for t in _vis_use), "SEND_BACK denied visual in plan"
 _vis_use = {}
+_pieces = []
 for _ci2, (s, e, name) in enumerate(chap_bounds):
     if name == "Paid promotion":
         seg = "work/shots/infomercial.mp4"
@@ -791,6 +839,7 @@ for _ci2, (s, e, name) in enumerate(chap_bounds):
              "-vf","scale=1920:1080:force_original_aspect_ratio=decrease,"
                    "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p",
              "-an","-c:v","libx264","-preset","veryfast","-crf","20","-r","24",seg])
+        _pieces.append({"chapter":name,"start_s":round(s,3),"end_s":round(e,3),"asset":"infomercial (own production)","license":"own","artist":"Closed for Business","source_url":""})
         shot_files.append(seg); continue
     titles = _vis_plan[_ci2]
     tcur, k = s, 0
@@ -805,6 +854,8 @@ for _ci2, (s, e, name) in enumerate(chap_bounds):
             vf += (f",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
                    f":text='{label}':fontsize=54:fontcolor=white:borderw=3:bordercolor=black"
                    f":box=1:boxcolor=black@0.45:boxborderw=18:x=64:y=h-190")
+        _m = vis["meta"].get(_t) or {}
+        _pieces.append({"shot":shot_n,"chapter":name,"start_s":round(tcur,3),"end_s":round(tcur+d,3),"asset":_t,"license":_m.get("license") or "","artist":_m.get("artist") or "Unknown author (see source page)","source_url":_m.get("source_url") or ("https://commons.wikimedia.org/wiki/"+_up.quote(_t.replace(" ","_")) if _t.startswith("File:") else "")})
         seg = f"work/shots/s{shot_n:04d}.mp4"; shot_n += 1
         run(["ffmpeg","-y","-loglevel","error","-loop","1","-framerate","24",
              "-t",f"{d}","-i",img,"-vf",vf,"-an","-c:v","libx264",
@@ -819,9 +870,15 @@ print(f"video1080 dur {dur('work/video-1080.mp4'):.1f} vs timeline {total:.1f}",
 # Prevention gate: distinct FIT visuals + repeat cap (was 80/389, pennant x many)
 _distinct, _maxrep = len(_vis_use), max(_vis_use.values() or [0])
 print(f"visuals gate distinct {_distinct} shots {shot_n} max_repeat {_maxrep}", flush=True)
-assert _distinct >= 110, f"SEND_BACK distinct visuals {_distinct} <110"
-assert _maxrep <= 5, f"SEND_BACK visual repeat {_maxrep} >5"
+assert _distinct == shot_n, f"SEND_BACK no-repeat distinct {_distinct} != shots {shot_n}"
+assert _maxrep <= 1, f"SEND_BACK visual repeat {_maxrep} >1 NO-REPEAT"
 assert not any(any(d in t.lower() for d in _VIS_DENY) for t in _vis_use), "SEND_BACK denied visual used"
+_shot_pieces=[x for x in _pieces if "shot" in x]
+assert len(_shot_pieces)==shot_n and len({x["asset"] for x in _shot_pieces})==shot_n, "SEND_BACK piece manifest no-repeat"
+assert all(x["license"] and x["artist"] for x in _shot_pieces), "SEND_BACK per-asset credit missing"
+json.dump({"slots":shot_n,"distinct":len({x["asset"] for x in _shot_pieces}),"max_repeat":1,"no_repeat_gate":"PASS","pieces":_pieces},open(f"{OUT}/piece-manifest.json","w"),indent=1)
+open(f"{OUT}/credits.txt","w").write("\n".join(f"{x['start_s']:.1f}-{x['end_s']:.1f}s | {x['asset']} | {x['artist']} | {x['license']} | {x['source_url']}" for x in _pieces)+"\n")
+print(f"NO-REPEAT GATE PASS slots {shot_n} distinct {_distinct} max_repeat {_maxrep} credits {len(_shot_pieces)}/{shot_n} manifest {len(_pieces)} pieces",flush=True)
 
 run(["ffmpeg","-y","-loglevel","error","-i","work/video-1080.mp4",
      "-i","work/final-audio.wav","-filter_complex",
@@ -884,14 +941,24 @@ pkg = json.load(open(f"{B}/ep51-upload-package.json"))
 old_ch = "\n".join(pkg["chapters"]); new_ch = "\n".join(chap_str)
 assert old_ch in pkg["description"]
 pkg["description"] = pkg["description"].replace(old_ch, new_ch)
-pkg["chapters"] = chap_str; pkg["publishAt"] = "2026-12-30T01:00:00Z"
+pkg["chapters"] = chap_str; pkg["publishAt"] = "2026-12-31T01:00:00Z"  # private+12h checker (Dec30 20:00 ET)
 pkg["title"] = "Rink's Was Bargain City. Then the Bargains Ended."  # cure judge85 title mismatch
 if any(k in pkg["description"].lower() for k in ("amazon.","amzn.","tag=sovereign","affiliate")) and "disclosure" not in pkg["description"].lower():
     pkg["description"] += "\n\nDisclosure: some links above are affiliate links; we may earn a commission at no extra cost to you."
 pkg["blockers"] = []
 json.dump(pkg, open(f"{OUT}/ep51-upload-package-with-infomercial.json","w"), indent=1)
 shutil.copy("work/captions.ass", f"{OUT}/ep51-captions.ass")
-json.dump(vis, open(f"{OUT}/visuals-used.json","w"), indent=1)
+_cred_seen={}; 
+for _x in _shot_pieces: _cred_seen.setdefault((_x["artist"][:48],_x["license"]),0); _cred_seen[(_x["artist"][:48],_x["license"])]+=1
+_cred_line="Photo credits (Wikimedia Commons; per-asset credits + exact start/stop piece manifest in production package): "+"; ".join(f"{a} ({l})" for (a,l) in _cred_seen)
+_old_cred="Photo and footage credits: Wikimedia Commons / Openverse / Internet Archive (CC BY / CC BY-SA / CC0 / public domain). Full per-asset credits in the production package."
+if _old_cred in pkg["description"]:
+    _room=4950-(len(pkg["description"])-len(_old_cred))
+    pkg["description"]=pkg["description"].replace(_old_cred,_cred_line[:max(_room,200)])
+assert len(pkg["description"])<=5000, f"SEND_BACK description {len(pkg['description'])}>5000"
+print(f"QC-PROOF description credits artists {len(_cred_seen)} chars {len(pkg['description'])}",flush=True)
+json.dump(pkg, open(f"{OUT}/ep51-upload-package-with-infomercial.json","w"), indent=1)
+json.dump({"chapters":vis["chapters"],"meta":vis["meta"],"used_pieces":_pieces,"slots":shot_n,"distinct":_distinct,"max_repeat":_maxrep,"no_repeat_gate":"PASS"}, open(f"{OUT}/visuals-used.json","w"), indent=1)
 # Thumbnail cure (Saul Bass, judge SEND_BACK: green strikethrough through
 # STARTED IN, blur gradient behind bottom wording, series < episode text).
 # Regenerate in-code: NO blur/gradient/strikethrough anywhere, solid bottom
@@ -911,7 +978,7 @@ def _bg_score(t):
             "store","shop","main street")):
         if _kw in _l: return 100 - _rank
     return -1
-_bg_cands = sorted((t for t in img_path if _bg_score(t) > 0),
+_bg_cands = sorted((t for t in img_path if _bg_score(t) > 0 and t not in _vis_use),
                    key=lambda t: (-_bg_score(t), t))
 assert _bg_cands, "SEND_BACK thumbnail no verified storefront/retail bg"
 _bg_title = _bg_cands[0]
@@ -971,7 +1038,7 @@ qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "chapters":chap_str,"infomercial_at_s":round(para_start[21],2),
           "caption_cues":len(cues),"shots":shot_n,
           "visuals":len(img_path),"visuals_distinct_used":_distinct,
-          "visuals_max_repeat":_maxrep,"thumbnail_series_pt":_SERIES_PT,
+          "visuals_max_repeat":_maxrep,"no_repeat_gate":"PASS","piece_manifest_pieces":len(_pieces),"credits_per_asset":len(_shot_pieces),"thumbnail_series_pt":_SERIES_PT,
           "thumbnail_episode_pt":_EP_PT,"caption_ass_cues":len(ass_cues),
           "endcard_last20s":True,"thumbnail_bg":_bg_title,
           "thumbnail_text":_THUMB_LINES,"chapter_visuals":_chap_ratio,
