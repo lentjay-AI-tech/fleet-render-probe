@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""MAGI-2 render v2 (Dede Allen render-cure): v1 spec + production cure.
+"""MAGI-2 render v3 (Dede Allen, top-ticker cure 2026-12-28 22:12 ET owner order):
+NO blue chapter/info box, NO bottom ticker, NO static top bar alone.
+Chapter/kicker/headline/stat/sub/credit scroll CONTINUOUSLY as TOP ticker
+(overlays/top-ticker-strip.png, 72px@1080 -> 144@2160, red BREAKING AI block
+fixed left in broadcast-frame, scroll x=mod((t+seg_start)*speed, strip_w),
+hstack wrap). Captions normal bottom MarginV (no ticker collision).
+v2 base: zoompan/ping-pong/overlays. Original v2 doc:
 3840x2160 12fps 7200f 600.0s, cumulative rounding, per-seg ASS slice, concat+mux.
 CURE (a) zoompan pan/zoom motion on stills (rotate zoom-in/zoom-out/pan by cue).
 CURE (b) overlay PNGs from bundle overlays/ (OPTIONAL; absent = v1 visuals+motion):
@@ -59,7 +65,7 @@ if os.path.isfile(os.path.join(OVD, "map.json")):
 frame = None
 if omap.get("broadcast_frame"): frame = ov_path(omap["broadcast_frame"])
 elif ov_files: frame = ov_find("broadcast-frame*.png", "broadcast_frame*.png",
-                               "frame*.png", "*ticker*.png", "*broadcast*.png")
+                               "frame*.png", "*broadcast*.png")
 # lower_thirds: {name: {file, cues:[..], duration}} or {name: "file.png"}
 LT_DEFAULT_CUES = {"alexa": [1], "marcus": [16], "elena": [21]}
 lower = []  # (path, cue, offset_s, dur_s)
@@ -96,16 +102,34 @@ if not omap.get("supers"):
         if m and "lower" not in f.lower():
             supers.setdefault(int(m.group(1)), []).append(
                 (os.path.join(OVD, f), 0.0, None))
+# ---- top ticker (v3) -------------------------------------------------------
+ticker = None
+tk_ent = omap.get("top_ticker") or {}
+if tk_ent.get("file"): ticker = ov_path(tk_ent["file"])
+elif ov_files: ticker = ov_find("top-ticker-strip*.png", "top_ticker*.png")
+TK_BLOCK = int(tk_ent.get("block_px_1080", 360)) * 2      # @2160
+TK_H = int(tk_ent.get("height_px_1080", 72)) * 2           # @2160
+TK_SPEED = float(tk_ent.get("speed_px_s_1080", 150))      # strip px/s (@1080 scale)
+TK_W = 0
+if ticker:
+    r = subprocess.run(["ffprobe","-v","error","-select_streams","v:0",
+        "-show_entries","stream=width,height","-of","csv=p=0",ticker],
+        capture_output=True, text=True)
+    TK_W, tk_h = (int(x) for x in r.stdout.strip().split(","))
+    assert TK_W > (W - TK_BLOCK)//2 and tk_h > 0, (TK_W, tk_h)
+    TK_STRIP_H = tk_h
 print(f"OVERLAYS dir={bool(ov_files)} frame={os.path.basename(frame) if frame else None} "
       f"lower={[(os.path.basename(p), c) for p, c, _, _ in lower]} "
-      f"supers={ {c: [os.path.basename(p) for p, _, _ in v] for c, v in sorted(supers.items())} }",
+      f"supers={ {c: [os.path.basename(p) for p, _, _ in v] for c, v in sorted(supers.items())} } "
+      f"top_ticker={os.path.basename(ticker) if ticker else None} strip_w={TK_W} "
+      f"block={TK_BLOCK} height={TK_H} speed={TK_SPEED} bottom_ticker=NONE marginv={'orig' if ticker else '36-if-frame'}",
       flush=True)
 if ov_files and not frame:
     print("WARN overlays present but no broadcast frame matched aliases/map", flush=True)
 
 ass = open(cap).read().splitlines()
 header = [l for l in ass if not l.startswith("Dialogue:")]
-if frame:  # captions clear of ticker: MarginV (field 22)=36 @2160, below ticker strip
+if frame and not ticker:  # v2 only: captions below bottom ticker. v3 top ticker = normal MarginV
     hdr = []
     for l in header:
         if l.startswith("Style:"):
@@ -183,6 +207,14 @@ for idx, (start, end, cue) in enumerate(segs):
         en = f":enable='between(t,{off:.3f},{min(off+dur, seg_dur) if dur else seg_dur:.3f})'" \
              if (off > 0 or dur) else ""
         fc.append(f"[{prev}][ov{j}]overlay=0:0{en}[v{j}]"); prev = f"v{j}"
+    if ticker:  # v3: continuous scrolling TOP ticker, global-time offset per seg
+        j = len(layers) + 1
+        inp += ["-loop", "1", "-framerate", str(FPS), "-i", ticker]
+        win = (W - TK_BLOCK)//2  # strip is @1080 scale, upscaled 2x after crop
+        fc.append(f"[{j}:v]split=2[ta{j}][tb{j}];[ta{j}][tb{j}]hstack=inputs=2,format=rgba,"
+                  f"crop=w={win}:h={TK_STRIP_H}:x='mod((t+{start:.3f})*{TK_SPEED}\\,{TK_W})':y=0,"
+                  f"scale={W-TK_BLOCK}:{TK_H}:flags=bilinear[tk{j}]")
+        fc.append(f"[{prev}][tk{j}]overlay={TK_BLOCK}:0[v{j}]"); prev = f"v{j}"
     fc.append(f"[{prev}]ass={ap}[vout]")
     jobs.append((idx, ["ffmpeg", "-v", "error", "-y"] + inp +
         ["-filter_complex", ";".join(fc), "-map", "[vout]", "-frames:v", str(frames), "-an",
