@@ -605,16 +605,26 @@ def _thumb_url(url):
     # chapter 7 visuals <4 SEND_BACK. Wikimedia 429 body itself directs
     # clients to listed thumbnail sizes; convert originals to 1920px
     # thumbs (commons additions already thumburl) and pace+backoff below.
+    # Cure 2026-12-28 run 52394365151: bundle URLs carry ?utm_source=...
+    # query strings, so the $-anchored regex never matched and full-size
+    # originals were fetched -> Wikimedia 429 burst (7 IMG FAIL). Strip
+    # query/fragment first so thumb conversion actually applies.
+    url = url.split("?")[0].split("#")[0]
     m = re.match(r"(https://upload\.wikimedia\.org/wikipedia/[^/]+/)([0-9a-f]/[0-9a-f]{2}/)([^/]+\.(?:jpg|jpeg|png))$", url, re.I)
     if not m or "/thumb/" in url: return url
     return f"{m.group(1)}thumb/{m.group(2)}{m.group(3)}/1920px-{m.group(3)}"
 def fetch(url, path):
+    url = url.split("?")[0].split("#")[0]
     urls = [_thumb_url(url)] + ([url] if _thumb_url(url) != url else [])
     last = None
     for u in urls:
-        for attempt in range(5):
+        # Cure 2026-12-28: 429 = hard-stop for that URL, never hammer.
+        # Max 2 attempts/URL honoring Retry-After, then raise so caller
+        # skips to the next pooled image (rotate source at $0); the
+        # global least-used planner below absorbs skipped images.
+        for attempt in range(2):
             try:
-                _time.sleep(0.4)  # pace: never burst Wikimedia
+                _time.sleep(1.0)  # pace: never burst Wikimedia
                 req = urllib.request.Request(u, headers={
                     "User-Agent":"ClosedForBusinessEp52/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
                 open(path,"wb").write(urllib.request.urlopen(req, timeout=120).read())
@@ -623,7 +633,10 @@ def fetch(url, path):
                 last = e; code = getattr(e, "code", None)
                 print(f"IMG RETRY {code} attempt{attempt} {u[:110]}", flush=True)
                 if code == 429:
-                    _time.sleep(min(90, 15 * (2 ** attempt))); continue
+                    _ra = 0
+                    try: _ra = int(e.headers.get("Retry-After") or 0)
+                    except Exception: pass
+                    _time.sleep(max(_ra, min(90, 30 * (2 ** attempt)))); continue
                 if code and 400 <= code < 500: break  # try original URL next
                 _time.sleep(5 * (attempt + 1))
     raise last
@@ -676,6 +689,37 @@ PANS = [("(in_w-out_w)*t/{d}","(in_h-out_h)/2"), ("(in_w-out_w)*(1-t/{d})","(in_
 shot_files, shot_n = [], 0
 import random as _random
 _vis_use = {}
+# Cure 2026-12-28 run 52394365151 SEND_BACK repeat 18>5 (208/215 ready,
+# 384 shots, distinct 200): root cause was chapter-local round-robin
+# titles[k % len(titles)] with no global cap -- small chapters (2-6
+# titles, long duration) repeated each still up to 18x, pooled titles
+# accumulated across chapters, and the repeat gate ran only AFTER all
+# shots rendered. Cure: pre-render global least-used planner, hard cap
+# 5/title, borrow least-used from the global ready pool when a chapter
+# pool is capped out, forecast gate BEFORE any shot ffmpeg runs.
+_MAX_REPEAT = 5
+_plan = {}
+for _s, _e, _name in chap_bounds:
+    if _name == "Paid promotion": continue
+    _nshots = 0; _t = _s
+    while _t < _e - 0.05:
+        _t += min(6.0, _e - _t); _nshots += 1
+    _own = [x for x in vis["chapters"][str(name2idx[_name])] if x in img_path]
+    _random.Random(5200 + name2idx[_name]).shuffle(_own)
+    _seq = []
+    for _ in range(_nshots):
+        _cand = [x for x in _own if _vis_use.get(x, 0) < _MAX_REPEAT]
+        if not _cand:
+            _cand = [x for x in img_path if _vis_use.get(x, 0) < _MAX_REPEAT]
+        assert _cand, f"SEND_BACK visual pool exhausted cap {_MAX_REPEAT} at {_name}"
+        _pick = min(_cand, key=lambda x: (_vis_use.get(x, 0), _own.index(x) if x in _own else 999))
+        _vis_use[_pick] = _vis_use.get(_pick, 0) + 1; _seq.append(_pick)
+    _plan[_name] = _seq
+_fc_distinct, _fc_max = len(_vis_use), max(_vis_use.values() or [0])
+_fc_shots = sum(len(v) for v in _plan.values())
+print(f"visuals forecast distinct {_fc_distinct} shots {_fc_shots} max_repeat {_fc_max}", flush=True)
+assert _fc_max <= _MAX_REPEAT, f"SEND_BACK forecast visual repeat {_fc_max} >{_MAX_REPEAT}"
+assert _fc_distinct >= 120, f"SEND_BACK forecast distinct visuals {_fc_distinct} <120"
 for s, e, name in chap_bounds:
     if name == "Paid promotion":
         seg = "work/shots/infomercial.mp4"
@@ -684,12 +728,11 @@ for s, e, name in chap_bounds:
                    "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p",
              "-an","-c:v","libx264","-preset","veryfast","-crf","20","-r","24",seg])
         shot_files.append(seg); continue
-    titles = [x for x in vis["chapters"][str(name2idx[name])] if x in img_path]
-    _random.Random(5200 + name2idx[name]).shuffle(titles)
+    titles = _plan[name]  # pre-render capped plan; _vis_use already counted
     tcur, k = s, 0
     while tcur < e - 0.05:
         d = min(6.0, e - tcur)
-        _t = titles[k % len(titles)]; _vis_use[_t] = _vis_use.get(_t, 0) + 1
+        _t = titles[k]
         img = img_path[_t]
         px, py = PANS[(k + name2idx[name]) % len(PANS)]
         vf = f"crop=1920:1080:x='{px.format(d=d)}':y='{py.format(d=d)}',format=yuv420p"
