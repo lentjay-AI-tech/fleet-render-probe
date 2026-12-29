@@ -73,15 +73,20 @@ for name in sorted(set(LT_DEFAULT_CUES) | set(lt_map)):
         f"lt-{name}*.png", f"lt_{name}*.png", f"lower-{name}*.png", f"*{name}*lower*.png")
     if not path: continue
     for cue in ent.get("cues", LT_DEFAULT_CUES.get(name, [])):
-        lower.append((path, int(cue), float(ent.get("offset", 0.0)),
-                      float(ent.get("duration", 6.0))))
+        if isinstance(cue, dict):
+            lower.append((path, int(cue["cue"]), float(cue.get("offset", 0.0)),
+                          float(cue.get("duration", ent.get("duration", 6.0)))))
+        else:
+            lower.append((path, int(cue), float(ent.get("offset", 0.0)),
+                          float(ent.get("duration", 6.0))))
 # supers: {"5": "file.png" | {file, offset, duration}} ; auto super-cueNN*.png
 supers = {}  # cue -> [(path, offset, dur_or_None)]
 for k, ent in (omap.get("supers") or {}).items():
-    if isinstance(ent, str): ent = {"file": ent}
-    supers.setdefault(int(k), []).append(
-        (ov_path(ent["file"]), float(ent.get("offset", 0.0)),
-         float(ent["duration"]) if ent.get("duration") else None))
+    for e in (ent if isinstance(ent, list) else [ent]):
+        if isinstance(e, str): e = {"file": e}
+        supers.setdefault(int(k), []).append(
+            (ov_path(e["file"]), float(e.get("offset", 0.0)),
+             float(e["duration"]) if e.get("duration") else None))
 for k, names in (omap.get("cues") or {}).items():  # generic per-cue overlays
     for nm in (names if isinstance(names, list) else [names]):
         supers.setdefault(int(k), []).append((ov_path(nm), 0.0, None))
@@ -166,8 +171,10 @@ for idx, (start, end, cue) in enumerate(segs):
                 f"loop=loop=-1:size={2*src_f},trim=end_frame={frames},setpts=PTS-STARTPTS,"
                 f"scale={W}:{H}:flags=bilinear,setsar=1,format=yuv420p[v0]")
     # (b) overlays in order: supers -> frame -> lower-thirds ; (c) ass last
-    layers = [(p, off, dur) for p, off, dur in supers.get(cue, [])]
+    sup = supers.get(cue, [])
+    layers = [(p, off, dur) for p, off, dur in sup if "text-card" not in os.path.basename(p)]
     if frame: layers.append((frame, 0.0, None))
+    layers += [(p, off, dur) for p, off, dur in sup if "text-card" in os.path.basename(p)]
     layers += [(p, off, dur) for p, c, off, dur in lower if c == cue]
     fc, prev = [base], "v0"
     for j, (path, off, dur) in enumerate(layers, start=1):
