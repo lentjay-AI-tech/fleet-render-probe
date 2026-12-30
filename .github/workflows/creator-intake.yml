@@ -1,0 +1,44 @@
+# Lentjay route 2026-12-29 (MainEventJayUso/fleet-render-probe 404): canonical checkout justjay472026/video-pipeline@main via BUNDLE_PAT (name only), public repo $0. Source: default/account-split-2026-12-29/workflows-justjay/creator-intake.yml
+name: creator-intake
+# Creator teams (10 niche seats/pipeline) always suggesting: generate from
+# brain competitor evidence -> intake inbox -> score -> analyzer >90 ->
+# making/queued/scored buffer, brain learning + NotebookLM queue refresh.
+# Then dispatch autonomous-all all-21 (21 parallel, max-parallel 21).
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      preflight: {description: "true = verify only, no commit, no autonomous dispatch", required: false, default: false, type: boolean}
+permissions: {contents: write, actions: write}
+concurrency: {group: creator-intake, cancel-in-progress: false}
+jobs:
+  intake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: justjay472026/video-pipeline, ref: main, token: "${{ secrets.BUNDLE_PAT }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Secret scan
+        run: python3 scripts/secret_scan.py
+      - name: Creator teams generate + score + promote (21 pipelines)
+        if: ${{ !inputs.preflight }}
+        run: python3 scripts/creator_intake.py --all | tee creator-intake.log
+      - name: Intake contract verify (making/queued claimable)
+        run: python3 scripts/intake_contract.py --check
+      - name: Commit intake + brains + NotebookLM queue
+        if: ${{ !inputs.preflight }}
+        run: |
+          git config user.name "creator-intake"
+          git config user.email "creator-intake@users.noreply.github.com"
+          git add intake brains scripts/creator_intake.py scripts/intake_contract.py COMPETITOR-OPERATOR-SEATS.json
+          git diff --cached --quiet && echo "no intake changes" || {
+            git commit -m "Creator intake: suggestions scored, making/queued promoted 21/21"
+            for i in 1 2 3; do git pull --rebase origin main && git push origin main && break || sleep 5; done
+          }
+      - name: Dispatch all 21 pipelines in parallel
+        if: ${{ !inputs.preflight }}
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: gh workflow run autonomous-all-pipelines.yml --ref main -f target=all-21
