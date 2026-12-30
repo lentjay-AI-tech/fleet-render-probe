@@ -1,0 +1,56 @@
+name: circuit-wire-ep08-voice-cure2
+# THE CIRCUIT WIRE ep08 voice cure2 (Mitchell Hashimoto seat, 2026-12-30).
+# Re-voice 13 flite segments only. VoiceForge only, Gemini 3.8 inside,
+# flite/offline fallback DISABLED fail-closed. Existing secrets, names only.
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CFB_SHORTS4546_GEMINI: ${{ secrets.CFB_SHORTS4546_GEMINI }}
+      GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+      GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+      GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+      GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+      GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+      GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+      GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+      GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+      VF_FAIL_CLOSED: "1"
+      VF_FLITE_FALLBACK: "disabled"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Voice 13/13 via VoiceForge fail-closed (secrets -> keys.env, values never logged)
+        run: |
+          mkdir -p "$RUNNER_TEMP/vfkeys"
+          python3 - <<'PY'
+          import os, pathlib
+          names = ["CFB_SHORTS4546_GEMINI"] + [f"GEMINI_KEY_{i}" for i in range(1,9)] + ["GEMINI_API_KEY"]
+          lines = [f"{n}={os.environ[n]}" for n in names if os.environ.get(n)]
+          extra = os.environ.get("GEMINI_KEYS_ENV") or ""
+          for line in extra.splitlines():
+              line = line.strip()
+              if line and not line.startswith("#") and "=" in line and line.split("=",1)[1].strip():
+                  lines.append(line)
+          p = pathlib.Path(os.environ["RUNNER_TEMP"])/"vfkeys"/"keys.env"
+          p.write_text("\n".join(lines)+"\n"); p.chmod(0o600)
+          print("keys provisioned (names only):", [l.split("=")[0].strip() for l in lines])
+          PY
+          export VF_GEMINI_KEYS_FILE="$RUNNER_TEMP/vfkeys/keys.env"
+          python3 -u intake/circuit-wire/ep08-cure2-20261230/run_voice_cure2.py </dev/null
+      - name: Upload cure2 segments + engine proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: circuit-wire-ep08-voice-cure2
+          path: ep08-cure2-out/
+          if-no-files-found: warn
