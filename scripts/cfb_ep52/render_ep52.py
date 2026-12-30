@@ -33,6 +33,16 @@ INF_SHA = "305e9884b6a604321b54c5a5e8bcb9943b39fed75b1459afed573006d3fd1890"
 INF_HAS_BURNED_CAPTIONS = True  # infomercial captions in pixels; ASS must not re-burn (judge SEND_BACK 2026-12-28)
 ENDCARD_S = 20.0  # clean NEXT EPISODE tail appended after narration
 
+# Prevention gate 2026-12-30 run 52687978253: inline drawtext text='...'
+# with an unescaped ':' (CTA "Links below: ...") broke ffmpeg filter
+# parsing at the final 4K mux, after all 388 shots. Fail fast at import:
+# no inline drawtext literal may contain filter-syntax chars; text with
+# punctuation must go through textfile= + expansion=none (see CTA below).
+for _m in re.finditer("text" + r"='([^']*)'", open(__file__).read()):
+    assert not re.search(r"[:;,\[\]%\\]", _m.group(1)), \
+        f"SEND_BACK inline drawtext literal needs textfile route: {_m.group(1)!r}"
+print("drawtext literal gate PASS", flush=True)
+
 def run(cmd, **kw):
     r = subprocess.run(cmd, capture_output=True, text=True, **kw)
     if r.returncode != 0:
@@ -983,10 +993,13 @@ print(f"video1080 dur {dur('work/video-1080.mp4'):.1f} vs timeline {total:.1f}",
 
 _cta_txt="Links below: $49 Report - $12/mo Watchlist - $29 Guide"
 assert len(_cta_txt)*36*0.62 < 1920*0.90, "SEND_BACK CTA overlay exceeds 90% safe width"
+# textfile route: ':'/'$'/'/' in CTA text must never enter filter syntax
+open("work/cta-overlay.txt","w").write(_cta_txt)
+assert open("work/cta-overlay.txt").read() == _cta_txt
 run(["ffmpeg","-y","-loglevel","error","-i","work/video-1080.mp4",
      "-i","work/final-audio.wav","-filter_complex",
      f"[0:v]ass=work/captions.ass,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-     f":text='Links below: $49 Report - $12/mo Watchlist - $29 Guide'"
+     ":textfile=work/cta-overlay.txt:expansion=none"
      f":fontsize=36:fontcolor=white:borderw=3:bordercolor=black"
      f":box=1:boxcolor=black@0.85:boxborderw=12"
      f":x=(w-text_w)/2:y=48:enable='between(t,{para_start[23]:.1f},{para_end[23]:.1f})'"
