@@ -26,8 +26,15 @@ def loudnorm(src_wav, dst_mp3):
         '-af','loudnorm=I=-14:TP=-1.2:LRA=11','-c:a','pcm_s16le',str(tmp)],check=True)
     subprocess.run(['ffmpeg','-nostdin','-y','-v','error','-i',str(tmp),'-ar','48000',
         '-codec:a','libmp3lame','-b:a','192k',str(dst_mp3)],check=True)
+    m = measure(dst_mp3)
+    if not (-14.5 <= m['lufs'] <= -13.5):  # single-pass undershoot: linear post-gain
+        gain = round(-14.0 - m['lufs'], 2)
+        if m['tp'] + gain > -1.1: gain = round(-1.1 - m['tp'], 2)
+        subprocess.run(['ffmpeg','-nostdin','-y','-v','error','-i',str(tmp),'-ar','48000',
+            '-af',f'volume={gain}dB,alimiter=limit=0.88','-codec:a','libmp3lame','-b:a','192k',str(dst_mp3)],check=True)
+        m = measure(dst_mp3); m['post_gain_db'] = gain
     tmp.unlink(missing_ok=True)
-    return measure(dst_mp3)
+    return m
 
 main = [m for m in man if m['kind'] == 'main']
 sil = OUT/'silence-500ms.mp3'
