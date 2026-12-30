@@ -1,0 +1,98 @@
+# Lentjay route 2026-12-29 (MainEventJayUso/fleet-render-probe 404): canonical checkout justjay472026/video-pipeline@main via BUNDLE_PAT (name only), public repo $0. Source: default/account-split-2026-12-29/workflows-justjay/autonomous-all-pipelines.yml
+name: autonomous-all-pipelines
+# Canonical: schedule = all-21 daily, 21 parallel individual; creator intake first.
+on:
+  schedule:
+    - cron: "17 14 * * *"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "all-21, infomercial-proof, shard-today, or a pipeline slug"
+        required: true
+        default: all-21
+        type: string
+      preflight:
+        description: "true = prepare/verify only, no pipeline renders"
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches: [main]
+    paths: [".github/proof-trigger/**"]
+# No workflow-level concurrency: each pipeline runs individually in parallel, none waits on another.
+permissions: {contents: write, issues: write}
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      count: ${{ steps.select.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: justjay472026/video-pipeline, ref: main, token: "${{ secrets.BUNDLE_PAT }}"}
+      - name: Creator teams intake (generate/score/promote making+queued, commit)
+        if: ${{ !inputs.preflight }}
+        run: |
+          python3 scripts/creator_intake.py --all | tee creator-intake.log
+          git config user.name "creator-intake"
+          git config user.email "creator-intake@users.noreply.github.com"
+          git add intake brains scripts/creator_intake.py scripts/intake_contract.py COMPETITOR-OPERATOR-SEATS.json
+          git diff --cached --quiet && echo "no intake changes" || {
+            git commit -m "Creator intake: making/queued promoted 21/21"
+            for i in 1 2 3; do git pull --rebase origin main && git push origin main && break || sleep 5; done
+          }
+      - name: Secret scan + inventory verify (21 + brains 21/21 + routing 22)
+        run: |
+          python3 scripts/secret_scan.py
+          python3 - <<'PY'
+          import json, pathlib
+          pipes=json.load(open(".github/pipelines.json"))["pipelines"]
+          routing=json.load(open(".github/channel-routing.json"))["pipelines"]
+          nonproof=[p for p in pipes if not p.get("proof")]
+          assert len(nonproof)==21 and len(routing)==22
+          missing=[p["brain"] for p in nonproof if not pathlib.Path(p["brain"]).exists()]
+          assert not missing, missing
+          print(f"pipelines 21/21 brains 21/21 routing {len(routing)}/22")
+          PY
+      - id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os
+          pipes=json.load(open(".github/pipelines.json"))["pipelines"]
+          proof="cfb-digital-products-infomercial"
+          target=os.environ.get("TARGET") or "all-21"
+          if os.environ.get("EVENT_NAME")=="push" or target=="infomercial-proof":
+              selected=[p for p in pipes if p["slug"]==proof]; mode="proof"
+          elif target=="shard-today":
+              shard=datetime.datetime.now(datetime.timezone.utc).timetuple().tm_yday%3
+              selected=[p for p in pipes if not p.get("proof") and p.get("shard")==shard]; mode="scheduled"
+          elif os.environ.get("EVENT_NAME")=="schedule":
+              selected=[p for p in pipes if not p.get("proof")]; mode="scheduled"
+          elif target=="all-21":
+              selected=[p for p in pipes if not p.get("proof")]; mode="manual"
+          else:
+              selected=[p for p in pipes if p["slug"]==target]
+              mode="proof" if target==proof else "manual"
+          if not selected: raise SystemExit(f"No pipelines matched target={target!r}")
+          matrix={"include":[{"pipeline":p["slug"],"mode":mode} for p in selected]}
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              f.write(f"matrix={json.dumps(matrix)}\ncount={len(selected)}\n")
+          print(f"Selected {len(selected)} mode={mode}: {[p['slug'] for p in selected]}")
+          PY
+  pipeline:
+    name: pipeline-${{ matrix.pipeline }}
+    if: ${{ !inputs.preflight }}
+    needs: prepare
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    uses: ./.github/workflows/reusable-pipeline.yml
+    with:
+      pipeline: ${{ matrix.pipeline }}
+      mode: ${{ matrix.mode }}
+    secrets: inherit
