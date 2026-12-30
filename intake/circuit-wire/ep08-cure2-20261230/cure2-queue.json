@@ -1,0 +1,150 @@
+{
+ "episode": "THE CIRCUIT WIRE ep08 cure2",
+ "date": "2026-12-30",
+ "route": "lentjay-AI-tech/fleet-render-probe VoiceForge fail-closed, flite DISABLED",
+ "items": [
+  {
+   "id": "turn06",
+   "kind": "main",
+   "speaker": "VICTOR",
+   "voice_id": "en-US-EricNeural",
+   "gemini_voice": "Algenib",
+   "text": "Stay on that distinction, because this episode's title asks about weights, and the audience should hear why it is a question, not a headline fact.",
+   "words": 25,
+   "chars": 146,
+   "sha256_text": "95ab16f9de31bc0add839ce539f8c351fe255905675b02367cb0ed8435c74793"
+  },
+  {
+   "id": "turn07",
+   "kind": "main",
+   "speaker": "PRIYA",
+   "voice_id": "en-US-AriaNeural",
+   "gemini_voice": "Aoede",
+   "text": "Because neither primary document says the word weights. Not the Google post, not the filing. If weights were confirmed taken, that is a different category of loss: the trained parameters themselves, the expensive part, the part you cannot recreate by reading source code. If weights were confirmed safe, Google could say so and shrink this story. They did neither. That could mean the investigation cannot rule it out yet. It could mean the answer is sensitive while law enforcement works. It could mean the code that left makes the question less clean than yes or no. All three are possibilities. None is evidence. The honest sentence is the uncomfortable one: the weights question is open.",
+   "words": 115,
+   "chars": 691,
+   "sha256_text": "02bc39deeaf2d4c0ba99fcb2c5a9455efb14f9c1b7ac974a1de3422833fa8e7b"
+  },
+  {
+   "id": "turn08",
+   "kind": "main",
+   "speaker": "VICTOR",
+   "voice_id": "en-US-EricNeural",
+   "gemini_voice": "Algenib",
+   "text": "Now the denials, because claim-versus-tested cuts both ways. Google said no signs of model tampering. No insider involvement. No unauthorized access to customer, user, or training data. No indication other or unreleased models were accessed. Products operating normally. Strong, specific denials, and they narrow the blast radius \u2014 if they hold. What would change them? A later filing amending the scope. A law-enforcement statement naming a suspect. The code itself appearing somewhere verifiable. Until then, the denials are Google's stated position, not independently verified truth.",
+   "words": 85,
+   "chars": 586,
+   "sha256_text": "bfcc2b61b4be2d9554439d67e31b060e65066940f5d8ed40f86231f8094be799"
+  },
+  {
+   "id": "turn09",
+   "kind": "main",
+   "speaker": "VICTOR",
+   "voice_id": "en-US-EricNeural",
+   "gemini_voice": "Algenib",
+   "text": "Caller two, Marcus, you build on these models and hold the stock. Which denial matters most, and which gap keeps you up?",
+   "words": 22,
+   "chars": 120,
+   "sha256_text": "eea97d4e19f10f2df49f6b505f4379a339de087c77bd38643398c861ab3392b0"
+  },
+  {
+   "id": "turn10",
+   "kind": "main",
+   "speaker": "MARCUS",
+   "voice_id": "en-US-GuyNeural",
+   "gemini_voice": "Puck",
+   "text": "The customer and training data denial, and it is not close. If user data had gone, this stops being an intellectual-property story and becomes a trust and regulatory story overnight. Google saying no signs of that, in writing, beside a material-incident filing, is a statement they will have to live with. The gap is scope. Versions of Hydrogen and Carbon \u2014 which versions? Current, older, experimental? How much code, how complete? MacRumors notes Hydrogen is the smaller, cheaper model, while Carbon is Google's most advanced, with strong cybersecurity capabilities. So the competitive harm depends entirely on answers Google has not given. A fragment of evaluation code is an embarrassment. A complete, current codebase is a shortcut for a rival. As a shareholder I want the small version true, which is why I should not trust my first read.",
+   "words": 138,
+   "chars": 844,
+   "sha256_text": "c3ba7545eca50b59631832d5fca24e68cb67ad42036d4c28501a94bb6b2917ed"
+  },
+  {
+   "id": "turn11",
+   "kind": "main",
+   "speaker": "VICTOR",
+   "voice_id": "en-US-EricNeural",
+   "gemini_voice": "Algenib",
+   "text": "Google also widened the lens: broader attempts to access, distill, and exfiltrate frontier models, its Secure AI Framework countermeasures, collective defense. Tested, that framing does two things. It tells the truth that model theft is now an industry-wide contest. And it moves the spotlight from one Christmas intrusion, with one credential flaw, to a general threat everyone faces. Both can be true. Hold both, without letting the general frame dissolve specific accountability. Somebody used an employee-credential vulnerability, in a testing environment, over a holiday, and copied code from two named frontier models. One more boundary: Apple says Siri AI is unlikely to be affected, because it does not use the Gemini models Google offers customers. That is Apple's claim, reported by MacRumors, and we label it that way.",
+   "words": 128,
+   "chars": 829,
+   "sha256_text": "a9fcfaded7970c1137dda7327d234085172aef2cfc4da0b01073675a56644619"
+  },
+  {
+   "id": "turn12",
+   "kind": "main",
+   "speaker": "PRIYA",
+   "voice_id": "en-US-AriaNeural",
+   "gemini_voice": "Aoede",
+   "text": "Watch the verbs in the next update. Blocked is past tense. Investigating is present tense. If no signs becomes we have determined, confidence is rising. If material gets amended, or the model list grows, scope is rising. The documents will tell us the direction before any pundit does.",
+   "words": 48,
+   "chars": 285,
+   "sha256_text": "1a37071728c01b5dbcb8a9bbd674983a30fe08c6b4be1a96924a4bc435a53465"
+  },
+  {
+   "id": "turn13",
+   "kind": "main",
+   "speaker": "MARCUS",
+   "voice_id": "en-US-GuyNeural",
+   "gemini_voice": "Puck",
+   "text": "And watch what competitors do, not what they say. If a rival suddenly ships something that looks like a shortcut, that is a signal to investigate, not proof. This industry convicts people on vibes. Refuse that.",
+   "words": 36,
+   "chars": 210,
+   "sha256_text": "9ad03c954a962e676622d8144899b521905c4484edc876f09eab944f0b3583a6"
+  },
+  {
+   "id": "turn14",
+   "kind": "main",
+   "speaker": "VICTOR",
+   "voice_id": "en-US-EricNeural",
+   "gemini_voice": "Algenib",
+   "text": "So, confirmed by Google in writing: a Christmas intrusion, a testing environment, an employee-credential vulnerability, copies of code from versions of Gemini 4 Hydrogen and Carbon, access blocked, law enforcement involved, a material-incident filing. Denied by Google in writing: tampering, insider involvement, customer, user, or training data access, access to other or unreleased models. Open, until a primary source closes it: whether the weights were taken, how much code and which versions, and who did this. If Google, Alphabet, or law enforcement answers any of those, that is a material update, and we will be back the same hour it lands.",
+   "words": 101,
+   "chars": 648,
+   "sha256_text": "f79cbb7c6f494b4b0a70e01496a668e3e79c561b724d8c1bd1da7c0a202883b1"
+  },
+  {
+   "id": "turn15",
+   "kind": "main-cta-paddy-verbatim",
+   "speaker": "VICTOR",
+   "voice_id": "en-US-EricNeural",
+   "gemini_voice": "Algenib",
+   "text": "If this is the kind of breaking AI news you want \u2014 one story, documents on screen, claims tested instead of repeated \u2014 like this episode, subscribe to AI Automation, and share it with one person who builds or invests in this space. Everything we make money off is in the pinned comment and the description: Amazon Prime first, then the free newsletter and our tecCORE products \u2014 using those links supports the show at no extra cost to you. The Circuit Wire is here every hour at thirty past, with callers on every episode, and every source we relied on today is pinned below so you can read the primary sources yourself. I'm Victor Locke. The weights question is open. We will see you at the next half hour.",
+   "words": 130,
+   "chars": 707,
+   "sha256_text": "14e14fd3d4bad6651776920b14cde85bf7a6c42c854627fcfeded7d032370077"
+  },
+  {
+   "id": "short1",
+   "kind": "short",
+   "speaker": "VICTOR",
+   "voice_id": "en-US-EricNeural",
+   "gemini_voice": "Algenib",
+   "text": "Google confirmed code from Gemini 4 Hydrogen and Carbon was copied over Christmas. Neither Google's post nor Alphabet's SEC filing says the word weights. Not taken. Not safe. Open. That one missing word is the whole story. Full breakdown on The Circuit Wire episode eight, linked below. Subscribe to AI Automation for the update the hour it lands.",
+   "words": 58,
+   "chars": 347,
+   "sha256_text": "03a5fbe825f40f78a65a1e37ddc41a51c37201efd8041ff0e3e7d6466f38e330"
+  },
+  {
+   "id": "short2",
+   "kind": "short",
+   "speaker": "VICTOR",
+   "voice_id": "en-US-EricNeural",
+   "gemini_voice": "Algenib",
+   "text": "Alphabet filed this under Item 1.05, the material cybersecurity incident item, about twenty-four minutes after Google's post. Companies do not use that item for trivia. Experts told Reuters it is the first disclosed AI theft from a major Silicon Valley company. Documents on screen, claims tested, episode eight linked below. Subscribe to AI Automation.",
+   "words": 54,
+   "chars": 353,
+   "sha256_text": "531204dac021c31f6aabff4f7930c33a5b46039b9c1585b56248ce149e8f01e8"
+  },
+  {
+   "id": "short3",
+   "kind": "short",
+   "speaker": "VICTOR",
+   "voice_id": "en-US-EricNeural",
+   "gemini_voice": "Algenib",
+   "text": "Google denied tampering, insider involvement, and any customer, user, or training data access. Those denials are Google's stated position, not independently verified truth. What changes them is an amended filing, a named suspect, or the code surfacing. We track all three on The Circuit Wire, linked below. Subscribe to AI Automation and share this with one builder.",
+   "words": 57,
+   "chars": 366,
+   "sha256_text": "ef094ccc800f62211bb1196a37ae4a09ea6a747f1ebe761aed532916fa6b728a"
+  }
+ ]
+}
