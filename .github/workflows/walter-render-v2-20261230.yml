@@ -1,0 +1,67 @@
+name: walter-render-v2-20261230
+on:
+  push:
+    paths:
+      - 'walter-render-v2-20261230/**'
+      - '.github/workflows/walter-render-v2-20261230.yml'
+  workflow_dispatch:
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: walter-render-v2-20261230
+      - name: Install ffmpeg + Arial-metric font
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-liberation
+          ffmpeg -version | head -1
+      - name: Verify inputs, render sequential, measure
+        run: |
+          set -euo pipefail
+          B=$GITHUB_WORKSPACE/walter-render-v2-20261230
+          mkdir -p out
+          cat $B/garrett-ace-300/stem.wav.part-* > $B/garrett-ace-300/stem.wav
+          cat $B/anker-solix-f3000/stem.wav.part-* > $B/anker-solix-f3000/stem.wav
+          python3 - <<'PY'
+          import hashlib, json, os, sys
+          B = os.environ['GITHUB_WORKSPACE'] + '/walter-render-v2-20261230'
+          def sha(p):
+              return hashlib.sha256(open(p,'rb').read()).hexdigest()
+          expect = {
+           'garrett-ace-300/stem.wav': 'ccde2afb2afc67c638bdc335336fe658afe304919a5f37c5ea238ca148f450df',
+           'garrett-ace-300/captions.ass': 'b8ba1408b9696f5878b18a72ba66d54cd98ee0eb348e2bcaf700252cf6bb8075',
+           'anker-solix-f3000/stem.wav': 'c378665c59483a374955ac3d6c87599e2fca8bf9daa70d5f8c462650da01525e',
+           'anker-solix-f3000/captions.ass': 'be1f4da32e853b4b5a0914bb972b0b2813105f7f0b9f3ff4db72255afa9f3a17',
+          }
+          for rel, want in expect.items():
+              got = sha(f'{B}/{rel}')
+              print(rel, got, 'OK' if got == want else 'MISMATCH')
+              assert got == want, rel
+          cue = json.load(open(f'{B}/cue-table.json'))
+          n = 0
+          for slug, slots in cue.items():
+              assert len(slots) == 16 and len({s['sha256'] for s in slots}) == 16
+              for s in slots:
+                  assert sha(f"{B}/{s['file']}") == s['sha256'], s['file']
+                  n += 1
+          print(f'slot images sha-verified {n}/32')
+          PY
+          python3 $B/render_v2.py garrett-ace-300 $B $B/garrett-ace-300/stem.wav $B/garrett-ace-300/captions.ass 74.904 out/garrett-ace-300-final-v2.mp4
+          python3 $B/render_v2.py anker-solix-f3000 $B $B/anker-solix-f3000/stem.wav $B/anker-solix-f3000/captions.ass 71.084 out/anker-solix-f3000-final-v2.mp4
+          {
+            echo "== sha256 =="; sha256sum out/*.mp4
+            for f in out/*.mp4; do
+              echo "== $f =="
+              ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,avg_frame_rate,nb_frames -show_entries format=duration,size -of default=noprint_wrappers=1 "$f"
+              echo "-- loudnorm --"
+              ffmpeg -v info -i "$f" -vn -af loudnorm=print_format=json -f null - 2>&1 | tail -14
+            done
+          } | tee out/runner-measurements-v2.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: walter-finals-v2-20261230
+          path: out/
+          retention-days: 7
