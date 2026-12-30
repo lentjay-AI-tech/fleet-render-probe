@@ -1,0 +1,172 @@
+# Lentjay route 2026-12-29 (MainEventJayUso/fleet-render-probe 404): canonical checkout justjay472026/video-pipeline@main via BUNDLE_PAT (name only), public repo $0. Source: default/account-split-2026-12-29/workflows-justjay/reusable-pipeline.yml
+name: reusable-pipeline
+# Canonical 2026-12-17 (reconciled github-fix + github-autonomous-push):
+# pipelines.json + brains/<slug>.md + secret_scan + ffmpeg verify + upload step.
+# GH renders+packages only; bridge (local vault tokens) uploads API, mine=true
+# match, >90 gate, quota->Studio. GitHub holds NO YOUTUBE_* secret.
+on:
+  workflow_dispatch:
+    inputs:
+      pipeline: {description: "preflight only: pipeline slug to verify, no render", type: string, required: false, default: "cfb-digital-products-infomercial"}
+  workflow_call:
+    inputs:
+      pipeline: {type: string, required: true}
+      mode: {type: string, default: manual}
+      show: {type: string, default: ""}
+      slot: {type: string, default: light}
+      shorts_per_slot: {type: string, default: "1"}
+    secrets:
+      GEMINI_API_KEY: {required: false}
+      GEMINI_API_KEY_2: {required: false}
+      GEMINI_API_KEY_3: {required: false}
+      GEMINI_API_KEY_4: {required: false}
+      GEMINI_API_KEY_5: {required: false}
+      PIXABAY_API_KEY: {required: false}
+      PEXELS_API_KEY: {required: false}
+      COVERR_API_KEY: {required: false}
+permissions: {contents: read, issues: write}  # issues: bridge tracking comment; NO YouTube secrets on GH (bridge vault uploads)
+jobs:
+  preflight:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: justjay472026/video-pipeline, ref: main, token: "${{ secrets.BUNDLE_PAT }}"}
+      - name: Preflight verify (pipelines/routing/brain, no render/upload)
+        run: |
+          python3 scripts/secret_scan.py
+          python3 - <<'PY'
+          import json,pathlib
+          pipes=json.load(open(".github/pipelines.json"))["pipelines"]
+          routing=json.load(open(".github/channel-routing.json"))["pipelines"]
+          print(f"pipelines={len(pipes)} nonproof={len([p for p in pipes if not p.get("proof")])} routing={len(routing)}")
+          assert len(routing)>=1
+          print("preflight PASS: reusable callable, no render")
+          PY
+  make:
+    if: github.event_name == 'workflow_call'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: justjay472026/video-pipeline, ref: main, token: "${{ secrets.BUNDLE_PAT }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: requirements.txt}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/pylibs
+            assets/pipelines/${{ inputs.pipeline }}/cache
+          key: pipeline-${{ inputs.pipeline }}-${{ hashFiles('requirements.txt', 'assets/CARBON-COPY-INDEX.json') }}
+          restore-keys: pipeline-${{ inputs.pipeline }}-
+      - name: Secret scan (values never in repo)
+        run: python3 scripts/secret_scan.py
+      - name: Verify pipelines.json + routing + brain path
+        env:
+          PIPELINE_SLUG: ${{ inputs.pipeline }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          pipes=json.load(open(".github/pipelines.json"))["pipelines"]
+          routing=json.load(open(".github/channel-routing.json"))["pipelines"]
+          assert len([p for p in pipes if not p.get("proof")])==21, len(pipes)
+          assert len(routing)==22, len(routing)
+          slug="${{ inputs.pipeline }}"
+          pipe=next(p for p in pipes if p["slug"]==slug)
+          brain=pathlib.Path(pipe["brain"]); assert brain.exists(), brain
+          assert slug in routing, slug
+          print(f"pipeline={slug} brain={brain} routing_channel={routing[slug]['channel_id_status']}")
+          PY
+      - name: Install + verify ffmpeg/ffprobe
+        run: |
+          command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          ffmpeg -version | head -1; ffprobe -version | head -1
+      - name: Entry proof 21/21 + intake contract (recorded; SEND_BACK scores, never idle)
+        run: |
+          set +e
+          python3 scripts/entry_proof_gate.py --json entry-proof.json; echo "entry_rc=$?"
+          python3 - <<'PY2'
+          import json, pathlib
+          root=pathlib.Path.cwd(); slugs=list(json.load(open(root/"brains/manifest.json")))
+          assert len(slugs)==21, slugs
+          for rel in ["scripts/creator_intake.py","scripts/intake_contract.py",
+                      "scripts/github_autonomous/run_pipeline.py","scripts/github_autonomous/sourcing_team.py","COMPETITOR-OPERATOR-SEATS.json"]:
+              assert (root/rel).exists(), f"MISSING pushed path {rel}"
+          for slug in slugs:
+              assert (root/"brains"/f"{slug}.md").exists(), slug
+              for st in ["inbox","scored","queued","making","held","send_back"]:
+                  assert (root/"intake"/slug/st).is_dir(), f"{slug}/{st} not pushed"
+              assert (root/"intake"/slug/"state.json").exists(), slug
+          print("creator contract paths 21/21 (intake/** brains/manifest+21 brains scripts)")
+          PY2
+          python3 scripts/intake_contract.py --check; echo "intake_rc=$?"
+          python3 scripts/intake_contract.py --pipeline "${{ inputs.pipeline }}" --next
+          exit 0
+      - id: run
+        env:
+          PIPELINE_SLUG: ${{ inputs.pipeline }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          COVERR_API_KEY: ${{ secrets.COVERR_API_KEY }}
+          SHORTS_PER_SLOT: ${{ inputs.shorts_per_slot }}
+          MONEY_BOOKS_ROTATION_CONFIG: .github/pipelines.json
+        run: |
+          set +e
+          python3 scripts/github_autonomous/run_pipeline.py --pipeline "${{ inputs.pipeline }}" --mode "${{ inputs.mode }}" --show "${{ inputs.show }}" --slot "${{ inputs.slot }}" --out out
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+          echo "## ${{ inputs.pipeline }} manifest" >> "$GITHUB_STEP_SUMMARY"
+          cat "out/${{ inputs.pipeline }}/manifest.json" >> "$GITHUB_STEP_SUMMARY" || echo "SEND_BACK no manifest" >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+      - name: Ensure manifest exists (SEND_BACK stub if run died early)
+        if: always()
+        run: |
+          mkdir -p "out/${{ inputs.pipeline }}"
+          test -f "out/${{ inputs.pipeline }}/manifest.json" || printf '{"slug":"%s","gate":"SEND_BACK no-run","finished_score":0,"video":null,"watch_link":null}\n' "${{ inputs.pipeline }}" > "out/${{ inputs.pipeline }}/manifest.json"
+          cat "out/${{ inputs.pipeline }}/manifest.json"
+      - name: Package for bridge upload (GitHub renders only, no YT secrets)
+        if: always()
+        run: |
+          cd "out/${{ inputs.pipeline }}"
+          # gate proof only, NO upload here: bridge machine uploads via API
+          # with vault token, mine=true match, >90; quota -> Studio packet
+          set +e
+          python3 "$GITHUB_WORKSPACE/scripts/github_autonomous/youtube_upload.py" . --dry-run | tee upload-result.txt
+          echo "dry_run_rc=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+          sha256sum manifest.json description.txt thumbnail.jpg *.mp4 > sha256sums.txt 2>/dev/null || true
+          cat sha256sums.txt; exit 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pkg-${{ inputs.pipeline }}${{ inputs.show && format('-{0}-{1}', inputs.show, inputs.slot) || '' }}
+          path: out/${{ inputs.pipeline }}/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Tracking issue comment (bridge writes watch link back)
+        if: always() && vars.BRIDGE_ISSUE != ''
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh issue comment "${{ vars.BRIDGE_ISSUE }}" --repo "$GITHUB_REPOSITORY" \
+            --body "pkg ready: artifact pkg-${{ inputs.pipeline }} run $GITHUB_RUN_ID — bridge uploads private, watch link follows. No link = not done." || true
+      - if: always()
+        run: |
+          python3 - <<'PY'
+          import json,pathlib,sys
+          d=pathlib.Path("out/${{ inputs.pipeline }}")
+          m=json.loads((d/"manifest.json").read_text()) if (d/"manifest.json").exists() else {}
+          u=json.loads((d/"upload-result.json").read_text()) if (d/"upload-result.json").exists() else {}
+          link=u.get("watch_link") or m.get("watch_link")
+          print(f"slug={m.get('slug')} finished={m.get('finished_score')} video={m.get('video')} watch_link={link} route={u.get('route')}")
+          print("DONE only when bridge posts watch link; package-ready != done")
+          sys.exit(0 if m.get("video") else 1)
+          PY
