@@ -41,7 +41,7 @@ def _assert_no_flite_fallback():
     if not VF_FAIL_CLOSED:
         raise RuntimeError('SEND_BACK: VF_FAIL_CLOSED=0 rejected; VoiceForge pipeline voicing is fail-closed only')
 
-GEMINI_MODELS=["gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts"]  # primary, then lite, INSIDE VoiceForge only
+GEMINI_MODELS=[m.strip() for m in os.environ.get("VF_GEMINI_MODELS","gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts").split(",") if m.strip()]  # INSIDE VoiceForge only; env may reorder flash/lite quota buckets
 GEMINI_VOICE={"en-US-EricNeural":"Algenib","en-US-AriaNeural":"Aoede",
  "en-US-GuyNeural":"Puck","en-GB-RyanNeural":"Iapetus","en-GB-SoniaNeural":"Autonoe",
  "es-ES-AlvaroNeural":"Orus","fr-FR-HenriNeural":"Charon","de-DE-ConradNeural":"Schedar"}
@@ -72,7 +72,7 @@ def _record_key(name,status,ok=False):
     if ok:
         k['usage_count']=k.get('usage_count',0)+1; k['last_used_ts']=now
         k['state']='healthy'; k.pop('cooldown_until_ts',None); k.pop('exhausted_status',None)
-    elif status in (429,403,401,402):
+    elif status in (429,403,401,402,400):  # 400 = dead/invalid key here (same text 200s on other keys); bench, never retry per segment
         k['state']='exhausted'; k['exhausted_status']=status
         k['cooldown_until_ts']=_next_reset_ts(now)  # backoff until reset, never hammer
     else: k['state']='error'
@@ -172,7 +172,7 @@ def _gemini_tts(text,voice_name,out,max_attempts=None):
                 _record_key(name,200,ok=True); statuses.append(200); return True,statuses,model
             except urllib.error.HTTPError as e:
                 statuses.append(e.code); _record_key(name,e.code)
-                if e.code in (429,403,401,402): break  # exhausted: next key, no same-key retry
+                if e.code in (429,403,401,402,400): break  # exhausted: next key, no same-key retry
             except Exception:
                 statuses.append('error'); _record_key(name,'error'); break
     return False,statuses,None
