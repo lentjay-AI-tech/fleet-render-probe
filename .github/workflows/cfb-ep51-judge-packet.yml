@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - uses: actions/checkout@v4
       - name: Download render artifact ${{ inputs.render_run_id }}
         uses: actions/download-artifact@v4
         with:
@@ -46,8 +47,14 @@ jobs:
           ffmpeg -i work/final-ep51-4k.mp4 -an -vf "blackdetect=d=1:pix_th=0.10,freezedetect=n=-60dB:d=5" -f null - 2> packet/black-freeze.txt || true
           grep -E "black_|freeze_" packet/black-freeze.txt > packet/black-freeze-events.txt || true
           rm packet/silence.txt packet/black-freeze.txt
+          # VoiceForge audio evidence: narration + infomercial samples (mp3 only)
+          ffmpeg -v error -ss 60 -t 60 -i work/final-ep51-4k.mp4 -vn -c:a libmp3lame -b:a 96k packet/audio-narration-60s.mp3
+          INF_AT=$(python3 -c "import json;print(json.load(open('art/qc.json')).get('infomercial_at_s',1192))")
+          ffmpeg -v error -ss "$INF_AT" -t 45 -i work/final-ep51-4k.mp4 -vn -c:a libmp3lame -b:a 96k packet/audio-infomercial-45s.mp3
+          cp scripts/cfb_ep51/fit-refs-20.md packet/fit-refs-20.md
+          python3 -c "import json;qc=json.load(open('art/qc.json'));json.dump(qc.get('voiceforge_provenance',{}),open('packet/voiceforge-provenance.json','w'),indent=2);print('VOICEFORGE_PROVENANCE',qc.get('voiceforge_provenance'))"
           # Copy small evidence from artifact (no enc, no mp4, no tts cache)
-          for f in qc.json ep51-upload-package-with-infomercial.json ep51-thumbnail-final.jpg ep51-captions-with-infomercial.srt contact-every60s.jpg contact-chapters.jpg asr-qc.json piece-manifest.json credits.txt visuals-used.json; do
+          for f in qc.json ep51-upload-package-with-infomercial.json ep51-thumbnail-final.jpg ep51-captions-with-infomercial.srt ep51-captions.ass contact-every60s.jpg contact-chapters.jpg asr-qc.json piece-manifest.json credits.txt visuals-used.json; do
             if [ -f "art/$f" ]; then cp "art/$f" "packet/$f"; else echo "MISSING $f"; fi
           done
           python3 - <<'PY'
