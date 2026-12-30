@@ -148,14 +148,29 @@ _VIS_GLOBAL = ["department store building","discount store interior",
 # (c) pool re-seeded from prior run artifacts (below) instead of
 # re-scraping ~400 already-vetted FIT assets from zero every cure.
 _COMMONS_STATE = {"consec_429": 0, "paused_until": 0.0, "offsets": {}}
+# Cure9 (cure8 run 52786710804 CANCELLED at 350-min timeout): sourcing/
+# rescue looped for hours -- dead providers retried every cycle, failed
+# downloads re-fetched every rescue cycle (no failed-set), fetch 429
+# backoff 15+30+60s per image, rescue ratio target unreachable when
+# downloads 429 (ch4 ok25 ratio0.64 pool678 static, 24+ cycles). Gates
+# UNCHANGED (pool>=500, ready>=470, ready_ratio>=0.70, chapter>=8/0.50);
+# only loop bounds + circuit breakers + fail-fast added below.
+_SRC_T0 = _time.time(); _SRC_DEADLINE = _SRC_T0 + 2700  # 45-min sourcing wall cap
+_PROVIDER_DEAD = set()  # openverse/pixabay circuit-broken after 1st auth/429/400
+def _src_expired(_where):
+    if _time.time() > _SRC_DEADLINE:
+        print(f"visuals sourcing wall-cap 2700s hit at {_where} pool {len(vis['meta'])} -- stop sourcing, gates decide", flush=True)
+        return True
+    return False
 def _commons(_q, _ci, _cap):
     _added = 0
+    if _src_expired("commons"): return 0
     if _time.time() < _COMMONS_STATE["paused_until"]:
         print(f"visuals commons ch{_ci} circuit-open skip q={_q[:40]}", flush=True)
         return 0
     _off = _COMMONS_STATE["offsets"].get(_q, 0)
     _COMMONS_STATE["offsets"][_q] = _off + 100
-    for _try in range(4):
+    for _try in range(2):  # cure9: was 4 tries x 20/40/80s sleeps per query
         try:
             _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
                     "&generator=search&gsrnamespace=6&gsrlimit=100"
@@ -179,7 +194,7 @@ def _commons(_q, _ci, _cap):
                     _COMMONS_STATE["paused_until"] = _time.time() + 180
                     print("visuals commons circuit OPEN 180s (3x429) rotate sources", flush=True)
                     return 0
-                _time.sleep(min(120, max(20*(2**_try), _ra)))
+                _time.sleep(min(30, max(10*(2**_try), min(_ra, 30))))  # cure9 cap 30s
             else:
                 _time.sleep(5)
     for _pg in sorted((_data.get("query",{}).get("pages",{}) or {}).values(),
@@ -324,6 +339,7 @@ def _alt_add(_title, _url, _lic, _art, _src_url, _ci, _source):
     return 1
 def _openverse(_q, _ci, _cap):
     _added = 0
+    if "openverse" in _PROVIDER_DEAD or _src_expired("openverse"): return 0
     try:
         _url = ("https://api.openverse.org/v1/images/?page_size=50&filter_dead=false"
                 "&license=cc0,by,by-sa,pdm&q=" + _up.quote(_q))
@@ -331,7 +347,9 @@ def _openverse(_q, _ci, _cap):
         _data = json.load(urllib.request.urlopen(_req, timeout=60))
     except Exception as _e:
         print(f"visuals openverse ch{_ci} {type(_e).__name__} {str(_e)[:100]}", flush=True)
-        _time.sleep(10); return 0
+        if getattr(_e, "code", None) in (400, 401, 403, 429) or any(c in str(_e) for c in ("400","401","403","429")):
+            _PROVIDER_DEAD.add("openverse"); print("visuals openverse circuit-BROKEN rest of run (cure9)", flush=True)
+        return 0
     for _r in _data.get("results", []):
         if _added >= _cap: break
         _w, _h = _r.get("width") or 0, _r.get("height") or 0
@@ -344,6 +362,7 @@ def _openverse(_q, _ci, _cap):
     print(f"visuals openverse ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
     return _added
 def _pixabay(_q, _ci, _cap):
+    if "pixabay" in _PROVIDER_DEAD or _src_expired("pixabay"): return 0
     _key = os.environ.get("PIXABAY_API_KEY") or ""
     if not _key: return 0
     _added = 0
@@ -354,7 +373,9 @@ def _pixabay(_q, _ci, _cap):
             _url, headers={"User-Agent": "ClosedForBusinessEp51/1.0"}), timeout=60))
     except Exception as _e:
         print(f"visuals pixabay ch{_ci} {type(_e).__name__} {str(_e)[:80]}", flush=True)
-        _time.sleep(10); return 0
+        if getattr(_e, "code", None) in (400, 401, 403, 429) or any(c in str(_e) for c in ("400","401","403","429")):
+            _PROVIDER_DEAD.add("pixabay"); print("visuals pixabay circuit-BROKEN rest of run (cure9)", flush=True)
+        return 0
     for _r in _data.get("hits", []):
         if _added >= _cap: break
         if (_r.get("imageWidth") or 0) < 900: continue
@@ -389,8 +410,10 @@ for _ci, _q in enumerate(_VIS_Q, 1):
 def _chap_n(_ci):
     return len([t for t in vis["chapters"].get(str(_ci), []) if t in vis["meta"]])
 for _ci in range(1, 17):
+    if len(vis["meta"]) >= 650:
+        print(f"visuals chapter-floor sourcing skip pool {len(vis['meta'])}>=650 (cure9; backfill shares)", flush=True); break
     for _q in [_VIS_Q3[_ci-1]] + _VIS_GLOBAL:
-        if _chap_n(_ci) >= 34: break
+        if _chap_n(_ci) >= 34 or _src_expired("chapter-floor"): break
         _rotate(_q, _ci, max(8, 34 - _chap_n(_ci))); _time.sleep(2)
     print(f"visuals chapter {_ci} candidates {_chap_n(_ci)} pool {len(vis['meta'])}", flush=True)
 # Global buffer so 429/download failures pull substitutes, not gate death
@@ -400,9 +423,9 @@ for _ci in range(1, 17):
 _VIS_Q5=["Sears store closing","Kmart store closing","department store closing sale","discount store closing","abandoned department store interior","empty shopping mall storefronts","closed supermarket storefront","vacant retail store interior","store liquidation sale interior","going out of business department store","dead mall storefronts","abandoned mall food court","empty retail shelves aisle","closed discount store parking lot","former department store building Ohio","historic department store interior","vintage supermarket interior","old general store interior","five and dime store interior","variety store shelves","drugstore interior counter","pharmacy storefront Ohio","grocery store closing","supermarket closing sale","retail store empty shelves","shopping mall vacant store","strip mall vacant storefront","plaza vacant store Ohio","main street vacant storefront","downtown vacant store Ohio","department store escalator interior","mall interior shoppers 1980s","discount store checkout lanes","store closing sign window","liquidation sale storefront","bankruptcy sale retail store"]
 for _round in range(6):
     for _q in _VIS_Q5+_VIS_Q4+_VIS_GLOBAL+_VIS_Q3+_VIS_Q2:
-        if len(vis["meta"]) >= 650: break
+        if len(vis["meta"]) >= 650 or _src_expired("top-up"): break
         _rotate(_q, 1, 40); _time.sleep(1)
-    if len(vis["meta"]) >= 650: break
+    if len(vis["meta"]) >= 650 or _src_expired("top-up-round"): break
     print(f"visuals top-up round {_round} pool {len(vis['meta'])} <650, next offset round", flush=True)
     _time.sleep(20)
 print(f"visuals pool after top-up {len(vis['meta'])}", flush=True)
@@ -1055,30 +1078,27 @@ def fetch(url, path):
         # Fail fast on 429 (run 52354280637: 4 images burned ~5min each on
         # x5 retries): initial + 2 retries, backoff 10/25s, Retry-After
         # honored capped 30s, then caller pulls next chapter candidate.
-        for attempt in range(4):
+        for attempt in range(2):  # cure9: was 4 attempts, 429 sleeps 15+30+60s/image
             try:
                 _time.sleep(0.7 + (hash(u) % 40)/100.0)  # pace+jitter: never burst Wikimedia
                 req = urllib.request.Request(u, headers={
                     "User-Agent":"ClosedForBusinessEp51/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
-                open(path,"wb").write(urllib.request.urlopen(req, timeout=60).read())
+                open(path,"wb").write(urllib.request.urlopen(req, timeout=30).read())
                 return
             except Exception as e:
                 last = e; code = getattr(e, "code", None)
                 print(f"IMG RETRY {code} attempt{attempt} {u[:110]}", flush=True)
-                if code == 429:
-                    if attempt >= 3: break
-                    _ra = 0
-                    try: _ra = float(e.headers.get("Retry-After") or 0)
-                    except Exception: _ra = 0
-                    _time.sleep(min(60, max((15, 30, 60)[attempt], _ra))); continue
+                if code == 429: break  # cure9 fail fast; deferred pass retries once after cooldown
                 if code and 400 <= code < 500: break  # try original URL next
-                _time.sleep(5 * (attempt + 1))
+                if attempt == 0: _time.sleep(5)
         if getattr(last, "code", None) == 429:
             break  # same host: original URL would 429 too, substitute instead
     raise last
 img_path = {}
+_DL_FAILED = set(); _DL_429 = []  # cure9: never re-fetch a failed title in rescue cycles
 def _dl(title):
     m = vis["meta"].get(title) or {}
+    if title in _DL_FAILED: return False
     if not m.get("url") or title in img_path: return title in img_path
     h = hashlib.md5(title.encode()).hexdigest()[:10]
     raw = f"work/img/{h}.raw"; outp = f"work/img/{h}.jpg"
@@ -1089,9 +1109,12 @@ def _dl(title):
             fetch(m["url"], raw)
         im = Image.open(raw).convert("RGBA")
     except Exception as e:
-        print("IMG FAIL", title, e, flush=True); return False
-    if title.startswith("local:"): return False  # cure2: local stills were mismatched (Rio flea/Beverley court/Thailand shop)
-    if im.width <= im.height: return False  # portrait rejected: no blur side bars ever
+        print("IMG FAIL", title, e, flush=True)
+        _DL_FAILED.add(title)
+        if getattr(e, "code", None) == 429 and title not in _DL_429: _DL_429.append(title)
+        return False
+    if title.startswith("local:"): _DL_FAILED.add(title); return False  # cure2: local stills were mismatched (Rio flea/Beverley court/Thailand shop)
+    if im.width <= im.height: _DL_FAILED.add(title); return False  # portrait rejected: no blur side bars ever
     is_logo = ("logo" in title.lower() or title.lower().endswith(".svg")
                or "Halle" in title)
     if is_logo:
@@ -1110,8 +1133,19 @@ def _dl(title):
         bg.paste(fg, ((2560-fg.width)//2, 0)); canvas = bg
     canvas.save(outp, quality=88); img_path[title] = outp
     os.remove(raw); return True
+_DL_T0 = _time.time()
 for title in list(vis["meta"]):
+    if _time.time() - _DL_T0 > 5400:  # cure9 90-min download wall cap, gates decide
+        print(f"visuals download wall-cap 5400s ready {len(img_path)} pool {len(vis['meta'])}", flush=True); break
     _dl(title)
+print(f"visuals bulk download ready {len(img_path)}/{len(vis['meta'])} failed {len(_DL_FAILED)} deferred429 {len(_DL_429)} elapsed {_time.time()-_DL_T0:.0f}s", flush=True)
+if _DL_429 and len(img_path) < 560:
+    print("visuals deferred-429 cooldown 60s then ONE retry pass (cure9)", flush=True); _time.sleep(60)
+    _retry, _DL_429 = list(_DL_429), []
+    for _t in _retry:
+        if _time.time() - _DL_T0 > 7200: print("visuals deferred-429 wall-cap 7200s", flush=True); break
+        _DL_FAILED.discard(_t); _dl(_t)
+    print(f"visuals deferred-429 pass done ready {len(img_path)}/{len(vis['meta'])} failed {len(_DL_FAILED)}", flush=True)
 # Substitute rescue: any chapter under 6 downloaded pulls fresh candidates
 # from broader tiers and downloads those, instead of dying at chapter>=4.
 for _ci in range(1, 17):
@@ -1120,18 +1154,33 @@ for _ci in range(1, 17):
     def _ratio(_ci=_ci):
         _tot = len([x for x in vis["chapters"].get(str(_ci), []) if x in vis["meta"]])
         return _ok_n() / max(_tot, 1)
-    for _q in [_VIS_Q3[_ci-1]] + _VIS_GLOBAL + _VIS_Q2:
+    _nogrowth = 0; _prev = (len(vis["meta"]), _ok_n()); _rescue_t0 = _time.time()
+    for _qi, _q in enumerate([_VIS_Q3[_ci-1]] + _VIS_GLOBAL + _VIS_Q2):
+        if _ok_n() >= 20: break  # cure9 absolute sufficiency (~24 shots/ch, cap4/title; final gate >=8/0.50 unchanged)
         if _ok_n() >= 10 and _ratio() >= 0.70: break
+        if _qi >= 6: print(f"visuals rescue ch{_ci} cycle-cap 6 ok {_ok_n()} ratio {_ratio():.2f} (cure9)", flush=True); break
+        if _time.time() - _rescue_t0 > 900: print(f"visuals rescue ch{_ci} wall-cap 900s (cure9)", flush=True); break
         _rotate(_q, _ci, 12); _time.sleep(2)
-        for _t in [t for t in vis["chapters"].get(str(_ci), []) if t not in img_path]:
+        for _t in [t for t in vis["chapters"].get(str(_ci), []) if t not in img_path and t not in _DL_FAILED]:
             _dl(_t)
-            if _ok_n() >= 12 and _ratio() >= 0.75: break
+            if _ok_n() >= 20 or (_ok_n() >= 12 and _ratio() >= 0.75): break
         print(f"visuals rescue ch{_ci} ok {_ok_n()} ratio {_ratio():.2f} pool {len(vis['meta'])}", flush=True)
-for _q in _VIS_Q4+_VIS_GLOBAL+_VIS_Q3+_VIS_Q2+_VIS_Q:
+        _cur = (len(vis["meta"]), _ok_n())
+        _nogrowth = _nogrowth + 1 if _cur == _prev else 0; _prev = _cur
+        if _nogrowth >= 2:
+            print(f"visuals rescue ch{_ci} no-growth break x2 ok {_ok_n()} pool {len(vis['meta'])} (cure9)", flush=True); break
+_gnogrowth = 0; _gprev = (len(vis["meta"]), len(img_path)); _grescue_t0 = _time.time()
+for _gi, _q in enumerate(_VIS_Q4+_VIS_GLOBAL+_VIS_Q3+_VIS_Q2+_VIS_Q):
     if len(img_path) >= 560: break
+    if _gi >= 8: print(f"visuals global rescue cycle-cap 8 ready {len(img_path)} (cure9)", flush=True); break
+    if _time.time() - _grescue_t0 > 1200: print("visuals global rescue wall-cap 1200s (cure9)", flush=True); break
     _before=set(vis["meta"]); _rotate(_q, 1, 24); _time.sleep(2)
-    for _t in [t for t in vis["meta"] if t not in _before and t not in img_path]: _dl(_t)
+    for _t in [t for t in vis["meta"] if t not in _before and t not in img_path and t not in _DL_FAILED]: _dl(_t)
     print(f"visuals global rescue ready {len(img_path)} pool {len(vis['meta'])} q={_q}",flush=True)
+    _gcur = (len(vis["meta"]), len(img_path))
+    _gnogrowth = _gnogrowth + 1 if _gcur == _gprev else 0; _gprev = _gcur
+    if _gnogrowth >= 2:
+        print(f"visuals global rescue no-growth break x2 ready {len(img_path)} pool {len(vis['meta'])} (cure9)", flush=True); break
 _ready_ratio = len(img_path) / max(len(vis["meta"]), 1)
 print(f"visuals ready {len(img_path)}/{len(vis['meta'])} ratio {_ready_ratio:.3f}", flush=True)
 assert len(img_path) >= 470, f"SEND_BACK visuals ready {len(img_path)} <470 distinct (FIT no-repeat cap1)"
