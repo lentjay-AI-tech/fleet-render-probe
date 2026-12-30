@@ -26,6 +26,14 @@ jobs:
       GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
     steps:
       - uses: actions/checkout@v4
+      - name: Prevention gate secrets present (run 52497608879 bad-decrypt root cause)
+        env:
+          EP53_PACKET_PASS: "${{ secrets.EP53_PACKET_PASS }}"
+          EP51_INF_PASS: "${{ secrets.EP51_INF_PASS }}"
+        run: |
+          [ -n "$EP53_PACKET_PASS" ] || { echo "::error::EP53_PACKET_PASS secret empty/missing - abort pre-install, no decrypt attempt"; exit 1; }
+          [ -n "$EP51_INF_PASS" ] || { echo "::error::EP51_INF_PASS secret empty/missing - abort pre-install, no decrypt attempt"; exit 1; }
+          echo "secret-presence gate PASS (values not printed)"
       - name: Prevention gate inputs + judge verdict exists (upload)
         run: |
           case "${{ inputs.mode }}" in render|upload) ;; *) echo "::error::mode must be render|upload"; exit 1;; esac
