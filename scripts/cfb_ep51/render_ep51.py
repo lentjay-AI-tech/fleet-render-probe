@@ -271,10 +271,13 @@ try:
         _seed_pool(json.load(open("tts-cache-in/visuals-used.json")), "reuse-tts-artifact")
 except Exception as _e:
     print("visuals seed reuse fail", type(_e).__name__, str(_e)[:120], flush=True)
-# Cure5 seeding: cure4 (52671711763, pool that rendered) + cure2 pools,
-# every asset re-verified by _vis_content_ok in _seed_pool (cure4
+# Cure6 seeding: cure4 (52671711763, pool that rendered) + reuse-tts
+# artifact ONLY. Cure2 run 52648754587 artifact no longer carries
+# visuals-used.json (cure5 run 52716252293: seed fail IndexError after
+# 1GB download), so it is dropped from the seed list. Every seeded
+# asset re-verified by _vis_content_ok in _seed_pool (cure4
 # mismatches rejected there), so pool >=500 without re-scraping from zero.
-for _seed_run, _seed_label in ((52671711763, "cure4-52671711763"), (52648754587, "cure2-52648754587")):
+for _seed_run, _seed_label in ((52671711763, "cure4-52671711763"),):
     if len(vis["meta"]) >= 700: break
     try:
         import io as _io, zipfile as _zip
@@ -403,6 +406,54 @@ for _round in range(6):
     print(f"visuals top-up round {_round} pool {len(vis['meta'])} <650, next offset round", flush=True)
     _time.sleep(20)
 print(f"visuals pool after top-up {len(vis['meta'])}", flush=True)
+# Cure6 chapter-floor backfill (cure5 run 52716252293: pool 655/500 PASS
+# but chapter 12 candidates 13<20, chapter 14 6<20 -> plan failure).
+# Root cause: per-chapter top-up runs BEFORE the global top-up, and the
+# global top-up assigns every new asset to chapter 1 only
+# (_rotate(_q, 1, 40) above), so starved chapters are never backfilled
+# from the global pool they helped size. Fix: AFTER global top-up,
+# share already content-verified global-pool assets into every chapter
+# under the 34-candidate working target (20 gate unchanged), best
+# chapter-term fit first, least-shared first, deduped. Sharing a
+# candidate across chapters cannot repeat a shot: the planner cap is
+# 1 use per title globally. No gate lowered; assert below re-proves
+# >=20/chapter on the final lists.
+_CH_TERMS_EARLY = {1:("closed","empty","abandoned","ohio"),2:("hamilton","ohio","store","main street"),
+ 3:("discount","bargain","shelves","aisle"),4:("ohio","store","downtown","main street"),
+ 5:("drug","drugstore","pharmacy","cleveland"),6:("bargain","discount","toledo","store"),
+ 7:("mall","shopping","department","plaza"),8:("discount","store","shopping","empty"),
+ 9:("cleveland","ohio","department","store"),10:("store","shopping","plaza","mall"),
+ 11:("empty","closed","abandoned","dark"),12:("closed","empty","abandoned","storefront"),
+ 13:("closing","liquidation","going out of business","sale"),14:("closed","abandoned","empty","lima"),
+ 15:("empty","closed","storefront","abandoned"),16:("discount","store","ohio","shopping")}
+for _ci in range(1, 17):
+    _seen = set(); _dedup = []
+    for _t in vis["chapters"].get(str(_ci), []):
+        if _t in vis["meta"] and _t not in _seen:
+            _seen.add(_t); _dedup.append(_t)
+    vis["chapters"][str(_ci)] = _dedup
+for _ci in range(1, 17):
+    _before = _chap_n(_ci)
+    if _before >= 34: continue
+    _share_n = {}
+    for _lst in vis["chapters"].values():
+        for _t in _lst: _share_n[_t] = _share_n.get(_t, 0) + 1
+    def _floor_fit(_t, _ci=_ci):
+        _l = _t.lower()
+        _sc = sum(2 for _w in _CH_TERMS_EARLY[_ci] if _w in _l)
+        if any(_w in _l for _w in ("ohio","cleveland","columbus","cincinnati","hamilton","lima","toledo","dayton","akron")): _sc += 1
+        if any(_w in _l for _w in ("closed","abandoned","empty","vacant","closing","liquidation","dead mall")): _sc += 1
+        return _sc
+    _cands = [_t for _t in vis["meta"]
+              if _t not in vis["chapters"][str(_ci)] and not _t.startswith("local:")
+              and str((vis["meta"][_t] or {}).get("url") or "").startswith("http")
+              and _vis_content_ok(_t, str((vis["meta"][_t] or {}).get("description") or ""))]
+    _cands.sort(key=lambda _t: (-_floor_fit(_t), _share_n.get(_t, 0), _t))
+    for _t in _cands:
+        if _chap_n(_ci) >= 34: break
+        vis["chapters"][str(_ci)].append(_t)
+    print(f"visuals chapter-floor backfill ch{_ci} {_before}->{_chap_n(_ci)} shared+{_chap_n(_ci)-_before} pool {len(vis['meta'])}", flush=True)
+print(f"visuals chapter candidates after backfill {[_chap_n(_ci) for _ci in range(1, 17)]} min {min(_chap_n(_ci) for _ci in range(1, 17))}/20 chapters {sum(1 for _ci in range(1, 17) if _chap_n(_ci) >= 20)}/16", flush=True)
 assert len(vis["meta"]) >= 500, f"SEND_BACK visuals pool {len(vis['meta'])} <500 distinct (FIT retail-core no-repeat needs >=390 shots + buffer)"
 for _ci in range(1, 17):
     assert _chap_n(_ci) >= 20, f"SEND_BACK visuals chapter {_ci} candidates {_chap_n(_ci)} <20 pre-download"
