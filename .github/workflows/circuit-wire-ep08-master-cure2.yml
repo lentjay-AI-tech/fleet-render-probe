@@ -1,0 +1,23 @@
+name: circuit-wire-ep08-master-cure2
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Build master cure2 + shorts (500ms silence gaps, -14 LUFS)
+        run: python3 -u intake/circuit-wire/ep08-cure2-20261230/build_cure2_master.py </dev/null
+      - name: Upload master + shorts + timing
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: circuit-wire-ep08-master-cure2
+          path: ep08-cure2-master-out/
+          if-no-files-found: warn
