@@ -90,18 +90,33 @@ for _t in _denied: vis["meta"].pop(_t, None)
 for _ch in vis["chapters"]:
     vis["chapters"][_ch] = [t for t in vis["chapters"][_ch] if t in vis["meta"]]
 print(f"visuals denylist removed {len(_denied)} {_denied[:8]} pool {len(vis['meta'])}", flush=True)
+# Checkpoint/resume 2026-12-29: expanded pool cached across runs
+# (actions/cache work/checkpoint+work/img); valid checkpoint skips Commons.
+_CKPT="work/checkpoint/visuals-expanded.json"; _CKPT_OK=False
+if os.path.isfile(_CKPT):
+    try:
+        _cv=json.load(open(_CKPT))
+        for _t in [t for t in _cv["meta"] if _vis_banned(t,_cv["meta"][t].get("url",""))]:
+            _cv["meta"].pop(_t,None)
+        for _ch in _cv["chapters"]:
+            _cv["chapters"][_ch]=[t for t in _cv["chapters"][_ch] if t in _cv["meta"]]
+        if len(_cv["meta"])>=140:
+            vis=_cv; _CKPT_OK=True
+            print(f"CHECKPOINT visuals pool {len(vis['meta'])} resumed, Commons skipped",flush=True)
+    except Exception as _e:
+        print(f"CHECKPOINT invalid {_e}, expanding fresh",flush=True)
 import time as _time
 # Prevention gate 2026-12-29 (Gene Dodaro watchdog, run 52566690683 >4h;
 # prior success 52452961279 spent 3h18/4h38 in Commons retries): bounded
 # visuals phase. Soft stop 50m once pool>=240, hard stop 75m once pool
 # passes the >=140 gate, absolute fail-fast 100m. Never burn to job timeout.
-_VIS_T0=_time.time(); _VIS_SOFT_S=50*60; _VIS_HARD_S=75*60; _VIS_ABS_S=100*60
+_VIS_T0=_time.time(); _VIS_SOFT_S=12*60; _VIS_HARD_S=20*60; _VIS_ABS_S=30*60  # capped 2026-12-29: run 52614999333 expansion ate 76m
 def _vis_deadline():
     _el=_time.time()-_VIS_T0; _pool=len(vis['meta'])
     print(f"HEARTBEAT visuals elapsed={_el/60:.1f}m pool={_pool}",flush=True)
     if _el>=_VIS_ABS_S: return True
     if _el>=_VIS_HARD_S and _pool>=140: return True
-    if _el>=_VIS_SOFT_S and _pool>=240: return True
+    if _el>=_VIS_SOFT_S and _pool>=180: return True
     return False
 _VIS_Q2 = ["grocery storefront Ohio","supermarket aisle shelves","cash register checkout vintage",
  "grocery shopping cart parking lot","meat counter grocery store","supermarket bakery counter",
@@ -141,9 +156,11 @@ _VIS_TOPUP2 = ["grocery","food store","market shelves","cashier checkout",
  "shopping basket grocery","supermarket people","grocery clerk","store shelves food",
  "retail warehouse","Ohio grocery","supermarket sign","grocery parking",
  "food warehouse","storefront retail","market interior","grocery aisle shopping"]
+_COMMONS_FAILS=[0]  # circuit breaker: consecutive 429/api fails
 def _commons(_q, _ci, _cap, _off=0):
     _added = 0; _rej = {}
-    for _try in range(3):
+    if _COMMONS_FAILS[0]>=4 and len(vis['meta'])>=140: return 0
+    for _try in range(2):  # capped retries (was 3 w/ 15-30s sleeps)
         try:
             _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
                     "&generator=search&gsrnamespace=6&gsrlimit=100&gsroffset=" + str(_off) +
@@ -151,16 +168,17 @@ def _commons(_q, _ci, _cap, _off=0):
                     "&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1600")
             _req = urllib.request.Request(_url, headers={
                 "User-Agent":"ClosedForBusinessEp52/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
-            _data = json.load(urllib.request.urlopen(_req, timeout=60))
+            _data = json.load(urllib.request.urlopen(_req, timeout=25))
             if _data.get("error"): raise RuntimeError("api " + str(_data["error"])[:80])
-            break
+            _COMMONS_FAILS[0]=0; break
         except Exception as _e:
             print(f"visuals commons ch{_ci} q={_q!r} off{_off} try{_try} {type(_e).__name__} {str(_e)[:100]}", flush=True)
             _data = {}
             _ra = 0
             try: _ra = int(_e.headers.get("Retry-After") or 0)
             except Exception: pass
-            _time.sleep(min(30, max(_ra, 15 * (2 ** _try))) if ("429" in str(_e) or "api" in str(_e)) else 5 * (_try + 1))
+            if "429" in str(_e) or "api" in str(_e): _COMMONS_FAILS[0]+=1
+            if _try==0: _time.sleep(min(10, max(_ra, 5)) if ("429" in str(_e) or "api" in str(_e)) else 3)
     _pages = sorted((_data.get("query",{}).get("pages",{}) or {}).values(),
                     key=lambda x: x.get("index", 99))
     for _pg in _pages:
@@ -187,25 +205,96 @@ def _commons(_q, _ci, _cap, _off=0):
     print(f"visuals commons ch{_ci} q={_q!r} off{_off} pages{len(_pages)} +{_added} rej{_rej}", flush=True)
     return _added
 for _ci, _q in enumerate(_VIS_Q, 1):
-    if len(vis['meta']) >= 480 or _vis_deadline(): break
+    if _CKPT_OK or len(vis['meta']) >= 220 or _vis_deadline(): break
     _added = 0
     for _qq in (_q, _VIS_Q2[_ci-1], _VIS_Q3[_ci-1], _VIS_Q4[_ci-1]):
-        if _added >= 28: break
-        for _off in (0, 100, 200, 300):
-            if _added >= 28: break
+        if _added >= 20: break
+        for _off in (0, 100, 200):
+            if _added >= 20: break
             if _vis_deadline(): break
-            _n = _commons(_qq, _ci, 28-_added, _off); _added += _n; _time.sleep(1)
+            _n = _commons(_qq, _ci, 20-_added, _off); _added += _n; _time.sleep(0.5)
             if _n == 0 and _off == 0: pass  # deeper page may still yield fresh
     print(f"visuals commons ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
 _ti = 0
-for _off in (0, 100, 200, 300, 400, 500):
+for _off in (0, 100, 200, 300):
+    if _CKPT_OK: break
     for _q in _VIS_TOPUP + _VIS_TOPUP2:
-        if len(vis["meta"]) >= 384 or _vis_deadline(): break
+        if len(vis["meta"]) >= 200 or _vis_deadline(): break
         _ci = (_ti % 15) + 1; _ti += 1
-        _added = _commons(_q, _ci, 24, _off); _time.sleep(1)
+        _added = _commons(_q, _ci, 24, _off); _time.sleep(0.5)
         print(f"visuals commons topup{_ti} ch{_ci} off{_off} +{_added} pool {len(vis['meta'])}", flush=True)
-    if len(vis["meta"]) >= 384: break
+    if len(vis["meta"]) >= 200: break
 assert len(vis["meta"]) >= 140, f"SEND_BACK visuals pool {len(vis['meta'])} <140 distinct"
+os.makedirs("work/checkpoint", exist_ok=True)
+json.dump(vis, open(_CKPT,"w"), indent=1)
+print(f"CHECKPOINT saved pool {len(vis['meta'])}", flush=True)
+# --- Prefetch/cache stills (2026-12-29, run 52614999333 Wikimedia 429 +
+# 165m timeout): capped retries, 429 = skip image (no 30-90s sleep),
+# normalized stills cached in work/img across runs via actions/cache.
+from PIL import Image as _PILImage
+def _thumb_url(url):
+    url = url.split("?")[0].split("#")[0]
+    m = re.match(r"(https://upload\.wikimedia\.org/wikipedia/[^/]+/)([0-9a-f]/[0-9a-f]{2}/)([^/]+\.(?:jpg|jpeg|png))$", url, re.I)
+    if not m or "/thumb/" in url: return url
+    return f"{m.group(1)}thumb/{m.group(2)}{m.group(3)}/1920px-{m.group(3)}"
+def fetch(url, path):
+    url = url.split("?")[0].split("#")[0]
+    urls = [_thumb_url(url)] + ([url] if _thumb_url(url) != url else [])
+    last = None
+    for u in urls:
+        for attempt in range(2):  # capped; 429 never retried/slept on
+            try:
+                _time.sleep(0.3)
+                req = urllib.request.Request(u, headers={
+                    "User-Agent":"ClosedForBusinessEp52/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
+                open(path,"wb").write(urllib.request.urlopen(req, timeout=45).read())
+                return
+            except Exception as e:
+                last = e; code = getattr(e, "code", None)
+                print(f"IMG RETRY {code} attempt{attempt} {u[:110]}", flush=True)
+                if code == 429: break  # skip to next pooled image
+                if code and 400 <= code < 500: break
+                if attempt == 0: _time.sleep(3)
+    raise last
+def _still(title, m):
+    h = hashlib.md5(title.encode()).hexdigest()[:10]
+    raw = f"work/img/{h}.raw"; outp = f"work/img/{h}.jpg"
+    if os.path.isfile(outp) and os.path.getsize(outp) > 5000:
+        try:
+            _PILImage.open(outp).verify(); return outp  # cache hit, no network
+        except Exception: pass
+    if m["url"].startswith("local:"):
+        shutil.copy(f"{B}/"+m["url"][6:], raw)
+    else:
+        fetch(m["url"], raw)
+    im = _PILImage.open(raw).convert("RGBA")
+    is_logo = ("logo" in title.lower() or title.lower().endswith(".svg")
+               or "Halle" in title)
+    if is_logo:
+        canvas = _PILImage.new("RGB",(2560,1440),(18,16,14))
+        im.thumbnail((2000,900))
+        canvas.paste(im, ((2560-im.width)//2,(1440-im.height)//2), im)
+    else:
+        im = im.convert("RGB")
+        scale = max(2560/im.width, 1440/im.height)
+        im = im.resize((int(im.width*scale)+1, int(im.height*scale)+1), _PILImage.LANCZOS)
+        x = (im.width-2560)//2; y = (im.height-1440)//2
+        canvas = im.crop((x,y,x+2560,y+1440))
+    canvas.save(outp, quality=88); os.remove(raw)
+    return outp
+def _prefetch_stills():
+    ok = {}
+    for title, m in vis["meta"].items():
+        if not m.get("url"): continue
+        try: ok[title] = _still(title, m)
+        except Exception as e: print("IMG FAIL", title, e, flush=True)
+    json.dump(sorted(ok), open("work/checkpoint/stills-manifest.json","w"))
+    print(f"PREFETCH stills ready {len(ok)}/{len(vis['meta'])}", flush=True)
+    return ok
+if os.environ.get("EP52_PHASE") == "prefetch":
+    _ok = _prefetch_stills()
+    assert len(_ok) >= 120, f"SEND_BACK prefetch stills {len(_ok)} <120"
+    print("PREFETCH DONE checkpoint+stills cached", flush=True); sys.exit(0)
 script = open(f"{B}/ep52-script-fixed.md").read().strip()
 paras = [p.strip() for p in script.split("\n\n") if p.strip()]
 assert len(paras) == 41 and "Wednesdays" not in script
@@ -637,81 +726,7 @@ with open("work/captions.ass","w") as f:
 print(f"captions cues {len(cues)} last {cues[-1][1]:.1f} total {total:.1f}", flush=True)
 
 from PIL import Image, ImageFilter
-# vis already cured/expanded + gated above; do not reload bundle copy
-def _thumb_url(url):
-    # Root-cause fix 2026-12-28 (runs 52346670748/52347837471): unpaced
-    # full-size upload.wikimedia.org downloads -> HTTP 429 burst ->
-    # chapter 7 visuals <4 SEND_BACK. Wikimedia 429 body itself directs
-    # clients to listed thumbnail sizes; convert originals to 1920px
-    # thumbs (commons additions already thumburl) and pace+backoff below.
-    # Cure 2026-12-28 run 52394365151: bundle URLs carry ?utm_source=...
-    # query strings, so the $-anchored regex never matched and full-size
-    # originals were fetched -> Wikimedia 429 burst (7 IMG FAIL). Strip
-    # query/fragment first so thumb conversion actually applies.
-    url = url.split("?")[0].split("#")[0]
-    m = re.match(r"(https://upload\.wikimedia\.org/wikipedia/[^/]+/)([0-9a-f]/[0-9a-f]{2}/)([^/]+\.(?:jpg|jpeg|png))$", url, re.I)
-    if not m or "/thumb/" in url: return url
-    return f"{m.group(1)}thumb/{m.group(2)}{m.group(3)}/1920px-{m.group(3)}"
-def fetch(url, path):
-    url = url.split("?")[0].split("#")[0]
-    urls = [_thumb_url(url)] + ([url] if _thumb_url(url) != url else [])
-    last = None
-    for u in urls:
-        # Cure 2026-12-28: 429 = hard-stop for that URL, never hammer.
-        # Max 2 attempts/URL honoring Retry-After, then raise so caller
-        # skips to the next pooled image (rotate source at $0); the
-        # global least-used planner below absorbs skipped images.
-        for attempt in range(2):
-            try:
-                _time.sleep(1.0)  # pace: never burst Wikimedia
-                req = urllib.request.Request(u, headers={
-                    "User-Agent":"ClosedForBusinessEp52/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
-                open(path,"wb").write(urllib.request.urlopen(req, timeout=120).read())
-                return
-            except Exception as e:
-                last = e; code = getattr(e, "code", None)
-                print(f"IMG RETRY {code} attempt{attempt} {u[:110]}", flush=True)
-                if code == 429:
-                    _ra = 0
-                    try: _ra = int(e.headers.get("Retry-After") or 0)
-                    except Exception: pass
-                    _time.sleep(max(_ra, min(90, 30 * (2 ** attempt)))); continue
-                if code and 400 <= code < 500: break  # try original URL next
-                _time.sleep(5 * (attempt + 1))
-    raise last
-img_path = {}
-for title, m in vis["meta"].items():
-    if not m.get("url"): continue
-    h = hashlib.md5(title.encode()).hexdigest()[:10]
-    raw = f"work/img/{h}.raw"; outp = f"work/img/{h}.jpg"
-    try:
-        if m["url"].startswith("local:"):
-            shutil.copy(f"{B}/"+m["url"][6:], raw)
-        else:
-            fetch(m["url"], raw)
-        im = Image.open(raw).convert("RGBA")
-    except Exception as e:
-        print("IMG FAIL", title, e, flush=True); continue
-    is_logo = ("logo" in title.lower() or title.lower().endswith(".svg")
-               or "Halle" in title)
-    if is_logo:
-        canvas = Image.new("RGB",(2560,1440),(18,16,14))
-        im.thumbnail((2000,900))
-        canvas.paste(im, ((2560-im.width)//2,(1440-im.height)//2), im)
-    elif im.width >= im.height:
-        im = im.convert("RGB")
-        scale = max(2560/im.width, 1440/im.height)
-        im = im.resize((int(im.width*scale)+1, int(im.height*scale)+1), Image.LANCZOS)
-        x = (im.width-2560)//2; y = (im.height-1440)//2
-        canvas = im.crop((x,y,x+2560,y+1440))
-    else:  # full-frame cover crop, never pillarbox (judge SEND_BACK)
-        im = im.convert("RGB")
-        scale = max(2560/im.width, 1440/im.height)
-        im = im.resize((int(im.width*scale)+1, int(im.height*scale)+1), Image.LANCZOS)
-        x = (im.width-2560)//2; y = (im.height-1440)//2
-        canvas = im.crop((x,y,x+2560,y+1440))
-    canvas.save(outp, quality=88); img_path[title] = outp
-    os.remove(raw)
+img_path = _prefetch_stills()  # cache hits skip network; capped fetch else
 print(f"visuals ready {len(img_path)}/{len(vis['meta'])}", flush=True)
 assert len(img_path) >= 120, f"SEND_BACK visuals ready {len(img_path)} <120 distinct (download collapse)"
 for ch, titles in vis["chapters"].items():
@@ -789,9 +804,19 @@ assert _gate["ping_pong"] == 0, f"SEND_BACK visual ping-pong {_gate['ping_pong']
 assert _gate["min_gap_s"] is None or _gate["min_gap_s"] >= 120, "SEND_BACK visual min-gap <120s"
 if _gate["distinct_ratio"] < 0.85:
     print(f"WARN visuals distinct_ratio {_gate['distinct_ratio']} <0.85 pool_ready {len(img_path)}", flush=True)
+# Shot checkpoint valid only for identical deterministic plan
+_sig=hashlib.sha256(json.dumps(_seq_titles).encode()).hexdigest()
+_sigf="work/checkpoint/plan-sig.txt"
+if os.path.isfile(_sigf) and open(_sigf).read().strip()!=_sig:
+    import glob as _g
+    for _f in _g.glob("work/shots/s*.mp4"): os.remove(_f)
+    print("CHECKPOINT plan changed, stale shots cleared",flush=True)
+os.makedirs("work/checkpoint",exist_ok=True); open(_sigf,"w").write(_sig)
 for s, e, name in chap_bounds:
     if name == "Paid promotion":
         seg = "work/shots/infomercial.mp4"
+        if os.path.isfile(seg) and os.path.getsize(seg) > 100000:
+            shot_files.append(seg); continue  # checkpoint resume
         run(["ffmpeg","-y","-loglevel","error","-i","work/infomercial.mp4",
              "-vf","scale=1920:1080:force_original_aspect_ratio=decrease,"
                    "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p",
@@ -811,6 +836,8 @@ for s, e, name in chap_bounds:
                    f":text='{label}':fontsize=54:fontcolor=white:borderw=3:bordercolor=black"
                    f":box=1:boxcolor=black@0.85:boxborderw=18:x=64:y=h-280")
         seg = f"work/shots/s{shot_n:04d}.mp4"; shot_n += 1
+        if os.path.isfile(seg) and os.path.getsize(seg) > 20000:
+            shot_files.append(seg); tcur += d; k += 1; continue  # resume
         run(["ffmpeg","-y","-loglevel","error","-loop","1","-framerate","24",
              "-t",f"{d}","-i",img,"-vf",vf,"-an","-c:v","libx264",
              "-preset","veryfast","-crf","20","-r","24",seg])
@@ -949,7 +976,7 @@ pkg = json.load(open(f"{B}/ep52-upload-package.json"))
 old_ch = "\n".join(pkg["chapters"]); new_ch = "\n".join(chap_str)
 assert old_ch in pkg["description"]
 pkg["description"] = pkg["description"].replace(old_ch, new_ch)
-pkg["chapters"] = chap_str; pkg["publishAt"] = "2026-12-31T01:00:00Z"
+pkg["chapters"] = chap_str; pkg["publishAt"] = "2027-01-01T01:00:00Z"  # Dec31 20:00 ET slot (shifted 2026-12-29)
 pkg["blockers"] = list(pkg.get("blockers") or [])  # cure: never wipe; owed appends below
 # CTA parity (judge SEND_BACK): spoken infomercial products == linked
 # products; unpitched Vol11/Blunders/bundle removed from desc+comment.

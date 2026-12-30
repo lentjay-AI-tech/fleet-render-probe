@@ -7,8 +7,8 @@ class T(unittest.TestCase):
         os.makedirs(f"scripts/cfb_ep{ep}"); os.makedirs("work/a")
         final = f"work/a/final-ep{ep}-4k.mp4"; open(final, "wb").write(b"final")
         sha = hashlib.sha256(b"final").hexdigest()
-        slots = {51:"2026-12-31T01:00:00Z",52:"2026-12-31T01:00:00Z",
-                 53:"2027-01-01T01:00:00Z",54:"2027-01-02T01:00:00Z"}
+        slots = {51:"2026-12-31T01:00:00Z",52:"2027-01-01T01:00:00Z",
+                 53:"2027-01-02T01:00:00Z",54:"2027-01-03T01:00:00Z"}
         json.dump(pkg or {"privacy":"private","publishAt":slots[ep]},
                   open(f"work/a/ep{ep}-upload-package-with-infomercial.json","w"))
         v = {"episode":ep,"render_run_id":"123","verdict":"PASS","overall":93,
@@ -39,14 +39,16 @@ class T(unittest.TestCase):
     def test_part90_sendback(self): self.assertNotEqual(self.run_gate(verdict="part90")[0], 0)
     def test_wrong_run(self): self.assertNotEqual(self.run_gate(verdict="wrongrun")[0], 0)
     def test_bad_sha(self): self.assertNotEqual(self.run_gate(verdict="badsha")[0], 0)
-    def test_ep52_slot_conflict(self):
-        rc, out = self.run_gate(ep=52); self.assertNotEqual(rc, 0)
-        self.assertIn("SLOT_CONFLICT", out)
+    def test_pass52(self): self.assertEqual(self.run_gate(ep=52)[0], 0)
+    def test_pass54(self): self.assertEqual(self.run_gate(ep=54)[0], 0)
+    def test_ep52_old_slot_blocked(self):
+        rc, _ = self.run_gate(ep=52, pkg={"privacy":"private","publishAt":"2026-12-31T01:00:00Z"})
+        self.assertNotEqual(rc, 0)
     def test_wrong_slot(self):
-        rc, _ = self.run_gate(pkg={"privacy":"private","publishAt":"2027-01-02T01:00:00Z"})
+        rc, _ = self.run_gate(pkg={"privacy":"private","publishAt":"2027-01-01T01:00:00Z"})
         self.assertNotEqual(rc, 0)
     def test_public_blocked(self):
-        rc, _ = self.run_gate(pkg={"privacy":"public","publishAt":"2027-01-01T01:00:00Z"})
+        rc, _ = self.run_gate(pkg={"privacy":"public","publishAt":"2027-01-02T01:00:00Z"})
         self.assertNotEqual(rc, 0)
     def test_ep51_repeat(self):
         m = {"slots":2,"distinct":1,"max_repeat":2,"no_repeat_gate":"PASS","pieces":[

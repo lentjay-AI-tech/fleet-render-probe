@@ -7,17 +7,15 @@ exact render: scripts/cfb_ep<EP>/judge-verdict-<render_run_id>.json with
  "parts":{">=6 parts, every score >90},"judges":[">=3 distinct names"],
  "final_sha256":"<sha256 of decrypted final-ep<EP>-4k.mp4>"}
 Exactly 90 = SEND_BACK. Slot gate: private + exact publishAt below.
-Ep52 SLOT_CONFLICT: package publishAt 2026-12-31T01:00:00Z = Dec30 20:00 ET
-collides Ep51 cure slot; Dec31 20:00 ET = Ep53, Jan1 20:00 ET = Ep54.
-Coordinator must assign Ep52 a slot, then update SLOTS here + package +
-upload_ep52.py assert together. Until then Ep52 upload fails closed.
+Slots shifted 2026-12-29 (coordinator): Ep51 Dec30, Ep52 Dec31, Ep53 Jan1,
+Ep54 Jan2 20:00 ET. SLOTS + packages + upload asserts updated together.
 """
 import argparse, hashlib, json, os, sys
 
 SLOTS = {51: "2026-12-31T01:00:00Z",   # Dec30 20:00 ET cure slot
-         52: None,                      # SLOT_CONFLICT, see docstring
-         53: "2027-01-01T01:00:00Z",   # Dec31 20:00 ET
-         54: "2027-01-02T01:00:00Z"}   # Jan1 20:00 ET
+         52: "2027-01-01T01:00:00Z",   # Dec31 20:00 ET
+         53: "2027-01-02T01:00:00Z",   # Jan1 20:00 ET
+         54: "2027-01-03T01:00:00Z"}   # Jan2 20:00 ET
 
 def fail(msg):
     print(f"::error::PREVENTION_GATE {msg}"); sys.exit(1)
@@ -44,8 +42,7 @@ def check(ep, render_run_id, verdict_path, pkg_path, final_path, work):
     if len(set(judges)) < 3: fail(f"judges {judges} <3 distinct")
     slot = SLOTS[ep]
     if slot is None:
-        fail(f"Ep{ep} SLOT_CONFLICT package slot collides Ep51 Dec30/Ep53 "
-             "Dec31/Ep54 Jan1 20:00 ET - coordinator assign slot first")
+        fail(f"Ep{ep} SLOT_CONFLICT no slot assigned in SLOTS")
     pkg = json.load(open(pkg_path))
     if pkg.get("privacy") != "private": fail(f"privacy {pkg.get('privacy')} != private")
     if pkg.get("publishAt") != slot:

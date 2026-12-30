@@ -1101,7 +1101,7 @@ pkg = json.load(open(f"{B}/ep53-upload-package.json"))
 old_ch = "\n".join(pkg["chapters"]); new_ch = "\n".join(chap_str)
 assert old_ch in pkg["description"]
 pkg["description"] = pkg["description"].replace(old_ch, new_ch)
-pkg["chapters"] = chap_str; pkg["publishAt"] = "2027-01-01T01:00:00Z"
+pkg["chapters"] = chap_str; pkg["publishAt"] = "2027-01-02T01:00:00Z"
 pkg["blockers"] = []
 _score="FREE first \u2014 grab the free Collapse Scorecard (5 warning signs, score any company in about 10 minutes): https://muse.ai/s/closed-for-business-downloads-72291bc9-xrt6xz4xiq0haxt/utlcafssKw5vmgkbCZSSrz3cLYppmRRUojQmrkh8HK4"
 if "Collapse Scorecard" not in pkg["description"]:

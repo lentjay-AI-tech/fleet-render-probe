@@ -1,5 +1,5 @@
 name: cfb-ep54-lazarus
-# Ep54 Lazarus Jan1 2027 20:00 ET slot, publishAt 2027-01-02T01:00:00Z.
+# Ep54 Lazarus Jan2 2027 20:00 ET slot, publishAt 2027-01-03T01:00:00Z.
 # Private + 12h checker only on judge PASS: dispatch mode=upload only after
 # judge PASS on the render artifact. Public repo: masters AES-encrypted,
 # secrets only as Actions secrets, never in repo/logs. Orus named voice.
@@ -131,8 +131,8 @@ jobs:
           import json
           pkg=json.load(open("work/a/ep54-upload-package-with-infomercial.json"))
           assert pkg["privacy"]=="private", pkg.get("privacy")
-          assert pkg["publishAt"]=="2027-01-02T01:00:00Z", pkg.get("publishAt")
-          print("SLOT_GATE private publishAt=2027-01-02T01:00:00Z")
+          assert pkg["publishAt"]=="2027-01-03T01:00:00Z", pkg.get("publishAt")
+          print("SLOT_GATE private publishAt=2027-01-03T01:00:00Z")
           PYSLOT
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP54_PACKET_PASS -in work/a/final-ep54-4k.mp4.enc -out work/a/final-ep54-4k.mp4
           rm work/a/final-ep54-4k.mp4.enc
@@ -151,7 +151,7 @@ jobs:
           print("PLAYLIST_HAS",vid in [i["snippet"]["resourceId"]["videoId"] for i in pl.get("items",[])])
           v=s.get("https://www.googleapis.com/youtube/v3/videos",params={"part":"snippet,status","id":vid}).json()["items"][0]
           assert v["status"].get("privacyStatus")=="private", v["status"]
-          assert v["status"].get("publishAt")=="2027-01-02T01:00:00Z", v["status"]
+          assert v["status"].get("publishAt")=="2027-01-03T01:00:00Z", v["status"]
           print("FINAL_VERIFY",json.dumps({"id":vid,"privacy":v["status"].get("privacyStatus"),"publishAt":v["status"].get("publishAt"),"madeForKids":v["status"].get("madeForKids"),"thumbnails":list(v["snippet"].get("thumbnails",{}).keys())}))
           PY
           rm -f work/a/final-ep54-4k.mp4

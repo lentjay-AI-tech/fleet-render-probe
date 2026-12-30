@@ -4,7 +4,7 @@ Modelled exactly on scripts/cfb_ep53/render_ep53.py (Walter Murch seat,
 2026-12-29), adapted Gold Circle -> Lazarus/Macy's: 34 paras, infomercial
 replaces para 12 (index 11), opening subscribe para dropped, closing plug
 Scorecard-first, 15 chapters + Paid promotion, private publishAt
-2027-01-02T01:00:00Z.
+2027-01-03T01:00:00Z.
 Orus re-voice (named, no generic) via VoiceForge ONLY (owner correction
 2026-12-27 01:10 ET: VoiceForge only, Gemini 3.8 TTS inside VoiceForge;
 pipeline never calls Gemini/other TTS direct; fallback banned for final
@@ -1099,7 +1099,7 @@ assert pkg.get("channel_id") == "UCqcJIG2GMOYmv3eYwItKdqQ", pkg.get("channel_id"
 assert pkg.get("playlist_id") == "PLT41D7aO35xQ", pkg.get("playlist_id")
 assert "Lazarus" in pkg.get("title", ""), pkg.get("title")
 pkg["chapters"] = chap_str; pkg["privacy"] = "private"
-pkg["publishAt"] = "2027-01-02T01:00:00Z"
+pkg["publishAt"] = "2027-01-03T01:00:00Z"
 pkg["paid_promotion"] = True; pkg["ai_disclosure"] = True
 pkg["made_for_kids"] = False; pkg["blockers"] = []
 pkg["cta_fix"] = "2026-12-29-ep54-cta-v1"
@@ -1124,7 +1124,7 @@ def _cure_pkg(pkg, chapters):
     for m in ("As an Amazon Associate I earn from qualifying purchases", "PLT41D7aO35xQ", "justjay472026.github.io/newark-ai-audits"):
         assert m in d and (m in pkg["comment_text"] or "newark" in m), m
     assert pkg["comment_text"].startswith("FREE first")
-    assert pkg["privacy"] == "private" and pkg["publishAt"] == "2027-01-02T01:00:00Z"
+    assert pkg["privacy"] == "private" and pkg["publishAt"] == "2027-01-03T01:00:00Z"
     return pkg
 _cure_pkg(pkg, chap_str)
 pkg["visual_credits"] = vis_credits

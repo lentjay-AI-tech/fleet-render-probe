@@ -1,5 +1,5 @@
 name: cfb-ep52-big-bear
-# Ep52 Big Bear SLOT_CONFLICT: package publishAt 2026-12-31T01:00:00Z (Dec30 20:00 ET) collides Ep51 cure; Dec31=Ep53, Jan1=Ep54. Upload gate fails closed until coordinator assigns slot. Public repo: masters AES-encrypted,
+# Ep52 Big Bear Dec31 20:00 ET slot, publishAt 2027-01-01T01:00:00Z (shifted 2026-12-29; Ep51 Dec30, Ep53 Jan1, Ep54 Jan2). Prevention 2026-12-29 run 52614999333: prefetch/cache stills, capped retries, checkpoint/resume, timeout split. Public repo: masters AES-encrypted,
 # secrets only as Actions secrets, never in repo/logs. Orus named voice.
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ permissions: {contents: read, actions: read}
 jobs:
   ep52:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 350
     env:
       GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
       GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
@@ -57,10 +57,22 @@ jobs:
       - name: Assert reused TTS cache present (prevention gate)
         if: inputs.mode == 'render' && inputs.reuse_tts_run_id != ''
         run: test -s tts-cache-in/tts-cache.tar.enc || { echo "::error::reuse_tts_run_id artifact has no tts-cache.tar.enc - refusing silent fresh revoice"; exit 1; }
-      - name: Render Ep52
-        timeout-minutes: 165
+      - name: Restore stills/checkpoint cache
+        if: inputs.mode == 'render'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            work/img
+            work/checkpoint
+            work/shots
+          key: cfb-ep52-stills-v1-${{ hashFiles('scripts/cfb_ep52/fixes/visuals.json') }}-${{ github.run_id }}
+          restore-keys: |
+            cfb-ep52-stills-v1-${{ hashFiles('scripts/cfb_ep52/fixes/visuals.json') }}-
+      - name: Prepare + prefetch stills Ep52
+        timeout-minutes: 45
         if: inputs.mode == 'render'
         env:
+          EP52_PHASE: "prefetch"
           EP52_PACKET_PASS: "${{ secrets.EP52_PACKET_PASS }}"
           EP52_INF_PASS: "${{ secrets.EP51_INF_PASS }}"
           GH_TOKEN: "${{ github.token }}"
@@ -79,7 +91,7 @@ jobs:
           cp scripts/cfb_ep52/fixes/ep52-thumbnail-final.jpg work/bundle/ep52-thumbnail-final.jpg
           cp scripts/cfb_ep52/fixes/visuals.json work/bundle/visuals.json
           echo "e9cb77b17746cfff2a46ca653fc6d1b44e659935010251ff3e90a1be9edb19dc  work/bundle/ep52-script-fixed.md" | sha256sum -c -
-          echo "8592dc6653d09ee30a70e82ef4ba0f211f30ffcc75373295dbfacc821da22308  work/bundle/ep52-upload-package.json" | sha256sum -c -
+          echo "33eba51755d1d12b8fdc3fc21d7e0430a82e131f8b2f753ce4e3eef581b1e63a  work/bundle/ep52-upload-package.json" | sha256sum -c -
           echo "e2ef79396e9975e54e34eb2ae7383fd6829c4e6c900f4d3beae0a964a0c4e195  work/bundle/ep52-thumbnail-final.jpg" | sha256sum -c -
           echo "23b4d8045c605a3007c256b794c192353f5b8df498560f1c3f2631bfcb79e179  work/bundle/visuals.json" | sha256sum -c -
           if [ -f tts-cache-in/tts-cache.tar.enc ]; then
@@ -97,6 +109,31 @@ jobs:
           rm work/infomercial.mp4.enc
           echo "305e9884b6a604321b54c5a5e8bcb9943b39fed75b1459afed573006d3fd1890  work/infomercial.mp4" | sha256sum -c -
           python3 scripts/cfb_ep52/render_ep52.py
+      - name: Save stills/checkpoint cache (prefetch)
+        if: always() && inputs.mode == 'render'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            work/img
+            work/checkpoint
+            work/shots
+          key: cfb-ep52-stills-v1-${{ hashFiles('scripts/cfb_ep52/fixes/visuals.json') }}-${{ github.run_id }}
+      - name: Render Ep52
+        timeout-minutes: 270
+        if: inputs.mode == 'render'
+        env:
+          EP52_PHASE: "render"
+          EP52_PACKET_PASS: "${{ secrets.EP52_PACKET_PASS }}"
+        run: python3 scripts/cfb_ep52/render_ep52.py
+      - name: Save stills/checkpoint cache (render)
+        if: always() && inputs.mode == 'render'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            work/img
+            work/checkpoint
+            work/shots
+          key: cfb-ep52-stills-v1-${{ hashFiles('scripts/cfb_ep52/fixes/visuals.json') }}-${{ github.run_id }}-render
       - name: Encrypt final, remove plaintext (render)
         if: always() && inputs.mode == 'render'
         env:
@@ -157,7 +194,7 @@ jobs:
           print("PLAYLIST_HAS",vid in [i["snippet"]["resourceId"]["videoId"] for i in pl.get("items",[])])
           v=s.get("https://www.googleapis.com/youtube/v3/videos",params={"part":"snippet,status","id":vid}).json()["items"][0]
           assert v["status"].get("privacyStatus")=="private", v["status"]
-          assert v["status"].get("publishAt")=="2026-12-31T01:00:00Z", v["status"]
+          assert v["status"].get("publishAt")=="2027-01-01T01:00:00Z", v["status"]
           print("FINAL_VERIFY",json.dumps({"id":vid,"privacy":v["status"].get("privacyStatus"),"publishAt":v["status"].get("publishAt"),"madeForKids":v["status"].get("madeForKids"),"thumbnails":list(v["snippet"].get("thumbnails",{}).keys())}))
           PY
           rm -f work/a/final-ep52-4k.mp4
