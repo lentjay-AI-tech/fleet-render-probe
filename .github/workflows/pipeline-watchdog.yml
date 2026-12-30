@@ -24,8 +24,11 @@ jobs:
         with: {python-version: "3.12"}
       - name: Watchdog check 21/21, auto-restart down pipelines, notify transitions
         if: ${{ !inputs.preflight }}
-        env: {GH_TOKEN: "${{ github.token }}"}
-        run: python3 scripts/pipeline_watchdog.py
+        env: {GH_TOKEN: "${{ github.token }}", WATCH_REPO: "${{ github.repository }}"}
+        # --no-fix on lentjay route: auto-restart would dispatch 21 renders duplicating
+        # creator-intake (*/6) + autonomous (daily) schedules on this same repo.
+        # Alerts/state/issue still run every 10 min; schedules keep pipelines running.
+        run: python3 scripts/pipeline_watchdog.py --no-fix
       - name: Commit watchdog state
         if: ${{ !inputs.preflight }}
         run: |
