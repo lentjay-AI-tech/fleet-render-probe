@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """VoiceForge — clean-room ElevenLabs-style studio. Own code, free engines.
-OWNER CORRECTION 2026-12-27 01:10 ET: "VoiceForge only, 3.8 inside it."
+OWNER LAW 2026-12-27 18:58-18:59 ET (Ben Burtt audio seat): NO generic
+voices, NO flite/edge fallback EVER. Voice order: (1) Google TTS 3.8
+inside VoiceForge, (2) Muse real voices or Meta audio (outside this
+engine), (3) fail-closed SEND_BACK. Supersedes the 01:10 ET labeled
+edge-fallback/flite-last-resort text.
 Pipelines call VoiceForge ONLY (engine='voiceforge'); they never call Gemini
-direct. Inside VoiceForge, Gemini 3.8 TTS is primary
+direct. Inside VoiceForge, Gemini 3.8 TTS is the sole synth route
 (gemini-3.8-flash-tts, then gemini-3.8-flash-lite-tts) over the owner free
-key pool with rotation on 429/403/402; edge-tts neural is the labeled
-non-commercial fallback, offline flite last resort (also labeled).
+key pool with rotation on 429/403/402; pool exhausted/cooling = fail-closed,
+never a generic substitute voice.
 Keys: server-side only, ~/workspace/gemini-keys/keys.env (env
 VF_GEMINI_KEYS_FILE overrides path); values never logged/returned.
-Clone: authorized-voice profile (pitch/tempo/timbre analysis) applied via
-ffmpeg on the edge base (Gemini has no clone); consent gate required.
-Optional XTTS/F5/Piper slot env VF_XTTS_CMD (not wired in synth)."""
-import asyncio, base64, datetime, hashlib, json, math, os, re, struct, subprocess, time, urllib.error, urllib.request, uuid, wave
+Clone profiles: consent-gated analysis only; clone synth is fail-closed
+(no clone engine in the voice order; Gemini has no clone)."""
+import base64, datetime, hashlib, json, math, os, re, struct, subprocess, time, urllib.error, urllib.request, uuid, wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 ROOT=Path(__file__).parent; VOICES=ROOT/'voices'; HIST=ROOT/'history'
@@ -25,6 +28,19 @@ PRESETS=[
  {"voice_id":"es-ES-AlvaroNeural","name":"Alvaro (ES male)","lang":"es-ES","clone":False},
  {"voice_id":"fr-FR-HenriNeural","name":"Henri (FR male)","lang":"fr-FR","clone":False},
  {"voice_id":"de-DE-ConradNeural","name":"Conrad (DE male)","lang":"de-DE","clone":False}]
+
+# PREVENTION GATE 2026-12-30 (Mitchell Hashimoto, ep08 voice cure2):
+# flite/offline fallback DISABLED fail-closed by default, cannot be enabled
+# by environment: any attempt raises SEND_BACK in synth(). A segment counts
+# only with engine voiceforge-gemini-3.8-inside + HTTP 200 recorded.
+VF_FLITE_FALLBACK_DISABLED = True
+VF_FAIL_CLOSED = os.environ.get('VF_FAIL_CLOSED', '1') != '0'
+def _assert_no_flite_fallback():
+    if os.environ.get('VF_FLITE_FALLBACK', 'disabled').lower() not in ('disabled','off','0','false'):
+        raise RuntimeError('SEND_BACK: flite/offline fallback banned, cannot be enabled (fail-closed default, 2026-12-30 prevention gate)')
+    if not VF_FAIL_CLOSED:
+        raise RuntimeError('SEND_BACK: VF_FAIL_CLOSED=0 rejected; VoiceForge pipeline voicing is fail-closed only')
+
 GEMINI_MODELS=["gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts"]  # primary, then lite, INSIDE VoiceForge only
 GEMINI_VOICE={"en-US-EricNeural":"Algenib","en-US-AriaNeural":"Aoede",
  "en-US-GuyNeural":"Puck","en-GB-RyanNeural":"Iapetus","en-GB-SoniaNeural":"Autonoe",
@@ -56,7 +72,7 @@ def _record_key(name,status,ok=False):
     if ok:
         k['usage_count']=k.get('usage_count',0)+1; k['last_used_ts']=now
         k['state']='healthy'; k.pop('cooldown_until_ts',None); k.pop('exhausted_status',None)
-    elif status in (400,429,403,401,402):  # 400 key-specific (cure 52267225966: 4 keys 400x2 every line, 5th 200) bench, no re-burn
+    elif status in (429,403,401,402):
         k['state']='exhausted'; k['exhausted_status']=status
         k['cooldown_until_ts']=_next_reset_ts(now)  # backoff until reset, never hammer
     else: k['state']='error'
@@ -156,7 +172,7 @@ def _gemini_tts(text,voice_name,out,max_attempts=None):
                 _record_key(name,200,ok=True); statuses.append(200); return True,statuses,model
             except urllib.error.HTTPError as e:
                 statuses.append(e.code); _record_key(name,e.code)
-                if e.code in (400,429,403,401,402): break  # benched/exhausted: next key, no same-key/model retry
+                if e.code in (429,403,401,402): break  # exhausted: next key, no same-key retry
             except Exception:
                 statuses.append('error'); _record_key(name,'error'); break
     return False,statuses,None
@@ -194,65 +210,47 @@ def _normalize_apostrophes(text):
     # engine path sees the same word; spoken words/captions unchanged.
     return (text.replace('\u2019',"'").replace('\u2018',"'")
                 .replace('\u02bc',"'").replace('\u2032',"'"))
-def _flite_tts(text,out,pitch_hz=0):
-    # Offline last resort. BUG FIX 2026-12-27 (human-delivery sample):
-    # text was inlined as flite=text='<txt>' keeping apostrophes, so any
-    # contraction (doesn't/it's/can't) broke ffmpeg filter quoting and
-    # crashed synth when edge was down. Pass text via textfile= instead:
-    # no quoting, apostrophes preserved, curly normalized first.
-    txt=re.sub(r"[^A-Za-z0-9 ,.!?'\-]",' ',_normalize_apostrophes(text)).strip() or 'hello'
-    tf=HIST/f'tmp-{uuid.uuid4().hex}.txt'; tf.write_text(txt)
-    try:
-        subprocess.run(['ffmpeg','-y','-v','error','-f','lavfi','-i',f'flite=textfile={tf}:voice=slt',
-                        '-af',f'asetrate=22050*{1+pitch_hz/400:.3f},aresample=22050,atempo={1/(1+pitch_hz/400):.3f}',str(out)],check=True)
-    finally: tf.unlink(missing_ok=True)
-async def edge_tts(text,voice,out,rate='+0%',pitch='+0Hz'):
-    text=_normalize_apostrophes(text)
-    import edge_tts as E, ssl, aiohttp
-    ctx=ssl.create_default_context()
-    if os.environ.get('SSL_CERT_FILE'): ctx.load_verify_locations(cafile=os.environ['SSL_CERT_FILE'])
-    conn=aiohttp.TCPConnector(ssl=ctx) if ctx else None
-    await E.Communicate(text,voice,rate=rate,pitch=pitch,proxy=os.environ.get('https_proxy'),connector=conn).save(str(out))
+# PURGED 2026-12-27 18:58-18:59 ET (owner law, Ben Burtt audio seat):
+# _flite_tts and edge_tts fallback deleted. No generic voices, no
+# flite/edge fallback ever; synth below is fail-closed.
 
-def synth(text,voice_id,stability=.5,similarity=.75,style=0.0,speaker_boost=True,fmt='mp3',engine='voiceforge',max_gemini_attempts=None):
-    """Ultimate tier: unlimited chars (chunked), sliders mapped to prosody.
-    engine='voiceforge' (default/only pipeline route) = Gemini 3.8 primary
-    INSIDE, edge fallback labeled. max_gemini_attempts caps pool rotation
-    (quota-exhausted sample/probe use: 1 = do not hammer)."""
+def synth(text,voice_id,stability=.5,similarity=.75,style=0.0,speaker_boost=True,fmt='mp3',engine='voiceforge',max_gemini_attempts=None,require_38_inside=False):
+    _assert_no_flite_fallback()
+    """Ultimate tier: unlimited chars (chunked).
+    engine='voiceforge' (default/only pipeline route) = Google TTS 3.8
+    INSIDE VoiceForge, sole synth route. Voice order (owner 2026-12-27
+    18:58-18:59 ET): 3.8 inside VoiceForge, else Muse real voices or
+    Meta audio (outside this engine), else fail-closed SEND_BACK.
+    No generic voices, no flite/edge fallback ever.
+    max_gemini_attempts caps pool rotation (1 = do not hammer)."""
     prof=next((v for v in profiles() if v['voice_id']==voice_id),None)
     if not prof: raise ValueError('unknown voice')
-    base=prof.get('base_voice','en-US-EricNeural') if prof.get('clone') else voice_id
-    rate=f"{int((0.5-stability)*20 + style*10):+d}%"
-    pitch_hz=0
+    if engine not in ('voiceforge','auto'):
+        raise ValueError(f"SEND_BACK: engine {engine!r} banned; VoiceForge only, 3.8 inside it, no generic voices, no flite/edge fallback ever (owner law 2026-12-27 18:58-18:59 ET); pipelines never call Gemini direct")
     if prof.get('clone'):
-        # shift base (~120Hz male/200 female) toward cloned F0, scaled by similarity
-        base_f0=200 if 'Aria' in base or 'Sonia' in base else 120
-        pitch_hz=int((prof['f0_hz']-base_f0)*similarity)
-    if engine not in ('voiceforge','auto','edge','clone'):
-        raise ValueError(f"SEND_BACK: engine {engine!r} banned; VoiceForge only, 3.8 inside it (owner correction 2026-12-27 01:10 ET); pipelines never call Gemini direct")
+        raise ValueError("SEND_BACK: clone synth fail-closed; no clone engine in voice order (3.8 inside VoiceForge, else Muse real voices or Meta audio, else fail-closed; owner law 2026-12-27 18:58-18:59 ET)")
+    base=voice_id
     if max_gemini_attempts is None and os.environ.get('VF_GEMINI_MAX_ATTEMPTS'):
         max_gemini_attempts=int(os.environ['VF_GEMINI_MAX_ATTEMPTS'])
     meta_extra={}
-    if prof.get('clone'): meta_extra={'note':'clone approx profile+ffmpeg on edge base (VoiceForge; Gemini has no clone)'}
+    text=_normalize_apostrophes(text)
     chunks=[text[i:i+1800] for i in range(0,len(text),1800)] or ['']; parts=[]
     engines_used=[]; gemini_statuses=[]; attempts_left=max_gemini_attempts
     for i,c in enumerate(chunks):
         p=HIST/f'tmp-{uuid.uuid4().hex}.mp3'; used=None
-        if engine in ('voiceforge','auto') and not prof.get('clone'):
-            gvoice=GEMINI_VOICE.get(base,'Algenib')
-            ok,statuses,model=_gemini_tts(c,gvoice,p,attempts_left)
-            gemini_statuses+=statuses
-            if attempts_left is not None: attempts_left=max(0,attempts_left-len(statuses))
-            if ok: used=f'voiceforge-gemini-3.8-inside:{model}:{gvoice}'
-        if not used:  # labeled edge fallback (non-commercial), flite last resort
-            try:
-                asyncio.run(edge_tts(c,base,p,rate,f'{pitch_hz:+d}Hz'))
-                used=('clone-profile+ffmpeg-edge-noncommercial' if prof.get('clone')
-                      else 'voiceforge-edge-fallback-noncommercial' if gemini_statuses
-                      else 'voiceforge-edge-neural-noncommercial')
-            except Exception:
-                _flite_tts(c,p,pitch_hz)
-                used='voiceforge-flite-offline-last-resort'
+        gvoice=GEMINI_VOICE.get(base,'Algenib')
+        ok,statuses,model=_gemini_tts(c,gvoice,p,attempts_left)
+        gemini_statuses+=statuses
+        if attempts_left is not None: attempts_left=max(0,attempts_left-len(statuses))
+        if ok: used=f'voiceforge-gemini-3.8-inside:{model}:{gvoice}'
+        if not used:  # fail-closed: NEVER flite/edge/generic substitute
+            for q in parts+[p]: q.unlink(missing_ok=True)
+            raise RuntimeError(
+                "SEND_BACK: VoiceForge synth fail-closed; Google TTS 3.8 "
+                f"inside VoiceForge unavailable (statuses={gemini_statuses}); "
+                "next lawful route is Muse real voices or Meta audio, "
+                "else hold. No generic voices, no flite/edge fallback ever "
+                "(owner law 2026-12-27 18:58-18:59 ET)")
         engines_used.append(used); parts.append(p)
     out=HIST/f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}.{fmt}"
     af='loudnorm=I=-14:TP=-1:LRA=11' if speaker_boost else 'anull'
@@ -265,7 +263,8 @@ def synth(text,voice_id,stability=.5,similarity=.75,style=0.0,speaker_boost=True
     meta={"id":out.stem,"voice_id":voice_id,"chars":len(text),"file":out.name,
           "engine":'+'.join(dict.fromkeys(engines_used)),
           "gemini_attempts":len(gemini_statuses),"gemini_statuses":gemini_statuses,
-          "fallback_labeled":any('fallback' in e or 'flite' in e for e in engines_used),
+          "fallback_labeled":False,"edge_tts_used":False,"flite_used":False,
+          "generic_voice":False,
           **meta_extra,
           "stability":stability,"similarity":similarity,"style":style,"ts":int(time.time())}
     (HIST/(out.stem+'.json')).write_text(json.dumps(meta))
@@ -279,7 +278,7 @@ def clone(name,owner,consent,files,description=''):
     if a['duration_s']<3: raise ValueError('need >=3s reference (30s+ recommended)')
     prof={"voice_id":vid,"name":name,"owner":owner,"consent":True,"clone":True,
           "description":description,"base_voice":"en-US-AriaNeural" if a['f0_hz']>165 else "en-US-EricNeural",
-          "reference":ref.name,**a,"engine":"profile+ffmpeg (XTTS zero-shot if VF_XTTS_CMD set)"}
+          "reference":ref.name,**a,"engine":"consent-gated profile analysis only; clone synth fail-closed (owner law 2026-12-27 18:58-18:59 ET)"}
     (VOICES/(vid+'.json')).write_text(json.dumps(prof,indent=1)); return prof
 class H(BaseHTTPRequestHandler):
     def _j(self,obj,code=200):
