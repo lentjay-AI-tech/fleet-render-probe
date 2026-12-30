@@ -1,0 +1,20 @@
+name: agnes-whisper-20261230
+on:
+  workflow_dispatch:
+jobs:
+  whisper:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install faster-whisper
+      - run: |
+          python3 agnes-captions-20261230/whisper_words_gh.py agnes-captions-20261230/garrett-ace-300-16k.wav garrett-ace-300.words.json
+          python3 agnes-captions-20261230/whisper_words_gh.py agnes-captions-20261230/anker-solix-f3000-16k.wav anker-solix-f3000.words.json
+          python3 agnes-captions-20261230/whisper_words_gh.py agnes-captions-20261230/SMH-SHORT9.wav SMH-SHORT9.words.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agnes-words-20261230
+          path: "*.words.json"
