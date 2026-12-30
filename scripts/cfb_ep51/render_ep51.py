@@ -96,21 +96,49 @@ _VIS_GLOBAL = ["department store building","discount store interior",
  "going out of business sale","vacant storefront","shopping plaza stores",
  "historic retail building","empty shopping center","store closing sale sign",
  "small town main street stores","retail parking lot store"]
+# Cure4 pool resilience (cure3 run 52668306561: pool 479<500, Commons 429
+# burst in top-up). Root causes fixed, 500 gate UNCHANGED: (a) same query
+# re-ran page 1 forever (no gsroffset) so top-up deduped to nothing --
+# rotate search offsets; (b) 429 retries hammered one host -- capped
+# exponential backoff honoring Retry-After + circuit breaker that pauses
+# Commons and lets Openverse/Pixabay rotation carry the top-up;
+# (c) pool re-seeded from prior run artifacts (below) instead of
+# re-scraping ~400 already-vetted FIT assets from zero every cure.
+_COMMONS_STATE = {"consec_429": 0, "paused_until": 0.0, "offsets": {}}
 def _commons(_q, _ci, _cap):
     _added = 0
+    if _time.time() < _COMMONS_STATE["paused_until"]:
+        print(f"visuals commons ch{_ci} circuit-open skip q={_q[:40]}", flush=True)
+        return 0
+    _off = _COMMONS_STATE["offsets"].get(_q, 0)
+    _COMMONS_STATE["offsets"][_q] = _off + 100
     for _try in range(4):
         try:
             _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
                     "&generator=search&gsrnamespace=6&gsrlimit=100"
+                    f"&gsroffset={_off}"
                     "&gsrsearch=" + _up.quote(_q + " filetype:bitmap") +
                     "&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1280"
                     "&iiextmetadatafilter=LicenseShortName|Artist|Credit")
             _req = urllib.request.Request(_url, headers={
                 "User-Agent":"ClosedForBusinessEp51/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
-            _data = json.load(urllib.request.urlopen(_req, timeout=60)); break
+            _data = json.load(urllib.request.urlopen(_req, timeout=60))
+            _COMMONS_STATE["consec_429"] = 0; break
         except Exception as _e:
-            print(f"visuals commons ch{_ci} try{_try} {type(_e).__name__} {str(_e)[:100]}", flush=True)
-            _data = {}; _time.sleep(min(90, 15*(2**_try)) if "429" in str(_e) else 5)
+            print(f"visuals commons ch{_ci} try{_try} off{_off} {type(_e).__name__} {str(_e)[:100]}", flush=True)
+            _data = {}
+            if "429" in str(_e):
+                _COMMONS_STATE["consec_429"] += 1
+                _ra = 0
+                try: _ra = float(_e.headers.get("Retry-After") or 0)
+                except Exception: _ra = 0
+                if _COMMONS_STATE["consec_429"] >= 3:
+                    _COMMONS_STATE["paused_until"] = _time.time() + 180
+                    print("visuals commons circuit OPEN 180s (3x429) rotate sources", flush=True)
+                    return 0
+                _time.sleep(min(120, max(20*(2**_try), _ra)))
+            else:
+                _time.sleep(5)
     for _pg in sorted((_data.get("query",{}).get("pages",{}) or {}).values(),
                       key=lambda x: x.get("index", 99)):
         if _added >= _cap: break
@@ -174,11 +202,124 @@ _bad=[t for t,m in vis["meta"].items() if not m.get("license") or "NC" in str(m.
 for _t in _bad: vis["meta"].pop(_t,None)
 for _ch in vis["chapters"]: vis["chapters"][_ch]=[t for t in vis["chapters"][_ch] if t in vis["meta"]]
 print(f"visuals credits backfilled need {len(_need)} dropped_nonfree_unknown {len(_bad)} pool {len(vis['meta'])}",flush=True)
+# --- Cure4 seeding: reuse already-vetted FIT pool from prior artifacts.
+# reuse_tts artifact is extracted at tts-cache-in/ (visuals-used.json sits
+# beside tts-cache.tar.enc); cure2 run 52648754587 reached pool 617 and
+# distinct 390/390, so its visuals-used.json is fetched via Actions API
+# (GH_TOKEN, same repo) and ONLY that member extracted. Every seeded
+# asset re-passes denylist + free-license + url checks; no gate lowered.
+def _seed_pool(_doc, _label):
+    _n0 = len(vis["meta"]); _added = 0
+    for _t, _m in ((_doc or {}).get("meta") or {}).items():
+        if _t in vis["meta"] or _t.startswith("local:"): continue
+        _lic = str((_m or {}).get("license") or "")
+        if not _lic or "NC" in _lic or "ND" in _lic: continue
+        if any(d in _t.lower() for d in _VIS_DENY): continue
+        if not str((_m or {}).get("url") or "").startswith("http"): continue
+        vis["meta"][_t] = dict(_m); _added += 1
+    for _ch, _titles in ((_doc or {}).get("chapters") or {}).items():
+        _lst = vis["chapters"].setdefault(str(_ch), [])
+        for _t in _titles or []:
+            if _t in vis["meta"] and _t not in _lst: _lst.append(_t)
+    print(f"visuals seed {_label} +{_added} pool {_n0}->{len(vis['meta'])}", flush=True)
+    return _added
+try:
+    if os.path.isfile("tts-cache-in/visuals-used.json"):
+        _seed_pool(json.load(open("tts-cache-in/visuals-used.json")), "reuse-tts-artifact")
+except Exception as _e:
+    print("visuals seed reuse fail", type(_e).__name__, str(_e)[:120], flush=True)
+if len(vis["meta"]) < 600:
+    try:
+        import io as _io, zipfile as _zip
+        _tok = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
+        _repo = os.environ.get("GITHUB_REPOSITORY") or "lentjay-AI-tech/fleet-render-probe"
+        _hdr = {"User-Agent": "ClosedForBusinessEp51/1.0", "Accept": "application/vnd.github+json"}
+        if _tok: _hdr["Authorization"] = "Bearer " + _tok
+        _arts = json.load(urllib.request.urlopen(urllib.request.Request(
+            f"https://api.github.com/repos/{_repo}/actions/runs/52648754587/artifacts", headers=_hdr), timeout=60))
+        _art = [a for a in _arts.get("artifacts", []) if not a.get("expired")][0]
+        print(f"visuals seed cure2 artifact {_art['name']} {_art['size_in_bytes']}B downloading", flush=True)
+        _zip_path = "work/cure2-artifact.zip"; os.makedirs("work", exist_ok=True)
+        with urllib.request.urlopen(urllib.request.Request(_art["archive_download_url"], headers=_hdr), timeout=300) as _r, open(_zip_path, "wb") as _f:
+            shutil.copyfileobj(_r, _f, 1024 * 1024)
+        with _zip.ZipFile(_zip_path) as _z:
+            _member = [n for n in _z.namelist() if n.endswith("visuals-used.json")][0]
+            _seed_pool(json.loads(_z.read(_member).decode()), "cure2-52648754587")
+        os.remove(_zip_path)
+    except Exception as _e:
+        print("visuals seed cure2 fail", type(_e).__name__, str(_e)[:160], flush=True)
+# --- Cure4 source rotation: Openverse (no key) + Pixabay (key only if
+# PIXABAY_API_KEY secret is wired into env; name only, never logged).
+def _alt_add(_title, _url, _lic, _art, _src_url, _ci, _source):
+    _low = _title.lower()
+    if _title in vis["meta"]:
+        _lst = vis["chapters"].setdefault(str(_ci), [])
+        if _title not in _lst and len(_lst) < 48: _lst.append(_title)
+        return 0
+    if any(d in _low for d in _VIS_DENY): return 0
+    if not any(c in _low for c in _RETAIL_CORE): return 0
+    vis["meta"][_title] = {"url": _url, "source": _source, "license": _lic,
+                           "artist": _art or "Unknown author (see source page)",
+                           "source_url": _src_url}
+    vis["chapters"].setdefault(str(_ci), []).append(_title)
+    return 1
+def _openverse(_q, _ci, _cap):
+    _added = 0
+    try:
+        _url = ("https://api.openverse.org/v1/images/?page_size=50&filter_dead=false"
+                "&license=cc0,by,by-sa,pdm&q=" + _up.quote(_q))
+        _req = urllib.request.Request(_url, headers={"User-Agent": "ClosedForBusinessEp51/1.0 (documentary visuals)"})
+        _data = json.load(urllib.request.urlopen(_req, timeout=60))
+    except Exception as _e:
+        print(f"visuals openverse ch{_ci} {type(_e).__name__} {str(_e)[:100]}", flush=True)
+        _time.sleep(10); return 0
+    for _r in _data.get("results", []):
+        if _added >= _cap: break
+        _w, _h = _r.get("width") or 0, _r.get("height") or 0
+        if _w < 900 or _h < 500 or _w <= _h: continue
+        _lic = (str(_r.get("license") or "").upper() + " " + str(_r.get("license_version") or "")).strip()
+        _title = f"{_r.get('title') or _q} [openverse:{str(_r.get('id'))[:8]}]"
+        _added += _alt_add(_title, _r.get("url") or "", "CC " + _lic if not _lic.startswith("CC") else _lic,
+                           _r.get("creator") or "", _r.get("foreign_landing_url") or "", _ci, "openverse")
+    print(f"visuals openverse ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
+    return _added
+def _pixabay(_q, _ci, _cap):
+    _key = os.environ.get("PIXABAY_API_KEY") or ""
+    if not _key: return 0
+    _added = 0
+    try:
+        _url = ("https://pixabay.com/api/?image_type=photo&orientation=horizontal&per_page=50"
+                "&min_width=1280&q=" + _up.quote(_q) + "&key=" + _up.quote(_key))
+        _data = json.load(urllib.request.urlopen(urllib.request.Request(
+            _url, headers={"User-Agent": "ClosedForBusinessEp51/1.0"}), timeout=60))
+    except Exception as _e:
+        print(f"visuals pixabay ch{_ci} {type(_e).__name__} {str(_e)[:80]}", flush=True)
+        _time.sleep(10); return 0
+    for _r in _data.get("hits", []):
+        if _added >= _cap: break
+        if (_r.get("imageWidth") or 0) < 900: continue
+        _tags = str(_r.get("tags") or _q)
+        _title = f"{_tags} store retail [pixabay:{_r.get('id')}]"
+        _added += _alt_add(_title, _r.get("largeImageURL") or _r.get("webformatURL") or "",
+                           "Pixabay Content License", _r.get("user") or "",
+                           _r.get("pageURL") or "", _ci, "pixabay")
+    print(f"visuals pixabay ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
+    return _added
+def _rotate(_q, _ci, _cap):
+    # One top-up step across sources: Commons first, alternates fill any
+    # shortfall (incl. circuit-open skips) so a 429 host cannot starve pool.
+    _n = _commons(_q, _ci, _cap)
+    if _n < _cap: _n += _openverse(_q, _ci, _cap - _n)
+    if _n < _cap: _n += _pixabay(_q, _ci, _cap - _n)
+    return _n
+
 _VIS_Q4=["closed department store Ohio","abandoned department store Ohio","vacant storefront Ohio","going out of business store Ohio","empty discount store shelves Ohio","closed shopping mall Ohio","abandoned shopping mall Ohio","department store interior shoppers","discount store shelves customers","historic main street shops Ohio","vintage retail store interior","empty supermarket shelves","storefronts downtown Ohio","shopping center parking lot Ohio","variety store interior","drug store interior shelves","retail clothing store interior","furniture store interior showroom","grocery store aisle shelves","bookstore interior shelves","toy store interior shelves","electronics store interior","shoe store interior shelves","jewelry store storefront","small town main street stores","strip mall storefronts","plaza shopping stores exterior","closed store Lima Ohio","abandoned store Hamilton Ohio","vacant department store Cincinnati","empty store Columbus Ohio","closed discount store Cleveland","dead mall Toledo Ohio","store closing Dayton Ohio","abandoned plaza Akron Ohio"]
 for _ci, _q in enumerate(_VIS_Q, 1):
-    _added = _commons(_q, _ci, 28); _time.sleep(3)
+    if len(vis["meta"]) >= 560 and len([t for t in vis["chapters"].get(str(_ci), []) if t in vis["meta"]]) >= 28:
+        print(f"visuals commons ch{_ci} seeded-skip pool {len(vis['meta'])}", flush=True); continue
+    _added = _rotate(_q, _ci, 28); _time.sleep(3)
     if _added < 20:
-        _added += _commons(_VIS_Q2[_ci-1], _ci, 28-_added); _time.sleep(3)
+        _added += _rotate(_VIS_Q2[_ci-1], _ci, 28-_added); _time.sleep(3)
     print(f"visuals commons ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
 # Per-chapter candidate floor BEFORE downloads (run 52354280637: pool
 # 141/145 ready yet chapter 7 had 1 candidate -> ok 1<4 SEND_BACK).
@@ -189,12 +330,16 @@ def _chap_n(_ci):
 for _ci in range(1, 17):
     for _q in [_VIS_Q3[_ci-1]] + _VIS_GLOBAL:
         if _chap_n(_ci) >= 34: break
-        _commons(_q, _ci, max(8, 34 - _chap_n(_ci))); _time.sleep(2)
+        _rotate(_q, _ci, max(8, 34 - _chap_n(_ci))); _time.sleep(2)
     print(f"visuals chapter {_ci} candidates {_chap_n(_ci)} pool {len(vis['meta'])}", flush=True)
 # Global buffer so 429/download failures pull substitutes, not gate death
-for _q in _VIS_Q4+_VIS_GLOBAL+_VIS_Q3+_VIS_Q2:
+for _round in range(3):
+    for _q in _VIS_Q4+_VIS_GLOBAL+_VIS_Q3+_VIS_Q2:
+        if len(vis["meta"]) >= 620: break
+        _rotate(_q, 1, 24); _time.sleep(2)
     if len(vis["meta"]) >= 620: break
-    _commons(_q, 1, 24); _time.sleep(2)
+    print(f"visuals top-up round {_round} pool {len(vis['meta'])} <620, next offset round", flush=True)
+    _time.sleep(30)
 print(f"visuals pool after top-up {len(vis['meta'])}", flush=True)
 assert len(vis["meta"]) >= 500, f"SEND_BACK visuals pool {len(vis['meta'])} <500 distinct (FIT retail-core no-repeat needs >=390 shots + buffer)"
 for _ci in range(1, 17):
@@ -767,14 +912,14 @@ for _ci in range(1, 17):
         return _ok_n() / max(_tot, 1)
     for _q in [_VIS_Q3[_ci-1]] + _VIS_GLOBAL + _VIS_Q2:
         if _ok_n() >= 10 and _ratio() >= 0.70: break
-        _commons(_q, _ci, 12); _time.sleep(2)
+        _rotate(_q, _ci, 12); _time.sleep(2)
         for _t in [t for t in vis["chapters"].get(str(_ci), []) if t not in img_path]:
             _dl(_t)
             if _ok_n() >= 12 and _ratio() >= 0.75: break
         print(f"visuals rescue ch{_ci} ok {_ok_n()} ratio {_ratio():.2f} pool {len(vis['meta'])}", flush=True)
 for _q in _VIS_Q4+_VIS_GLOBAL+_VIS_Q3+_VIS_Q2+_VIS_Q:
     if len(img_path) >= 560: break
-    _before=set(vis["meta"]); _commons(_q, 1, 24); _time.sleep(2)
+    _before=set(vis["meta"]); _rotate(_q, 1, 24); _time.sleep(2)
     for _t in [t for t in vis["meta"] if t not in _before and t not in img_path]: _dl(_t)
     print(f"visuals global rescue ready {len(img_path)} pool {len(vis['meta'])} q={_q}",flush=True)
 _ready_ratio = len(img_path) / max(len(vis["meta"]), 1)
