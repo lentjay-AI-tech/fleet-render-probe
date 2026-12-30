@@ -31,13 +31,15 @@ def loudnorm(src_wav, dst_mp3):
         '-af',af,'-c:a','pcm_s16le',str(tmp)],check=True)
     subprocess.run(['ffmpeg','-nostdin','-y','-v','error','-i',str(tmp),'-ar','48000',
         '-codec:a','libmp3lame','-b:a','192k',str(dst_mp3)],check=True)
-    m = measure(dst_mp3)
-    if not (-14.5 <= m['lufs'] <= -13.5) or m['tp'] > -1.0:
-        gain = round(-14.0 - m['lufs'], 2)
+    m = measure(dst_mp3); total_gain = 0.0
+    for _ in range(4):
+        if -14.4 <= m['lufs'] <= -13.6 and m['tp'] <= -1.05: break
+        gain = round(-14.0 - m['lufs'], 2); total_gain = round(total_gain + gain, 2)
         subprocess.run(['ffmpeg','-nostdin','-y','-v','error','-i',str(tmp),'-ar','48000',
-            '-af',f'volume={gain}dB,alimiter=limit=0.80:level=false',
+            '-af',f'volume={total_gain}dB,alimiter=limit=0.80:level=false',
             '-codec:a','libmp3lame','-b:a','192k',str(dst_mp3)],check=True)
-        m = measure(dst_mp3); m['post_gain_db'] = gain
+        m = measure(dst_mp3)
+    if total_gain: m['post_gain_db'] = total_gain
     tmp.unlink(missing_ok=True)
     return {k: m[k] for k in ('lufs','tp','lra','duration_s') if k in m} | \
            ({'post_gain_db': m['post_gain_db']} if 'post_gain_db' in m else {})
