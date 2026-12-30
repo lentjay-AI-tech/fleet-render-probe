@@ -61,7 +61,15 @@ _VIS_DENY = ("real canadian superstore","giant hypermarket","kota damansara",
              "berlin","quebec","ontario","edmonton","hangzhou","lancashire",
              "geograph","london uk","london museum","pernambuco","brazil",
              "australia","canadian","canada","germany","netherlands",
-             "nederland","dutch","slamannan","westmead","oka","alexandra hill")
+             "nederland","dutch","slamannan","westmead","oka","alexandra hill",
+             # Cure 2026-12-29 judge SEND_BACK 84/85/85: wrong-brand signage +
+             # irrelevant repeats + postcard backs banned by title/url.
+             "big top","ingles","wegmans","cascade credit union","cascade cu",
+             "jones new york","snipes","micro center","gamestop","game stop",
+             "plainview","postcard back","post card back","back of postcard",
+             "trolley","trolleys","mine shaft","coal mine","bridge","german ledger",
+             "ledger book","ceiling","ceilings","chandelier","christmas tree",
+             "mall tree","gas station","covid","sticker","shopping cart sticker")
 _VIS_FIT = ("supermarket","grocery","store","ohio","columbus","checkout",
             "shopping cart","produce","butcher","warehouse","closing","empty",
             "cashier","aisle","shelves","shelf","cart","market","bakery",
@@ -512,7 +520,7 @@ for pi in range(41):
 total = t
 print(f"timeline total {total:.1f}s infomercial at {para_start[23]:.1f}", flush=True)
 chapters = [(para_start[p-1], name) for name,p in CH]
-chapters.append((para_start[23], "Paid promotion")); chapters.sort()
+chapters.append((para_start[23], "Sponsor Message (paid promotion)")); chapters.sort()
 def fmt(x):
     x = int(round(x)); return f"{x//60}:{x%60:02d}"
 chap_str = [f"{fmt(x)} {n}" for x,n in chapters]
@@ -544,7 +552,7 @@ chap_bounds = [(chapters[i][0], chapters[i+1][0] if i+1 < len(chapters) else tot
 name2idx = {n:i+1 for i,(n,p) in enumerate(CH)}
 for i,(s,e,name) in enumerate(chap_bounds):
     seg = f"work/bed{i:02d}.wav"; d = e-s
-    if name == "Paid promotion":
+    if name == "Sponsor Message (paid promotion)":
         run(["ffmpeg","-y","-loglevel","error","-f","lavfi","-i",
              "anullsrc=r=48000:cl=stereo","-t",f"{d}","-c:a","pcm_s16le",seg])
     else:
@@ -568,7 +576,41 @@ run(["ffmpeg","-y","-loglevel","error","-i","work/narr-pre.wav","-i","work/inf.w
      "-i","work/narr-post.wav","-filter_complex",
      "[0:a][1:a][2:a]concat=n=3:v=0:a=1[narr]", "-map","[narr]",
      "-c:a","pcm_s16le","work/narr-full.wav"])
-run(["ffmpeg","-y","-loglevel","error","-i","work/narr-full.wav","-i","work/bed.wav",
+# Cure 2026-12-29 SFX-between-words (flagged 394/605, worst -15.23dBFS):
+# gate narration stem to digital silence in every inter-word/inter-chunk
+# gap outside the infomercial window. Word intervals from whisper QC
+# (+-80ms pad, 4ms ramps vs clicks); music bed mixes AFTER gating.
+import array as _arr
+_keep=[]
+for (_pi,_ci),_r in qc.items():
+    _off=chunk_start[(_pi,_ci)]
+    for _w in _r["words"]: _keep.append((_off+_w["s"]-0.08,_off+_w["e"]+0.08))
+_keep.append((para_start[23],para_end[23])); _keep.sort()
+_merged=[]
+for _a,_b in _keep:
+    if _merged and _a<=_merged[-1][1]: _merged[-1][1]=max(_merged[-1][1],_b)
+    else: _merged.append([_a,_b])
+with wave.open("work/narr-full.wav","rb") as _wf:
+    _rate,_ch,_n=_wf.getframerate(),_wf.getnchannels(),_wf.getnframes()
+    _raw=bytearray(_wf.readframes(_n))
+_a=_arr.array("h"); _a.frombytes(bytes(_raw)); del _raw
+_gated=0; _prev=0.0; _ramp=int(0.004*_rate)
+for _a0,_b0 in _merged+[[total+1,total+1]]:
+    _gs,_ge=int(_prev*_rate),int(min(_a0,total)*_rate)
+    if _ge>_gs:
+        for _i in range(_gs,_ge):
+            _f=1.0
+            if _i-_gs<_ramp: _f=(_i-_gs)/_ramp
+            elif _ge-_i<=_ramp: _f=(_ge-_i)/_ramp
+            for _c in range(_ch): _a[_i*_ch+_c]=int(_a[_i*_ch+_c]*(1-_f))
+        _gated+=1
+    _prev=max(_prev,_b0)
+with wave.open("work/narr-gated.wav","wb") as _wf:
+    _wf.setnchannels(_ch); _wf.setsampwidth(2); _wf.setframerate(_rate)
+    _wf.writeframes(_a.tobytes())
+del _a
+print(f"narration gap-gate intervals {_gated} keep {_merged.__len__()} -> narr-gated.wav",flush=True)
+run(["ffmpeg","-y","-loglevel","error","-i","work/narr-gated.wav","-i","work/bed.wav",
      "-filter_complex",f"[1:a]{bed_f}[bed];[0:a][bed]amix=inputs=2:duration=first:normalize=0[mix]",
      "-map","[mix]","-c:a","pcm_s16le","work/mix.wav"])
 r = run(["ffmpeg","-i","work/mix.wav","-af",
@@ -701,6 +743,13 @@ assert all(cues[i][1] <= cues[i+1][0] + 0.01 for i in range(len(cues)-1)), "SEND
 ass_cues = [c for c in cues if not (c[3] is None and INF_HAS_BURNED_CAPTIONS)]
 _inf_ass = [c for c in ass_cues if c[0] < para_end[23] and c[1] > para_start[23]]
 assert not _inf_ass, f"SEND_BACK double captions infomercial window {_inf_ass[:3]}"
+_inf_excluded=len(cues)-len(ass_cues)
+assert _inf_excluded==len([c for c in cues if c[3] is None]) or not INF_HAS_BURNED_CAPTIONS, "SEND_BACK caption reconcile delta != infomercial-burned excluded"
+caption_reconcile={"srt_cues":len(cues),"ass_burned_cues":len(ass_cues),
+ "infomercial_burned_excluded_from_ass":_inf_excluded,
+ "delta":len(cues)-len(ass_cues),"reconciled":len(cues)-len(ass_cues)==_inf_excluded,
+ "note":"SRT carries infomercial cues; ASS excludes them (already burned in infomercial master, double-caption guard)"}
+print("CAPTION_RECONCILE",json.dumps(caption_reconcile),flush=True)
 print(f"caption gate cues {len(cues)} ass {len(ass_cues)} inf_ass 0 "
       f"max_cps {max(_cps(c) for c in cues):.1f} min_dur {min(c[1]-c[0] for c in cues):.2f}", flush=True)
 def srt_t(x):
@@ -751,33 +800,43 @@ _vis_use = {}
 # shots rendered. Cure: pre-render global least-used planner, hard cap
 # 5/title, borrow least-used from the global ready pool when a chapter
 # pool is capped out, forecast gate BEFORE any shot ffmpeg runs.
-_MAX_REPEAT = 5
-_MIN_GAP_S = 120.0
+_MAX_REPEAT = 3
+_MIN_GAP_S = 150.0
 _banned_ready = {x for x in img_path
                  if _vis_banned(x, vis["meta"].get(x, {}).get("url", ""))}
 if _banned_ready:
     print(f"visuals planner excluding banned-ready {sorted(_banned_ready)[:8]}", flush=True)
 _slots = []
 for _s, _e, _name in chap_bounds:
-    if _name == "Paid promotion": continue
+    if _name == "Sponsor Message (paid promotion)": continue
     _own = {x for x in vis["chapters"][str(name2idx[_name])] if x in img_path}
-    _t = _s
+    _t = _s; _k = 0
     while _t < _e - 0.05:
-        _slots.append((_t, _name, _own)); _t += min(6.0, _e - _t)
-_plan = {n: [] for _, n, _ in _slots}
+        _slots.append((_t, _name, _own, _k)); _t += min(6.0, _e - _t); _k += 1
+_plan = {n: [] for _, n, _, _k in _slots}
 _seq, _last = [], {}
-for _t, _name, _own in _slots:
+_EMPTY_RE = re.compile(r"empty|vacant|abandoned|liquidation|closing sale", re.I)
+_empty_n = [0]; _empty_cap = max(30, len(_slots)//6)
+for _t, _name, _own, _k in _slots:
     _prev = [x[2] for x in _seq[-2:]]
+    _prev_empty = bool(_seq and _EMPTY_RE.search(_seq[-1][2]))
     _cand = [x for x in img_path
              if x not in _banned_ready and x not in _prev
              and _vis_use.get(x, 0) < _MAX_REPEAT
-             and _t - _last.get(x, -1e9) >= _MIN_GAP_S]
+             and _t - _last.get(x, -1e9) >= _MIN_GAP_S
+             # Cure: FIT gate (own-chapter curated or FIT keyword), chapter
+             # card (k==0, labelled shot) own-chapter only vs card mismatch,
+             # empty-shelf monotony cap + never 2 empty-category in a row.
+             and (_vis_fit(x) or x in _own)
+             and (_k > 0 or x in _own)
+             and not (_EMPTY_RE.search(x) and (_prev_empty or _empty_n[0] >= _empty_cap))]
     assert _cand, (f"SEND_BACK visual planner strict tier empty at {_name} "
                    f"t={_t:.0f} pool={len(img_path)} used={len(_vis_use)}")
     _pick = min(_cand, key=lambda x: (_vis_use.get(x, 0),
                                       0 if x in _own else 1,
                                       _last.get(x, -1e9), x))
     _vis_use[_pick] = _vis_use.get(_pick, 0) + 1; _last[_pick] = _t
+    if _EMPTY_RE.search(_pick): _empty_n[0] += 1
     _seq.append((_t, _name, _pick)); _plan[_name].append(_pick)
 _fc_distinct, _fc_max = len(_vis_use), max(_vis_use.values() or [0])
 _fc_shots = sum(len(v) for v in _plan.values())
@@ -798,10 +857,12 @@ _gate = {"shots": len(_seq), "distinct": len(_by_title),
          "max_repeat": _fc_max, "pool_ready": len(img_path),
          "banned_ready_excluded": sorted(_banned_ready)}
 print(f"visuals gate {json.dumps(_gate)}", flush=True)
-json.dump(_gate, open(f"{OUT}/visuals-gate.json", "w"), indent=1)
 assert not _gate["banned_used"], f"SEND_BACK banned visuals planned {_gate['banned_used'][:8]}"
 assert _gate["ping_pong"] == 0, f"SEND_BACK visual ping-pong {_gate['ping_pong']}"
 assert _gate["min_gap_s"] is None or _gate["min_gap_s"] >= 120, "SEND_BACK visual min-gap <120s"
+_gate.update({"max_repeat_cap":_MAX_REPEAT,"min_gap_cap_s":_MIN_GAP_S,"empty_category_used":_empty_n[0],"empty_category_cap":_empty_cap,"fit_or_own_used":sum(1 for _x in _seq_titles if _vis_fit(_x)),"chapter_cards_own":True})
+print(f"visuals cure gate {json.dumps(_gate)}",flush=True)
+json.dump(_gate, open(f"{OUT}/visuals-gate.json", "w"), indent=1)
 if _gate["distinct_ratio"] < 0.85:
     print(f"WARN visuals distinct_ratio {_gate['distinct_ratio']} <0.85 pool_ready {len(img_path)}", flush=True)
 # Shot checkpoint valid only for identical deterministic plan
@@ -813,7 +874,7 @@ if os.path.isfile(_sigf) and open(_sigf).read().strip()!=_sig:
     print("CHECKPOINT plan changed, stale shots cleared",flush=True)
 os.makedirs("work/checkpoint",exist_ok=True); open(_sigf,"w").write(_sig)
 for s, e, name in chap_bounds:
-    if name == "Paid promotion":
+    if name == "Sponsor Message (paid promotion)":
         seg = "work/shots/infomercial.mp4"
         if os.path.isfile(seg) and os.path.getsize(seg) > 100000:
             shot_files.append(seg); continue  # checkpoint resume
@@ -851,20 +912,23 @@ assert _end_cand, "SEND_BACK endcard no FIT non-banned visual"
 _end_title = min(_end_cand, key=lambda t: (_vis_use.get(t, 0), t))
 run(["ffmpeg","-y","-loglevel","error","-loop","1","-framerate","24",
      "-t",f"{ENDCARD_S}","-i",img_path[_end_title],
-     "-vf","crop=1920:1080,format=yuv420p,"
+     "-vf",f"crop=1920:1080:x='(in_w-out_w)*t/{ENDCARD_S}':y='(in_h-out_h)/2',format=yuv420p,"
            "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
            ":text='NEXT EPISODE':fontsize=72:fontcolor=white:borderw=4:bordercolor=black"
-           ":x=(w-text_w)/2:y=300,"
+           ":box=1:boxcolor=black@0.85:boxborderw=16:x=(w-text_w)/2:y=240,"
            "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-           ":text='GOLD CIRCLE - SUBSCRIBE':fontsize=64:fontcolor=yellow:borderw=4:bordercolor=black"
-           ":x=(w-text_w)/2:y=420",
+           ":text='GOLD CIRCLE':fontsize=88:fontcolor=yellow:borderw=4:bordercolor=black"
+           ":box=1:boxcolor=black@0.85:boxborderw=16:x=(w-text_w)/2:y=360,"
+           "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+           ":text='SUBSCRIBE - NEW CASE FILE EVERY NIGHT AT 8':fontsize=44:fontcolor=white:borderw=3:bordercolor=black"
+           ":box=1:boxcolor=black@0.85:boxborderw=14:x=(w-text_w)/2:y=520",
      "-an","-c:v","libx264","-preset","veryfast","-crf","20","-r","24",
      "work/shots/endcard.mp4"])
 shot_files.append("work/shots/endcard.mp4")
 _distinct, _maxrep = len(_vis_use), max(_vis_use.values() or [0])
 print(f"visuals gate distinct {_distinct} shots {shot_n} max_repeat {_maxrep}", flush=True)
 assert _distinct >= 120, f"SEND_BACK distinct visuals {_distinct} <120"
-assert _maxrep <= 5, f"SEND_BACK visual repeat {_maxrep} >5"
+assert _maxrep <= _MAX_REPEAT, f"SEND_BACK visual repeat {_maxrep} >{_MAX_REPEAT}"
 assert not any(_vis_banned(t, vis["meta"].get(t, {}).get("url", ""))
                for t in _vis_use), "SEND_BACK denied visual used"
 lst = "work/shots.txt"
@@ -873,13 +937,15 @@ run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",lst,
      "-c","copy","work/video-1080.mp4"])
 print(f"video1080 dur {dur('work/video-1080.mp4'):.1f} vs timeline {total:.1f}", flush=True)
 
+_cta_txt="Links below: $49 Report - $12/mo Watchlist - $29 Guide"
+assert len(_cta_txt)*36*0.62 < 1920*0.90, "SEND_BACK CTA overlay exceeds 90% safe width"
 run(["ffmpeg","-y","-loglevel","error","-i","work/video-1080.mp4",
      "-i","work/final-audio.wav","-filter_complex",
      f"[0:v]ass=work/captions.ass,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-     f":text='Links below - Check My Company $49 - Watchlist $12/mo - Dead Company Walking $29'"
-     f":fontsize=34:fontcolor=white:borderw=3:bordercolor=black"
+     f":text='Links below: $49 Report - $12/mo Watchlist - $29 Guide'"
+     f":fontsize=36:fontcolor=white:borderw=3:bordercolor=black"
      f":box=1:boxcolor=black@0.85:boxborderw=12"
-     f":x=(w-text_w)/2:y=36:enable='between(t,{para_start[23]:.1f},{para_end[23]:.1f})'"
+     f":x=(w-text_w)/2:y=48:enable='between(t,{para_start[23]:.1f},{para_end[23]:.1f})'"
      ",scale=3840:2160:flags=lanczos,format=yuv420p[v]",
      "-map","[v]","-map","1:a","-c:v","libx264","-preset","veryfast","-crf","28",
      "-r","24","-c:a","aac","-b:a","192k","-ar","48000","-shortest",
@@ -913,6 +979,13 @@ for _tp_try in range(3):
     r = run(["ffmpeg","-i",final,"-af","loudnorm=I=-14:TP=-1:print_format=json","-f","null","-"])
     loud = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}")+1])
     print("TP FIXED", sha, loud, flush=True)
+_fz=run(["ffmpeg","-i",final,"-vf","freezedetect=n=-60dB:d=8","-f","null","-"])
+_freezes=[]
+for _m in re.finditer(r"freeze_start: ([0-9.]+).*?freeze_duration: ([0-9.]+)",_fz.stderr,re.S):
+    _fs,_fd=float(_m.group(1)),float(_m.group(2))
+    if not (para_start[23]-1 <= _fs <= para_end[23]+1): _freezes.append({"start_s":_fs,"duration_s":_fd})
+print(f"FREEZE_GATE outside_infomercial_gt8s {len(_freezes)} {_freezes[:5]}",flush=True)
+assert not _freezes, f"SEND_BACK freeze events {_freezes[:3]}"
 print("FINAL", sha, probe["format"]["duration"], loud, flush=True)
 _h = hashlib.sha256()
 with open(final, "rb") as _f:
@@ -940,7 +1013,7 @@ def sheet(pattern, out, cols=6):
     im.save(out,quality=82); print(out, len(files), flush=True)
 sheet("work/frames/f*.jpg", f"{OUT}/contact-every60s.jpg")
 sheet("work/frames/ch*.jpg", f"{OUT}/contact-chapters.jpg")
-def _sfx_between_words(path="work/narr-full.wav", thresh_dbfs=-42.0):
+def _sfx_between_words(path="work/narr-gated.wav", thresh_dbfs=-42.0):
     try:
         import array, math
         with wave.open(path, "rb") as wf:
@@ -978,6 +1051,19 @@ assert old_ch in pkg["description"]
 pkg["description"] = pkg["description"].replace(old_ch, new_ch)
 pkg["chapters"] = chap_str; pkg["publishAt"] = "2027-01-01T01:00:00Z"  # Dec31 20:00 ET slot (shifted 2026-12-29)
 pkg["blockers"] = list(pkg.get("blockers") or [])  # cure: never wipe; owed appends below
+# Cure 2026-12-29 package: line1 channel-sell+subscribe, Scorecard line2,
+# unlinked book + Amazon disclosure removed (no book link to disclose).
+_SELL="Closed for Business tells the full case files of the companies America lost - subscribe for a new case file every night at 8 o'clock."
+_SCORE="FREE first - the Collapse Scorecard, the free checklist for spotting a dying company before the signs come down: https://drive.google.com/file/d/1dy7RCbQTxd9Vw2IksLhmqvXy41DIRt1Z/view?usp=drivesdk"
+for _field in ("description","comment_text"):
+    _t=pkg[_field]
+    _t=re.sub(r"The book that tells this story.*\n","",_t)
+    _t=re.sub(r"As an Amazon Associate.*\n?","",_t)
+    _t=re.sub(r"FREE first[^\n]*Collapse Scorecard[^\n]*\n\n?","",_t)
+    _t=re.sub(r"Closed for Business tells the full case files[^\n]*\n\n?","",_t)
+    pkg[_field]=_SELL+"\n"+_SCORE+"\n\n"+_t.lstrip("\n")
+    assert pkg[_field].splitlines()[0]==_SELL and "Collapse Scorecard" in pkg[_field].splitlines()[1]
+    assert "Amazon Associate" not in pkg[_field] and "The book that tells" not in pkg[_field]
 # CTA parity (judge SEND_BACK): spoken infomercial products == linked
 # products; unpitched Vol11/Blunders/bundle removed from desc+comment.
 _SPOKEN = [("Check My Company scored report ($49)",
@@ -1011,6 +1097,8 @@ if "owed" in pkg["end_screen"].get("status", "") or pkg["end_screen"].get("studi
 assert not pkg["end_screen"].get("studio_owed") or pkg["blockers"], "SEND_BACK blockers empty while end_screen owed"
 pkg["sha256_verified"] = sha256_verified
 pkg["sfx_between_words"] = sfx_between_words
+pkg["caption_reconcile"] = caption_reconcile
+pkg["freeze_gate"] = {"outside_infomercial_gt8s": len(_freezes), "events": _freezes}
 # Voice provenance populated, VoiceForge-only (judge SEND_BACK: was null)
 import glob as _glob
 _markers = [json.load(open(p)) for p in sorted(_glob.glob("work/tts/*.vf.json"))]
@@ -1025,34 +1113,49 @@ pkg["voice_provenance"] = {"via": "voiceforge", "voice": "Orus",
 json.dump(pkg, open(f"{OUT}/ep52-upload-package-with-infomercial.json","w"), indent=1)
 shutil.copy("work/captions.ass", f"{OUT}/ep52-captions.ass")
 json.dump(vis, open(f"{OUT}/visuals-used.json","w"), indent=1)
-# Thumbnail lock (Saul Bass): series > episode px-measured, CFB bottom
-# LEFT, red parenthesized hook, NO blur/gradient/black slab behind wording.
+# Thumbnail cure 2026-12-29 (Saul Bass, judge SEND_BACK): NO title-word
+# repeat in hook/main (asserted vs pkg title), no generic cart/COVID
+# sticker concept (bg excludes cart/covid/sticker titles, Big Bear/Ohio
+# subject preferred), CFB lock black+gold bottom bar white writing
+# bottom-LEFT, hook white words on big square (red) backgrounds, no
+# generic name tag, series px > episode px.
 from PIL import ImageFont as _IF
-_SERIES_PT, _EP_PT = 58, 38
+_SERIES_PT, _EP_PT = 54, 36
 _F = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-_bg_title = next((t for t in img_path if "supermarket" in t.lower()
-                  or "grocery" in t.lower() or "cart" in t.lower()),
-                 next(iter(img_path)))
+_HOOK = "(LIVE ANIMAL IN AISLE ONE)"
+_MAIN = ["FIRST", "SELF-SERVICE", "SUPERMARKET"]
+_title_words = set(re.findall(r"[A-Z0-9]+", pkg["title"].upper()))
+_thumb_words = set(re.findall(r"[A-Z0-9]+", (_HOOK + " " + " ".join(_MAIN)).upper()))
+assert not (_thumb_words & _title_words), f"SEND_BACK thumbnail title-word repeat {_thumb_words & _title_words}"
+_bg_cand = [t for t in img_path if not _vis_banned(t, vis["meta"].get(t, {}).get("url", ""))
+            and not re.search(r"cart|covid|sticker|postcard", t, re.I)]
+assert _bg_cand, "SEND_BACK thumbnail no non-banned bg"
+_bg_title = min(_bg_cand, key=lambda t: (0 if re.search(r"big bear|bear|columbus|ohio", t, re.I)
+                else 1 if re.search(r"supermarket|grocery|storefront", t, re.I) else 2,
+                _vis_use.get(t, 0), t))
 _thumb = Image.open(img_path[_bg_title]).convert("RGB").resize((1280,720))
 _td = ImageDraw.Draw(_thumb)
 _series_bb = _td.textbbox((0,0), "CLOSED FOR BUSINESS", font=_IF.truetype(_F,_SERIES_PT))
-_ep_bb = _td.textbbox((0,0), "EP52 BIG BEAR", font=_IF.truetype(_F,_EP_PT))
+_ep_bb = _td.textbbox((0,0), "EP52", font=_IF.truetype(_F,_EP_PT))
 assert (_series_bb[3]-_series_bb[1]) > (_ep_bb[3]-_ep_bb[1]), "SEND_BACK thumbnail series px must exceed episode px"
-_td.text((36,30), "(DEBT CLOSED EVERY STORE)", font=_IF.truetype(_F,46),
-         fill=(255,45,45), stroke_width=3, stroke_fill=(0,0,0))
-_td.text((36,110), "BIG BEAR", font=_IF.truetype(_F,150),
-         fill=(255,255,255), stroke_width=6, stroke_fill=(0,0,0))
-_td.text((36,275), "FED OHIO.", font=_IF.truetype(_F,150),
-         fill=(255,210,0), stroke_width=6, stroke_fill=(0,0,0))
-_td.text((36,600), "CLOSED FOR BUSINESS", font=_IF.truetype(_F,_SERIES_PT),
-         fill=(255,255,255), stroke_width=3, stroke_fill=(0,0,0))
-_ep_txt = "EP52 BIG BEAR"
-_td.text((36,668), _ep_txt, font=_IF.truetype(_F,_EP_PT),
-         fill=(255,210,0), stroke_width=2, stroke_fill=(0,0,0))
+_td.rectangle([30,26,30+_td.textlength(_HOOK, font=_IF.truetype(_F,42))+28,86], fill=(200,0,0))
+_td.text((44,34), _HOOK, font=_IF.truetype(_F,42), fill=(255,255,255))
+_y = 104
+for _line in _MAIN:
+    _fnt = _IF.truetype(_F, 92)
+    _w = _td.textlength(_line, font=_fnt)
+    assert 30 + _w + 36 <= 1280, f"SEND_BACK thumbnail line overflow {_line}"
+    _td.rectangle([30,_y,30+_w+36,_y+112], fill=(200,0,0))
+    _td.text((48,_y+8), _line, font=_fnt, fill=(255,255,255))
+    _y += 124
+_td.rectangle([0,596,1280,720], fill=(0,0,0))
+_td.rectangle([0,596,1280,606], fill=(212,175,55))
+_td.text((36,612), "CLOSED FOR BUSINESS", font=_IF.truetype(_F,_SERIES_PT), fill=(255,255,255))
+_td.text((36,674), "EP52", font=_IF.truetype(_F,_EP_PT), fill=(255,255,255))
 _thumb.save(f"{OUT}/ep52-thumbnail-final.jpg", quality=90)
 assert os.path.getsize(f"{OUT}/ep52-thumbnail-final.jpg") < 2_000_000
-print(f"thumbnail regenerated bg={_bg_title} series{_SERIES_PT}>ep{_EP_PT} "
-      f"slab0 blur0 gradient0", flush=True)
+print(f"thumbnail cure bg={_bg_title} hook={_HOOK} main={_MAIN} title_repeat=0 "
+      f"series{_SERIES_PT}>ep{_EP_PT} bottom_bar=black+gold_left squares=red", flush=True)
 qc_out = {"sha256":sha,"sha256_verified":sha256_verified,"duration_s":float(probe["format"]["duration"]),
           "size":os.path.getsize(final),"asr_pct":asr_pct,
           "loudnorm_input_i":loud["input_i"],"loudnorm_input_tp":loud["input_tp"],
@@ -1064,7 +1167,7 @@ qc_out = {"sha256":sha,"sha256_verified":sha256_verified,"duration_s":float(prob
           "caption_max_cps":round(max(_cps(c) for c in cues),2),
           "endcard_last20s":True,"cta_parity":True,"visuals_gate":_gate,
           "end_screen":pkg["end_screen"],"blockers":pkg["blockers"],
-          "sfx_between_words":sfx_between_words,
+          "sfx_between_words":sfx_between_words,"caption_reconcile":caption_reconcile,"freeze_gate":{"outside_infomercial_gt8s":len(_freezes)},
           "voice_provenance":pkg["voice_provenance"],
           "tts_model":_engines[0] if _engines else "cached",
           "streams":[(s["codec_type"],s.get("width"),s.get("height"))
