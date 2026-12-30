@@ -1,0 +1,253 @@
+[
+ {
+  "id": "turn01",
+  "kind": "main",
+  "speaker": "VICTOR",
+  "gemini_voice": "Algenib",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-tts:Algenib",
+  "statuses": [
+   200
+  ],
+  "file": "turn01-448406d7698c.mp3",
+  "source": "cure1-github"
+ },
+ {
+  "id": "turn02",
+  "kind": "main",
+  "speaker": "VICTOR",
+  "gemini_voice": "Algenib",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-tts:Algenib",
+  "statuses": [
+   429,
+   200
+  ],
+  "file": "turn02-2af2c92f1e47.mp3",
+  "source": "cure1-github"
+ },
+ {
+  "id": "turn03",
+  "kind": "main",
+  "speaker": "VICTOR",
+  "gemini_voice": "Algenib",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-tts:Algenib",
+  "statuses": [
+   429,
+   429,
+   200
+  ],
+  "file": "turn03-9e4037fb4e50.mp3",
+  "source": "cure1-github"
+ },
+ {
+  "id": "turn04",
+  "kind": "main",
+  "speaker": "VICTOR",
+  "gemini_voice": "Algenib",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-tts:Algenib",
+  "statuses": [
+   200
+  ],
+  "file": "turn04-802756e610cd.mp3",
+  "source": "cure1-github"
+ },
+ {
+  "id": "turn05",
+  "kind": "main",
+  "speaker": "PRIYA",
+  "gemini_voice": "Aoede",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-tts:Aoede",
+  "statuses": [
+   200
+  ],
+  "file": "turn05-5f208c676c4f.mp3",
+  "source": "cure1-github"
+ },
+ {
+  "id": "turn06",
+  "kind": "main",
+  "speaker": "VICTOR",
+  "gemini_voice": "Algenib",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-tts:Algenib",
+  "statuses": [
+   400,
+   400,
+   200
+  ],
+  "file": "turn06-95ab16f9de31.mp3",
+  "source": "cure2-github"
+ },
+ {
+  "id": "turn07",
+  "kind": "main",
+  "speaker": "PRIYA",
+  "gemini_voice": "Aoede",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-tts:Aoede",
+  "statuses": [
+   400,
+   400,
+   429,
+   429,
+   200
+  ],
+  "file": "turn07-02bc39deeaf2.mp3",
+  "source": "cure2-github"
+ },
+ {
+  "id": "turn08",
+  "kind": "main",
+  "speaker": "VICTOR",
+  "gemini_voice": "Algenib",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-tts:Algenib",
+  "statuses": [
+   400,
+   400,
+   429,
+   429,
+   200
+  ],
+  "file": "turn08-bfcc2b61b4be.mp3",
+  "source": "cure2-github"
+ },
+ {
+  "id": "turn09",
+  "kind": "main",
+  "speaker": "VICTOR",
+  "gemini_voice": "Algenib",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-tts:Algenib",
+  "statuses": [
+   400,
+   400,
+   200
+  ],
+  "file": "turn09-eea97d4e19f1.mp3",
+  "source": "cure2-github"
+ },
+ {
+  "id": "turn10",
+  "kind": "main",
+  "speaker": "MARCUS",
+  "gemini_voice": "Puck",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-tts:Puck",
+  "statuses": [
+   400,
+   400,
+   403,
+   429,
+   200
+  ],
+  "file": "turn10-c3ba7545eca5.mp3",
+  "source": "cure2-github"
+ },
+ {
+  "id": "turn11",
+  "kind": "main",
+  "speaker": "VICTOR",
+  "gemini_voice": "Algenib",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-tts:Algenib",
+  "statuses": [
+   400,
+   400,
+   200
+  ],
+  "file": "turn11-a9fcfaded797.mp3",
+  "source": "cure2-github"
+ },
+ {
+  "id": "turn12",
+  "kind": "main",
+  "speaker": "PRIYA",
+  "gemini_voice": "Aoede",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-tts:Aoede",
+  "statuses": [
+   400,
+   400,
+   200
+  ],
+  "file": "turn12-1a37071728c0.mp3",
+  "source": "cure2-github"
+ },
+ {
+  "id": "turn13",
+  "kind": "main",
+  "speaker": "MARCUS",
+  "gemini_voice": "Puck",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-tts:Puck",
+  "statuses": [
+   400,
+   400,
+   200
+  ],
+  "file": "turn13-9ad03c954a96.mp3",
+  "source": "cure2-github"
+ },
+ {
+  "id": "turn14",
+  "kind": "main",
+  "speaker": "VICTOR",
+  "gemini_voice": "Algenib",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-tts:Algenib",
+  "statuses": [
+   400,
+   400,
+   429,
+   429,
+   200
+  ],
+  "file": "turn14-f79cbb7c6f49.mp3",
+  "source": "cure2-github"
+ },
+ {
+  "id": "turn15",
+  "kind": "main",
+  "speaker": "VICTOR",
+  "gemini_voice": "Algenib",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-tts:Algenib",
+  "statuses": [
+   400,
+   400,
+   429,
+   200
+  ],
+  "file": "turn15-14e14fd3d4ba.mp3",
+  "source": "cure2-github"
+ },
+ {
+  "id": "short1",
+  "kind": "short",
+  "speaker": "VICTOR",
+  "gemini_voice": "Algenib",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-tts:Algenib",
+  "statuses": [
+   400,
+   400,
+   200
+  ],
+  "file": "short1-03a5fbe825f4.mp3",
+  "source": "cure2-github"
+ },
+ {
+  "id": "short2",
+  "kind": "short",
+  "speaker": "VICTOR",
+  "gemini_voice": "Algenib",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-lite-tts:Algenib",
+  "statuses": [
+   400,
+   200
+  ],
+  "file": "short2-531204dac021.mp3",
+  "source": "cure2-github"
+ },
+ {
+  "id": "short3",
+  "kind": "short",
+  "speaker": "VICTOR",
+  "gemini_voice": "Algenib",
+  "engine": "voiceforge-gemini-3.8-inside:gemini-3.8-flash-lite-tts:Algenib",
+  "statuses": [
+   200
+  ],
+  "file": "short3-ef094ccc800f.mp3",
+  "source": "cure2-github"
+ }
+]
