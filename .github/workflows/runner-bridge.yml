@@ -1,0 +1,25 @@
+name: runner-bridge
+on:
+  schedule: [{cron: "47 13 * * *"}]
+  workflow_dispatch: {}
+permissions: {contents: read, actions: write}
+concurrency: {group: runner-bridge, cancel-in-progress: true}
+jobs:
+  bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: justjay472026/video-pipeline, ref: main, token: "${{ secrets.FLEET_PAT }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python3 scripts/secret_scan.py
+      - name: Bridge health + secret-name presence (values never printed)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          COVERR_API_KEY: ${{ secrets.COVERR_API_KEY }}
+        run: python3 scripts/github_autonomous/runner_bridge.py | tee bridge-report.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: {name: runner-bridge-report, path: bridge-report.json, retention-days: 7}
