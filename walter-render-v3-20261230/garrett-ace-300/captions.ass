@@ -1,0 +1,108 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,110,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,3,6,0,8,86,86,300,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:00.64,Default,,0,0,0,,SOMEWHERE\NUNDER
+Dialogue: 0,0:00:00.64,0:00:01.44,Default,,0,0,0,,AMERICAN SOIL
+Dialogue: 0,0:00:01.98,0:00:02.60,Default,,0,0,0,,THERE'S A COIN
+Dialogue: 0,0:00:02.60,0:00:03.38,Default,,0,0,0,,OLDER THAN
+Dialogue: 0,0:00:03.38,0:00:03.88,Default,,0,0,0,,THE COUNTRY
+Dialogue: 0,0:00:04.34,0:00:05.20,Default,,0,0,0,,AND NOBODY'S
+Dialogue: 0,0:00:05.20,0:00:05.72,Default,,0,0,0,,FOUND IT YET
+Dialogue: 0,0:00:06.44,0:00:07.28,Default,,0,0,0,,THIS IS THE
+Dialogue: 0,0:00:07.28,0:00:08.34,Default,,0,0,0,,{\fs97}GARRETT ACE 300
+Dialogue: 0,0:00:08.78,0:00:09.24,Default,,0,0,0,,THE DETECTOR
+Dialogue: 0,0:00:09.24,0:00:09.78,Default,,0,0,0,,THAT TURNS
+Dialogue: 0,0:00:09.78,0:00:10.20,Default,,0,0,0,,WATCHING
+Dialogue: 0,0:00:10.20,0:00:11.10,Default,,0,0,0,,{\fs105}MYSTERIES INTO
+Dialogue: 0,0:00:11.10,0:00:11.84,Default,,0,0,0,,HUNTING THEM
+Dialogue: 0,0:00:12.50,0:00:12.92,Default,,0,0,0,,A DIGITAL
+Dialogue: 0,0:00:12.92,0:00:13.56,Default,,0,0,0,,TARGET ID
+Dialogue: 0,0:00:13.56,0:00:14.06,Default,,0,0,0,,FROM ZERO
+Dialogue: 0,0:00:14.06,0:00:14.56,Default,,0,0,0,,TO NINETY-NINE
+Dialogue: 0,0:00:15.04,0:00:15.54,Default,,0,0,0,,A WATERPROOF
+Dialogue: 0,0:00:15.54,0:00:16.22,Default,,0,0,0,,COIL FOR
+Dialogue: 0,0:00:16.22,0:00:16.84,Default,,0,0,0,,CREEKS AND
+Dialogue: 0,0:00:16.84,0:00:17.36,Default,,0,0,0,,WET FIELDS
+Dialogue: 0,0:00:17.78,0:00:18.56,Default,,0,0,0,,AND IT'S MADE
+Dialogue: 0,0:00:18.56,0:00:19.30,Default,,0,0,0,,IN THE USA
+Dialogue: 0,0:00:19.30,0:00:20.16,Default,,0,0,0,,BY THE NAME
+Dialogue: 0,0:00:20.16,0:00:20.94,Default,,0,0,0,,DETECTORISTS
+Dialogue: 0,0:00:20.94,0:00:21.48,Default,,0,0,0,,HAVE TRUSTED
+Dialogue: 0,0:00:21.48,0:00:22.18,Default,,0,0,0,,FOR DECADES
+Dialogue: 0,0:00:22.96,0:00:23.38,Default,,0,0,0,,{\fs102}THREE HUNDRED
+Dialogue: 0,0:00:23.38,0:00:24.26,Default,,0,0,0,,{\fs102}PEOPLE BOUGHT
+Dialogue: 0,0:00:24.26,0:00:24.82,Default,,0,0,0,,{\fs98}ONE LAST MONTH
+Dialogue: 0,0:00:25.34,0:00:25.94,Default,,0,0,0,,CHECK\NTHE LINK FOR
+Dialogue: 0,0:00:25.94,0:00:26.38,Default,,0,0,0,,TODAY'S PRICE
+Dialogue: 0,0:00:26.38,0:00:27.74,Default,,0,0,0,,IT GETS YOU
+Dialogue: 0,0:00:27.74,0:00:28.36,Default,,0,0,0,,{\fs107}OFF THE COUCH
+Dialogue: 0,0:00:28.36,0:00:29.08,Default,,0,0,0,,AND ONTO
+Dialogue: 0,0:00:29.08,0:00:29.64,Default,,0,0,0,,THE SITES WE
+Dialogue: 0,0:00:29.64,0:00:30.10,Default,,0,0,0,,TALK ABOUT
+Dialogue: 0,0:00:30.54,0:00:31.38,Default,,0,0,0,,{\fs95}THE HOMESTEADS
+Dialogue: 0,0:00:31.46,0:00:32.04,Default,,0,0,0,,{\fs90}THE GHOST TOWNS
+Dialogue: 0,0:00:32.42,0:00:33.02,Default,,0,0,0,,{\fs96}THE PLACES WITH
+Dialogue: 0,0:00:33.02,0:00:34.06,Default,,0,0,0,,{\fs104}STORIES BURIED
+Dialogue: 0,0:00:34.06,0:00:34.62,Default,,0,0,0,,UNDER THEM
+Dialogue: 0,0:00:35.36,0:00:35.92,Default,,0,0,0,,HERE'S HOW A
+Dialogue: 0,0:00:35.92,0:00:36.60,Default,,0,0,0,,{\fs106}HUNT ACTUALLY
+Dialogue: 0,0:00:36.60,0:00:36.95,Default,,0,0,0,,GOES
+Dialogue: 0,0:00:37.70,0:00:38.14,Default,,0,0,0,,{\fs108}YOU LEARN THE
+Dialogue: 0,0:00:38.14,0:00:38.62,Default,,0,0,0,,NUMBERS AS
+Dialogue: 0,0:00:38.62,0:00:38.97,Default,,0,0,0,,YOU DIG
+Dialogue: 0,0:00:39.38,0:00:39.98,Default,,0,0,0,,LOW TONES
+Dialogue: 0,0:00:39.98,0:00:40.74,Default,,0,0,0,,FOR IRON JUNK
+Dialogue: 0,0:00:41.10,0:00:41.78,Default,,0,0,0,,CLEAN HIGH
+Dialogue: 0,0:00:41.78,0:00:42.42,Default,,0,0,0,,{\fs104}SIGNALS WORTH
+Dialogue: 0,0:00:42.42,0:00:43.00,Default,,0,0,0,,KNEELING FOR
+Dialogue: 0,0:00:43.58,0:00:44.32,Default,,0,0,0,,THE COIL GOES
+Dialogue: 0,0:00:44.32,0:00:44.76,Default,,0,0,0,,IN THE CREEK
+Dialogue: 0,0:00:44.76,0:00:45.30,Default,,0,0,0,,{\fs105}WHERE THE OLD
+Dialogue: 0,0:00:45.30,0:00:45.92,Default,,0,0,0,,CROSSING WAS
+Dialogue: 0,0:00:46.44,0:00:46.82,Default,,0,0,0,,IT SWINGS
+Dialogue: 0,0:00:46.82,0:00:47.52,Default,,0,0,0,,THE YARD OF A
+Dialogue: 0,0:00:47.52,0:00:48.16,Default,,0,0,0,,{\fs95}FARMHOUSE THAT
+Dialogue: 0,0:00:48.16,0:00:48.78,Default,,0,0,0,,ISN'T STANDING
+Dialogue: 0,0:00:48.78,0:00:49.22,Default,,0,0,0,,ANYMORE
+Dialogue: 0,0:00:49.88,0:00:50.38,Default,,0,0,0,,EVERY TARGET
+Dialogue: 0,0:00:50.38,0:00:50.98,Default,,0,0,0,,IS A
+Dialogue: 0,0:00:50.98,0:00:51.64,Default,,0,0,0,,{\fs109}SMALL VERDICT
+Dialogue: 0,0:00:52.18,0:00:52.70,Default,,0,0,0,,PULL TAB
+Dialogue: 0,0:00:52.92,0:00:53.36,Default,,0,0,0,,OR RELIC
+Dialogue: 0,0:00:53.76,0:00:54.66,Default,,0,0,0,,NAIL OR COIN
+Dialogue: 0,0:00:55.34,0:00:56.22,Default,,0,0,0,,AND EVERY
+Dialogue: 0,0:00:56.22,0:00:56.92,Default,,0,0,0,,SO OFTEN
+Dialogue: 0,0:00:57.32,0:00:58.18,Default,,0,0,0,,THE GROUND\NHANDS BACK
+Dialogue: 0,0:00:58.18,0:00:58.76,Default,,0,0,0,,{\fs99}SOMETHING WITH
+Dialogue: 0,0:00:58.76,0:00:59.28,Default,,0,0,0,,A DATE ON
+Dialogue: 0,0:00:59.28,0:00:59.96,Default,,0,0,0,,IT OLDER THAN
+Dialogue: 0,0:00:59.96,0:01:01.06,Default,,0,0,0,,ANYONE ALIVE
+Dialogue: 0,0:01:01.98,0:01:02.48,Default,,0,0,0,,WHAT WE DIG
+Dialogue: 0,0:01:02.48,0:01:02.92,Default,,0,0,0,,FOR HERE
+Dialogue: 0,0:01:03.34,0:01:03.72,Default,,0,0,0,,YOU CAN DIG
+Dialogue: 0,0:01:03.72,0:01:04.14,Default,,0,0,0,,FOR REAL
+Dialogue: 0,0:01:04.74,0:01:05.26,Default,,0,0,0,,START IN YOUR
+Dialogue: 0,0:01:05.26,0:01:05.62,Default,,0,0,0,,OWN YARD
+Dialogue: 0,0:01:06.18,0:01:06.60,Default,,0,0,0,,YOU WILL BE
+Dialogue: 0,0:01:06.60,0:01:07.42,Default,,0,0,0,,AMAZED WHAT
+Dialogue: 0,0:01:07.42,0:01:07.80,Default,,0,0,0,,A HUNDRED
+Dialogue: 0,0:01:07.80,0:01:08.36,Default,,0,0,0,,YEARS OF
+Dialogue: 0,0:01:08.36,0:01:09.10,Default,,0,0,0,,{\fs98}DROPPED THINGS
+Dialogue: 0,0:01:09.10,0:01:09.76,Default,,0,0,0,,LEFT BEHIND
+Dialogue: 0,0:01:10.38,0:01:10.82,Default,,0,0,0,,AND BY THEN
+Dialogue: 0,0:01:11.32,0:01:11.74,Default,,0,0,0,,THE HOBBY
+Dialogue: 0,0:01:11.74,0:01:12.18,Default,,0,0,0,,HAS YOU
+Dialogue: 0,0:01:12.72,0:01:13.14,Default,,0,0,0,,LINK'S IN
+Dialogue: 0,0:01:13.14,0:01:13.50,Default,,0,0,0,,{\fs97}THE DESCRIPTION
+Dialogue: 0,0:01:13.86,0:01:14.22,Default,,0,0,0,,IT HELPS THE
+Dialogue: 0,0:01:14.22,0:01:14.57,Default,,0,0,0,,CHANNEL
