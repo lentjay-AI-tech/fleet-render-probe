@@ -1,0 +1,55 @@
+name: rick-morty-lane
+on:
+  workflow_dispatch:
+    inputs:
+      episode: {required: true, type: string}
+      preflight: {required: false, type: boolean, default: false}
+permissions: {contents: read, actions: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: justjay472026/video-pipeline, ref: main, token: "${{ secrets.FLEET_PAT }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q "faster-whisper==1.1.1" pillow yt-dlp
+      - name: lane entry gate
+        run: |
+          python3 - <<'PY'
+          import json,sys; sys.path.insert(0,'default')
+          import rick_morty_lane as lane
+          pkgs=json.load(open('jobs/rick-morty/packages.json'))
+          import os; ep=os.environ['EP']
+          print(ep, lane.entry_check(pkgs[ep]))
+          assert lane.entry_check(pkgs[ep])['verdict']=='PASS'
+          PY
+        env: {EP: "${{ inputs.episode }}"}
+      - name: render
+        if: ${{ !inputs.preflight }}
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+        run: python3 jobs/rick-morty/build.py "${{ inputs.episode }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rick-morty-${{ inputs.episode }}-${{ github.run_id }}
+          path: |
+            jobs/rick-morty/work/**/final-episode.mp4
+            jobs/rick-morty/work/**/thumbnail.jpg
+            jobs/rick-morty/work/**/thumbnail-4k.jpg
+            jobs/rick-morty/work/**/qc.json
+            jobs/rick-morty/work/**/contact-final.jpg
+          if-no-files-found: warn
