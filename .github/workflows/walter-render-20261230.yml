@@ -1,0 +1,55 @@
+name: walter-render-20261230
+on:
+  workflow_dispatch:
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg and fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-liberation > /dev/null
+          ffmpeg -version | head -1
+          fc-match Arial
+      - name: Reassemble stems and verify input shas
+        run: |
+          cat walter-render-20261230/garrett-ace-300/stem.wav.part-* > walter-render-20261230/garrett-ace-300/stem.wav
+          cat walter-render-20261230/anker-solix-f3000/stem.wav.part-* > walter-render-20261230/anker-solix-f3000/stem.wav
+          sha256sum walter-render-20261230/garrett-ace-300/stem.wav walter-render-20261230/garrett-ace-300/captions.ass walter-render-20261230/anker-solix-f3000/stem.wav walter-render-20261230/anker-solix-f3000/captions.ass walter-render-20261230/render_one.py
+          echo "ccde2afb2afc67c638bdc335336fe658afe304919a5f37c5ea238ca148f450df  walter-render-20261230/garrett-ace-300/stem.wav" | sha256sum -c -
+          echo "389428c620a5e08154d0bcffc14df2c31218b38d541ae6b7313620b335cc3051  walter-render-20261230/garrett-ace-300/captions.ass" | sha256sum -c -
+          echo "17231e430551c578e178f8ae39d6c296d6c9f9d3fce6237a57ee5cb2ca005fc7  walter-render-20261230/anker-solix-f3000/stem.wav" | sha256sum -c -
+          echo "170258f9ffe064e8bc89933048debffbc9431b2f1baa410184ed0c89b1779e7c  walter-render-20261230/anker-solix-f3000/captions.ass" | sha256sum -c -
+          echo "expected garrett stem ccde2afb2afc67c638bdc335336fe658afe304919a5f37c5ea238ca148f450df"
+          echo "expected garrett ass 389428c620a5e08154d0bcffc14df2c31218b38d541ae6b7313620b335cc3051"
+          echo "expected anker stem 17231e430551c578e178f8ae39d6c296d6c9f9d3fce6237a57ee5cb2ca005fc7"
+          echo "expected anker ass 170258f9ffe064e8bc89933048debffbc9431b2f1baa410184ed0c89b1779e7c"
+      - name: Render garrett then anker sequential
+        run: |
+          mkdir -p out/frames
+          STILLS_DIR="$PWD/walter-render-20261230/garrett-ace-300" python3 walter-render-20261230/render_one.py garrett-ace-300 "$PWD/walter-render-20261230/garrett-ace-300/stem.wav" "$PWD/walter-render-20261230/garrett-ace-300/captions.ass" 74.904 "$PWD/out/garrett-ace-300-final.mp4"
+          STILLS_DIR="$PWD/walter-render-20261230/anker-solix-f3000" python3 walter-render-20261230/render_one.py anker-solix-f3000 "$PWD/walter-render-20261230/anker-solix-f3000/stem.wav" "$PWD/walter-render-20261230/anker-solix-f3000/captions.ass" 71.174 "$PWD/out/anker-solix-f3000-final.mp4"
+      - name: Probe loudnorm sha frames
+        run: |
+          {
+          for slug in garrett-ace-300 anker-solix-f3000; do
+            echo "=== $slug ==="
+            ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,avg_frame_rate,sample_rate,channels -show_entries format=duration,size -of default=noprint_wrappers=1 "out/$slug-final.mp4"
+            sha256sum "out/$slug-final.mp4"
+            echo "-- loudnorm measure --"
+            ffmpeg -nostats -i "out/$slug-final.mp4" -vn -af loudnorm=print_format=json -f null - 2>&1 | tail -15
+          done
+          } | tee out/measurements.txt
+          for spec in "garrett-ace-300 3" "garrett-ace-300 35" "garrett-ace-300 70" "anker-solix-f3000 3" "anker-solix-f3000 35" "anker-solix-f3000 68"; do
+            set -- $spec
+            ffmpeg -v error -y -ss "$2" -i "out/$1-final.mp4" -frames:v 1 "out/frames/$1-$2s.jpg"
+            ffmpeg -v error -y -ss "$2" -i "out/$1-final.mp4" -frames:v 1 -vf scale=180:320 "out/frames/$1-$2s-phone.jpg"
+          done
+          ls -lh out out/frames
+      - uses: actions/upload-artifact@v4
+        with:
+          name: walter-finals-20261230
+          path: out/
+          retention-days: 7
