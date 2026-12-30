@@ -1,0 +1,22 @@
+# Lentjay route 2026-12-29 (MainEventJayUso/fleet-render-probe 404): canonical checkout justjay472026/video-pipeline@main via BUNDLE_PAT (name only), public repo $0. Source: default/account-split-2026-12-29/workflows-justjay/tool-utilization-gate.yml
+name: tool-utilization-gate
+on:
+  workflow_dispatch: {}
+  push:
+    paths: ["default/pipeline-core/**"]
+  pull_request:
+    paths: ["default/pipeline-core/**"]
+jobs:
+  tool-check-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: justjay472026/video-pipeline, ref: main, token: "${{ secrets.BUNDLE_PAT }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: fit + tool-utilization + only-our-tools gates (26 HOMES, 45 tools)
+        working-directory: default/pipeline-core
+        run: |
+          python3 test_fit_utilization_gate.py
+          python3 test_tool_utilization_gate.py
+          python3 test_only_our_tools_gate.py
