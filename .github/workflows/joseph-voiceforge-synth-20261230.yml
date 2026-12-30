@@ -1,0 +1,49 @@
+name: joseph-voiceforge-synth-20261230
+on:
+  workflow_dispatch:
+    inputs:
+      lo: {default: "1"}
+      hi: {default: "214"}
+permissions: {contents: read}
+jobs:
+  synth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Joseph dialogue VoiceForge key rotation least-used
+        env:
+          GEMINI_KEYS_ENV: "${{ secrets.GEMINI_KEYS_ENV }}"
+          GEMINI_KEY_1: "${{ secrets.GEMINI_KEY_1 }}"
+          GEMINI_KEY_2: "${{ secrets.GEMINI_KEY_2 }}"
+          GEMINI_KEY_3: "${{ secrets.GEMINI_KEY_3 }}"
+          GEMINI_KEY_4: "${{ secrets.GEMINI_KEY_4 }}"
+          GEMINI_KEY_5: "${{ secrets.GEMINI_KEY_5 }}"
+          GEMINI_KEY_6: "${{ secrets.GEMINI_KEY_6 }}"
+          GEMINI_KEY_7: "${{ secrets.GEMINI_KEY_7 }}"
+          GEMINI_KEY_8: "${{ secrets.GEMINI_KEY_8 }}"
+        run: |
+          mkdir -p /tmp/vfkeys
+          python3 - <<'PY'
+          import os
+          lines=[]
+          for i in range(1,9):
+              v=os.environ.get(f'GEMINI_KEY_{i}','').strip()
+              if v: lines.append(f'GEMINI_KEY_{i}={v}')
+          env=os.environ.get('GEMINI_KEYS_ENV','')
+          for l in env.splitlines():
+              if '=' in l and l.strip() and not l.strip().startswith('#'): lines.append(l.strip())
+          open('/tmp/vfkeys/keys.env','w').write('\n'.join(lines)+'\n')
+          print('keys provisioned names only:', [l.split('=')[0] for l in lines])
+          PY
+          export VF_GEMINI_KEYS_FILE=/tmp/vfkeys/keys.env
+          cd lanes/joseph-voiceforge-20261230
+          python3 -c "import voiceforge; print(voiceforge.pool_status())"
+          python3 run_synth.py "${{ inputs.lo }}" "${{ inputs.hi }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: joseph-dialogue-${{ inputs.lo }}-${{ inputs.hi }}
+          path: lanes/joseph-voiceforge-20261230/out/
