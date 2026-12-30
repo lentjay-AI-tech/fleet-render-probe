@@ -63,6 +63,7 @@ jobs:
         env:
           EP51_PACKET_PASS: "${{ secrets.EP51_PACKET_PASS }}"
           EP51_INF_PASS: "${{ secrets.EP51_INF_PASS }}"
+          PIXABAY_API_KEY: "${{ secrets.PIXABAY_API_KEY }}"
           GH_TOKEN: "${{ github.token }}"
         run: |
           set -euo pipefail
