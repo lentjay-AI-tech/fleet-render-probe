@@ -108,11 +108,14 @@ if os.path.isfile(_CKPT):
             _cv["meta"].pop(_t,None)
         for _ch in _cv["chapters"]:
             _cv["chapters"][_ch]=[t for t in _cv["chapters"][_ch] if t in _cv["meta"]]
-        if len(_cv["meta"])>=140:
-            vis=_cv; _CKPT_OK=True
+        if len(_cv["meta"])>len(vis["meta"]): vis=_cv  # keep 141 base, expand on top
+        if len(_cv["meta"])>=205:  # cure 2026-12-30 run 52675599025: 141 checkpoint pool exhausted planner at t=1315
+            _CKPT_OK=True
             print(f"CHECKPOINT visuals pool {len(vis['meta'])} resumed, Commons skipped",flush=True)
     except Exception as _e:
         print(f"CHECKPOINT invalid {_e}, expanding fresh",flush=True)
+    if not _CKPT_OK and len(vis["meta"])<205:
+        print(f"CHECKPOINT pool {len(vis['meta'])} <205 planner-sufficiency floor, Commons expansion runs",flush=True)
 import time as _time
 # Prevention gate 2026-12-29 (Gene Dodaro watchdog, run 52566690683 >4h;
 # prior success 52452961279 spent 3h18/4h38 in Commons retries): bounded
@@ -123,8 +126,8 @@ def _vis_deadline():
     _el=_time.time()-_VIS_T0; _pool=len(vis['meta'])
     print(f"HEARTBEAT visuals elapsed={_el/60:.1f}m pool={_pool}",flush=True)
     if _el>=_VIS_ABS_S: return True
-    if _el>=_VIS_HARD_S and _pool>=140: return True
-    if _el>=_VIS_SOFT_S and _pool>=180: return True
+    if _el>=_VIS_HARD_S and _pool>=200: return True
+    if _el>=_VIS_SOFT_S and _pool>=230: return True
     return False
 _VIS_Q2 = ["grocery storefront Ohio","supermarket aisle shelves","cash register checkout vintage",
  "grocery shopping cart parking lot","meat counter grocery store","supermarket bakery counter",
@@ -167,7 +170,7 @@ _VIS_TOPUP2 = ["grocery","food store","market shelves","cashier checkout",
 _COMMONS_FAILS=[0]  # circuit breaker: consecutive 429/api fails
 def _commons(_q, _ci, _cap, _off=0):
     _added = 0; _rej = {}
-    if _COMMONS_FAILS[0]>=4 and len(vis['meta'])>=140: return 0
+    if _COMMONS_FAILS[0]>=4 and len(vis['meta'])>=205: return 0
     for _try in range(2):  # capped retries (was 3 w/ 15-30s sleeps)
         try:
             _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
@@ -213,7 +216,7 @@ def _commons(_q, _ci, _cap, _off=0):
     print(f"visuals commons ch{_ci} q={_q!r} off{_off} pages{len(_pages)} +{_added} rej{_rej}", flush=True)
     return _added
 for _ci, _q in enumerate(_VIS_Q, 1):
-    if _CKPT_OK or len(vis['meta']) >= 220 or _vis_deadline(): break
+    if _CKPT_OK or len(vis['meta']) >= 245 or _vis_deadline(): break
     _added = 0
     for _qq in (_q, _VIS_Q2[_ci-1], _VIS_Q3[_ci-1], _VIS_Q4[_ci-1]):
         if _added >= 20: break
@@ -227,12 +230,34 @@ _ti = 0
 for _off in (0, 100, 200, 300):
     if _CKPT_OK: break
     for _q in _VIS_TOPUP + _VIS_TOPUP2:
-        if len(vis["meta"]) >= 200 or _vis_deadline(): break
+        if len(vis["meta"]) >= 230 or _vis_deadline(): break
         _ci = (_ti % 15) + 1; _ti += 1
         _added = _commons(_q, _ci, 24, _off); _time.sleep(0.5)
         print(f"visuals commons topup{_ti} ch{_ci} off{_off} +{_added} pool {len(vis['meta'])}", flush=True)
-    if len(vis["meta"]) >= 200: break
+    if len(vis["meta"]) >= 230: break
 assert len(vis["meta"]) >= 140, f"SEND_BACK visuals pool {len(vis['meta'])} <140 distinct"
+# Prevention gate 2026-12-30 (run 52675599025 planner pool exhaustion):
+# preflight pool-sufficiency BEFORE TTS/ASR/render. Projected slots from
+# 2356s timeline /6s shots ~=380; capacity = FIT-or-curated titles x cap3
+# (empty-category capped slots/6). Auto-expand deeper Commons pages until
+# capacity >=1.2x projected or pool>=230; fail fast here, not at t=1315.
+_PROJ_SLOTS=380; _EMPTY_RE0=re.compile(r"empty|vacant|abandoned|liquidation|closing sale",re.I)
+def _pool_capacity():
+    _fit=[t for t in vis["meta"] if _vis_fit(t) or any(t in v for v in vis["chapters"].values())]
+    _emp=[t for t in _fit if _EMPTY_RE0.search(t)]
+    return len(_fit), len(_emp), (len(_fit)-len(_emp))*3+min(len(_emp)*3,_PROJ_SLOTS//6)
+_fit_n,_emp_n,_cap=_pool_capacity()
+print(f"PREFLIGHT pool {len(vis['meta'])} fit_or_curated {_fit_n} empty {_emp_n} capacity {_cap} projected_slots {_PROJ_SLOTS} need {int(_PROJ_SLOTS*1.2)}",flush=True)
+for _off in (400,500,600,700):
+    if _CKPT_OK or _cap>=_PROJ_SLOTS*1.2 or len(vis["meta"])>=230 or _vis_deadline(): break
+    for _q in _VIS_TOPUP+_VIS_TOPUP2:
+        if _cap>=_PROJ_SLOTS*1.2 or len(vis["meta"])>=230 or _vis_deadline(): break
+        _ci=(_ti%15)+1; _ti+=1
+        _commons(_q,_ci,24,_off); _time.sleep(0.5)
+        _fit_n,_emp_n,_cap=_pool_capacity()
+    print(f"PREFLIGHT expand off{_off} pool {len(vis['meta'])} fit {_fit_n} capacity {_cap}/{int(_PROJ_SLOTS*1.2)}",flush=True)
+assert _cap>=_PROJ_SLOTS, f"SEND_BACK preflight visual capacity {_cap} < projected slots {_PROJ_SLOTS} pool {len(vis['meta'])} fit {_fit_n} (fail fast pre-TTS)"
+print(f"PREFLIGHT PASS pool {len(vis['meta'])} capacity {_cap} projected {_PROJ_SLOTS}",flush=True)
 os.makedirs("work/checkpoint", exist_ok=True)
 json.dump(vis, open(_CKPT,"w"), indent=1)
 print(f"CHECKPOINT saved pool {len(vis['meta'])}", flush=True)
@@ -247,10 +272,11 @@ def _thumb_url(url):
     return f"{m.group(1)}thumb/{m.group(2)}{m.group(3)}/1920px-{m.group(3)}"
 def fetch(url, path):
     url = url.split("?")[0].split("#")[0]
-    urls = [_thumb_url(url)] + ([url] if _thumb_url(url) != url else [])
+    _tu=_thumb_url(url)
+    urls = [_tu] + ([_tu.replace("1920px-","1280px-")] if "1920px-" in _tu else []) + ([url] if _tu != url else [])
     last = None
     for u in urls:
-        for attempt in range(2):  # capped; 429 never retried/slept on
+        for attempt in range(3):  # cure 2026-12-30: 429 backoff+alternate width, bounded
             try:
                 _time.sleep(0.3)
                 req = urllib.request.Request(u, headers={
@@ -260,7 +286,12 @@ def fetch(url, path):
             except Exception as e:
                 last = e; code = getattr(e, "code", None)
                 print(f"IMG RETRY {code} attempt{attempt} {u[:110]}", flush=True)
-                if code == 429: break  # skip to next pooled image
+                if code == 429:
+                    _ra=0
+                    try: _ra=int(e.headers.get("Retry-After") or 0)
+                    except Exception: pass
+                    if attempt<2: _time.sleep(min(30,max(_ra,8*(attempt+1)))); continue
+                    break  # next alternate URL/width
                 if code and 400 <= code < 500: break
                 if attempt == 0: _time.sleep(3)
     raise last
@@ -827,17 +858,23 @@ _empty_n = [0]; _empty_cap = max(30, len(_slots)//6)
 for _t, _name, _own, _k in _slots:
     _prev = [x[2] for x in _seq[-2:]]
     _prev_empty = bool(_seq and _EMPTY_RE.search(_seq[-1][2]))
-    _cand = [x for x in img_path
+    # Cure 2026-12-30 run 52675599025: strict tier exhausted pool 138 at
+    # t=1315. Graceful tiers, denylist + repeat-cap 3 NEVER relaxed:
+    # 1 strict; 2 drop empty-cap/prev-empty; 3 FIT-or-any-chapter-curated
+    # (denylist-clean pool only, no generic/wrong-brand filler), card may
+    # use FIT global if own exhausted; 4 min-gap 150->120 gate floor.
+    _curated={x for _v in vis["chapters"].values() for x in _v}
+    def _tier(_gap,_fit_req,_card_own,_empty_rule):
+        return [x for x in img_path
              if x not in _banned_ready and x not in _prev
              and _vis_use.get(x, 0) < _MAX_REPEAT
-             and _t - _last.get(x, -1e9) >= _MIN_GAP_S
-             # Cure: FIT gate (own-chapter curated or FIT keyword), chapter
-             # card (k==0, labelled shot) own-chapter only vs card mismatch,
-             # empty-shelf monotony cap + never 2 empty-category in a row.
-             and (_vis_fit(x) or x in _own)
-             and (_k > 0 or x in _own)
-             and not (_EMPTY_RE.search(x) and (_prev_empty or _empty_n[0] >= _empty_cap))]
-    assert _cand, (f"SEND_BACK visual planner strict tier empty at {_name} "
+             and _t - _last.get(x, -1e9) >= _gap
+             and (_vis_fit(x) or x in (_own if _fit_req else _curated))
+             and (_k > 0 or x in _own or not _card_own)
+             and not (_empty_rule and _EMPTY_RE.search(x) and (_prev_empty or _empty_n[0] >= _empty_cap))]
+    _cand=(_tier(_MIN_GAP_S,True,True,True) or _tier(_MIN_GAP_S,True,True,False)
+           or _tier(_MIN_GAP_S,False,False,False) or _tier(120.0,False,False,False))
+    assert _cand, (f"SEND_BACK visual planner all tiers empty at {_name} "
                    f"t={_t:.0f} pool={len(img_path)} used={len(_vis_use)}")
     _pick = min(_cand, key=lambda x: (_vis_use.get(x, 0),
                                       0 if x in _own else 1,
