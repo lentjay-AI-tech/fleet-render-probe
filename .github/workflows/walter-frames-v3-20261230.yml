@@ -1,0 +1,46 @@
+name: walter-frames-v3-20261230
+on: workflow_dispatch
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: walter-render-v3-20261230/cue-table-v2.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: walter-finals-v3-20261230
+          run-id: 52770524891
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: finals-in
+      - name: Extract frames
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          sha256sum finals-in/*.mp4
+          python3 - <<'PY'
+          import json, subprocess, os
+          cue=json.load(open('walter-render-v3-20261230/cue-table-v2.json'))
+          os.makedirs('frames-v3',exist_ok=True)
+          for slug,slots in cue.items():
+              f=f'finals-in/{slug}-final-v3.mp4'
+              for c in slots:
+                  t=(c['start']+c['end'])/2
+                  subprocess.run(['ffmpeg','-v','error','-y','-ss',f'{t:.3f}','-i',f,'-frames:v','1','-vf','scale=270:480','-q:v','4',f"frames-v3/{slug}-slot{c['slot']:02d}.jpg"],check=True)
+              dur=slots[-1]['end']
+              for name,t in [('first',1.0),('mid',dur/2),('last',dur-1.0)]:
+                  subprocess.run(['ffmpeg','-v','error','-y','-ss',f'{t:.3f}','-i',f,'-frames:v','1','-q:v','3',f'frames-v3/{slug}-{name}.jpg'],check=True)
+                  subprocess.run(['ffmpeg','-v','error','-y','-ss',f'{t:.3f}','-i',f,'-frames:v','1','-vf','scale=180:320','-q:v','4',f'frames-v3/{slug}-{name}-phone.jpg'],check=True)
+              inputs=[]
+              for c in slots: inputs+=['-i',f"frames-v3/{slug}-slot{c['slot']:02d}.jpg"]
+              for _ in range(4): inputs+=['-i',f"frames-v3/{slug}-slot25.jpg"]
+              fc=''.join(f'[{i}:v]' for i in range(30))+'xstack=inputs=30:layout='+'|'.join(f'{(i%5)*270}_{(i//5)*480}' for i in range(30))+'[v]'
+              subprocess.run(['ffmpeg','-v','error','-y',*inputs,'-filter_complex',fc,'-map','[v]','-frames:v','1','-q:v','4',f'frames-v3/{slug}-contact-sheet.jpg'],check=True)
+              print(slug,'ok')
+          PY
+          ls frames-v3 | wc -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: walter-frames-v3-20261230
+          path: frames-v3/
+          retention-days: 7
