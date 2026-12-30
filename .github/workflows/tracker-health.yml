@@ -1,0 +1,18 @@
+# Lentjay route 2026-12-29 (MainEventJayUso/fleet-render-probe 404): canonical checkout justjay472026/video-pipeline@main via BUNDLE_PAT (name only), public repo $0. Source: default/account-split-2026-12-29/workflows-justjay/tracker-health.yml
+name: tracker-health
+on:
+  schedule: [{cron: "17 13 * * *"}]
+  workflow_dispatch: {}
+permissions: {contents: read}
+concurrency: {group: tracker-health, cancel-in-progress: true}
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: justjay472026/video-pipeline, ref: main, token: "${{ secrets.BUNDLE_PAT }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python3 scripts/secret_scan.py
+      - run: python3 scripts/github_autonomous/runner_bridge.py
