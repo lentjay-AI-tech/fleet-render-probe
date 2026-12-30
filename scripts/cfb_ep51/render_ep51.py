@@ -897,11 +897,19 @@ def group(toks):
             lines.append(cur)
     return lines
 def _merge_cues(cues_in, limit=None):
-    # Merge any cue that is single-word/short or would exceed 20cps at its
-    # available display window into its neighbour (prev preferred, else
-    # next), then hold each cue until the next cue starts (gap-inclusive)
-    # so CPS is measured on real on-screen duration. Word order/text and
-    # first-word start times are preserved exactly (word-for-word).
+    # Cure7 (cure6 run 52731724541 line954: cps max 49.3>20.5, segment
+    # cues 491/32/457 lag 4.53/0.03/2.98): root cause was display-end
+    # anchored to the LAGGED start (start+orig_dur), so lag accumulated
+    # through slow cues/pauses instead of catching up, and a segment-
+    # final cue was then truncated by the segment limit (infomercial /
+    # total) to <len/20 seconds. Non-final cues cannot exceed 20cps
+    # under the old code (dur>=len/20 by construction); only a limit-
+    # truncated final cue can. Fix: (1) anchor end to the ORIGINAL end
+    # max(orig_end, start+len/20) so lag decays on every slow cue/pause,
+    # never starting before the first spoken word; (2) tail reserve --
+    # if the final cue still cannot fit at <=20cps before the limit,
+    # re-split the last K cues' words into balanced <=58-char cues
+    # (K grows until it fits) and reschedule from original timings.
     cues_in = [list(c) for c in cues_in]
     changed = True
     while changed and len(cues_in) > 1:
@@ -912,27 +920,52 @@ def _merge_cues(cues_in, limit=None):
             if len(c[2].split()) < 3 or len(c[2]) < 12 or len(c[2]) / window > 20:
                 j = i-1 if i > 0 else i+1
                 if len(cues_in[j][2]) + 1 + len(c[2]) > 58 and len(c[2].split()) >= 3:
-                    continue  # cannot merge without breaking 1-line size60; hold-to-next handles CPS
+                    continue
                 a, b = (cues_in[j], c) if j < i else (c, cues_in[j])
                 merged = [a[0], b[1], a[2] + " " + b[2],
                           (a[3] + b[3]) if (a[3] and b[3]) else None]
                 cues_in = cues_in[:min(i, j)] + [merged] + cues_in[max(i, j)+1:]
                 changed = True; break
-    # Display timing: start never before first spoken word (never ahead);
-    # duration floored at len/20 (<=20cps) and 1.2s. Fast bursts lag
-    # briefly into the following pause instead of flashing >20cps text
-    # (simulated on cure4 SRT: cps_max 20.0, lag max 1.96s, 23/977 >1s);
-    # lag catches up at sentence/paragraph pauses. Segment limit caps
-    # the final cue so captions never cross the infomercial boundary.
-    _orig = [(c[0], c[1]) for c in cues_in]; _prev_end = 0.0; _lag_max = 0.0
-    for i, c in enumerate(cues_in):
-        _start = max(_orig[i][0], _prev_end)
-        _lag_max = max(_lag_max, _start - _orig[i][0])
-        _end = _start + max(_orig[i][1] - _orig[i][0], len(c[2]) / 20.0, 1.2)
-        if i + 1 < len(cues_in) and _orig[i+1][0] > _end and _orig[i+1][0] - _end < 1.0:
-            _end = _orig[i+1][0]  # hold through short gap, no lag created
-        if limit is not None: _end = min(_end, limit)
-        c[0], c[1] = _start, max(_end, _start + 0.4); _prev_end = c[1]
+    _orig = [(c[0], c[1]) for c in cues_in]
+    def _schedule(cues, orig):
+        _prev_end = 0.0; _lag_max = 0.0; out = [list(c) for c in cues]
+        for i, c in enumerate(out):
+            _start = max(orig[i][0], _prev_end)
+            _lag_max = max(_lag_max, _start - orig[i][0])
+            _end = max(orig[i][1], _start + len(c[2]) / 20.0)
+            _nxt = orig[i+1][0] if i + 1 < len(out) else limit
+            if _nxt is not None and _end < _nxt and _nxt - _end < 1.0:
+                _end = min(_nxt, max(_end, _start + 1.2))
+            if limit is not None: _end = min(_end, limit)
+            c[0], c[1] = _start, max(_end, _start + 0.4); _prev_end = c[1]
+        return out, _lag_max
+    cues_in, _lag_max = _schedule(cues_in, _orig)
+    _k = 2
+    while (limit is not None and len(cues_in) > 1 and _k <= 8
+           and len(cues_in[-1][2]) / max(cues_in[-1][1] - cues_in[-1][0], 0.01) > 20):
+        _tail = cues_in[-_k:]
+        if not all(c[3] for c in _tail): break
+        _toks = [t for c in _tail for t in c[3]]
+        _total = sum(len(t["w"]) + 1 for t in _toks) - 1
+        _n = max(1, -(-_total // 54))
+        _target = _total / _n; _groups = []; _cur = []
+        for t in _toks:
+            _cur.append(t)
+            if len(" ".join(x["w"] for x in _cur)) >= _target \
+                    and len(_groups) < _n - 1:
+                _groups.append(_cur); _cur = []
+        if _cur: _groups.append(_cur)
+        _new_tail = [[g[0]["s"], g[-1]["e"],
+                      " ".join(x["w"] for x in g), g] for g in _groups]
+        if any(len(c[2]) > 58 or len(c[2].split()) < 3 for c in _new_tail):
+            _k += 1; continue
+        _base = cues_in[:-_k]
+        _base_orig = _orig[:-_k]
+        cues_in, _lag_max = _schedule(
+            _base + _new_tail,
+            _base_orig + [(c[0], c[1]) for c in _new_tail])
+        _orig = _base_orig + [(c[0], c[1]) for c in _new_tail]
+        _k += 1
     print(f"captions segment cues {len(cues_in)} lag_max {_lag_max:.2f}s", flush=True)
     return [tuple(c) for c in cues_in]
 pre_t = [x for x in tokens if x["e"] <= para_start[21]+0.5]
@@ -951,7 +984,11 @@ cues=_merge_cues(_pre, limit=para_start[21])+_merge_cues(_inf, limit=para_end[21
 cues.sort(key=lambda c:c[0])
 assert all(len(c[2].split())>=3 for c in cues), "SEND_BACK single/short-word caption cue remains"
 _cps=[len(c[2])/max(c[1]-c[0],0.01) for c in cues]
-assert max(_cps) <= 20.5, f"SEND_BACK caption cps max {max(_cps):.1f} >20"
+_worst=max(range(len(cues)), key=lambda i:_cps[i])
+print(f"captions worst cue {_worst+1}/{len(cues)} cps {_cps[_worst]:.2f} "
+      f"{cues[_worst][0]:.2f}-{cues[_worst][1]:.2f}s len {len(cues[_worst][2])} "
+      f"text={cues[_worst][2]!r}", flush=True)
+assert max(_cps) <= 20.0, f"SEND_BACK caption cps max {max(_cps):.1f} >20 cue {_worst+1} {cues[_worst][2]!r}"
 assert all(len(c[2])<=64 for c in cues), "SEND_BACK caption cue too long for 1 line size60"
 print(f"QC-PROOF captions merged cues {len(cues)} single_word 0 cps_max {max(_cps):.1f} cps_over20 {sum(1 for x in _cps if x>20)} dur_min {min(c[1]-c[0] for c in cues):.2f}s",flush=True)
 # Prevention gate (Varda): single caption source in infomercial window.
