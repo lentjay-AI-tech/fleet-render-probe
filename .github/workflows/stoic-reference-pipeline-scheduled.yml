@@ -1,0 +1,40 @@
+name: Stoic Reference Pipeline — Scheduled Autonomous Run
+on:
+  schedule:
+    - cron: "0 14 * * 1,3,5"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "preflight (safe $0 dry run) or full"
+        default: "preflight"
+permissions:
+  contents: read
+jobs:
+  entry-gates:
+    name: "stoic-reference: entry-gates"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: justjay472026/video-pipeline, ref: main, token: "${{ secrets.FLEET_PAT }}"}
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install --quiet pillow
+      - name: "stoic-reference: lane entry fail-closed preflight"
+        run: python3 lanes/stoic-reference-pipeline/pipeline_entry.py --preflight
+      - name: "stoic-reference: NO-REPEAT gate tests"
+        run: python3 lanes/stoic-reference-pipeline/test_no_repeat_gate.py
+  dedupe-90gate-shorts-private:
+    name: "stoic-reference: dedupe+90gate+3shorts+private12h"
+    needs: entry-gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: justjay472026/video-pipeline, ref: main, token: "${{ secrets.FLEET_PAT }}"}
+      - name: "stoic-reference: stage contract (preflight holds render)"
+        run: |
+          echo "mode=${{ github.event.inputs.mode || 'scheduled' }}"
+          echo "Contract: NO-REPEAT dedupe -> pre-render >90 predict -> render (VoiceForge only, -14 LUFS TP<=-1)"
+          echo "-> 3-judge full-watch >90 every part -> exactly 3 standalone Shorts -> private upload + 12h checker -> public"
+          if [ "${{ github.event.inputs.mode }}" != "full" ]; then echo "PREFLIGHT ONLY: no render/upload/secrets used. PASS"; exit 0; fi
+          echo "Full render requires episode package + VoiceForge/Studio secrets configured by owner; fail-closed."
+          exit 2
