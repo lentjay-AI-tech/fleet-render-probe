@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       bundle_url: {description: "bundle tgz url", required: true, type: string}
+      dk: {description: "short DK folder", required: false, default: "D20261224", type: string}
 concurrency: {group: cfb-ep52-short-20261225, cancel-in-progress: false}
 jobs:
   build:
@@ -16,23 +17,25 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
           pip install -q faster-whisper pillow numpy
       - name: Fetch bundle
-        env: {BUNDLE_URL: "${{ inputs.bundle_url }}"}
+        env: {BUNDLE_URL: "${{ inputs.bundle_url }}", DK: "${{ inputs.dk }}"}
         run: |
           mkdir -p "$HOME/workspace"
           curl -fsSL "$BUNDLE_URL" -o /tmp/bundle.tgz
           tar -xzf /tmp/bundle.tgz -C "$HOME/workspace"
-          ls "$HOME/workspace/new-channel/shorts/ep52/D20261224"
+          ls "$HOME/workspace/new-channel/shorts/ep52/$DK"
       - name: Build + QC + shrink + 4K
-        run: bash "$HOME/workspace/new-channel/shorts/ep52/gh_build_ep52.sh"
+        env: {DK: "${{ inputs.dk }}"}
+        run: bash "$HOME/workspace/new-channel/shorts/ep52/gh_build_ep52.sh" "$DK"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cfb-ep52-short-out
+          name: cfb-ep52-short-out-${{ inputs.dk }}
           path: |
-            ~/workspace/new-channel/shorts/ep52/D20261224/final-candidate.mp4
-            ~/workspace/new-channel/shorts/ep52/D20261224/ep52-qc.json
-            ~/workspace/new-channel/shorts/ep52/D20261224/segment-qc.json
-            ~/workspace/new-channel/shorts/ep52/D20261224/captions-qc.json
-            ~/workspace/new-channel/shorts/ep52/D20261224/frame-*.jpg
+            ~/workspace/new-channel/shorts/ep52/${{ inputs.dk }}/final-candidate.mp4
+            ~/workspace/new-channel/shorts/ep52/${{ inputs.dk }}/ep52-qc.json
+            ~/workspace/new-channel/shorts/ep52/${{ inputs.dk }}/segment-qc.json
+            ~/workspace/new-channel/shorts/ep52/${{ inputs.dk }}/captions-qc.json
+            ~/workspace/new-channel/shorts/ep52/${{ inputs.dk }}/frame-*.jpg
+            ~/workspace/new-channel/shorts/ep52/ep52-short-${{ inputs.dk }}-final.mp4
           retention-days: 3
           if-no-files-found: warn
