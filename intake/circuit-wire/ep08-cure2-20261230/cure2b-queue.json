@@ -1,0 +1,29 @@
+{
+ "episode": "THE CIRCUIT WIRE ep08 cure2",
+ "date": "2026-12-30",
+ "route": "lentjay-AI-tech/fleet-render-probe VoiceForge fail-closed, flite DISABLED",
+ "items": [
+  {
+   "id": "short2",
+   "kind": "short",
+   "speaker": "VICTOR",
+   "voice_id": "en-US-EricNeural",
+   "gemini_voice": "Algenib",
+   "text": "Alphabet filed this under Item 1.05, the material cybersecurity incident item, about twenty-four minutes after Google's post. Companies do not use that item for trivia. Experts told Reuters it is the first disclosed AI theft from a major Silicon Valley company. Documents on screen, claims tested, episode eight linked below. Subscribe to AI Automation.",
+   "words": 54,
+   "chars": 353,
+   "sha256_text": "531204dac021c31f6aabff4f7930c33a5b46039b9c1585b56248ce149e8f01e8"
+  },
+  {
+   "id": "short3",
+   "kind": "short",
+   "speaker": "VICTOR",
+   "voice_id": "en-US-EricNeural",
+   "gemini_voice": "Algenib",
+   "text": "Google denied tampering, insider involvement, and any customer, user, or training data access. Those denials are Google's stated position, not independently verified truth. What changes them is an amended filing, a named suspect, or the code surfacing. We track all three on The Circuit Wire, linked below. Subscribe to AI Automation and share this with one builder.",
+   "words": 57,
+   "chars": 366,
+   "sha256_text": "ef094ccc800f62211bb1196a37ae4a09ea6a747f1ebe761aed532916fa6b728a"
+  }
+ ]
+}
