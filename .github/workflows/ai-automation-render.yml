@@ -1,0 +1,133 @@
+name: ai-automation-render
+# AI Automation render route, cured 2026-12-30 for
+# lentjay-AI-tech/fleet-render-probe. Gate90 circularity cured in
+# scripts/gates.py: PRE_RENDER_PASS (other 19 gates, gate90
+# post-render zeros pending) renders; fresh 3 judges fill gate90
+# after render (judge.py --packet), never faked; final PASS uploads.
+# Secrets referenced are present in this repo (names verified
+# 2026-12-30): GEMINI_KEYS_ENV, GEMINI_KEY_1..8, YT_TOKEN_AIAUTO_JSON,
+# FLEET_PAT (VoiceForge checkout access check). VF_GEMINI_KEYS /
+# VOICEFORGE_REPO_TOKEN / YT_CLIENT_* are absent and not referenced.
+on:
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: Episode to dispatch (one only)
+        type: choice
+        options: [E97, E93, E96, E121]
+        default: E97
+      mode:
+        description: check=gates only, render=pre-render PASS renders, upload=final PASS private+12h
+        type: choice
+        options: [check, render, upload]
+        default: render
+permissions:
+  contents: read
+concurrency:
+  group: ai-automation-render
+  cancel-in-progress: false
+env:
+  LANE: lanes/ai-automation
+  EPISODE: ${{ inputs.episode }}
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - name: Gate + judge tests
+        run: python3 -m unittest discover -s "$LANE/tests" -v
+      - name: Pre-render gates (one episode; PRE_RENDER_PASS renders, SEND_BACK holds)
+        run: python3 "$LANE/scripts/dispatch.py" --check-only --episode "$EPISODE" | tee dispatch-verdicts.jsonl
+      - name: VoiceForge checkout access check (org repo, private)
+        if: inputs.mode == 'render'
+        id: vf_org
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: Jason-s-Muse-Agent-Team/voiceforge
+          path: voiceforge
+          token: ${{ secrets.FLEET_PAT }}
+      - name: Resolve VoiceForge + pool counts (names/counts only, no values)
+        if: inputs.mode == 'render'
+        env:
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+        run: |
+          python3 - <<'PY' | tee voiceforge-access.json
+          import json,os,sys
+          from pathlib import Path
+          org=Path("voiceforge/voiceforge.py").exists()
+          vf_dir=str(Path("voiceforge").resolve()) if org else str(Path("rhr").resolve())
+          # Org VoiceForge reads a keys.env file; in-repo copy reads env.
+          # Feed both from the present secrets, runner-temp only.
+          lines=[]
+          for i,line in enumerate(os.environ.get("GEMINI_KEYS_ENV","").splitlines()):
+              line=line.strip()
+              if line: lines.append(line if "=" in line else f"GEMINI_KEYS_ENV_{i}={line}")
+          for i in range(1,9):
+              v=os.environ.get(f"GEMINI_KEY_{i}","")
+              if v: lines.append(f"GEMINI_KEY_{i}={v}")
+          keys_file=Path(os.environ["RUNNER_TEMP"])/"voiceforge-keys.env"
+          keys_file.write_text("\n".join(lines)+"\n"); keys_file.chmod(0o600)
+          with open(os.environ["GITHUB_ENV"],"a") as f:
+              f.write(f"VOICEFORGE_DIR={vf_dir}\nVF_GEMINI_KEYS_FILE={keys_file}\n")
+          os.environ["VF_GEMINI_KEYS_FILE"]=str(keys_file)
+          sys.path.insert(0,vf_dir); import voiceforge
+          if hasattr(voiceforge,"pool_status"):
+              st=voiceforge.pool_status()
+              pool={"eligible_now":st["eligible_now"],"provisioned":st["provisioned_keys"]}
+          else:
+              pool={"eligible_now":len(voiceforge._gemini_keys())}
+          print(json.dumps({"voiceforge_org_checkout":org,
+              "voiceforge_dir":"voiceforge (org)" if org else "rhr (in-repo copy)",
+              "keys_file_entries":len(lines),"pool":pool,"cost_usd":0}))
+          PY
+      - name: Render episode (VoiceForge least-used $0, FIT, captions 60, -14 LUFS TP<=-1, exact 4K, 3 Shorts)
+        if: inputs.mode == 'render'
+        env:
+          GEMINI_KEYS_ENV: ${{ secrets.GEMINI_KEYS_ENV }}
+          GEMINI_KEY_1: ${{ secrets.GEMINI_KEY_1 }}
+          GEMINI_KEY_2: ${{ secrets.GEMINI_KEY_2 }}
+          GEMINI_KEY_3: ${{ secrets.GEMINI_KEY_3 }}
+          GEMINI_KEY_4: ${{ secrets.GEMINI_KEY_4 }}
+          GEMINI_KEY_5: ${{ secrets.GEMINI_KEY_5 }}
+          GEMINI_KEY_6: ${{ secrets.GEMINI_KEY_6 }}
+          GEMINI_KEY_7: ${{ secrets.GEMINI_KEY_7 }}
+          GEMINI_KEY_8: ${{ secrets.GEMINI_KEY_8 }}
+        run: |
+          set +e
+          python3 "$LANE/scripts/dispatch.py" --episode "$EPISODE" 2>&1 | tee dispatch-render.jsonl
+          rc=${PIPESTATUS[0]}
+          rm -f "$VF_GEMINI_KEYS_FILE"
+          echo "render_dispatch_rc=$rc"
+          exit $rc
+      - name: Upload private + 12h checker (final PASS + judge PASS bound to hash only)
+        if: inputs.mode == 'upload'
+        env:
+          YT_TOKEN_AIAUTO_JSON: ${{ secrets.YT_TOKEN_AIAUTO_JSON }}
+        run: |
+          pip install -q google-api-python-client google-auth
+          EP_LOWER=$(echo "$EPISODE" | tr '[:upper:]' '[:lower:]')
+          python3 "$LANE/scripts/upload.py" "$LANE/packets/$EP_LOWER.json" "$LANE/out/$EPISODE/$EPISODE-4k.mp4" "$LANE/registry/dedupe-ledger.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-automation-${{ inputs.episode }}-output
+          path: |
+            dispatch-verdicts.jsonl
+            dispatch-render.jsonl
+            voiceforge-access.json
+            lanes/ai-automation/out/
+          if-no-files-found: ignore

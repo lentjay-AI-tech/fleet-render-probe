@@ -1,0 +1,128 @@
+{
+ "episode_id": "AI-AUTO-EXAMPLE",
+ "title": "AI Automation Example Packet For Gate Proof",
+ "topic": "gate proof example",
+ "script": "This example packet proves every gate in the real render workflow before any episode is dispatched for production today. This example packet proves every gate in the real render workflow before any episode is dispatched for production today. This example packet proves every gate in the real render workflow before any episode is dispatched for production today. This example packet proves every gate in the real render workflow before any episode is dispatched for production today. This example packet proves every gate in the real render workflow before any episode is dispatched for production today. This example packet proves every gate in the real render workflow before any episode is dispatched for production today. This example packet proves every gate in the real render workflow before any episode is dispatched for production today. This example packet proves every gate in the real render workflow before any episode is dispatched for production today.",
+ "captions_text": "This example packet proves every gate in the real render workflow before any episode is dispatched for production today. This example packet proves every gate in the real render workflow before any episode is dispatched for production today. This example packet proves every gate in the real render workflow before any episode is dispatched for production today. This example packet proves every gate in the real render workflow before any episode is dispatched for production today. This example packet proves every gate in the real render workflow before any episode is dispatched for production today. This example packet proves every gate in the real render workflow before any episode is dispatched for production today. This example packet proves every gate in the real render workflow before any episode is dispatched for production today. This example packet proves every gate in the real render workflow before any episode is dispatched for production today.",
+ "captions": {
+  "font_size": 60,
+  "alignment": "bottom",
+  "lines": 1
+ },
+ "tts_engine": "voiceforge",
+ "voice_id": "en-US-EricNeural",
+ "voiceforge": {
+  "pool": "least-used",
+  "rotate_on": [
+   429,
+   403,
+   402
+  ],
+  "cost_usd": 0
+ },
+ "sfx_between_words": [],
+ "fit_pieces": [
+  {
+   "cue": "hook",
+   "source": "pieces/hook.mp4",
+   "start_s": 0,
+   "end_s": 30,
+   "fit_score": 94,
+   "credit": "Example source, credited",
+   "sha256": "0648298b48be031996277ae472115a46e7964d2ac3882e61b84351f3c3f8a547"
+  }
+ ],
+ "shorts": [
+  {
+   "script": "This standalone short proves sentence boundaries and its own sourcing pieces for the gate. This standalone short proves sentence boundaries and its own sourcing pieces for the gate. This standalone short proves sentence boundaries and its own sourcing pieces for the gate. This standalone short proves sentence boundaries and its own sourcing pieces for the gate. This standalone short proves sentence boundaries and its own sourcing pieces for the gate.",
+   "standalone": true,
+   "pieces": [
+    {
+     "cue": "short1",
+     "source": "pieces/short1.mp4",
+     "start_s": 0,
+     "end_s": 20,
+     "fit_score": 94,
+     "credit": "Example source, credited",
+     "sha256": "0cbaf4263fc08b8382f944c8d9ced5aab5949c451548d8a55356b04fce1d05c3"
+    }
+   ]
+  },
+  {
+   "script": "This standalone short proves sentence boundaries and its own sourcing pieces for the gate. This standalone short proves sentence boundaries and its own sourcing pieces for the gate. This standalone short proves sentence boundaries and its own sourcing pieces for the gate. This standalone short proves sentence boundaries and its own sourcing pieces for the gate. This standalone short proves sentence boundaries and its own sourcing pieces for the gate.",
+   "standalone": true,
+   "pieces": [
+    {
+     "cue": "short2",
+     "source": "pieces/short2.mp4",
+     "start_s": 0,
+     "end_s": 20,
+     "fit_score": 94,
+     "credit": "Example source, credited",
+     "sha256": "5a964c7fef82a143c73cf1e62721c3671679e69ca6813d8a7fd0e6f6010a2bd1"
+    }
+   ]
+  },
+  {
+   "script": "This standalone short proves sentence boundaries and its own sourcing pieces for the gate. This standalone short proves sentence boundaries and its own sourcing pieces for the gate. This standalone short proves sentence boundaries and its own sourcing pieces for the gate. This standalone short proves sentence boundaries and its own sourcing pieces for the gate. This standalone short proves sentence boundaries and its own sourcing pieces for the gate.",
+   "standalone": true,
+   "pieces": [
+    {
+     "cue": "short3",
+     "source": "pieces/short3.mp4",
+     "start_s": 0,
+     "end_s": 20,
+     "fit_score": 94,
+     "credit": "Example source, credited",
+     "sha256": "b41890674b2bc5a37225ae01651b1a55b2bb651646f27f8a8b91d8000bff71a1"
+    }
+   ]
+  }
+ ],
+ "thumbnail": {
+  "score": 93,
+  "file": "thumb.jpg",
+  "bytes": 300000,
+  "approved_at": "2026-12-29T10:00:00Z"
+ },
+ "script_started_at": "2026-12-29T11:00:00Z",
+ "gate90": {
+  "thumbnail": 92,
+  "title": 92,
+  "script": 92,
+  "voice": 92,
+  "visuals": 92,
+  "captions": 92,
+  "audio": 92,
+  "edit": 92,
+  "metadata": 92,
+  "shorts": 92,
+  "overall": 92
+ },
+ "render": {
+  "width": 3840,
+  "height": 2160,
+  "target_lufs": -14,
+  "target_tp": -1.5
+ },
+ "upload": {
+  "privacy": "private",
+  "publish_after_hours": 12
+ },
+ "studio_finish": {
+  "route": "studio",
+  "playlist": "AI Automation",
+  "ai_tag": true,
+  "end_screens": "next episode + subscribe",
+  "chapters": [
+   "0:00 Hook"
+  ]
+ },
+ "tags": [
+  "ai automation",
+  "ai agents"
+ ],
+ "cta": "Subscribe to AI Automation, link in description.",
+ "description": "AI Automation Example Packet For Gate Proof\nSubscribe to AI Automation.",
+ "notes": "Fixture only, never uploaded."
+}

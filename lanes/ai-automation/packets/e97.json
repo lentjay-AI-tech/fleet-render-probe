@@ -292,12 +292,13 @@
    "end_s": 7,
    "credit": "L. Shyamal via Wikimedia Commons, CC0: Bangalore 20220814 154815",
    "fit_score": 91,
-   "sha256": "787798965d38a1297a1e26c26c95cabaf745e87878562655b26a0ae27dd72215",
+   "sha256": "d9ffcc43125cd94bf9eb1f0771114a5c76d4c5ab4b26081e163d2ff958bfd28b",
    "file": "/home/hatch/workspace/ai-automation-org-pipeline/fit/E97/E97-3.5.mp4",
-   "bytes": 20629622,
-   "duration_s": 5.027,
+   "bytes": 1600725,
+   "duration_s": 5.0,
    "frame_verify": "Frame t=1 source: tree-lined Bangalore road, cars. Stream-copy cut 1-7s, probed 5.03s.",
-   "status": "VERIFIED"
+   "status": "VERIFIED",
+   "reencode_note": "2026-12-30: 1920x1080 VP9 20629622B re-encoded 960x540 H.264 crf26 1600725B for GitHub blob limit (20MB blob 401 x2); same window/content/credit, fit_score unchanged"
   },
   {
    "cue": "E97-3.6",
