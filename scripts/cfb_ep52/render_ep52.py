@@ -594,9 +594,16 @@ with wave.open("work/narr-full.wav","rb") as _wf:
     _rate,_ch,_n=_wf.getframerate(),_wf.getnchannels(),_wf.getnframes()
     _raw=bytearray(_wf.readframes(_n))
 _a=_arr.array("h"); _a.frombytes(bytes(_raw)); del _raw
-_gated=0; _prev=0.0; _ramp=int(0.004*_rate)
+_gated=0; _prev=0.0; _ramp=max(1,int(0.004*_rate))
+# Prevention gate 2026-12-29 run 52670847140 IndexError line 605: script
+# `total`/keep intervals can run past actual wav frames (_n); clamp every
+# gate interval to [0,_n] so EOF-overrun can never index past _a.
+assert _ch>=1 and len(_a)>=_n*_ch, f"gap-gate bad wav ch={_ch} n={_n} len={len(_a)}"
 for _a0,_b0 in _merged+[[total+1,total+1]]:
     _gs,_ge=int(_prev*_rate),int(min(_a0,total)*_rate)
+    _cgs,_cge=max(0,min(_gs,_n)),max(0,min(_ge,_n))
+    if (_cgs,_cge)!=(_gs,_ge): print(f"gap-gate clamp ({_gs},{_ge})->({_cgs},{_cge}) frames={_n}",flush=True)
+    _gs,_ge=_cgs,_cge
     if _ge>_gs:
         for _i in range(_gs,_ge):
             _f=1.0
