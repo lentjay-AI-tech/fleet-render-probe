@@ -19,22 +19,28 @@ def measure(p):
         capture_output=True, text=True).stderr
     m = json.loads(r[r.rfind('{'):r.rfind('}')+1])
     return {'lufs': float(m['input_i']), 'tp': float(m['input_tp']),
-            'lra': float(m['input_lra']), 'duration_s': round(dur(p),3)}
+            'lra': float(m['input_lra']), 'thresh': float(m['input_thresh']),
+            'offset': float(m['target_offset']), 'duration_s': round(dur(p),3)}
 def loudnorm(src_wav, dst_mp3):
+    # two-pass measured linear loudnorm (deterministic), TP -1.5 target
+    m0 = measure(src_wav)
+    af = (f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={m0['lufs']}:measured_TP={m0['tp']}"
+          f":measured_LRA={m0['lra']}:measured_thresh={m0['thresh']}:offset={m0['offset']}:linear=true")
     tmp = OUT/'_norm.wav'
     subprocess.run(['ffmpeg','-nostdin','-y','-v','error','-i',str(src_wav),'-ar','48000',
-        '-af','loudnorm=I=-14:TP=-1.2:LRA=11','-c:a','pcm_s16le',str(tmp)],check=True)
+        '-af',af,'-c:a','pcm_s16le',str(tmp)],check=True)
     subprocess.run(['ffmpeg','-nostdin','-y','-v','error','-i',str(tmp),'-ar','48000',
         '-codec:a','libmp3lame','-b:a','192k',str(dst_mp3)],check=True)
     m = measure(dst_mp3)
-    if not (-14.5 <= m['lufs'] <= -13.5):  # single-pass undershoot: linear post-gain
+    if not (-14.5 <= m['lufs'] <= -13.5) or m['tp'] > -1.0:
         gain = round(-14.0 - m['lufs'], 2)
-        if m['tp'] + gain > -1.1: gain = round(-1.1 - m['tp'], 2)
         subprocess.run(['ffmpeg','-nostdin','-y','-v','error','-i',str(tmp),'-ar','48000',
-            '-af',f'volume={gain}dB,alimiter=limit=0.75','-codec:a','libmp3lame','-b:a','192k',str(dst_mp3)],check=True)
+            '-af',f'volume={gain}dB,alimiter=limit=0.80:level=false',
+            '-codec:a','libmp3lame','-b:a','192k',str(dst_mp3)],check=True)
         m = measure(dst_mp3); m['post_gain_db'] = gain
     tmp.unlink(missing_ok=True)
-    return m
+    return {k: m[k] for k in ('lufs','tp','lra','duration_s') if k in m} | \
+           ({'post_gain_db': m['post_gain_db']} if 'post_gain_db' in m else {})
 
 main = [m for m in man if m['kind'] == 'main']
 sil = OUT/'silence-500ms.mp3'
