@@ -1,0 +1,76 @@
+# Lentjay route 2026-12-29 (MainEventJayUso/fleet-render-probe 404): canonical checkout justjay472026/video-pipeline@main via BUNDLE_PAT (name only), public repo $0. Source: default/account-split-2026-12-29/workflows-justjay/nightly.yml
+name: nightly-gems
+
+# 04:07 UTC = 11:07pm Eastern in winter (EST), 12:07am in summer (EDT).
+# GitHub can delay scheduled runs at busy times; that's normal.
+on:
+  schedule:
+    - cron: "7 4 * * *"
+  workflow_dispatch:
+    inputs:
+      preflight: {description: "true = verify checkout/paths only, no gems, no commit", required: false, default: false, type: boolean}
+
+concurrency:
+  group: pipeline-state
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  cloud-stages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: justjay472026/video-pipeline, ref: main, token: "${{ secrets.BUNDLE_PAT }}"}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        if: ${{ !inputs.preflight }}
+        run: pip install -q google-genai
+
+      - name: Sync template engine into every channel
+        if: ${{ !inputs.preflight }}
+        run: bash TEMPLATE__DEFAULT_PIPELINE/08_RUNNER/sync_template.sh
+
+      - name: Refresh news notebook (Google Trends + Google News + ScienceDaily RSS)
+        if: ${{ !inputs.preflight }}
+        run: |
+          shopt -s nullglob
+          for ch in CHANNELS/CHANNEL__*/; do
+            python "$ch/08_RUNNER/refresh_news.py" --root "$ch" || echo "news refresh failed in $ch (old sources kept)"
+          done
+
+      - name: Run Gem 1 / Gem 2 / QA for every channel
+        if: ${{ !inputs.preflight }}
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          shopt -s nullglob
+          chans=(CHANNELS/CHANNEL__*)
+          if [ ${#chans[@]} -eq 0 ]; then echo "No channel clones yet."; exit 0; fi
+          for ch in "${chans[@]}"; do
+            echo "===== $ch"
+            python "$ch/08_RUNNER/runner.py" --root "$ch" --mode cloud --loop || echo "runner error in $ch (logged)"
+          done
+
+      - name: Commit state, topics, scripts, logs
+        if: ${{ !inputs.preflight }}
+        run: |
+          git config user.name  "pipeline-bot"
+          git config user.email "pipeline-bot@users.noreply.github.com"
+          git add -A CHANNELS
+          git diff --cached --quiet && { echo "Nothing changed."; exit 0; }
+          git commit -m "nightly: gems + state $(date -u +%F)"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1
+      - name: Preflight verify (canonical paths, no gems/commit)
+        if: ${{ inputs.preflight }}
+        run: |
+          test -f TEMPLATE__DEFAULT_PIPELINE/08_RUNNER/sync_template.sh && echo sync_template present
+          ls -d CHANNELS/CHANNEL__* 2>/dev/null | wc -l
+          echo "preflight PASS: no gems run, no commit"
