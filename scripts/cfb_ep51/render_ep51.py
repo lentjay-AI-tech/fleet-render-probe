@@ -916,6 +916,18 @@ print(f"QC-PROOF fit_score min {min(_fit_scores)} mean {sum(_fit_scores)/len(_fi
 json.dump({"slots":shot_n,"distinct":len({x["asset"] for x in _shot_pieces}),"max_repeat":1,"no_repeat_gate":"PASS","pieces":_pieces},open(f"{OUT}/piece-manifest.json","w"),indent=1)
 open(f"{OUT}/credits.txt","w").write("\n".join(f"{x['start_s']:.1f}-{x['end_s']:.1f}s | {x['asset']} | {x['artist']} | {x['license']} | {x['source_url']}" for x in _pieces)+"\n")
 print(f"NO-REPEAT GATE PASS slots {shot_n} distinct {_distinct} max_repeat {_maxrep} credits {len(_shot_pieces)}/{shot_n} manifest {len(_pieces)} pieces",flush=True)
+# Cure3 prevention: fail-fast credits validation BEFORE encode (2026-12-29)
+import html as _html_ff
+def _clean_artist_ff(a):
+    a = _html_ff.unescape(str(a or ""))
+    a = re.sub(r"<[^>]*>?|>", " ", a); a = re.sub(r"https?://\S+", " ", a)
+    a = re.sub(r"&[a-zA-Z#0-9]+;", " ", a); a = re.sub(r"\s+", " ", a).strip(" ,;|")
+    if len(a) > 40: a = a[:40].rsplit(" ",1)[0].strip()
+    return a or "Unknown author (see source page)"
+for _x in _shot_pieces: _x["artist"] = _clean_artist_ff(_x["artist"])
+_bad=[_x["artist"] for _x in _shot_pieces if "<" in _x["artist"] or ">" in _x["artist"] or "&amp;" in _x["artist"]]
+assert not _bad, f"SEND_BACK raw HTML credits {_bad}"
+print(f"QC-PROOF credits fail-fast clean {len(_shot_pieces)}/{shot_n} html0",flush=True)
 
 run(["ffmpeg","-y","-loglevel","error","-i","work/video-1080.mp4",
      "-i","work/final-audio.wav","-filter_complex",
@@ -1005,10 +1017,13 @@ print("QC-PROOF infomercial+plug links 7/7 description+comment pitch-matched",fl
 import html as _html
 def _clean_artist(a):
     a = _html.unescape(str(a or ""))
-    a = re.sub(r"<[^>]+>", " ", a); a = re.sub(r"https?://\S+", " ", a)
+    a = re.sub(r"<[^>]*>?|>", " ", a); a = re.sub(r"https?://\S+", " ", a)
     a = re.sub(r"&[a-zA-Z#0-9]+;", " ", a); a = re.sub(r"\s+", " ", a).strip(" ,;|")
     if len(a) > 40: a = a[:40].rsplit(" ",1)[0].strip()
     return a or "Unknown author (see source page)"
+assert _clean_artist("<a")=="Unknown author (see source page)"
+assert _clean_artist("DimonShaporov</")=="DimonShaporov"
+assert _clean_artist('&lt;a href="x"&gt;Jane&lt;/a&gt;')=="Jane"
 for _x in _shot_pieces: _x["artist"] = _clean_artist(_x["artist"])
 json.dump({"slots":shot_n,"distinct":len({x["asset"] for x in _shot_pieces}),"max_repeat":1,
  "no_repeat_gate":"PASS","fit_refs_20":"scripts/cfb_ep51/fit-refs-20.md (20/20 competitor refs, exact start/stop windows)",
@@ -1031,7 +1046,8 @@ assert _old_cred in pkg["description"], "SEND_BACK credits placeholder missing"
 pkg["description"]=pkg["description"].replace(_old_cred,_cred_line)
 _cred_seg=pkg["description"][pkg["description"].index("Photo credits"):]
 _cred_seg=_cred_seg[:_cred_seg.index("\n\n")] if "\n\n" in _cred_seg else _cred_seg
-assert "<" not in _cred_seg and ">" not in _cred_seg and "&amp;" not in _cred_seg, "SEND_BACK raw HTML in credits"
+_bad=[_e for _e in _entries if "<" in _e or ">" in _e or "&amp;" in _e]
+assert not _bad and "<" not in _cred_seg and ">" not in _cred_seg and "&amp;" not in _cred_seg, f"SEND_BACK raw HTML credits {_bad}"
 assert len(pkg["description"])<=4950, f"SEND_BACK description {len(pkg['description'])}>4950"
 print(f"QC-PROOF description credits clean whole-entries {len(_entries)}/{len(_cred_seen)} artists chars {len(pkg['description'])} html0 truncated0",flush=True)
 json.dump(pkg, open(f"{OUT}/ep51-upload-package-with-infomercial.json","w"), indent=1)
