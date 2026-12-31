@@ -141,11 +141,12 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP51_PACKET_PASS -in work/a/final-ep51-4k.mp4.enc -out work/a/final-ep51-4k.mp4
           rm work/a/final-ep51-4k.mp4.enc
           sha256sum work/a/final-ep51-4k.mp4
-          python3 scripts/cfb_gate/prevention_gate.py --episode 51 --render-run-id "${{ inputs.render_run_id }}" --work work/a
-          # Cure11: judged thumbnail passthrough + owner-call publishAt
-          # (workflow input, future-only gate above; never backdate).
-          cp scripts/cfb_ep51/thumbnail-v15-rinks.jpg work/a/ep51-thumbnail-final.jpg
+          # Cure23: owner-call publishAt set BEFORE prevention gate (package
+          # ships publishAt null; gate checks exact slot). Future-only above.
           python3 -c "import json; p='work/a/ep51-upload-package-with-infomercial.json'; d=json.load(open(p)); d['publishAt']='${{ inputs.publish_at }}'; json.dump(d,open(p,'w'),indent=1); print('publishAt owner-call',d['publishAt'])"
+          python3 scripts/cfb_gate/prevention_gate.py --episode 51 --render-run-id "${{ inputs.render_run_id }}" --work work/a
+          # Cure11: judged thumbnail passthrough (cure23 47-stores v15).
+          cp scripts/cfb_ep51/thumbnail-v15-rinks.jpg work/a/ep51-thumbnail-final.jpg
           python3 scripts/cfb_ep51/upload_ep51.py
           python3 - <<'PY'
           import json,os

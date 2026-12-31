@@ -12,7 +12,7 @@ Ep54 Jan2 20:00 ET. SLOTS + packages + upload asserts updated together.
 """
 import argparse, hashlib, json, os, sys
 
-SLOTS = {51: "2026-12-31T01:00:00Z",   # Dec30 20:00 ET cure slot
+SLOTS = {51: "2027-01-02T01:00:00Z",   # Jan1 20:00 ET cure23 owner slot
          52: "2027-01-01T01:00:00Z",   # Dec31 20:00 ET
          53: "2027-01-02T01:00:00Z",   # Jan1 20:00 ET
          54: "2027-01-03T01:00:00Z"}   # Jan2 20:00 ET
