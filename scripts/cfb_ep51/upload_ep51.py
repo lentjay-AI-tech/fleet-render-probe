@@ -5,7 +5,7 @@ from google.oauth2.credentials import Credentials
 from google.auth.transport.requests import AuthorizedSession
 W=os.environ.get("WORK","work/a")
 pkg=json.load(open(f"{W}/ep51-upload-package-with-infomercial.json"))
-assert pkg["privacy"]=="private" and pkg["publishAt"]=="2026-12-31T01:00:00Z"
+assert pkg["privacy"]=="private" and pkg["publishAt"]=="2027-01-01T01:00:00Z"
 assert pkg["ai_disclosure"] is True and pkg["made_for_kids"] is False and pkg["paid_promotion"] is True
 video=f"{W}/final-ep51-4k.mp4"; thumb=f"{W}/ep51-thumbnail-final.jpg"; caps=f"{W}/ep51-captions-with-infomercial.srt"
 for p in (video,thumb,caps): assert os.path.getsize(p)>1000,p

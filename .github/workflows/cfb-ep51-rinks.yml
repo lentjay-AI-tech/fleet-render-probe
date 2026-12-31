@@ -1,5 +1,5 @@
 name: cfb-ep51-rinks
-# Ep51 Rink's Dec30 20:00 ET cure slot, publishAt 2026-12-31T01:00:00Z. Public repo: masters AES-encrypted,
+# Ep51 Rink's Dec31 20:00 ET cure10 slot, publishAt 2027-01-01T01:00:00Z. Public repo: masters AES-encrypted,
 # secrets only as Actions secrets, never in repo/logs. Orus named voice.
 on:
   workflow_dispatch:
@@ -132,6 +132,13 @@ jobs:
           rm work/a/final-ep51-4k.mp4.enc
           sha256sum work/a/final-ep51-4k.mp4
           python3 scripts/cfb_gate/prevention_gate.py --episode 51 --render-run-id "${{ inputs.render_run_id }}" --work work/a
+          # Cure10: rebuilt v15 thumbnail (shelves visible, smaller text,
+          # owner in-scene, bottom-left black+gold) + publishAt shift to
+          # 2027-01-01T01:00:00Z applied at upload so a render artifact
+          # packaged before the shift still uploads with judged cure10
+          # thumbnail + Dec31 20:00 ET slot. No other package change.
+          cp scripts/cfb_ep51/thumbnail-v15-rinks.jpg work/a/ep51-thumbnail-final.jpg
+          python3 -c "import json; p='work/a/ep51-upload-package-with-infomercial.json'; d=json.load(open(p)); d['publishAt']='2027-01-01T01:00:00Z'; json.dump(d,open(p,'w'),indent=1); print('publishAt patched',d['publishAt'])"
           python3 scripts/cfb_ep51/upload_ep51.py
           python3 - <<'PY'
           import json,os
@@ -145,7 +152,7 @@ jobs:
           print("PLAYLIST_HAS",vid in [i["snippet"]["resourceId"]["videoId"] for i in pl.get("items",[])])
           v=s.get("https://www.googleapis.com/youtube/v3/videos",params={"part":"snippet,status","id":vid}).json()["items"][0]
           assert v["status"].get("privacyStatus")=="private", v["status"]
-          assert v["status"].get("publishAt")=="2026-12-31T01:00:00Z", v["status"]
+          assert v["status"].get("publishAt")=="2027-01-01T01:00:00Z", v["status"]
           print("FINAL_VERIFY",json.dumps({"id":vid,"privacy":v["status"].get("privacyStatus"),"publishAt":v["status"].get("publishAt"),"madeForKids":v["status"].get("madeForKids"),"thumbnails":list(v["snippet"].get("thumbnails",{}).keys())}))
           PY
           rm -f work/a/final-ep51-4k.mp4
