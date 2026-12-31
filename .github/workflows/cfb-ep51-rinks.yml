@@ -1,5 +1,5 @@
 name: cfb-ep51-rinks
-# Ep51 Rink's cure11. Dec30 20:00 ET slot missed/EMPTY; publishAt is owner call at upload (input, future-only, never backdate). Public repo: masters AES-encrypted,
+# Ep51 Rink's cure17 (Burns gates fit>=7/mean>=7.5/OCR-zero/phash; dispatch only on pre-render proof). Dec30 20:00 ET slot missed/EMPTY; publishAt is owner call at upload (input, future-only, never backdate). Public repo: masters AES-encrypted,
 # secrets only as Actions secrets, never in repo/logs. Orus named voice.
 on:
   workflow_dispatch:
@@ -49,7 +49,7 @@ jobs:
         with: {python-version: "3.12"}
       - name: Install ffmpeg + deps
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip tesseract-ocr
           pip install -q "faster-whisper>=1.1" "av<14" pillow google-auth requests
           ffmpeg -version | head -1; df -h . | tail -1
       - name: Reuse TTS cache (optional)
