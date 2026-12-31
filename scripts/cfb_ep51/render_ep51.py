@@ -2166,6 +2166,52 @@ for _ci2, (s, e, name) in enumerate(chap_bounds):
         _shot_jobs.append((seg, img, vf, d))
         shot_files.append(seg); tcur += d; k += 1
     print(f"shots {name} done total {shot_n}", flush=True)
+# Cure22 compact credits (cure21 run 52997293145: FINAL rendered, then
+# credits200 126/200 room3283 post-encode = 2h wasted). Group artists by
+# license (license stated once per group, not per entry), shortest-first,
+# adaptive artist cap = largest cap whose grouped text fits the room.
+# Fail-fast HERE, before shot render + final encode, at the cure21 room
+# ceiling 3283 chars: if >=200 grouped entries cannot fit, SEND_BACK now.
+import html as _html22
+def _clean22(a):
+    a = _html22.unescape(str(a or ""))
+    a = re.sub(r"<[^>]*>?|>", " ", a); a = re.sub(r"https?://\S+", " ", a)
+    a = re.sub(r"&[a-zA-Z#0-9]+;", " ", a); a = re.sub(r"\s+", " ", a).strip(" ,;|")
+    if len(a) > 40: a = a[:40].rsplit(" ",1)[0].strip()
+    return a or "Unknown author (see source page)"
+def _lic22(l):
+    l = str(l or "").replace("Creative Commons ","CC ").replace("Attribution","BY").replace("ShareAlike","SA")
+    l = l.replace("Public domain","PD").replace("public domain","PD")
+    l = l.replace(" International","").replace(" Generic","").replace("  "," ").strip()
+    return (l[:18].strip() or "see source")
+def _compact_credits22(seen, room, target):
+    # seen: dict (artist,license)->count. Returns (entries, text, cap).
+    ordered = sorted(seen, key=lambda x: len(x[0])+len(x[1]))
+    def build(entries, cap):
+        groups = {}
+        for a,l in entries:
+            aa = a[:cap].rsplit(" ",1)[0].strip(" ,;|") if len(a)>cap else a
+            groups.setdefault(_lic22(l), []).append(aa or a[:cap])
+        return "; ".join(f"{lic}: {', '.join(sorted(v, key=len))}"
+                          for lic,v in sorted(groups.items(), key=lambda kv: -len(kv[1])))
+    want = ordered[:target]
+    for cap in (24,22,20,18,16,15,14,13,12,11,10,9,8):
+        txt = build(want, cap)
+        if len(txt) <= max(room,0): return want, txt, cap
+    fit = []
+    for e in ordered:
+        if len(build(fit+[e], 8)) > max(room,0): continue
+        fit.append(e)
+        if len(fit) >= target: break
+    return fit, build(fit, 8), 8
+_cred_seen22 = {}
+for _x in [x for x in _pieces if "shot" in x]:
+    _x["artist"] = _clean22(_x["artist"])
+    _cred_seen22[(_x["artist"],_x["license"])] = _cred_seen22.get((_x["artist"],_x["license"]),0)+1
+_cred_target22 = min(200, len(_cred_seen22))
+_e22, _t22, _cap22 = _compact_credits22(_cred_seen22, 3283, _cred_target22)
+print(f"QC-PROOF cure22 credits200 pre-encode grouped-by-license entries {len(_e22)}/{len(_cred_seen22)} target {_cred_target22} chars {len(_t22)}/3283 artist_cap {_cap22} licenses {len({_lic22(l) for a,l in _e22})}", flush=True)
+assert len(_e22) >= _cred_target22 and len(_t22) <= 3283, f"SEND_BACK cure22 credits200 pre-encode {len(_e22)}/{_cred_target22} chars {len(_t22)}/3283"
 # Cure11 parallel shot render (4 workers, same veryfast/CRF20 quality;
 # cure10 sequential shots burned 14 min before the fit gate failed).
 def _render_shot(_job):
@@ -2333,32 +2379,23 @@ open(f"{OUT}/credits.txt","w").write("\n".join(
 _cred_seen={}
 for _x in _shot_pieces: _cred_seen.setdefault((_x["artist"],_x["license"]),0); _cred_seen[(_x["artist"],_x["license"])]+=1
 _old_cred="Photo and footage credits: Wikimedia Commons / Openverse / Internet Archive (CC BY / CC BY-SA / CC0 / public domain). Full per-asset credits in the production package."
-_cred_head=("Photo credits (Wikimedia Commons): full per-asset credits + exact start/stop manifest in production package (credits.txt + piece-manifest.json, bound to this render):\n")
-def _cred_entries(_room):
-    _out=[]
-    for (a,l) in sorted(_cred_seen, key=lambda x: len(x[0])+len(x[1])):
-        _aa=a[:24].rsplit(" ",1)[0].strip() if len(a)>24 else a
-        _ll=l.replace("Creative Commons ","CC ").replace("Attribution","BY").replace("ShareAlike","SA")[:18]
-        _e=f"{_aa} ({_ll})"
-        if sum(len(x)+2 for x in _out)+len(_e) > max(_room,0): continue
-        _out.append(_e)
-    return _out
+_cred_head=("Photo credits (Wikimedia Commons; full per-asset credits in production package):\n")
+_cred_target=min(200,len(_cred_seen))
 _room = 4950 - (len(pkg["description"]) - len(_old_cred)) - len(_cred_head)
-_entries=_cred_entries(_room)
-# Cure17 credits200: if <200 description credit entries fit, trim longest
+_entries,_cred_text,_cred_cap=_compact_credits22(_cred_seen,_room,_cred_target)
+# Cure17/22 credits200: if <200 grouped credit entries fit, trim longest
 # non-essential prose paragraphs (keep first line, chapters, link lines,
 # scorecard/affiliate/disclosure) until 200 fit or no trimmable prose.
-_cred_target=min(200,len(_cred_seen))
 while len(_entries) < _cred_target:
     _paras=pkg["description"].split("\n\n")
     _cand=[(len(_p),_i) for _i,_p in enumerate(_paras) if _i>0 and "http" not in _p and _old_cred not in _p and not re.match(r"^\d+:\d+",_p.strip()) and "scorecard" not in _p.lower() and "disclosure" not in _p.lower() and len(_p)>80]
     if not _cand: break
     _paras.pop(max(_cand)[1]); pkg["description"]="\n\n".join(_paras)
     _room = 4950 - (len(pkg["description"]) - len(_old_cred)) - len(_cred_head)
-    _entries=_cred_entries(_room)
-print(f"QC-PROOF cure17 credits200 entries {len(_entries)}/{len(_cred_seen)} target {_cred_target}",flush=True)
-assert len(_entries) >= _cred_target, f"SEND_BACK cure17 credits200 {len(_entries)}/{_cred_target} description room {_room}"
-_cred_line=_cred_head+"; ".join(_entries)
+    _entries,_cred_text,_cred_cap=_compact_credits22(_cred_seen,_room,_cred_target)
+print(f"QC-PROOF cure22 credits200 entries {len(_entries)}/{len(_cred_seen)} target {_cred_target} grouped chars {len(_cred_text)}/{_room} artist_cap {_cred_cap}",flush=True)
+assert len(_entries) >= _cred_target and len(_cred_text) <= _room, f"SEND_BACK cure22 credits200 {len(_entries)}/{_cred_target} description room {_room} chars {len(_cred_text)}"
+_cred_line=_cred_head+_cred_text
 assert _old_cred in pkg["description"], "SEND_BACK credits placeholder missing"
 pkg["description"]=pkg["description"].replace(_old_cred,_cred_line)
 _cred_seg=pkg["description"][pkg["description"].index("Photo credits"):]
