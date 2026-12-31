@@ -1729,7 +1729,20 @@ for _ch in _needs:
 # missing OCR = fail closed, never silent pass.
 import shutil as _sh17
 assert _sh17.which("tesseract"), "SEND_BACK cure17 tesseract missing - OCR gate cannot run"
-_OCR_DENY17 = ("ocr-timeout-reject",) + tuple(_CURE17_DENY) + ("£","€","¥","tesco","lidl","aldi","carrefour","farmacia","supermercado","kaufhaus","shopping centre")
+_OCR_DENY17 = ("ocr-timeout-reject",) + tuple(_CURE17_DENY) + ("tesco","lidl","aldi","carrefour","farmacia","supermercado","kaufhaus","shopping centre")
+# Cure19 (run 52960258493 FAILED: 47 OCR rejects, largely isolated
+# £/¥/€ tesseract-noise false positives on Ohio/US assets, replaced
+# 1/47 then unreplaceable): a currency glyph alone never rejects --
+# it rejects only with corroborating foreign text/lexicon in the
+# same OCR output. All other deny/non-Latin rules unchanged.
+_OCR_FOREIGN19 = ("tesco","lidl","aldi","carrefour","farmacia","supermercado","kaufhaus","shopping centre","pound","pounds","euro","euros","yen","quid","sainsbury","asda","morrisons","harrods","debenham","fenwick","selfridge","uniqlo","daikin","auchan","kaufland","eurospar","supermercato","centro comercial","grand magasin","warenhaus","boulangerie","patisserie","pharmacie","apotheke","drogerie","london","england","britain","british","tokyo","japan","japanese","beijing","china","chinese","paris","france","berlin","germany","madrid","spain","rome","italy","amsterdam","dublin","ireland")
+def _ocr_bad19(_txt):
+    _bad = [d for d in _OCR_DENY17 if d in _txt]
+    if any(_s in _txt for _s in ("£","€","¥")) and any(_w in _txt for _w in _OCR_FOREIGN19):
+        _bad.append("currency+foreign-lexicon")
+    if re.search(r"[\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]", _txt):
+        _bad.append("non-latin-ocr")
+    return _bad
 def _ocr_text17(_path):
     # Cure17 prevention (run 52952293257 FAILED tesseract 60s timeout on
     # full-size image): downscale to <=1600px before OCR, 20s timeout,
@@ -1754,7 +1767,7 @@ for _ch in _ppicks:
     _seen_hash = []
     for _t in list(_ppicks[_ch]):
         _txt = _ocr_text17(img_path[_t])
-        _bad = [d for d in _OCR_DENY17 if d in _txt] or (["non-latin-ocr"] if re.search(r"[\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]", _txt) else [])
+        _bad = _ocr_bad19(_txt)
         _h = _dhash17(img_path[_t]); _phash[_t] = _h
         _dupe = any(bin(_h ^ _o).count("1") <= 6 for _o in _seen_hash)
         if _bad or _dupe:
@@ -1777,10 +1790,21 @@ for _ocr_round in range(4):
         _cands = sorted([t for t in img_path if t not in _used_now and _series_pre(t) not in _ser_ch and _fit_pre(t, _ch, vis["meta"]) >= 5],
                         key=lambda t: (-_fit_pre(t, _ch, vis["meta"]), t))
         _repl = None
-        for _cand in _cands[:60]:
+        # Cure19 replacement-pool depth: ready alternates first (scan
+        # 200, was 60), then on-demand download from the unused pool
+        # (fit>=5, series-unique) up to 60 downloads per reject --
+        # cure18 died unreplaceable with ~123 pool titles never tried.
+        _deep = sorted([t for t in vis["meta"] if t not in img_path and t not in _DL_FAILED and t not in _used_now and _series_pre(t) not in _ser_ch and _fit_pre(t, _ch, vis["meta"]) >= 5],
+                       key=lambda t: (-_fit_pre(t, _ch, vis["meta"]), t))
+        _deep_tried = 0
+        for _cand in _cands[:200] + _deep[:160]:
+            if _cand not in img_path:
+                if _deep_tried >= 60: break
+                _deep_tried += 1
+                if not _dl(_cand): continue
+                print(f"QC-PROOF cure19 OCR replacement-pool deepened {_ch} +{_cand[:60]} tried {_deep_tried}", flush=True)
             _txt = _ocr_text17(img_path[_cand])
-            if any(d in _txt for d in _OCR_DENY17): continue
-            if re.search(r"[\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]", _txt): continue
+            if _ocr_bad19(_txt): continue
             _h = _dhash17(img_path[_cand])
             if any(bin(_h ^ _o).count("1") <= 6 for _o in _hash_ch): continue
             _repl = _cand; _phash[_cand] = _h; break
@@ -1792,7 +1816,7 @@ for _ocr_round in range(4):
         _seen_hash = []
         for _t in list(_ppicks[_ch]):
             _txt = _ocr_text17(img_path[_t])
-            _bad = [d for d in _OCR_DENY17 if d in _txt] or (["non-latin-ocr"] if re.search(r"[\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]", _txt) else [])
+            _bad = _ocr_bad19(_txt)
             _h = _dhash17(img_path[_t]); _phash[_t] = _h
             _dupe = any(bin(_h ^ _o).count("1") <= 6 for _o in _seen_hash)
             if _bad or _dupe:
