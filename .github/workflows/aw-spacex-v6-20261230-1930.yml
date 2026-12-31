@@ -1,0 +1,65 @@
+name: aw-spacex-v6-20261230-1930
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  segment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        segment: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core unzip > /dev/null
+      - name: fetch bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p bundle
+          gh release download aw-spacex-v6-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'manifest.json' -p 'render_segment.py' -p 'assets6.zip' -D bundle
+          cd bundle && unzip -q assets6.zip
+      - name: render segment
+        run: |
+          cd bundle && python3 render_segment.py ${{ matrix.segment }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aw6-seg-${{ matrix.segment }}
+          path: bundle/seg-*.mp4
+          retention-days: 3
+          if-no-files-found: error
+  assemble:
+    needs: segment
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core zip > /dev/null
+      - name: fetch ass voice
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p bundle/segs
+          gh release download aw-spacex-v6-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'captions-v6.ass' -p 'assemble.py' -D bundle
+          gh release download aw-spacex-v4-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'voice.mp3' -D bundle
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: aw6-seg-*
+          path: /tmp/segsdl
+          merge-multiple: true
+      - name: assemble final crf18 veryfast 3840x2160 -14LUFS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp /tmp/segsdl/seg-*.mp4 bundle/segs/
+          ls -lh bundle/segs
+          cd bundle && python3 assemble.py
+          sha256sum final-v6.mp4 | tee final-v6.sha256
+          zip -qr /tmp/aw6-frames.zip frames render-qc-v6.json
+          gh release upload aw-spacex-v6-20261230-1930 -R lentjay-AI-tech/fleet-render-probe final-v6.mp4 render-qc-v6.json final-v6.sha256 /tmp/aw6-frames.zip --clobber
+          ls -lh final-v6.mp4
