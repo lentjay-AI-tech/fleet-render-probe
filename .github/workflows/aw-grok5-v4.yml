@@ -13,7 +13,7 @@ jobs:
           mkdir -p bundle
           gh release download aw-grok5-v3 -R lentjay-AI-tech/fleet-render-probe -p 'bundle-v3.zip' -p 'bundle-v3.sha256' -D bundle
           gh release download aw-grok5-v4 -R lentjay-AI-tech/fleet-render-probe -p 'overlay-v4.zip' -p 'overlay-v4.sha256' -D bundle
-          cd bundle && sha256sum -c bundle-v3.sha256 && sha256sum -c overlay-v4.sha256 && unzip -q -o bundle-v3.zip && unzip -q -o overlay-v4.zip && unzip -q -o footage/assets-v4.zip && python3 render_segment.py ${{ matrix.segment }}
+          cd bundle && sha256sum -c bundle-v3.sha256 && sha256sum -c overlay-v4.sha256 && unzip -q -o bundle-v3.zip && unzip -q -o overlay-v4.zip && unzip -q -o footage/assets-v4.zip && gh release download aw-grok5-v4 -R lentjay-AI-tech/fleet-render-probe -p render_segment.py -D . --clobber && python3 render_segment.py ${{ matrix.segment }}
       - uses: actions/upload-artifact@v4
         with: {name: "awg5v4-seg-${{ matrix.segment }}", path: "bundle/seg-*.mp4", retention-days: 3, if-no-files-found: error}
   assemble:
