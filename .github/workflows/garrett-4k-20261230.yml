@@ -1,0 +1,37 @@
+name: garrett-4k-20261230
+on:
+  push:
+    branches: [garrett-4k-20261230]
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reassemble and sha-verify source
+        run: |
+          cat garrett-4k-20261230/part-00 garrett-4k-20261230/part-01 garrett-4k-20261230/part-02 garrett-4k-20261230/part-03 garrett-4k-20261230/part-04 > source.mp4
+          echo "c317267cb6fd2342c91787a90e0ab5ef8c03ee0ba7a93b0bffb13d3e30b1d7ea  source.mp4" | sha256sum -c -
+          ls -lh source.mp4
+      - name: Ensure ffmpeg
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - name: Encode 4K derivative exact params
+        run: |
+          ffmpeg -y -i source.mp4 -vf scale=2160:3840 -c:v libx264 -crf 28 -maxrate 2173595 -bufsize 4347190 -c:a copy -movflags +faststart garrett-ace-300-final-v3-4k.mp4
+      - name: Probe derivative
+        run: |
+          ffprobe -v error -show_entries format=duration,bit_rate,size -show_entries stream=codec_name,width,height -of default=noprint_wrappers=1 garrett-ace-300-final-v3-4k.mp4 | tee probe.txt
+          sha256sum garrett-ace-300-final-v3-4k.mp4 | tee -a probe.txt
+          ls -lh garrett-ace-300-final-v3-4k.mp4
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: garrett-4k-20261230
+          path: |
+            garrett-ace-300-final-v3-4k.mp4
+            probe.txt
+      - name: Bitrate ceiling gate 2500000
+        run: |
+          BR=$(ffprobe -v error -show_entries format=bit_rate -of csv=p=0 garrett-ace-300-final-v3-4k.mp4)
+          echo "bit_rate=$BR ceiling=2500000"
+          test "$BR" -le 2500000
