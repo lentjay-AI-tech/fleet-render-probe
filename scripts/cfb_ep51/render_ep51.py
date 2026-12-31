@@ -191,7 +191,13 @@ def _plan_visuals(_pool, _needs, _meta):
     _pool = [t for t in _pool if not t.startswith("local:") and _vis_content_ok(t, str((_meta.get(t) or {}).get("description") or ""))]
     _fit = {t: {ch: _fit_terms(t, ch) for ch in _needs} for t in _pool}
     _vers = {t: sum(1 for ch in _needs if _fit[t][ch] >= 5) for t in _pool}
-    _order = sorted(_needs, key=lambda ch: sum(1 for t in _pool if _fit[t][ch] >= 5) / max(_needs[ch], 1))
+    # Cure13 (run 52901538308 pool 632 plan 390/390 mean 5.68 fit3 6, all
+    # 6 in The Last Three Stores need 11): ratio ordering served the
+    # small-need scarce chapter LAST (fit>=5/11 ratio looks healthy) while
+    # Cold Open/Civilization/Chapter Eleven/Lessons consumed the shared
+    # closed/abandoned/empty titles. Order by absolute surplus
+    # (fit>=5 candidates - need) ascending: most-constrained first.
+    _order = sorted(_needs, key=lambda ch: sum(1 for t in _pool if _fit[t][ch] >= 5) - _needs[ch])
     _used = set(); _ser = {}; _picks = {}
     for _ch in _order:
         _cand = sorted([t for t in _pool if t not in _used], key=lambda t: (-_fit[t][_ch], _vers[t], t))
@@ -461,6 +467,18 @@ try:
         _seed_pool(json.load(open(_seed_path)), "cure12-backfill-seed")
 except Exception as _e:
     print("visuals seed cure12 fail", type(_e).__name__, str(_e)[:120], flush=True)
+# Cure13 backfill seed: run 52901538308 fit3 6/390 all in The Last Three
+# Stores (need 11, only 5 fit>=4 picked) at pool 632. 12 titles harvested
+# offline via allimages-prefix + categorymembers (index-backed, not
+# cirrussearch), same _vis_content_ok/license/dimension filters, fit>=6
+# for The Last Three Stores, series cap 2, foreign titles pruned;
+# every title re-verified in _seed_pool.
+try:
+    _seed_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cure13-backfill-seed.json")
+    if os.path.isfile(_seed_path):
+        _seed_pool(json.load(open(_seed_path)), "cure13-backfill-seed")
+except Exception as _e:
+    print("visuals seed cure13 fail", type(_e).__name__, str(_e)[:120], flush=True)
 # --- Cure4 source rotation: Openverse (no key) + Pixabay (key only if
 # PIXABAY_API_KEY secret is wired into env; name only, never logged).
 def _alt_add(_title, _url, _lic, _art, _src_url, _ci, _source):
@@ -554,7 +572,7 @@ def _loc(_q, _ci, _cap):
                            str(_r.get("url") or _r.get("id") or ""), _ci, "loc")
     print(f"visuals loc ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
     return _added
-_COMMONS_CATS = ["Empty shelves","Dead malls","Discount stores","Department stores in Ohio",
+_COMMONS_CATS = ["Closed shops in the United States","Abandoned shops in the United States","Vacant shops in Ohio","Closed shops","Abandoned shops","Empty shelves","Dead malls","Discount stores","Department stores in Ohio",
  "Drugstores in the United States","Shopping mall interiors in Ohio","Abandoned shopping malls",
  "Former department stores","Defunct department stores of the United States","Shopping malls in Ohio",
  "Interiors of supermarkets in Ohio","Main streets in Ohio","Downtown Cleveland","Downtown Columbus, Ohio",
@@ -628,7 +646,7 @@ def _commons_cat(_ci, _cap):
         if not _cont or _pages >= 6:
             _COMMONS_STATE["cat_idx"] += 1; _COMMONS_STATE["cat_cont"] = None
     return _added
-_COMMONS_PREFIXES = ["Closed store","Closed department store","Closed discount store","Closed supermarket","Closed shopping mall","Closed mall","Closed retail","Closed grocery","Closed drugstore",
+_COMMONS_PREFIXES = ["Abandoned shop","Closed shop","Empty shop","Lima mall","Closed grocery store","Closed store","Closed department store","Closed discount store","Closed supermarket","Closed shopping mall","Closed mall","Closed retail","Closed grocery","Closed drugstore",
  "Abandoned store","Abandoned department store","Abandoned supermarket","Abandoned shopping mall","Abandoned mall","Abandoned retail","Abandoned storefront",
  "Empty store","Empty department store","Empty supermarket","Empty shopping mall","Empty shelves","Empty retail","Empty storefront",
  "Vacant store","Vacant department store","Vacant storefront","Vacant retail",
@@ -725,6 +743,11 @@ for _ci in range(1, 17):
     _pok, _pp, _ps, _pm, _pf3, _pf4, _pd = _plan_stats(list(vis["meta"]), _NEEDS_APPROX, vis["meta"])
     if _pok and len(vis["meta"]) >= 500:
         print(f"visuals chapter-floor sourcing skip cure11 plan PASS pool {len(vis['meta'])} mean {_pm:.2f} fit3 {_pf3}", flush=True); break
+    if len(vis["meta"]) >= 560 and _pm >= 4.9 and _pf3 <= 12:
+        # Cure13: seed pool 607 + 3600s generic harvest net +25 still fit3 6
+        # (deficit is chapter-specific, generic titles do not cure it).
+        # Skip generic sourcing; scarce backfill rounds decide.
+        print(f"visuals chapter-floor sourcing skip cure13 near-PASS pool {len(vis['meta'])} mean {_pm:.2f} fit3 {_pf3} -- scarce backfill decides", flush=True); break
     if len(vis["meta"]) >= 650:
         print(f"visuals chapter-floor sourcing skip pool {len(vis['meta'])}>=650 (cure9; backfill shares)", flush=True); break
     for _q in [_VIS_Q3[_ci-1]] + _VIS_GLOBAL:
@@ -746,9 +769,11 @@ for _round in range(8):
         _pok, _pp, _ps, _pm, _pf3, _pf4, _pd = _plan_stats(list(vis["meta"]), _NEEDS_APPROX, vis["meta"])
         if _pok and len(vis["meta"]) >= 500:
             print(f"visuals top-up stop cure11 plan PASS pool {len(vis['meta'])} mean {_pm:.2f} fit3 {_pf3} fit4 {_pf4}", flush=True); break
+        if len(vis["meta"]) >= 560 and _pm >= 4.9 and _pf3 <= 12:
+            print(f"visuals top-up stop cure13 near-PASS pool {len(vis['meta'])} mean {_pm:.2f} fit3 {_pf3} -- scarce backfill decides", flush=True); break
         _rotate(_q, 1, 40); _time.sleep(1)
     _pok, _pp, _ps, _pm, _pf3, _pf4, _pd = _plan_stats(list(vis["meta"]), _NEEDS_APPROX, vis["meta"])
-    if (_pok and len(vis["meta"]) >= 500) or len(vis["meta"]) >= 650 or _src_expired("top-up-round"): break
+    if (_pok and len(vis["meta"]) >= 500) or len(vis["meta"]) >= 650 or _src_expired("top-up-round") or (len(vis["meta"]) >= 560 and _pm >= 4.9 and _pf3 <= 12): break
     print(f"visuals top-up round {_round} pool {len(vis['meta'])} <650, next offset round", flush=True)
     _wait = max(20, min(620, _COMMONS_STATE["search_paused_until"] - _time.time()))
     if _wait > 20: print(f"visuals top-up waiting {_wait:.0f}s for search circuit reopen (cure12)", flush=True)
@@ -1487,6 +1512,12 @@ _SCARCE_Q = {"Cold Open": ["closed store storefront", "empty storefront Ohio", "
  "The Last Three Stores": ["closed storefront Ohio", "abandoned storefront main street", "empty retail store interior"],
  "Lessons of the File": ["empty storefront main street", "closed storefront", "vacant retail store"]}
 _pool_sourced = len(vis["meta"])
+# Cure13: backfill rounds added 0/round -- cirrussearch too-busy AND the
+# 3600s sourcing deadline had already expired in generic top-up, so every
+# _rotate returned 0 and pool froze at 632 for 7 rounds. Extend the
+# deadline for deficit-only backfill and harvest index-backed
+# categorymembers/allimages first (they answer while search is too-busy).
+_SRC_DEADLINE = max(_SRC_DEADLINE, _time.time() + 1800)
 for _bf_round in range(7):
     _pok, _ppicks, _pscores, _pmean, _pfit3, _pfit4, _pdef = _plan_stats(list(vis["meta"]), _needs, vis["meta"])
     print(f"QC-PROOF cure11 pre-download plan round {_bf_round} pool {len(vis['meta'])} plan {len(_pscores)}/{_shots_need} mean {_pmean:.2f} fit3 {_pfit3} fit4 {_pfit4} defects {_pdef}", flush=True)
@@ -1494,6 +1525,8 @@ for _bf_round in range(7):
     if _bf_round == 6 or _time.time() - _DL_T0 > 2700:
         assert False, f"SEND_BACK cure11 pre-render fit gate plan {len(_pscores)}/{_shots_need} mean {_pmean:.2f} fit3 {_pfit3} defects {_pdef} -- backfill shortfall, no shot rendered"
     for _ch in list(_pdef) or ["Cold Open"]:
+        _commons_cat(name2idx.get(_ch, 1), 30)
+        _commons_prefix(name2idx.get(_ch, 1), 30)
         for _q in _SCARCE_Q.get(_ch, ["closed store storefront Ohio", "empty department store"]):
             _rotate(_q, name2idx.get(_ch, 1), 30); _time.sleep(2)
 _pool_sourced = len(vis["meta"])
