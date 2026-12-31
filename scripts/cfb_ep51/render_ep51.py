@@ -142,9 +142,11 @@ _CURE4_REJECT = ('File:-2019-10-09 Hughes electrical, Cromer retail park, Holt R
 _CURE9_REJECT = ('File:Main Street, looking East from Paint Street, Chillicothe, Ohio - DPLA - e12327e66813b8dd4057ca5d689c75a3 (page 2).jpg', 'File:Empty butter shelves in AH Delft 01.jpg', "File:Bailey's Great Department Store, Ontario and Prospect, Cleveland, Ohio. - DPLA - 342d2aa01e504f2e02ab4bdbd390e987 (page 1).jpg", 'File:Former Sears Department store at Salem Mall, Trotwood, Ohio.jpg', 'File:Historic Hamilton Mercantile Lofts.jpg', "File:Lowenstine's Department Store, June 1906 - Valparaiso, Indiana (22803033089).jpg", "File:Lowenstine's Department Store, 1911 - Valparaiso, Indiana (4176389671).jpg", 'File:Hotel Millikin, Main Street and Wooster Street, Bowling Green, OH - 52098619637.jpg', "File:Lowenstine's Department Store, 1905 - Valparaiso, Indiana (4176389349).jpg", 'File:Hotel Millikin, Main Street and Wooster Street, Bowling Green, OH - 52393006077.jpg', "File:Hleb-Sol' — discount store in Irkutsk oblast' 2026.jpg", 'File:Kntetsu Department Store B1 2014.jpg', 'File:2018 Odakyu Department Store Shinjuku Store 1.jpg', 'File:Harrods department store - geograph.org.uk - 7042880.jpg', 'File:4F of north building, Hangzhou Department Store 202606.jpg', 'File:Central Co-operative Department Store, Huddersfield - geograph.org.uk - 4208686.jpg', 'File:KINTETSU Department Store Ikoma store.jpg', 'File:2018 Odakyu Department Store Shinjuku Store 2.jpg', 'File:Borders Book Store in Queensbay Mall, Penang (9).jpg', 'File:Cairo Tiring department store building DSCF8695.jpg', 'File:Fenwick department store, Brent Cross, September 2021.jpg', 'File:HK 南區 Southern District 瀑布灣 Waterfall Bay 華貴邨 Wah Kwai Estate 華貴坊商場 Noble Square shopping mall shop ParknShop Supermarket empty milk goods March 2022 Px3 01.jpg', 'File:HK 南區 Southern District 瀑布灣 Waterfall Bay 華貴邨 Wah Kwai Estate 華貴坊商場 Noble Square shopping mall shop ParknShop Supermarket fresh meat empty March 2022 Px3.jpg', 'File:Interior of Asian food shop at Heikintori empty of people on an afternoon in March 2026.jpg', "File:Ohio. (to accompany) The Columbian World's Fair atlas ... Published for- Wood Brothers Cash Store ... Unadilla, New York. (IA dr ohio-to-accompany-the-columbian-worlds-fair-atlas-published-for-wo-1773058).jpg", "File:Colourful storefronts on Oliver's main street (14680594521).png", "File:Macy's downtown Miami, historic Burdine's Department Store building.jpg", 'File:Aerial view of Great Western Shopping Center, Columbus, Ohio - DPLA - 70c20c32d5a401d8d2a75483b3fab846 (page 2).jpg', 'File:Bricked-up, vacant storefronts (18795860756).jpg', 'File:Former Buckle; Tri-County Mall; Cincinnati OH.jpg', 'File:Express Store Closing inside Southern Park Mall.jpg', 'File:Former Finish Line; Exton Square Mall; Exton PA.jpg', 'File:Former Apple Store; Fayette Mall; Fayetteville KY.jpg', 'File:Former Auntie Annes; Exton Square Mall; Exton PA.jpg', 'File:Former Crazy 8; Exton Square Mall; Exton PA.jpg', 'File:Debenham and Freebody department store - geograph.org.uk - 8313344.jpg', 'File:Former department store - geograph.org.uk - 7617854.jpg', 'File:Department store (2) - geograph.org.uk - 7875835.jpg', 'File:Former department store - geograph.org.uk - 5081674.jpg', 'File:Debenhams department store - geograph.org.uk - 7392041.jpg', 'File:Co-operative Department Store, Newgate Street (geograph 1676410).jpg', 'File:Former site of Odakyu Department Store Shinjuku Main Store 2024-03-24.jpg', 'File:Atkinsons Department Store - geograph.org.uk - 8300522.jpg', 'File:Hanshin Department Stores Umeda Main Store (New & Former).jpg', 'File:06 Thermal insulation retrofit works on a department store building with mineral wool and Aluthermo aluminium composite mat.jpg', 'File:Former Co-Op Department Store, London Road, Brighton (January 2010).JPG', 'File:Fujisaki Department Store main building 2022.jpg', 'File:Chas. C. Wells, Druggist, New Brunswick, N.J. Interior of the Drugstore, from Robert N. Dennis collection of stereoscopic views.png', 'File:Chas. C. Wells, Druggist, New Brunswick, N.J. Interior of the Drugstore, from Robert N. Dennis collection of stereoscopic views.jpg', "File:Interior of Helmbold's Drugstore, Broadway, from Robert N. Dennis collection of stereoscopic views.png", 'File:HK 北角 North Point 新都城大廈 Metropole Building department store interior Mitsubishi escalators Jan-2013.JPG', 'File:Aerial photograph of Ming Yao Department Store 20200524.jpg', 'File:Martin Luther King, Jr. National Historic Site, Brown-Hayes Department Store, 461-467 Edgewood Avenue Northeast, Atlanta, Fulton County, GA HABS GA,61-ATLA,53- (sheet 1 of 7).png', 'File:Martin Luther King, Jr. National Historic Site, Brown-Hayes Department Store, 461-467 Edgewood Avenue Northeast, Atlanta, Fulton County, GA HABS GA,61-ATLA,53- (sheet 6 of 7).png', 'File:Lazarus Department Store - DPLA - a24980336d8d89b4e33fd48a882fed3a.jpg', 'File:Lazarus Department Store - DPLA - 260d9079f58a434fb782d892b2e23674.jpg', "File:Macy's Department store Herald Square (8403806690).jpg", 'File:Choate Department Store plaque.jpg', 'File:Genshin Impact Teyvat Goods Store Chicago 2026.jpg', 'File:20260204 MUJI at 360 Shopping Plaza, Guomao.jpg', 'File:ABC department store at ABC shopping center, Achrafieh, Beirut, September 2022 01.jpg', 'File:AutoZone in Southside Shopping Plaza, Tallahassee, Florida.jpg', "File:Barcelona - Gran Via de les Corts Catalanes - Plaça d'Espanya - Arenas de Barcelona (1900, Shopping Mall since 2011) - Interior Views 02.jpg", "File:Barcelona - Gran Via de les Corts Catalanes - Plaça d'Espanya - Arenas de Barcelona (1900, Shopping Mall since 2011) - View NE towards Sagrada Família.jpg", 'File:Barcelona - carrer de la Diputació - Arenas de Barcelona (1900, Shopping Mall since 2011) - Panorama View on Parc de Joan Miró - Torre Allianz, Barcelona 01.jpg', 'File:Dirigible Shopping Mall 01.jpg', 'File:Dirigible Shopping Mall 03.jpg', 'File:GR Shopping Mall, east section (20210424130747).jpg', 'File:GR Shopping Mall, east section (20210424130820).jpg', 'File:Galeria shopping mall interior 01.jpg', 'File:Galeria shopping mall interior 04.jpg', 'File:Abandoned shopping complex in Garuda Wisnu Kencana.jpg', 'File:Judenboykott 1933-04 Anti-Semitic Nazi boycott of Jewish businesses shops Berlin SA Sturmabteilung propaganda terror action Kauft nicht bei Juden Closed entrance Tietz Department Store Posters BrownshirNarodowe Archiwum Cyfrowe 3 1 0 17.jpg', 'File:Sears Dover Mall closing sale.jpg', 'File:00 2796 GUM department store in Moscow.jpg', 'File:00 3804 GUM department store in Moscow.jpg', 'File:1897 - Hess Brothers Department Store - China Department - Allentown PA.jpg', 'File:Darukhana ( Darukhaneh) - drugstore - Neon.JPG', 'File:Drugstore and Clothing store - panoramio.jpg', 'File:Drugstore, original building Aug07 - panoramio.jpg', 'File:Dm drugstore, 2020 Albertirsa.jpg', 'File:-2019-11-15 Mr Fifty discount store, Station road, Sheringham.JPG', 'File:2018-06-18 QD discount store, Market Place, North Walsham.JPG', 'File:Bicycle parking at the Biedronka discount store in Tomaszów Mazowiecki, Panfil Street.jpg', 'File:Bicycles parked in front of the Biedronka discount store in Tomaszów Mazowiecki, Poland.jpg', 'File:Hole in sidewall following car crash, vacant rowhouse with commercial storefront, 701 E. Preston Street, Baltimore, MD 21202 (49095268616).jpg', 'File:Hole in sidewall following car crash, vacant rowhouse with commercial storefront, 701 E. Preston Street, Baltimore, MD 21202 (49095457382).jpg', 'File:Former Waldenbooks at the Blue Hen Corporate Center and Mall.jpg', 'File:Former Cinnabon; Exton Square Mall; Exton PA.jpg', "File:Front view of the Arran Mall's interior, Ayr.jpg", 'File:DeWitt Hotel (L) and Fords Store Durham NY.jpg', 'File:Chicago Ridge Mall 2.jpg', 'File:AliaNTanJayLondonderryMall.jpg', 'File:Construction of the Big Bear grocery store in Graceland shopping center - DPLA - 9c7597a5903a2c615232770685044267.jpg', "File:Former Macy's store, SW Plaza, lower interior entrance 2022-01-06.jpg", 'File:Former VINTAGE Disney Store; Oxford Valley Mall.jpg', 'File:Closed convenience store, Camborne, Cornwall, May 2025 (2).jpg', "File:Hudson's Bay - Store closing sale - 20250524 - 10.jpg", "File:Hudson's Bay - Store closing sale - 20250524 - 03.jpg", 'File:Toys "R" Us Store Closing 04.jpg', 'File:Toys "R" Us Store Closing 01.jpg', 'File:Sears - Martinsburg Mall (5910280397).jpg', "File:Nina's Department and Variety Store - panoramio.jpg", "File:Northbrook, Ontario 1928 - Thompson's Variety Store (14070420742).jpg", "File:Ganser's Variety Store Site - panoramio.jpg", 'File:Eco-Shop (Jalan Aman).jpg', 'File:Sears - Martinsburg Mall (5910275033).jpg', 'File:Mini So Yuen Long Store 2015.jpg', 'File:20110501MacauShopClosed.jpg', 'File:Former Co-op department store, Corporation Street, Coventry - geograph.org.uk - 7681191.jpg', "File:Boscov's department store, Wilkes-Barre, Pennsylvania.jpg", 'File:Headquarters of Fukudaya Department Store Co.,Ltd.jpg', 'File:Department store, by J. H. Abbott.png', 'File:Five Dime Taipei Store 20101227a.jpg', 'File:Five Dime Taipei Store 20090719.jpg', 'File:Daimaru Fukuoka-Tenjin Department Store 20171111.jpg', 'File:Department store, Staryi Saltiv (01).jpg', 'File:Five & Dime General Store (Santa Fe, New Mexico) 001.jpg', 'File:Department store, Staryi Saltiv (02).jpg', 'File:Five Dime Taipei Store 20101227b.jpg', 'File:Empty chips shelves in AH Delft 02.jpg', 'File:Empty shelves in Don Quijote Shin-Okubo Eki-Mae Branch affected by Typhoon Hagibis 20191011 133321.jpg', "File:Empty shelves in Hudson's Bay.jpg", 'File:AKIBA Storefront - Antwerp-Central - 12-12-2023.jpg', 'File:Mercato supermarket storefront at The Waterfront Shoppes (261108).jpg', 'File:Robinsons Supermarket (Robinsons Place Las Piñas branch) storefront.jpg', 'File:SM Supermarket (SM Southmall branch) storefront.jpg', "File:Kingsdale Shopping Center Macy's - Lazarus 02.jpg", 'File:SM Supermarket BF Parañaque storefront (Front part).jpg', 'File:SM Supermarket BF Parañaque storefront (Back part).jpg', 'File:Aerial views of Bexley Square Shopping Center - DPLA - 23c12e0aa42fa12be75fc096db22d355 (page 3).jpg', "File:Kingsdale Shopping Center Macy's - Lazarus 03.jpg", 'File:Central Point Shopping Center - DPLA - c8e4c430fb3d76ecde0815337282ed3e (page 2).jpg', 'File:East Pointe Shopping Center - panoramio.jpg', 'File:Store closing sale (26037002023).jpg', 'File:Store closing sale (26367425430).jpg', 'File:Gymboree Going Out Of Business Sale Dadeland Mall Miami (46907682592).jpg', "File:Escalators inside Macy's at Streets of Tanasbourne during store closure sale.jpg", 'File:Fujimaru Department Store.JPG', 'File:Kendals Department Store (51151661444).jpg', 'File:HK SW Sheung Wan Des Voeux Road Central Li Po Chun Chambers Building shop Sincere Department Store March 2026 N13P 02.jpg', 'File:GUM department store (19972709151).jpg', 'File:Old Department Store with New Look - panoramio.jpg', 'File:HERBERGERS DEPARTMENT STORE ON MINNESOTA STREET IN NEW ULM, MINNESOTA. STORE OFFICIALS RESTORED AND UNIFIED THREE... - NARA - 558129.jpg', "File:Former Hudson's Bay Company department store 674 Granville Street Vancouver BC V6C 3J3 Canada.jpg", 'File:HK SW Sheung Wan Des Voeux Road Central Li Po Chun Chambers Building shop Sincere Department Store March 2026 N13P 01.jpg', 'File:Former Wickhams Department Store (6877334205).jpg', 'File:BJ 北京 Beijing 王府井大街 Wangfujing Street 東安市場 Dongan Department Store 新中國兒童用品商店 New China Children Store Aug-2010.JPG', 'File:Judenboykott 1933-04 Anti-Semitic Nazi boycott of Jewish businesses shops Berlin SA Sturmabteilung propaganda terror action Hemdenmatz Kauft nicht bei Juden Block store entrance Narodowe Archiwum Cyfrowe 3 1 0 17 12415 34413 retouced ph.jpg', 'File:Famous West End store - geograph.org.uk - 6124753.jpg', 'File:Hankyu Department Store Umeda Osaka Japan1982-4-25.jpg', 'File:Best Denki, Yao Chichibu Store, Chichibu, Saitama-20240331.jpg', 'File:Former Co-Op Department Store Building, London Road, Brighton (October 2014) (4).JPG', 'File:Former Co-Op Department Store Building, London Road, Brighton (October 2014) (5).JPG', "File:Columbia - Mimnaugh's Department Store.jpg", 'File:Big Discount Bargain Store - geograph.org.uk - 7549875.jpg', 'File:Buyrite Discount Store, Station Road, Kenilworth.jpg', 'File:Discount Tire Co. Store, Ann Arbor, Michigan.JPG', 'File:Discount store Biedronka, Farbiarska Street in Tomaszów Mazowiecki.jpg', 'File:We provide shopping carts for your convenience. Please return them to the store or cart corrals. (26037001613).jpg', "File:A shop assistant shows a customer a luminous flower in Selfridge's department store, London. These flowers were one of numerous blackout accessories available in 1940 to make pedestrians more visible on the dark street D73.jpg", 'File:Ballard - Safeway Store.jpg', 'File:Beijing Department Store-20071019-RM-213355.jpg', "File:Cienfuegos - Men's Department Store, El Sport 01.jpg", "File:Cienfuegos - Men's Department Store, El Sport 02.jpg", 'File:Clothing store interior.jpg', 'File:Cooper & Levy store, 104-106 1st Ave S near Yesler Way Seattle, ca 1897 (SEATTLE 3093).jpg', 'File:DLT Department Store 02.jpg', 'File:DLT Department Store 1.jpg', 'File:DLT Department Store interiors 14.jpg', 'File:DLT Department Store interiors 20.jpg', 'File:Darkhan Department Store (2025).jpg', 'File:Department Store, Peebles - geograph.org.uk - 7466401.jpg', 'File:Department store (1) - geograph.org.uk - 7875822.jpg', 'File:Eliseevskiy store interior, Moscow. Alcohol department 2. (24575140289).jpg')
 # Cure16 (judges SEND_BACK visuals74: foreign signage pervasive Hebrew/Chinese/Cyrillic/UK £/Tesco-type/Super Metro/Beko/Versace/Movenpick in render 52922681662): exact-reject 77 cure15-used foreign/mismatch/unverifiable assets from piece-manifest (Commons title+description+categories audited 390/390).
 _CURE16_REJECT = ('File:Abandoned stores in the fourth floor.jpg', 'File:Abandoned stores.jpg', 'File:General store (4805277202).jpg', 'File:General store (Éma of Bhutan).jpg', 'File:Empty shelves at Yonghui Supermarket on its last day of closure.jpg', 'File:Empty-Shelves-P1630832.jpg', 'File:Empty-Shelves-P1630833.jpg', 'File:Empty-Shelves-Rationing-P1630298.jpg', 'File:Discount Appliance store, Darley Street, Bradford (8th December 2014).jpg', 'File:Store shelves.jpg', 'File:Main Street Tokio - DPLA - b3183f02fa97350f68c922b1c5e6e73b.jpg', 'File:Drugstore - Su Tomesen (49181888191).jpg', 'File:Drugstore Centrum at ulica Swietojańska, Gdynia.jpg', 'File:Drugstore beetle 03.jpg', 'File:Discount Drug Store Waterford Plaza, 2026 (01).jpg', 'File:Candy in store 2.jpg', 'File:Cloud Line Shopping Mall Vacant Store.jpg', 'File:Former shopping mall buildings in Kinski Rozdory.jpg', 'File:Shopping mall (2167047127).jpg', 'File:Shopping mall Akropolis in Kaunas 02.JPG', 'File:Shopping mall Akropolis in Kaunas 07.JPG', 'File:Shopping mall De Tuinen Naaldwijk 2019 2.jpg', 'File:Shopping mall II (2167638236).jpg', 'File:Shopping mall In Coban.jpg', 'File:Shopping mall Op de brouwerij Enschede 2019.jpg', 'File:Shopping mall.jpg', 'File:Grocery store "Sterkh" at Brodneva Street (01).jpg', 'File:Grocery store "Sterkh" at Brodneva Street (02).jpg', 'File:Grocery store (Vegetable) Hyderabad, India.jpg', 'File:Grocery store Syria 1995 VB.jpg', 'File:Crockery department at Buss and Co. grocery store, Bundaberg, Queensland, 1907 (6978246169).jpg', 'File:Department store "Krasnodar".jpg', 'File:Super Metro Pacific Mall Lucena Storefront.jpg', 'File:Department store Belgrade IMG 4234.jpg', 'File:Department store Belgrade IMG 4241.jpg', 'File:Abandoned shop houses - Jambi City Ring Road, Kotabaru, Jambi City, Province of Jambi.jpg', 'File:Abandoned shop in Suchowo 2024.jpg', 'File:Abandoned shop, Orrell, Merseyside.jpg', 'File:Aleppo 1996. Three-wheeler. Closed shop. Spielvogel Archiv.jpg', 'File:Empty bread shelf at supermarket.jpg', 'File:Abandoned shopping parade on the Aire Walk Estate, Knottingley (29th November 2023).jpg', 'File:Empty storefront in the Langestraat, Winschoten (2020) 01.jpg', 'File:Empty storefront in the Langestraat, Winschoten (2020) 03.jpg', 'File:Closed stores due to anti CAA NRC protests Shaheen Bagh 2020.jpg', 'File:Empty grocery stores in Stepanakert during the blockade of the Republic of Artsakh (1).jpg', 'File:Empty store at the Rio de Janeiro building.jpg', 'File:Empty store on Garema Place February 2025.jpg', 'File:Boardmans storefront.jpg', 'File:Empty shelves at Yonghui Supermarket before closing.jpg', 'File:Empty store-front for sale and for hire, Winschoten (2018).jpg', 'File:GAME unit in the Pentagon Shopping Centre.jpg', 'File:Shopping center (16272761317).jpg', 'File:Shopping center, Wilanow, 219, Przyczolkowa Street.jpg', 'File:Shopping, Granville Island (7802606270).jpg', 'File:Shopping, Rilská str, Prague Modřany.jpg', 'File:Shopping-Center und Wohnungen.jpg', 'File:Shopping-Queen-Bus.jpg', 'File:Shopping-Raststätte Würenlos in Fahrtrichtung Zürich.jpg', 'File:Shopping-Santiago-Parque-Orange-Bench-2024.jpg', 'File:Shopping-Strip,-MetungRd, Vic.jpg', 'File:Shopping-alterpont.jpg', 'File:Grocery store (25058431161).jpg', 'File:Grocery store (51854049533).jpg', 'File:Drugstore Funky (5423152561).jpg', 'File:Closed mall (9429173195).jpg', 'File:DZ6 2542 A narrow cluttered electronics shop aisle lined with shelves of components spools of wire and glass display cases overflowing with parts.jpg', 'File:DSC 8385 Quiet main street at night lined with small shops and lit storefronts.jpg', 'File:Discount red sign board in the store.jpg', 'File:Dead mall 195132.jpg', 'File:GroceryStoreEggs3.jpg', 'File:GroceryStoreEggs4.jpg', 'File:Department store - Phone photo (39648664985).jpg', 'File:Abandoned mall.jpg', 'File:Abandoned shopping cart.jpg', 'File:DFC 1772 Dimly lit row of closed storefronts and market stalls along a quiet empty street at night.jpg', 'File:Empty stores.jpg', 'File:Person shopping for kitchen items in a store while looking at bowls and towels on a shelf.jpg')
-_DESC_DENY = ('tesco', 'lidl', 'aldi', 'carrefour', 'auchan', 'eurospar', 'kaufland', 'rewe', 'edeka', 'netto', 'billa', 'migros', 'sainsbury', 'asda', 'morrisons', 'dunnes', 'supervalu', 'uniqlo', 'odakyu', 'fancl', 'daikin', 'farmacia', 'beijing', 'entetsu', 'debenhams', 'guildford', 'surrey', 'cienfuegos', 'fenwick', 'harrods', 'kintetsu', 'zabka', "hudson's bay", 'muji', 'arabic', 'cyrillic', 'japan', 'tokyo', 'china', 'shanghai', 'korea', 'taiwan', 'hong kong', 'singapore', 'malaysia', 'thailand', 'vietnam', 'in india', 'india,', 'russia', 'ukraine', 'poland', 'germany', 'france', 'spain', 'italy', 'london', 'england', 'scotland', 'wales', 'ireland', 'canada', 'toronto', 'vancouver', 'mexico', 'brazil', 'argentina', 'chile', 'peru', 'colombia', 'egypt', 'morocco', 'turkey', 'israel', 'dubai', 'qatar', 'saudi', 'indonesia', 'philippines', 'pakistan', 'bangladesh', 'sri lanka', 'nepal', 'myanmar', 'cambodia', 'laos', 'mongolia', 'kazakhstan', 'uzbekistan', 'armenia', 'azerbaijan', 'belarus', 'lithuania', 'latvia', 'estonia', 'finland', 'sweden', 'norway', 'denmark', 'netherlands', 'belgium', 'switzerland', 'austria', 'portugal', 'greece', 'hungary', 'romania', 'bulgaria', 'croatia', 'serbia', 'slovakia', 'slovenia', 'czech', 'albania', 'macedonia', 'montenegro', 'bosnia', 'moldova', 'iceland', 'malta', 'cyprus', 'luxembourg', 'australia', 'new zealand', '£', '€', '¥', 'super metro', 'beko', 'versace', 'movenpick', 'mövenpick', 'yonghui', 'kaunas', 'naaldwijk', 'coban', 'cobán', 'enschede', 'kinski', 'jambi', 'suchowo', 'merseyside', 'aleppo', 'knottingley', 'west yorkshire', 'united kingdom', 'langestraat', 'winschoten', 'shaheen bagh', 'stepanakert', 'artsakh', 'rio de janeiro', 'garema', 'shopping centre', 'wilanow', 'wilanów', 'prague', 'zürich', 'metung', 'reykjavík', 'reykjavik', 'kalach-na-donu', 'port-au-prince', 'sofia', 'vincom', 'dong khoi', 'münchen', 'playa de las américas', 'parque santiago', 'granville island', 'beetle', 'lasioderma', 'oil on canvas', 'paintings by', 'miniature objects', 'western australia', 'hebrew', 'tel aviv', 'bhutan', 'bradford', 'tokio', 'gdynia', 'sterkh', 'brodneva', 'hyderabad', 'syria', 'bundaberg', 'queensland', 'krasnodar', 'lucena', 'belgrade', 'buenos aires', 'eskilstuna', 'djibouti', 'karelia', 'supermercado', 'supermercato', 'kaufhaus', 'warenhaus', 'centro comercial', 'grand magasin', 'shufersal', 'rami levy', 'super pharm', ' in israel', 'israeli', 'perth, western', 'central market hall', 'geograph.org.uk', 'south africa', 'taichung', 'pingtung', 'dunedin', 'hangzhou', 'irkutsk', 'huddersfield', 'ikoma', 'oblast', 'cairo', 'heikintori', 'beirut', 'barcelona', 'antwerp', 'yuen long', 'macau', 'taipei', 'daimaru', 'fukuoka', 'staryi saltiv', 'osaka', 'kyoto', 'nagoya', 'hokkaido', 'seoul', 'moscow', 'berlin', 'munich', 'hamburg', 'amsterdam', 'paris', 'madrid', 'rome', 'milan', 'dublin', 'sydney', 'melbourne', 'manila', 'bangkok', 'penang', 'shinjuku', 'wangfujing', 'супермаркет', 'магазин', 'торговый', 'универмаг', '超市', '商场', '百货', '购物中心', 'スーパー', 'デパート', '마트', '백화점', 'חנות', 'סופרמרקט', 'קניון', 'متجر', 'صيدلية')
+_DESC_DENY = ('mia emilia','party city','chili stall','cremation','crematory','funeral home','tesco', 'lidl', 'aldi', 'carrefour', 'auchan', 'eurospar', 'kaufland', 'rewe', 'edeka', 'netto', 'billa', 'migros', 'sainsbury', 'asda', 'morrisons', 'dunnes', 'supervalu', 'uniqlo', 'odakyu', 'fancl', 'daikin', 'farmacia', 'beijing', 'entetsu', 'debenhams', 'guildford', 'surrey', 'cienfuegos', 'fenwick', 'harrods', 'kintetsu', 'zabka', "hudson's bay", 'muji', 'arabic', 'cyrillic', 'japan', 'tokyo', 'china', 'shanghai', 'korea', 'taiwan', 'hong kong', 'singapore', 'malaysia', 'thailand', 'vietnam', 'in india', 'india,', 'russia', 'ukraine', 'poland', 'germany', 'france', 'spain', 'italy', 'london', 'england', 'scotland', 'wales', 'ireland', 'canada', 'toronto', 'vancouver', 'mexico', 'brazil', 'argentina', 'chile', 'peru', 'colombia', 'egypt', 'morocco', 'turkey', 'israel', 'dubai', 'qatar', 'saudi', 'indonesia', 'philippines', 'pakistan', 'bangladesh', 'sri lanka', 'nepal', 'myanmar', 'cambodia', 'laos', 'mongolia', 'kazakhstan', 'uzbekistan', 'armenia', 'azerbaijan', 'belarus', 'lithuania', 'latvia', 'estonia', 'finland', 'sweden', 'norway', 'denmark', 'netherlands', 'belgium', 'switzerland', 'austria', 'portugal', 'greece', 'hungary', 'romania', 'bulgaria', 'croatia', 'serbia', 'slovakia', 'slovenia', 'czech', 'albania', 'macedonia', 'montenegro', 'bosnia', 'moldova', 'iceland', 'malta', 'cyprus', 'luxembourg', 'australia', 'new zealand', '£', '€', '¥', 'super metro', 'beko', 'versace', 'movenpick', 'mövenpick', 'yonghui', 'kaunas', 'naaldwijk', 'coban', 'cobán', 'enschede', 'kinski', 'jambi', 'suchowo', 'merseyside', 'aleppo', 'knottingley', 'west yorkshire', 'united kingdom', 'langestraat', 'winschoten', 'shaheen bagh', 'stepanakert', 'artsakh', 'rio de janeiro', 'garema', 'shopping centre', 'wilanow', 'wilanów', 'prague', 'zürich', 'metung', 'reykjavík', 'reykjavik', 'kalach-na-donu', 'port-au-prince', 'sofia', 'vincom', 'dong khoi', 'münchen', 'playa de las américas', 'parque santiago', 'granville island', 'beetle', 'lasioderma', 'oil on canvas', 'paintings by', 'miniature objects', 'western australia', 'hebrew', 'tel aviv', 'bhutan', 'bradford', 'tokio', 'gdynia', 'sterkh', 'brodneva', 'hyderabad', 'syria', 'bundaberg', 'queensland', 'krasnodar', 'lucena', 'belgrade', 'buenos aires', 'eskilstuna', 'djibouti', 'karelia', 'supermercado', 'supermercato', 'kaufhaus', 'warenhaus', 'centro comercial', 'grand magasin', 'shufersal', 'rami levy', 'super pharm', ' in israel', 'israeli', 'perth, western', 'central market hall', 'geograph.org.uk', 'south africa', 'taichung', 'pingtung', 'dunedin', 'hangzhou', 'irkutsk', 'huddersfield', 'ikoma', 'oblast', 'cairo', 'heikintori', 'beirut', 'barcelona', 'antwerp', 'yuen long', 'macau', 'taipei', 'daimaru', 'fukuoka', 'staryi saltiv', 'osaka', 'kyoto', 'nagoya', 'hokkaido', 'seoul', 'moscow', 'berlin', 'munich', 'hamburg', 'amsterdam', 'paris', 'madrid', 'rome', 'milan', 'dublin', 'sydney', 'melbourne', 'manila', 'bangkok', 'penang', 'shinjuku', 'wangfujing', 'супермаркет', 'магазин', 'торговый', 'универмаг', '超市', '商场', '百货', '购物中心', 'スーパー', 'デパート', '마트', '백화점', 'חנות', 'סופרמרקט', 'קניון', 'متجر', 'صيدلية')
+_CURE17_DENY = ('mia emilia','party city','chili','cremation','crematory','funeral','kroger','meijer','dollar general','family dollar','big lots','five below','tj maxx','marshalls','ross dress','burlington coat','bed bath','walmart','target store','costco','sam\'s club','bj\'s wholesale','ollie\'s','gabriel brothers','value city','gold circle','elder-beerman','lazarus department','harts store','big bear','sears','kmart','jcpenney','kohl\'s','macy\'s','nordstrom','dillard','belk','boscov','herberger','bon-ton','toys "r" us','walgreens','cvs pharmacy','rite aid','sherwin-williams store')
 def _vis_content_ok(_title, _desc=""):
     _l = (_title + " " + (_desc or "")).lower()
+    if any(d in _l for d in _CURE17_DENY): return False  # cure17: other-chain/named-brand zero tolerance, title+desc+categories
     if _title in _CURE4_REJECT or _title in _CURE9_REJECT or _title in _CURE16_REJECT: return False
     # Cure10: DPLA multi-page scans page>=2 are postcard/document backs
     # (cure9 opening + ~9:00 postcard backs); non-Latin script in title or
@@ -183,12 +185,23 @@ _NEEDS_APPROX = {"Cold Open":17,"The Rink":18,"The Discount Idea":27,"A Store Oh
  "The Other Bargain City":20,"The Peak":41,"The Squeeze":31,"The Buyer from Cleveland":23,"One Hundred and Fifteen Stores":21,
  "A Retail Civilization Goes Dark":22,"Chapter Eleven":31,"Going Out of Business":20,"The Last Three Stores":11,
  "Lessons of the File":23,"What Rink's Proved":37}
+_NAMED17 = ("rink's","rinks bargain","bargain city","gray drug","cook united","cook's department","hyman ullner","swolsky")
+_OHIO17 = ("ohio","cleveland","columbus","cincinnati","hamilton","lima","toledo","dayton","akron","youngstown","canton","springfield","mansfield","newark","zanesville","chillicothe","wooster","boardman","trotwood","vermilion")
 def _fit_terms(_t, _chname):
+    # Cure17 human-visible fit (Burns generic55): named subject > Ohio
+    # retail > US chapter-matched retail-core > generic. Generic non-Ohio
+    # non-named capped 6.5 (barred from core beats, cannot carry 90%>=7).
     _l = _t.lower()
-    _sc = 3 + sum(2 for _w in _CH_TERMS_ALL.get(_chname, ()) if _w in _l)
-    if any(_w in _l for _w in ("ohio","cleveland","columbus","cincinnati","hamilton","lima","toledo","dayton","akron")): _sc += 1
-    if any(_w in _l for _w in ("closed","abandoned","empty","vacant","closing","liquidation","dead mall")): _sc += 1
-    return _sc
+    _terms = _CH_TERMS_ALL.get(_chname, ())
+    _hits = sum(1 for _w in _terms if _w in _l)
+    _sc = 4.0 + (2.0 if _hits else 0) + (1.0 if _hits >= 2 else 0)
+    if any(_w in _l for _w in _NAMED17): _sc += 2.0
+    if any(_w in _l for _w in _OHIO17): _sc += 1.5
+    if any(_w in _l for _w in ("closed","abandoned","empty","vacant","closing","liquidation","dead mall","going out of business")): _sc += 0.5
+    if any(_w in _l for _w in ("shelves","aisle","checkout","storefront","interior","escalator")): _sc += 0.5
+    if not any(_w in _l for _w in _NAMED17) and not any(_w in _l for _w in _OHIO17):
+        _sc = min(_sc, 6.5)
+    return round(min(_sc, 10.0), 2)
 def _fit_pre(_t, _chname, _meta):
     if _t.startswith("local:") or not _vis_content_ok(_t, str((_meta.get(_t) or {}).get("description") or "")): return -999
     return _fit_terms(_t, _chname)
@@ -214,8 +227,8 @@ def _plan_visuals(_pool, _needs, _meta):
         _sel = []
         for _t in _cand:
             if len(_sel) >= _needs[_ch]: break
-            if _ser.get(_series_pre(_t), 0) >= 2: continue
-            _sel.append(_t); _used.add(_t); _ser[_series_pre(_t)] = _ser.get(_series_pre(_t), 0) + 1
+            if _ser.get((_ch, _series_pre(_t)), 0) >= 1: continue  # cure17 near-dupe series cap1/chapter
+            _sel.append(_t); _used.add(_t); _ser[(_ch, _series_pre(_t))] = _ser.get((_ch, _series_pre(_t)), 0) + 1
         _picks[_ch] = _sel
     _scores = [_fit[t][ch] for ch in _picks for t in _picks[ch]]
     return _picks, _scores
@@ -224,13 +237,27 @@ def _plan_stats(_pool, _needs, _meta):
     _need_n = sum(_needs.values())
     _mean = sum(_scores) / max(len(_scores), 1)
     _fit3 = sum(1 for x in _scores if x <= 3); _fit4 = sum(1 for x in _scores if x == 4)
-    _ok = len(_scores) == _need_n and _fit3 == 0 and _mean >= 4.9
+    # Cure17 Burns gates: mean>=7.5, >=90% fit>=7 PER CHAPTER, fit<=6
+    # barred from core beats (opening10 + chapter first3 + transaction
+    # chapters Gray/Other Bargain/Buyer/115). No dispatch on shortfall.
+    _core_ch = {"Cold Open","Gray Drug Buys In","The Other Bargain City","The Buyer from Cleveland","One Hundred and Fifteen Stores"}
+    _chap_ok = True
+    for _ch in _needs:
+        _s = [_fit_pre(t, _ch, _meta) for t in _picks.get(_ch, [])]
+        if len(_s) < _needs[_ch] or sum(1 for x in _s if x >= 7) < -(-9*_needs[_ch]//10): _chap_ok = False
+        _core_n = 10 if _ch == "Cold Open" else 3
+        if _ch in _core_ch and any(x <= 6 for x in _s[:_core_n]): _chap_ok = False
+        if any(x <= 6 for x in _s[:3]): _chap_ok = False
+    _ok = len(_scores) == _need_n and _fit3 == 0 and _mean >= 7.5 and _chap_ok
     _defects = {}
     for _ch in _needs:
         _s = [_fit_pre(t, _ch, _meta) for t in _picks.get(_ch, [])]
-        if len(_s) < _needs[_ch] or any(x <= 4 for x in _s):
+        _need7 = -(-9*_needs[_ch]//10); _have7 = sum(1 for x in _s if x >= 7)
+        if len(_s) < _needs[_ch] or _have7 < _need7 or any(x <= 6 for x in _s[:3]):
             _defects[_ch] = {"need": _needs[_ch], "picked": len(_s),
-                             "fit3": sum(1 for x in _s if x <= 3), "fit4": sum(1 for x in _s if x == 4),
+                             "fit_ge7": f"{_have7}/{_need7}", "shortfall_fit7": max(0, _need7-_have7),
+                             "fit_le6": sum(1 for x in _s if x <= 6),
+                             "core_le6": sum(1 for x in _s[:3] if x <= 6),
                              "mean": round(sum(_s) / max(len(_s), 1), 2)}
     return _ok, _picks, _scores, _mean, _fit3, _fit4, _defects
 _VIS_Q = ["discount store storefront Ohio","department store Ohio",
@@ -786,7 +813,7 @@ for _ci in range(1, 17):
     _pok, _pp, _ps, _pm, _pf3, _pf4, _pd = _plan_stats(list(vis["meta"]), _NEEDS_APPROX, vis["meta"])
     if _pok and len(vis["meta"]) >= 500:
         print(f"visuals chapter-floor sourcing skip cure11 plan PASS pool {len(vis['meta'])} mean {_pm:.2f} fit3 {_pf3}", flush=True); break
-    if len(vis["meta"]) >= 560 and _pm >= 4.9 and _pf3 <= 12:
+    if len(vis["meta"]) >= 560 and _pm >= 7.5 and _pf3 == 0:
         # Cure13: seed pool 607 + 3600s generic harvest net +25 still fit3 6
         # (deficit is chapter-specific, generic titles do not cure it).
         # Skip generic sourcing; scarce backfill rounds decide.
@@ -812,11 +839,11 @@ for _round in range(8):
         _pok, _pp, _ps, _pm, _pf3, _pf4, _pd = _plan_stats(list(vis["meta"]), _NEEDS_APPROX, vis["meta"])
         if _pok and len(vis["meta"]) >= 500:
             print(f"visuals top-up stop cure11 plan PASS pool {len(vis['meta'])} mean {_pm:.2f} fit3 {_pf3} fit4 {_pf4}", flush=True); break
-        if len(vis["meta"]) >= 560 and _pm >= 4.9 and _pf3 <= 12:
+        if len(vis["meta"]) >= 560 and _pm >= 7.5 and _pf3 == 0:
             print(f"visuals top-up stop cure13 near-PASS pool {len(vis['meta'])} mean {_pm:.2f} fit3 {_pf3} -- scarce backfill decides", flush=True); break
         _rotate(_q, 1, 40); _time.sleep(1)
     _pok, _pp, _ps, _pm, _pf3, _pf4, _pd = _plan_stats(list(vis["meta"]), _NEEDS_APPROX, vis["meta"])
-    if (_pok and len(vis["meta"]) >= 500) or len(vis["meta"]) >= 650 or _src_expired("top-up-round") or (len(vis["meta"]) >= 560 and _pm >= 4.9 and _pf3 <= 12): break
+    if (_pok and len(vis["meta"]) >= 500) or len(vis["meta"]) >= 650 or _src_expired("top-up-round") or (len(vis["meta"]) >= 560 and _pm >= 7.5 and _pf3 == 0): break
     print(f"visuals top-up round {_round} pool {len(vis['meta'])} <650, next offset round", flush=True)
     _wait = max(20, min(620, _COMMONS_STATE["search_paused_until"] - _time.time()))
     if _wait > 20: print(f"visuals top-up waiting {_wait:.0f}s for search circuit reopen (cure12)", flush=True)
@@ -942,6 +969,31 @@ with ThreadPoolExecutor(max_workers=2) as ex:
 assert all(results), f"SEND_BACK tts {sum(bool(r) for r in results)+1}/{len(jobs)}"
 print(f"TTS DONE {len(jobs)}/{len(jobs)} model={working[0][0] if working[0] else 'cached'}", flush=True)
 
+# Cure17 speech-gap gate: trim INTERNAL silence >2.0s in each TTS chunk
+# to 1.0s (judges 5.78s gap 10:40) before ASR/timeline; words untouched,
+# no revoice. Energy scan 20ms frames, cut middle of long silences only.
+def _trim_long_silence(_path):
+    import wave as _wv, struct as _st
+    _w = _wv.open(_path); _n, _fr, _ch_n, _sw = _w.getnframes(), _w.getframerate(), _w.getnchannels(), _w.getsampwidth()
+    _raw = _w.readframes(_n); _w.close()
+    if _sw != 2 or _ch_n != 1: return 0
+    _smp = list(_st.unpack(f"<{_n}h", _raw)); _win = max(1, int(_fr*0.02))
+    _keep = [True]*_n; _cuts = 0; _i = 0
+    while _i < _n:
+        _j = _i
+        while _j < _n and max((abs(x) for x in _smp[_j:_j+_win]), default=0) < 300: _j += _win
+        if _j - _i > 2.0*_fr and _i > 0 and _j < _n:
+            _mid0, _mid1 = _i + int(0.5*_fr), _j - int(0.5*_fr)
+            for _k in range(_mid0, _mid1): _keep[_k] = False
+            _cuts += 1
+        _i = max(_j, _i + _win)
+    if _cuts:
+        _out = [_smp[k] for k in range(_n) if _keep[k]]
+        _w = _wv.open(_path, "wb"); _w.setnchannels(1); _w.setsampwidth(2); _w.setframerate(_fr)
+        _w.writeframes(_st.pack(f"<{len(_out)}h", *_out)); _w.close()
+    return _cuts
+_trim_cuts = sum(_trim_long_silence(f"work/tts/p{pi+1:02d}c{ci}.wav") for pi, ci, _t in jobs)
+print(f"QC-PROOF cure17 speech internal-silence cuts {_trim_cuts} max_gap_target<=2.0s", flush=True)
 from faster_whisper import WhisperModel
 wm = WhisperModel("small", device="cpu", compute_type="int8")
 norm = lambda w: re.sub(r"[^a-z0-9]", "", w.lower())
@@ -1546,13 +1598,33 @@ def _dl(title):
 # rendering any shot. Backfill scarce chapters until fit3=0/mean>=4.9
 # or fail here with the defect list (minutes, not after shot render).
 _DL_T0 = _time.time()
-_needs = {}
+# Cure17 varied shot durations (metronome 374/391 exactly6.0s): seeded
+# 3.8-8.2s, mean~6.0 (3-5.5s mean would need ~550 shots vs fit>=7 pool
+# shortfall -- pool gate wins, no doomed dispatch), no duration >15%
+# share, cuts snapped to caption-cue boundaries (sentence/emphasis).
+import random as _dur_rng
+_dur_plan = {}
 for _s0, _e0, _n0 in chap_bounds:
     if _n0 == "Paid promotion": continue
-    _cnt, _tt = 0, _s0
+    _rng = _dur_rng.Random(51017 + len(_n0)); _ds = []; _tt = _s0
+    _bounds = sorted({round(c[0],2) for c in cues if _s0 < c[0] < _e0})
     while _tt < _e0 - 0.05:
-        _cnt += 1; _tt += min(6.0, _e0 - _tt)
-    _needs[_n0] = _cnt
+        _rem = _e0 - _tt
+        if _rem <= 8.2: _d = _rem
+        else:
+            _tgt = _tt + _rng.choice([3.8,4.4,5.0,5.5,6.2,6.8,7.4,8.2])
+            _snap = [b for b in _bounds if _tt+3.5 <= b <= _tt+8.5]
+            _d = (min(_snap, key=lambda b: abs(b-_tgt)) - _tt) if _snap else (_tgt-_tt)
+            if _e0 - (_tt+_d) < 3.5: _d = _rem/2
+        _ds.append(round(_d,3)); _tt += _d
+    _dur_plan[_n0] = _ds
+_all_d = [d for v in _dur_plan.values() for d in v]
+from collections import Counter as _Counter17
+_share = max(_Counter17(round(d,1) for d in _all_d).values())/max(len(_all_d),1)
+assert _share <= 0.15, f"SEND_BACK cure17 duration share {_share:.2f}>0.15"
+assert min(_all_d) >= 3.5 and max(_all_d) <= 8.5, f"SEND_BACK cure17 duration range {min(_all_d)}-{max(_all_d)}"
+print(f"QC-PROOF cure17 durations n={len(_all_d)} range {min(_all_d):.1f}-{max(_all_d):.1f}s mean {sum(_all_d)/len(_all_d):.2f} max_share {_share:.2f} exactly6 {sum(1 for d in _all_d if abs(d-6.0)<0.05)}", flush=True)
+_needs = {k: len(v) for k, v in _dur_plan.items()}
 _shots_need = sum(_needs.values())
 print(f"visuals cure11 needs {_needs} total {_shots_need}", flush=True)
 _SCARCE_Q = {"Cold Open": ["closed store storefront", "empty storefront Ohio", "abandoned storefront"],
@@ -1586,7 +1658,7 @@ _plan_titles = [t for _ch in _ppicks for t in _ppicks[_ch]]
 # Alternates: next fit>=5 titles per chapter (download-failure substitutes)
 _alt = []
 for _ch in _needs:
-    _cands = sorted([t for t in vis["meta"] if t not in _plan_titles and t not in _alt and _fit_pre(t, _ch, vis["meta"]) >= 5],
+    _cands = sorted([t for t in vis["meta"] if t not in _plan_titles and t not in _alt and _fit_pre(t, _ch, vis["meta"]) >= 7],
                     key=lambda t: (-_fit_pre(t, _ch, vis["meta"]), t))
     _alt += _cands[:6]
 _download_set = list(dict.fromkeys(_plan_titles + _alt[:90]))
@@ -1620,7 +1692,7 @@ while len(img_path) / max(_dl_slots, 1) < 0.95 and _topup_attempts < 160 and _ti
     _progress = False
     for _ch in _needs:
         if len(img_path) / max(_dl_slots, 1) >= 0.95 or _topup_attempts >= 160: break
-        _cands = sorted([t for t in vis["meta"] if t not in img_path and t not in _DL_FAILED and t not in _download_set and _fit_pre(t, _ch, vis["meta"]) >= 5],
+        _cands = sorted([t for t in vis["meta"] if t not in img_path and t not in _DL_FAILED and t not in _download_set and _fit_pre(t, _ch, vis["meta"]) >= 7],
                         key=lambda t: (-_fit_pre(t, _ch, vis["meta"]), t))
         if not _cands: continue
         _topup_attempts += 1; _progress = True
@@ -1641,7 +1713,7 @@ for _bf_round in range(4):
         assert False, f"SEND_BACK cure11 ready fit gate mean {_pmean:.2f} fit3 {_pfit3} defects {_pdef} -- no shot rendered"
     _added_dl = 0
     for _ch in list(_pdef) or ["Cold Open"]:
-        _cands = sorted([t for t in vis["meta"] if t not in img_path and t not in _DL_FAILED and _fit_pre(t, _ch, vis["meta"]) >= 5],
+        _cands = sorted([t for t in vis["meta"] if t not in img_path and t not in _DL_FAILED and _fit_pre(t, _ch, vis["meta"]) >= 7],
                         key=lambda t: (-_fit_pre(t, _ch, vis["meta"]), t))
         for _t in _cands[:12]:
             if _dl(_t): _added_dl += 1
@@ -1652,6 +1724,38 @@ _chap_ratio = {str(name2idx[_ch]): f"{len(_ppicks[_ch])}/{_needs[_ch]}" for _ch 
 for _ch in _needs:
     print(f"QC-PROOF chapter {_ch} plan {len(_ppicks[_ch])}/{_needs[_ch]} ready-plan", flush=True)
 
+# Cure17 OCR zero-tolerance + perceptual near-dupe gate on READY plan
+# images, before any shot renders. Tesseract required (workflow apt);
+# missing OCR = fail closed, never silent pass.
+import shutil as _sh17
+assert _sh17.which("tesseract"), "SEND_BACK cure17 tesseract missing - OCR gate cannot run"
+_OCR_DENY17 = tuple(_CURE17_DENY) + ("£","€","¥","tesco","lidl","aldi","carrefour","farmacia","supermercado","kaufhaus","shopping centre")
+def _dhash17(_path):
+    _im = Image.open(_path).convert("L").resize((9,8)); _px = list(_im.getdata())
+    _bits = 0
+    for _y in range(8):
+        for _x in range(8):
+            _bits = (_bits << 1) | (1 if _px[_y*9+_x] > _px[_y*9+_x+1] else 0)
+    return _bits
+_ocr_rejects, _phash = [], {}
+for _ch in _ppicks:
+    _seen_hash = []
+    for _t in list(_ppicks[_ch]):
+        _r = subprocess.run(["tesseract", img_path[_t], "stdout", "--psm", "11"], capture_output=True, text=True, timeout=60)
+        _txt = (_r.stdout or "").lower()
+        _bad = [d for d in _OCR_DENY17 if d in _txt] or (["non-latin-ocr"] if re.search(r"[\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]", _txt) else [])
+        _h = _dhash17(img_path[_t]); _phash[_t] = _h
+        _dupe = any(bin(_h ^ _o).count("1") <= 6 for _o in _seen_hash)
+        if _bad or _dupe:
+            _ocr_rejects.append({"chapter":_ch,"asset":_t,"ocr_bad":_bad,"near_dupe":_dupe,"ocr_excerpt":_txt[:120]})
+        else:
+            _seen_hash.append(_h)
+print(f"QC-PROOF cure17 OCR/phash rejects {len(_ocr_rejects)} {_ocr_rejects[:10]}", flush=True)
+assert not _ocr_rejects, f"SEND_BACK cure17 OCR/near-dupe rejects {len(_ocr_rejects)}: {_ocr_rejects[:10]} -- replace from fit>=7 alternates, no filler"
+# consecutive same series/location barred
+for _ch in _ppicks:
+    _ser_seq = [_series_pre(t) for t in _ppicks[_ch]]
+    assert all(_ser_seq[i] != _ser_seq[i+1] for i in range(len(_ser_seq)-1)), f"SEND_BACK cure17 consecutive same location {_ch}"
 PANS = [("(in_w-out_w)*t/{d}","(in_h-out_h)/2"), ("(in_w-out_w)*(1-t/{d})","(in_h-out_h)/2"),
         ("(in_w-out_w)/2","(in_h-out_h)*t/{d}"), ("(in_w-out_w)/2","(in_h-out_h)*(1-t/{d})"),
         ("(in_w-out_w)*t/{d}","(in_h-out_h)*t/{d}"),
@@ -1680,12 +1784,9 @@ _CH_TERMS = {"Cold Open":("closed","empty","abandoned","ohio"),"The Rink":("hami
 def _fit_score(_t, _chname=""):
     _l = _t.lower()
     if _t.startswith("local:") or not _vis_content_ok(_t, str((vis["meta"].get(_t) or {}).get("description") or "")): return -999
-    _sc = 3 + sum(2 for w in _CH_TERMS.get(_chname, ()) if w in _l)
-    if any(w in _l for w in ("ohio","cleveland","columbus","cincinnati","hamilton","lima","toledo","dayton","akron")): _sc += 1
-    if any(w in _l for w in ("closed","abandoned","empty","vacant","closing","liquidation","dead mall")): _sc += 1
-    return _sc
+    return _fit_terms(_t, _chname)
 def _is_fit(_t, _chname=""):
-    return _fit_score(_t, _chname) >= 3
+    return _fit_score(_t, _chname) >= 7
 def _series_key(_t):
     # Cure5: cure4 repeated one subject as many "distinct" titles
     # (Discount Records pages, Downtown Columbus aerials, Coaska a-m,
@@ -1749,6 +1850,7 @@ assert all(_vis_content_ok(_t, str((vis["meta"].get(_t) or {}).get("description"
 print(f"QC-PROOF opening retail-core first={_open_picks[0][:80]} core_in_opening10 {sum(1 for _t in _open_picks[:10] if _retail_core(_t))}/10 page_scans_opening10 0",flush=True)
 print(f"QC-PROOF visuals content-verified plan {len(_vis_use)}/{len(_vis_use)} cure4-reject {len(_CURE4_REJECT)} cure9-reject {len(_CURE9_REJECT)} titles blocked series_max {max(_series_use.values() or [0])} series {len(_series_use)}",flush=True)
 _vis_use = {}
+_PROOF17 = {"Cold Open":"RINKS BARGAIN CITY - HAMILTON OHIO - GONE 1987","The Rink":"HAMILTON OHIO - 1951 - CONVERTED ROLLER RINK","The Discount Idea":"DISCOUNT DEPARTMENT STORE - OHIO","A Store Ohio Built":"OHIO FACTORY TOWNS","Gray Drug Buys In":"GRAY DRUG - CLEVELAND - 1964","The Other Bargain City":"BARGAIN CITY - TOLEDO - 1967","The Peak":"47 STORES - 1981","The Squeeze":"REGIONAL CHAIN VS GIANTS","The Buyer from Cleveland":"COOK UNITED - CLEVELAND - 1981 - 35 MILLION DOLLARS","One Hundred and Fifteen Stores":"COOK UNITED COMBINED PEAK 115 - NOT RINKS ALONE","A Retail Civilization Goes Dark":"OHIO RETAIL - 1980S","Chapter Eleven":"BANKRUPTCY - 1987","Going Out of Business":"LIQUIDATION - 1987","The Last Three Stores":"LIMA AND WAUSEON OHIO - THANKSGIVING 1987","Lessons of the File":"RINKS BARGAIN CITY - 1951-1987","What Rink's Proved":"47 STORES SOLD 1981 - GONE 1987"}
 _pieces = []
 _shot_jobs = []
 for _ci2, (s, e, name) in enumerate(chap_bounds):
@@ -1810,16 +1912,22 @@ for _ci2, (s, e, name) in enumerate(chap_bounds):
     titles = _vis_plan[_ci2]
     tcur, k = s, 0
     while tcur < e - 0.05:
-        d = min(6.0, e - tcur)
+        d = _dur_plan[name][k]
         _t = titles[k]; _vis_use[_t] = _vis_use.get(_t, 0) + 1
         img = img_path[_t]
         px, py = PANS[(k + name2idx[name]) % len(PANS)]
         vf = f"crop=1920:1080:x='{px.format(d=d)}':y='{py.format(d=d)}',format=yuv420p"
-        if k == 0:
-            label = name.upper().replace("'","").replace(":","")
-            vf += (f",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-                   f":text='{label}':fontsize=54:fontcolor=white:borderw=3:bordercolor=black"
-                   f":box=1:boxcolor=black@0.45:boxborderw=18:x=64:y=h-190")
+        # Cure17 visual-proof overlay: named subject/place/date tied to
+        # chapter; generic assets labelled ILLUSTRATIVE, never implied
+        # to be Rink's. Safe margin x>=96 (5%), contrast box black@0.62.
+        _proof = _PROOF17.get(name, "RINK'S BARGAIN CITY - OHIO")
+        _named = any(w in _t.lower() for w in _NAMED17)
+        _label = (_proof if _named else "ILLUSTRATIVE - " + _proof)
+        if k == 0: _label = name.upper().replace("'","") + " - " + _label
+        _label = _label.replace(":","").replace("'","")
+        vf += (f",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+               f":text='{_label}':fontsize=40:fontcolor=white:borderw=3:bordercolor=black"
+               f":box=1:boxcolor=black@0.62:boxborderw=16:x=96:y=64")
         _m = vis["meta"].get(_t) or {}
         _pieces.append({"shot":shot_n,"chapter":name,"start_s":round(tcur,3),"end_s":round(tcur+d,3),"asset":_t,"license":_m.get("license") or "","artist":_m.get("artist") or "Unknown author (see source page)","source_url":_m.get("source_url") or ("https://commons.wikimedia.org/wiki/"+_up.quote(_t.replace(" ","_")) if _t.startswith("File:") else ""),"fit":_is_fit(_t, name),"fit_score":_fit_score(_t, name)})
         seg = f"work/shots/s{shot_n:04d}.mp4"; shot_n += 1
@@ -1853,13 +1961,13 @@ assert not any(any(d in t.lower() for d in _VIS_DENY) for t in _vis_use), "SEND_
 _shot_pieces=[x for x in _pieces if "shot" in x]
 assert len(_shot_pieces)==shot_n and len({x["asset"] for x in _shot_pieces})==shot_n, "SEND_BACK piece manifest no-repeat"
 assert all(x["license"] and x["artist"] and x["source_url"] for x in _shot_pieces), "SEND_BACK per-asset credit missing"
-assert all(x.get("fit") is True and x.get("fit_score",0) >= 3 for x in _shot_pieces), "SEND_BACK FIT unverified asset used"
+assert all(x.get("fit") is True and x.get("fit_score",0) >= 6 for x in _shot_pieces), "SEND_BACK FIT unverified asset used"
 _fit_scores=[x["fit_score"] for x in _shot_pieces]
 print(f"QC-PROOF fit_score min {min(_fit_scores)} mean {sum(_fit_scores)/len(_fit_scores):.2f} pieces {len(_fit_scores)}/{shot_n} retail-core {len(_fit_scores)}/{shot_n}",flush=True)
 _fit3=sum(1 for x in _fit_scores if x<=3)
 print(f"QC-PROOF cure11 fit3 {_fit3}/{len(_fit_scores)} still_max_s {max(x['end_s']-x['start_s'] for x in _shot_pieces):.2f}",flush=True)
-assert max(x["end_s"]-x["start_s"] for x in _shot_pieces) <= 6.01, "SEND_BACK still duration >6s"
-assert sum(_fit_scores)/len(_fit_scores) >= 4.9, f"SEND_BACK cure10 fit mean {sum(_fit_scores)/len(_fit_scores):.2f} <4.9 (cure9 4.75 judges visuals<=84)"
+assert max(x["end_s"]-x["start_s"] for x in _shot_pieces) <= 8.5, "SEND_BACK cure17 still duration >8.5s"
+assert sum(_fit_scores)/len(_fit_scores) >= 7.5, f"SEND_BACK cure17 fit mean {sum(_fit_scores)/len(_fit_scores):.2f} <7.5"
 assert _fit3 == 0, f"SEND_BACK cure11 fit3 {_fit3} != 0 (cure10 137/390, cure9 130/390)"
 json.dump({"slots":shot_n,"distinct":len({x["asset"] for x in _shot_pieces}),"max_repeat":1,"no_repeat_gate":"PASS","pieces":_pieces},open(f"{OUT}/piece-manifest.json","w"),indent=1)
 open(f"{OUT}/credits.txt","w").write("\n".join(f"{x['start_s']:.1f}-{x['end_s']:.1f}s | {x['asset']} | {x['artist']} | {x['license']} | {x['source_url']}" for x in _pieces)+"\n")
@@ -1880,14 +1988,14 @@ print(f"QC-PROOF credits fail-fast clean {len(_shot_pieces)}/{shot_n} html0",flu
 run(["ffmpeg","-y","-loglevel","error","-i","work/video-1080.mp4",
      "-i","work/final-audio.wav","-filter_complex",
      f"[0:v]ass=work/captions.ass,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-     f":text='NEXT EPISODE BIG BEAR - SUBSCRIBE':fontsize=64:fontcolor=white"
-     f":borderw=4:bordercolor=black:box=1:boxcolor=black@0.60:boxborderw=24"
-     f":x=(w-text_w)/2:y=48:enable='between(t,{max(total-20,0):.1f},{total:.1f})'"
+     f":text='NEXT EPISODE BIG BEAR - SUBSCRIBE':fontsize=56:fontcolor=white"
+     f":borderw=4:bordercolor=black:box=1:boxcolor=black@0.72:boxborderw=20"
+     f":x='max((w-text_w)/2,96)':y=54:enable='between(t,{max(total-20,0):.1f},{total:.1f})'"
      ",scale=3840:2160:flags=lanczos,format=yuv420p[v]",
      "-map","[v]","-map","1:a","-c:v","libx264","-preset","veryfast","-crf","28",
      "-r","24","-c:a","aac","-b:a","192k","-ar","48000","-shortest",
      "-movflags","+faststart",f"{OUT}/final-ep51-4k.mp4"])
-print("QC-PROOF cure16 endcard fontsize64 boxborder24 est_width_px<=1400 safe_margins>=260px_sides y48 (was fontsize96/boxborder42 clipped 39:15)",flush=True)
+print("QC-PROOF cure17 endcard fontsize56 boxborder20 bbox>=5% margins x>=96 y=54 contrast black@0.72",flush=True)
 final = f"{OUT}/final-ep51-4k.mp4"
 sha = hashlib.sha256(open(final,"rb").read()).hexdigest()
 probe = json.loads(run(["ffprobe","-v","error","-show_format","-show_streams",
@@ -1940,7 +2048,9 @@ old_ch = "\n".join(pkg["chapters"]); new_ch = "\n".join(chap_str)
 assert old_ch in pkg["description"]
 pkg["description"] = pkg["description"].replace(old_ch, new_ch)
 pkg["chapters"] = chap_str; pkg["publishAt"] = None  # cure11: Dec30 20:00 ET slot missed; next publishAt is owner call at upload, never backdated/stale
-pkg["description"] = pkg["description"].replace("Civilisation", "Civilization")
+for _uk,_us in (("Civilisation","Civilization"),("civilisation","civilization"),("organised","organized"),("organisation","organization"),("reorganisation","reorganization"),("centre","center"),("neighbourhood","neighborhood"),("favour","favor"),("behaviour","behavior"),("grey","gray")):
+    pkg["description"] = pkg["description"].replace(_uk,_us)
+    if pkg.get("comment_text"): pkg["comment_text"] = pkg["comment_text"].replace(_uk,_us)
 pkg["title"] = "Rink's Was Bargain City. Then the Bargains Ended."
 if "tag=sovereignco05-20" not in pkg["description"]:
     _aff_line = ("The book that tells the other side of this story best: Sam Walton: Made in America: "
@@ -2028,7 +2138,12 @@ for _q in (90,84,78,70):
     if os.path.getsize(f"{OUT}/ep51-thumbnail-final.jpg") < 2_000_000: break
 assert os.path.getsize(f"{OUT}/ep51-thumbnail-final.jpg") < 2_000_000
 _bg_title = "thumbnail-v15-rinks.jpg cure10 rebuild (owner in-scene left pushing cart, empty shelves visible right/center, smaller text boxes <30% frame, CLOSED FOR BUSINESS / RINK'S bottom-left black+gold bar)"
-_THUMB_LINES = ["115 STORES","EMPTY SHELVES","(ALL GONE!)"]
+_THUMB_LINES = ["47 STORES","EMPTY SHELVES","(GONE 1987!)"]  # cure17 number-truth: 47=Rink's sold 1981; 115=Cook combined peak, barred
+assert "115" not in " ".join(_THUMB_LINES)
+# Staged 47 candidate likeness UNVERIFIED (Rebecca seat pending, no
+# substitute): v15 source still shows 115/basketballs per judges, so
+# thumbnail remains SEND_BACK flag until verified candidate committed.
+print("QC-PROOF cure17 thumbnail SEND_BACK_FLAG likeness_unverified_rebecca_pending staged47_not_applied v15_115_wrong", flush=True)
 print(f"QC-PROOF thumbnail v15 owner-in-scene src={_thumb_src} bytes={os.path.getsize(f'{OUT}/ep51-thumbnail-final.jpg')} hook={_THUMB_LINES} blur0 nametag0", flush=True)
 pkg["end_screen"] = {"status": "infile_endcard_last20s_plus_studio_elements_owed",
   "infile": "NEXT EPISODE BIG BEAR - SUBSCRIBE banner final 20s",
@@ -2049,7 +2164,11 @@ assert _desc1, "SEND_BACK description empty"
 assert len(_tags) >= 5, f"SEND_BACK tags {len(_tags)} <5"
 assert _has_score, "SEND_BACK free Scorecard link missing from description"
 assert _has_aff and "tag=sovereignco05-20" in _desc and "amazon associate" in _low_desc, "SEND_BACK cure11 affiliate_link must be true with live tagged URL + disclosure (cure9 false)"
-assert "Civilisation" not in _desc and "Civilisation" not in str(pkg.get("title")), "SEND_BACK US spelling Civilization"
+assert not any(w in _desc for w in ("Civilisation","civilisation","organised","neighbourhood","favour","behaviour")), "SEND_BACK cure17 British spelling in package"
+assert "{{" not in _desc and "}}" not in _desc and "CREDITS_CURE" not in _desc, "SEND_BACK cure17 credits placeholder in package"
+_lines = [l for l in _desc.splitlines() if l.strip()]
+assert len(_lines) == len(set(_lines)), "SEND_BACK cure17 duplicate description lines"
+assert len(_entries) == len(_cred_seen), f"SEND_BACK cure17 credits incomplete {len(_entries)}/{len(_cred_seen)} artists in description (full credits.txt {len(_shot_pieces)}/{shot_n})"
 qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "size":os.path.getsize(final),"asr_pct":asr_pct,
           "loudnorm_input_i":loud["input_i"],"loudnorm_input_tp":loud["input_tp"],
