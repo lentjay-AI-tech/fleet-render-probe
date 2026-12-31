@@ -451,6 +451,16 @@ try:
         _seed_pool(json.load(open(_seed_path)), "cure11-backfill-seed")
 except Exception as _e:
     print("visuals seed cure11 fail", type(_e).__name__, str(_e)[:120], flush=True)
+# Cure12 backfill seed: run 52893134343 pool 441<500 (seed 427 + cat
+# harvest net +3 + search +11). Titles harvested offline with deep
+# categorymembers pagination, same _vis_content_ok/license/dimension
+# filters, fit>=5, series cap 2; every title re-verified in _seed_pool.
+try:
+    _seed_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cure12-backfill-seed.json")
+    if os.path.isfile(_seed_path):
+        _seed_pool(json.load(open(_seed_path)), "cure12-backfill-seed")
+except Exception as _e:
+    print("visuals seed cure12 fail", type(_e).__name__, str(_e)[:120], flush=True)
 # --- Cure4 source rotation: Openverse (no key) + Pixabay (key only if
 # PIXABAY_API_KEY secret is wired into env; name only, never logged).
 def _alt_add(_title, _url, _lic, _art, _src_url, _ci, _source):
@@ -556,52 +566,142 @@ _COMMONS_CATS = ["Empty shelves","Dead malls","Discount stores","Department stor
 def _commons_cat(_ci, _cap):
     # Cure11b prevention: categorymembers API is not cirrussearch-backed
     # and kept answering while search was too-busy (verified locally).
+    # Cure12 root cause (run 52893134343 pool 441<500): first page only
+    # (gcmlimit=100, no gcmcontinue) so big categories yielded +0 after
+    # dedupe/filters, 13/31 categories 429-skipped permanently (cat_idx
+    # advanced before fetch), 1s pacing burst into 429, net harvest +3.
+    # Fix: gcmcontinue pagination (<=6 pages/category, resume state
+    # across calls), 429 retries same category/page with 20/40s backoff
+    # instead of skipping, 3s pacing, per-category NET print. Filters
+    # and gates unchanged.
     _added = 0
     while _added < _cap and _COMMONS_STATE["cat_idx"] < len(_COMMONS_CATS) and not _src_expired("commons-cat"):
-        _cat = _COMMONS_CATS[_COMMONS_STATE["cat_idx"]]; _COMMONS_STATE["cat_idx"] += 1
-        try:
+        _cat = _COMMONS_CATS[_COMMONS_STATE["cat_idx"]]
+        _cont = _COMMONS_STATE.get("cat_cont")
+        _cat_added = 0; _pages = 0
+        while _added < _cap and _pages < 6 and not _src_expired("commons-cat"):
             _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
                     "&generator=categorymembers&gcmtype=file&gcmlimit=100"
                     "&gcmtitle=" + _up.quote("Category:" + _cat) +
+                    (("&gcmcontinue=" + _up.quote(_cont)) if _cont else "") +
                     "&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1280"
                     "&iiextmetadatafilter=LicenseShortName|Artist|Credit|ImageDescription|Categories")
-            _req = urllib.request.Request(_url, headers={
-                "User-Agent":"ClosedForBusinessEp51/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
-            _data = json.load(urllib.request.urlopen(_req, timeout=45))
-        except Exception as _e:
-            print(f"visuals commons-cat {_cat} {type(_e).__name__} {str(_e)[:80]}", flush=True); _time.sleep(5); continue
-        if "error" in _data:
-            print(f"visuals commons-cat {_cat} api-error {_data['error'].get('code')}", flush=True); continue
-        for _pg in (_data.get("query",{}).get("pages",{}) or {}).values():
-            if _added >= _cap: break
-            _title = _pg.get("title",""); _ii = (_pg.get("imageinfo") or [{}])[0]
-            _em = _ii.get("extmetadata") or {}
-            _lic = ((_em.get("LicenseShortName") or {}).get("value") or "").strip()
-            if not _lic or "NC" in _lic or "ND" in _lic: continue
-            if _title in vis["meta"]:
-                _lst = vis["chapters"].setdefault(str(_ci), [])
-                if _title not in _lst and len(_lst) < 48: _lst.append(_title)
-                continue
-            _desc = re.sub(r"<[^>]+>", " ", str(((_em.get("ImageDescription") or {}).get("value") or "") + " " + ((_em.get("Categories") or {}).get("value") or "")))
-            if not _vis_content_ok(_title, _desc): continue
-            if (_ii.get("width") or 0) <= (_ii.get("height") or 0): continue
-            if _ii.get("mime") not in ("image/jpeg","image/png"): continue
-            if (_ii.get("width") or 0) < 900 or (_ii.get("height") or 0) < 500: continue
-            if not _ii.get("thumburl"): continue
-            _art = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", ((_em.get("Artist") or {}).get("value") or (_em.get("Credit") or {}).get("value") or ""))).strip()
-            vis["meta"][_title] = {"url": _ii["thumburl"].split("?")[0], "source": "wikimedia-commons-cat",
-                "license": _lic, "artist": _art or "Unknown author (see source page)",
-                "source_url": _ii.get("descriptionurl") or "", "chapter_query": "Category:" + _cat,
-                "description": _desc[:300]}
-            vis["chapters"].setdefault(str(_ci), []).append(_title); _added += 1
-        print(f"visuals commons-cat {_cat} +{_added} pool {len(vis['meta'])}", flush=True)
-        _time.sleep(1)
+            _data = None
+            for _try in range(3):
+                try:
+                    _req = urllib.request.Request(_url, headers={
+                        "User-Agent":"ClosedForBusinessEp51/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
+                    _data = json.load(urllib.request.urlopen(_req, timeout=45)); break
+                except Exception as _e:
+                    print(f"visuals commons-cat {_cat} p{_pages} try{_try} {type(_e).__name__} {str(_e)[:80]}", flush=True)
+                    _time.sleep(20 * (_try + 1) if "429" in str(_e) else 5)
+            if not _data or "error" in _data:
+                print(f"visuals commons-cat {_cat} p{_pages} api-error {(_data or {}).get('error',{}).get('code')}", flush=True); break
+            for _pg in (_data.get("query",{}).get("pages",{}) or {}).values():
+                if _added >= _cap: break
+                _title = _pg.get("title",""); _ii = (_pg.get("imageinfo") or [{}])[0]
+                _em = _ii.get("extmetadata") or {}
+                _lic = ((_em.get("LicenseShortName") or {}).get("value") or "").strip()
+                if not _lic or "NC" in _lic or "ND" in _lic: continue
+                if _title in vis["meta"]:
+                    _lst = vis["chapters"].setdefault(str(_ci), [])
+                    if _title not in _lst and len(_lst) < 48: _lst.append(_title)
+                    continue
+                _desc = re.sub(r"<[^>]+>", " ", str(((_em.get("ImageDescription") or {}).get("value") or "") + " " + ((_em.get("Categories") or {}).get("value") or "")))
+                if not _vis_content_ok(_title, _desc): continue
+                if (_ii.get("width") or 0) <= (_ii.get("height") or 0): continue
+                if _ii.get("mime") not in ("image/jpeg","image/png"): continue
+                if (_ii.get("width") or 0) < 900 or (_ii.get("height") or 0) < 500: continue
+                if not _ii.get("thumburl"): continue
+                _art = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", ((_em.get("Artist") or {}).get("value") or (_em.get("Credit") or {}).get("value") or ""))).strip()
+                vis["meta"][_title] = {"url": _ii["thumburl"].split("?")[0], "source": "wikimedia-commons-cat",
+                    "license": _lic, "artist": _art or "Unknown author (see source page)",
+                    "source_url": _ii.get("descriptionurl") or "", "chapter_query": "Category:" + _cat,
+                    "description": _desc[:300]}
+                vis["chapters"].setdefault(str(_ci), []).append(_title); _added += 1; _cat_added += 1
+            _pages += 1
+            _cont = ((_data.get("continue") or {}).get("gcmcontinue"))
+            _COMMONS_STATE["cat_cont"] = _cont
+            _time.sleep(3)
+            if not _cont: break
+        print(f"visuals commons-cat {_cat} net+{_cat_added} pages{_pages} pool {len(vis['meta'])}", flush=True)
+        if not _cont or _pages >= 6:
+            _COMMONS_STATE["cat_idx"] += 1; _COMMONS_STATE["cat_cont"] = None
+    return _added
+_COMMONS_PREFIXES = ["Closed store","Closed department store","Closed discount store","Closed supermarket","Closed shopping mall","Closed mall","Closed retail","Closed grocery","Closed drugstore",
+ "Abandoned store","Abandoned department store","Abandoned supermarket","Abandoned shopping mall","Abandoned mall","Abandoned retail","Abandoned storefront",
+ "Empty store","Empty department store","Empty supermarket","Empty shopping mall","Empty shelves","Empty retail","Empty storefront",
+ "Vacant store","Vacant department store","Vacant storefront","Vacant retail",
+ "Former department store","Former supermarket","Former shopping mall","Former store","Former drugstore",
+ "Department store","Discount store","Variety store","General store","Drugstore","Shopping mall","Dead mall","Store closing","Going out of business","Supermarket","Grocery store","Storefront","Retail store","Five and dime",
+ "Ohio store","Ohio shopping","Ohio supermarket","Ohio drugstore","Ohio general store","Ohio discount store","Ohio main street",
+ "Main street stores","Downtown store","Downtown department store","Shopping center","Shopping plaza","Strip mall","Old department store","Old general store","Old drugstore","Historic department store","Liquidation sale","Closing sale","Store aisle","Store shelves","Supermarket aisle","Store interior","Department store interior","Mall interior"]
+def _commons_prefix(_ci, _cap):
+    # Cure12 prevention: generator=allimages gaiprefix is index-backed,
+    # not cirrussearch -- verified answering while search returned
+    # cirrussearch-too-busy locally and in run 52893134343. Same
+    # _vis_content_ok/license/dimension filters, gaicontinue pagination
+    # (<=10 pages/prefix, resume state), 429 retry-not-skip, 3s pacing.
+    _added = 0
+    while _added < _cap and _COMMONS_STATE.get("prefix_idx", 0) < len(_COMMONS_PREFIXES) and not _src_expired("commons-prefix"):
+        _pref = _COMMONS_PREFIXES[_COMMONS_STATE.get("prefix_idx", 0)]
+        _cont = _COMMONS_STATE.get("prefix_cont")
+        _pref_added = 0; _pages = 0
+        while _added < _cap and _pages < 10 and not _src_expired("commons-prefix"):
+            _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
+                    "&generator=allimages&gailimit=100&gaiprefix=" + _up.quote(_pref) +
+                    (("&gaicontinue=" + _up.quote(_cont)) if _cont else "") +
+                    "&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1280"
+                    "&iiextmetadatafilter=LicenseShortName|Artist|Credit|ImageDescription|Categories")
+            _data = None
+            for _try in range(3):
+                try:
+                    _req = urllib.request.Request(_url, headers={
+                        "User-Agent":"ClosedForBusinessEp51/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
+                    _data = json.load(urllib.request.urlopen(_req, timeout=45)); break
+                except Exception as _e:
+                    print(f"visuals commons-prefix {_pref} p{_pages} try{_try} {type(_e).__name__} {str(_e)[:80]}", flush=True)
+                    _time.sleep(20 * (_try + 1) if "429" in str(_e) else 5)
+            if not _data or "error" in _data:
+                print(f"visuals commons-prefix {_pref} p{_pages} api-error {(_data or {}).get('error',{}).get('code')}", flush=True); break
+            for _pg in (_data.get("query",{}).get("pages",{}) or {}).values():
+                if _added >= _cap: break
+                _title = _pg.get("title",""); _ii = (_pg.get("imageinfo") or [{}])[0]
+                _em = _ii.get("extmetadata") or {}
+                _lic = ((_em.get("LicenseShortName") or {}).get("value") or "").strip()
+                if not _lic or "NC" in _lic or "ND" in _lic: continue
+                if _title in vis["meta"]:
+                    _lst = vis["chapters"].setdefault(str(_ci), [])
+                    if _title not in _lst and len(_lst) < 48: _lst.append(_title)
+                    continue
+                _desc = re.sub(r"<[^>]+>", " ", str(((_em.get("ImageDescription") or {}).get("value") or "") + " " + ((_em.get("Categories") or {}).get("value") or "")))
+                if not _vis_content_ok(_title, _desc): continue
+                if (_ii.get("width") or 0) <= (_ii.get("height") or 0): continue
+                if _ii.get("mime") not in ("image/jpeg","image/png"): continue
+                if (_ii.get("width") or 0) < 900 or (_ii.get("height") or 0) < 500: continue
+                if not _ii.get("thumburl"): continue
+                _art = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", ((_em.get("Artist") or {}).get("value") or (_em.get("Credit") or {}).get("value") or ""))).strip()
+                vis["meta"][_title] = {"url": _ii["thumburl"].split("?")[0], "source": "wikimedia-commons-prefix",
+                    "license": _lic, "artist": _art or "Unknown author (see source page)",
+                    "source_url": _ii.get("descriptionurl") or "", "chapter_query": "prefix:" + _pref,
+                    "description": _desc[:300]}
+                vis["chapters"].setdefault(str(_ci), []).append(_title); _added += 1; _pref_added += 1
+            _pages += 1
+            _cont = ((_data.get("continue") or {}).get("gaicontinue"))
+            _COMMONS_STATE["prefix_cont"] = _cont
+            _time.sleep(3)
+            if not _cont: break
+        print(f"visuals commons-prefix {_pref} net+{_pref_added} pages{_pages} pool {len(vis['meta'])}", flush=True)
+        if not _cont or _pages >= 10:
+            _COMMONS_STATE["prefix_idx"] = _COMMONS_STATE.get("prefix_idx", 0) + 1
+            _COMMONS_STATE["prefix_cont"] = None
     return _added
 def _rotate(_q, _ci, _cap):
     # One top-up step across sources: Commons first, alternates fill any
     # shortfall (incl. circuit-open skips) so a 429 host cannot starve pool.
     _n = _commons(_q, _ci, _cap)
     if _n < _cap: _n += _commons_cat(_ci, _cap - _n)
+    if _n < _cap: _n += _commons_prefix(_ci, _cap - _n)
     if _n < _cap: _n += _openverse(_q, _ci, _cap - _n)
     if _n < _cap: _n += _pixabay(_q, _ci, _cap - _n)
     if _n < _cap: _n += _loc(_q, _ci, _cap - _n)
@@ -650,7 +750,9 @@ for _round in range(8):
     _pok, _pp, _ps, _pm, _pf3, _pf4, _pd = _plan_stats(list(vis["meta"]), _NEEDS_APPROX, vis["meta"])
     if (_pok and len(vis["meta"]) >= 500) or len(vis["meta"]) >= 650 or _src_expired("top-up-round"): break
     print(f"visuals top-up round {_round} pool {len(vis['meta'])} <650, next offset round", flush=True)
-    _time.sleep(20)
+    _wait = max(20, min(620, _COMMONS_STATE["search_paused_until"] - _time.time()))
+    if _wait > 20: print(f"visuals top-up waiting {_wait:.0f}s for search circuit reopen (cure12)", flush=True)
+    _time.sleep(_wait)
 print(f"visuals pool after top-up {len(vis['meta'])}", flush=True)
 # Cure6 chapter-floor backfill (cure5 run 52716252293: pool 655/500 PASS
 # but chapter 12 candidates 13<20, chapter 14 6<20 -> plan failure).
