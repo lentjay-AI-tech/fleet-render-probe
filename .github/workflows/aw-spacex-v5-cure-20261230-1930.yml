@@ -1,0 +1,69 @@
+name: aw-spacex-v5-cure-20261230-1930
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  segment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        segment: [1, 2, 4, 6]
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core > /dev/null
+      - name: fetch bundles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p bundle/assets3 bundle/assets4
+          gh release download aw-spacex-v5-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'manifest.json' -p 'render_segment.py' -p 'endcard.jpg' -D bundle
+          gh release download aw-spacex-v3-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'shot*.mp4' -D bundle/assets3
+          gh release download aw-spacex-v4-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'shot*.jpg' -D bundle/assets4
+      - name: render cured segment
+        run: |
+          cd bundle && python3 render_segment.py ${{ matrix.segment }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aw5cure-seg-${{ matrix.segment }}
+          path: bundle/seg-*.mp4
+          retention-days: 3
+          if-no-files-found: error
+  assemble:
+    needs: segment
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core zip > /dev/null
+      - name: fetch ass voice
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p bundle/segs
+          gh release download aw-spacex-v5-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'captions-v5.ass' -p 'assemble.py' -p 'manifest.json' -D bundle
+          gh release download aw-spacex-v4-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'voice.mp3' -D bundle
+          gh run download 52944559342 -R lentjay-AI-tech/fleet-render-probe -p 'aw5-seg-*' -D /tmp/segsdl
+          find /tmp/segsdl -name 'seg-*.mp4' -exec cp {} bundle/segs/ \;
+          ls -lh bundle/segs
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: aw5cure-seg-*
+          path: /tmp/curesegs
+          merge-multiple: true
+      - name: assemble final crf18 veryfast
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp /tmp/curesegs/seg-*.mp4 bundle/segs/
+          ls -lh bundle/segs
+          cd bundle && python3 assemble.py
+          sha256sum final-v5.mp4 | tee final-v5.sha256
+          zip -qr /tmp/aw5-frames.zip frames render-qc-v5.json
+          gh release upload aw-spacex-v5-20261230-1930 -R lentjay-AI-tech/fleet-render-probe final-v5.mp4 render-qc-v5.json final-v5.sha256 /tmp/aw5-frames.zip --clobber
+          ls -lh final-v5.mp4
