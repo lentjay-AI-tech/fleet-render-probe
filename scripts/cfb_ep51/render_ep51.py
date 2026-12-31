@@ -1880,6 +1880,12 @@ _pmean = sum(_pscores)/max(len(_pscores),1); _pfit3 = sum(1 for x in _pscores if
 _pok = len(_pscores) == _shots_need and _pfit3 == 0 and _pmean >= 5.5
 assert _pok, f"SEND_BACK cure17-reconcile pre-shot fit gate mean {_pmean:.2f} fit3 {_pfit3} plan {len(_pscores)}/{_shots_need}"
 print(f"QC-PROOF cure11 pre-shot plan {_shots_need} mean {_pmean:.2f} fit3 {_pfit3} fit4 {_pfit4} distinct {len(set(t for v in _ppicks.values() for t in v))}", flush=True)
+# Cure19 prevention (run 52968221955: OCR rejects 0 cured, then unnamed
+# SEND_BACK FIT after shots rendered): fit scores move in 0.5 steps, so
+# fit4 (==4) misses 4.5 assets that pass pre-shot then fail the >=5
+# piece gate. Name every fit<5 asset pre-shot + in the assert.
+_fit_lt5 = [(ch, t, _fit_pre(t, ch, vis["meta"])) for ch in _ppicks for t in _ppicks[ch] if _fit_pre(t, ch, vis["meta"]) < 5]
+print(f"QC-PROOF cure19 pre-shot fit_lt5 {len(_fit_lt5)}/{len(_pscores)} {_fit_lt5[:20]}", flush=True)
 for _pi, (_ps, _pe, _pname) in enumerate(chap_bounds):
     if _pname == "Paid promotion": continue
     _vis_plan[_pi] = list(_ppicks[_pname])
@@ -2037,7 +2043,7 @@ assert not any(any(d in t.lower() for d in _VIS_DENY) for t in _vis_use), "SEND_
 _shot_pieces=[x for x in _pieces if "shot" in x]
 assert len(_shot_pieces)==shot_n and len({x["asset"] for x in _shot_pieces})==shot_n, "SEND_BACK piece manifest no-repeat"
 assert all(x["license"] and x["artist"] and x["source_url"] for x in _shot_pieces), "SEND_BACK per-asset credit missing"
-assert all(x.get("fit") is True and x.get("fit_score",0) >= 5 for x in _shot_pieces), "SEND_BACK FIT unverified asset used"
+assert all(x.get("fit") is True and x.get("fit_score",0) >= 5 for x in _shot_pieces), f"SEND_BACK FIT unverified asset used {[(x['chapter'], x['asset'], x.get('fit_score')) for x in _shot_pieces if not (x.get('fit') is True and x.get('fit_score',0) >= 5)][:20]}"
 _fit_scores=[x["fit_score"] for x in _shot_pieces]
 print(f"QC-PROOF fit_score min {min(_fit_scores)} mean {sum(_fit_scores)/len(_fit_scores):.2f} pieces {len(_fit_scores)}/{shot_n} retail-core {len(_fit_scores)}/{shot_n}",flush=True)
 _fit3=sum(1 for x in _fit_scores if x<=3)
