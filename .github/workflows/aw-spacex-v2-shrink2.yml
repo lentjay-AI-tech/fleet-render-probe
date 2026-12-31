@@ -1,0 +1,37 @@
+name: aw-spacex-v2-shrink2
+on:
+  workflow_dispatch:
+jobs:
+  shrink:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip zip > /dev/null
+      - uses: actions/download-artifact@v4
+        with:
+          name: aw-spacex-v2-small
+          run-id: 52888350519
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: shrink + qc
+        run: |
+          ls -lh; unzip -o -q aw-v2-small.zip; mv final-small.mp4 final.mp4; ls -lh final.mp4 render-qc.json; cat render-qc.json
+          ffmpeg -y -v error -i final.mp4 -map 0:v -map 0:a -c:v libx264 -preset veryfast -crf 30 -maxrate 450k -bufsize 900k -profile:v high -x264-params keyint=60:min-keyint=60:scenecut=0 -video_track_timescale 30000 -r 30 -c:a copy -movflags +faststart final-small.mp4
+          ls -lh final-small.mp4
+          ffprobe -v error -show_streams -show_format -of json final-small.mp4 > probe.json; cat probe.json
+          ffmpeg -i final-small.mp4 -vn -af loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json -f null - 2> loud.txt; tail -20 loud.txt
+          ffmpeg -i final-small.mp4 -vf freezedetect=n=-60dB:d=3 -an -f null - 2> freeze.txt; grep -E "freeze_(start|duration)" freeze.txt || echo NO_FREEZE_3S
+          sha256sum final-small.mp4
+          mkdir -p frames2
+          for t in 5 30 90 180 260 320 380 470 545 590; do ffmpeg -y -v error -ss $t -i final-small.mp4 -frames:v 1 -vf scale=960:540 frames2/f$t.jpg; done
+          zip -qr /tmp/aw-v2-small.zip final-small.mp4 render-qc.json probe.json loud.txt freeze.txt frames2 captions-ticker-credits.ass
+          ls -lh /tmp/aw-v2-small.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aw-spacex-v2-final50
+          path: /tmp/aw-v2-small.zip
+          retention-days: 7
+          if-no-files-found: error
