@@ -1,0 +1,14 @@
+name: aw-spacex-v7-asr-20261230-1930
+on: workflow_dispatch
+permissions: {contents: write}
+jobs:
+  asr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: pip install -q faster-whisper
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download aw-spacex-v7-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'voice-v7.mp3' -p 'asr.py' --clobber
+          python3 asr.py
+          gh release upload aw-spacex-v7-20261230-1930 -R lentjay-AI-tech/fleet-render-probe words-v7.json --clobber
