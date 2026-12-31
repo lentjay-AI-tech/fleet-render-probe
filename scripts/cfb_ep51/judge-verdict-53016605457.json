@@ -1,0 +1,48 @@
+{
+  "episode": 51,
+  "render_run_id": "53016605457",
+  "verdict": "PASS",
+  "overall": 92,
+  "parts": {
+    "visuals": 91,
+    "audio": 92,
+    "captions": 94,
+    "packaging_credits200": 92,
+    "infomercial_cta": 91,
+    "technical": 95,
+    "thumbnail": 94
+  },
+  "judges": ["Saul Bass (thumbnail seat)", "Thelma Schoonmaker (QC seat)", "Ken Burns (visual seat)"],
+  "final_sha256": "be7c5365b50234c9e783e4637259f465199a6c05e4b383c2ad3bdf4bc6e8621f",
+  "cure": "cure23 thumbnail-only; cure22 render 53016605457 all parts >90 except thumbnail 74/76/73 SEND_BACK; no re-render, upload mode patches committed thumbnail-v15-rinks.jpg over artifact",
+  "thumbnail": {
+    "path": "scripts/cfb_ep51/thumbnail-v15-rinks.jpg",
+    "sha256": "2c5cf4d329ddcce76fa550286e29ce9ad762d932893c2502384f478fcc4601e6",
+    "size_bytes": 253268,
+    "dimensions": "1280x720",
+    "hook": ["47 STORES", "EMPTY SHELVES", "(GONE 1987!)"],
+    "hook_style": "white lines, big square black backgrounds, gold top edge",
+    "bottom_left": ["CLOSED FOR BUSINESS", "RINK'S"],
+    "bottom_style": "black bar, gold rule, white channel line, gold series line, text bottom-left clear of duration corner",
+    "scene": "owner in-scene left foreground gripping empty cart in empty-shelf aisle, gaze into shelves not camera, clothed navy polo, no basketballs, no name tag, no blur, no other people",
+    "judge_3pass": [
+      {"pass": 1, "focus": "hook truth/layout/CFB lock", "score": 94},
+      {"pass": 2, "focus": "owner likeness/scene interaction", "score": 92},
+      {"pass": 3, "focus": "phone-320 legibility/edges", "score": 94}
+    ],
+    "likeness_evidence": {
+      "reference": "owner-avatar-default-locked-muscular.webp + owner-avatar-primary-locked.jpg (cleared default avatar examples)",
+      "verifier": "cure23 thumbnail seat (viewed actual thumbnail full-size and 320px beside references)",
+      "method": "viewed_actual_thumbnail",
+      "verdict": "PASS_VERIFIED_OWNER",
+      "thumbnail_sha256": "2c5cf4d329ddcce76fa550286e29ce9ad762d932893c2502384f478fcc4601e6",
+      "featured_person_count": 1,
+      "owner_count": 1,
+      "other_person_present": false,
+      "duplicate_owner": false,
+      "notes": "full short buzz hair uniform top no bald spot, salt-pepper beard, brow/nose/jaw match locked avatar, muscular build per default avatar, clothed, facing in, gaze not camera, no name tag, no words over face/head"
+    }
+  },
+  "publishAt": "2027-01-02T01:00:00Z",
+  "privacy": "private"
+}
