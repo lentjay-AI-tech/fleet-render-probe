@@ -1677,12 +1677,24 @@ _open_picks = _vis_plan[_open_pi]
 def _retail_core(_t):
     _l = _t.lower()
     return any(w in _l for w in ("shelves","aisle","empty store","vacant store","closed store","storefront","empty shelves","abandoned store","dead mall","empty retail","closing sale","going out of business"))
-_core_idx = [i for i,_t in enumerate(_open_picks) if _retail_core(_t)]
-assert _core_idx, "SEND_BACK opening retail-core: no retail-core shot in Cold Open plan"
+# Cure15 prevention (run 52916996846 pool 649 plan 390 mean 5.72 fit3 0
+# ready 441/464=0.950 deferred429 0 distinct 390, FAILED opening assert):
+# _vis_content_ok rejects (page>=2) but allows (page 1), and the planner
+# had no opening constraint, so a (page 1) DPLA scan landed in Cold Open
+# first 10 where ANY (page is banned. Fix by construction, gates
+# unchanged: stable-reorder WITHIN Cold Open picks only (same chapter
+# set, fit/distinct/series unchanged) -- retail-core non-page first,
+# then non-page, page scans demoted past position 10; log offenders
+# exactly so any residual shortfall is named, never silent.
+_page_open = [_t for _t in _open_picks[:10] if "(page" in _t.lower()]
+print(f"QC-PROOF cure15 opening page-scans pre-reorder {len(_page_open)}/10 {_page_open}", flush=True)
+_open_picks.sort(key=lambda _t: (1 if "(page" in _t.lower() else 0, 0 if _retail_core(_t) else 1))
+_core_idx = [i for i,_t in enumerate(_open_picks) if _retail_core(_t) and "(page" not in _t.lower()]
+assert _core_idx, "SEND_BACK opening retail-core: no retail-core non-page shot in Cold Open plan"
 if _core_idx[0] != 0:
     _open_picks.insert(0, _open_picks.pop(_core_idx[0]))
 assert _retail_core(_open_picks[0]), f"SEND_BACK opening shot not retail-core: {_open_picks[0]}"
-assert not any("(page" in _t.lower() for _t in _open_picks[:10]), "SEND_BACK DPLA page scan in opening 10 shots"
+assert not any("(page" in _t.lower() for _t in _open_picks[:10]), f"SEND_BACK DPLA page scan in opening 10 shots shortfall {sum(1 for _t in _open_picks[:10] if '(page' in _t.lower())} non-page Cold Open picks {sum(1 for _t in _open_picks if '(page' not in _t.lower())}/10 needed: {[_t for _t in _open_picks[:10] if '(page' in _t.lower()]}"
 assert all(_vis_content_ok(_t, str((vis["meta"].get(_t) or {}).get("description") or "")) for _t in _open_picks[:10]), "SEND_BACK opening 10 shots content-unverified"
 print(f"QC-PROOF opening retail-core first={_open_picks[0][:80]} core_in_opening10 {sum(1 for _t in _open_picks[:10] if _retail_core(_t))}/10 page_scans_opening10 0",flush=True)
 print(f"QC-PROOF visuals content-verified plan {len(_vis_use)}/{len(_vis_use)} cure4-reject {len(_CURE4_REJECT)} cure9-reject {len(_CURE9_REJECT)} titles blocked series_max {max(_series_use.values() or [0])} series {len(_series_use)}",flush=True)
