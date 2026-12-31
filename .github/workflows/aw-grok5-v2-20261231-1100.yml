@@ -1,0 +1,38 @@
+name: aw-grok5-v2-20261231-1100
+on: workflow_dispatch
+permissions: {contents: write, actions: read}
+jobs:
+  segment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: {fail-fast: false, matrix: {segment: [0,1,2,3,4,5,6,7,8,9]}}
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core unzip > /dev/null
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p bundle
+          gh release download aw-grok5-v2-20261231-1100 -R lentjay-AI-tech/fleet-render-probe -p 'bundle-v2.zip' -p 'bundle-v2.sha256' -D bundle
+          cd bundle && sha256sum -c bundle-v2.sha256 && unzip -q -o bundle-v2.zip && python3 render_segment.py ${{ matrix.segment }}
+      - uses: actions/upload-artifact@v4
+        with: {name: "awg5v2-seg-${{ matrix.segment }}", path: "bundle/seg-*.mp4", retention-days: 3, if-no-files-found: error}
+  assemble:
+    needs: segment
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core zip > /dev/null
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p bundle/segs
+          gh release download aw-grok5-v2-20261231-1100 -R lentjay-AI-tech/fleet-render-probe -p 'bundle-v2.zip' -p 'bundle-v2.sha256' -D bundle
+          cd bundle && sha256sum -c bundle-v2.sha256 && unzip -q -o bundle-v2.zip
+      - uses: actions/download-artifact@v4
+        with: {pattern: "awg5v2-seg-*", path: segsdl, merge-multiple: true}
+      - env: {GH_TOKEN: "${{ github.token }}", VOICE: "voice-grok5.mp3", CAPTIONS: "captions-render.ass", DURATION: "593.096"}
+        run: |
+          cp segsdl/seg-*.mp4 bundle/segs/ && ls -lh bundle/segs
+          cd bundle && python3 assemble.py
+          sha256sum final-v2.mp4 | tee final-v2.sha256
+          zip -qr frames-v2.zip frames render-qc.json alignment.json bundle-manifest.json
+          gh release upload aw-grok5-v2-20261231-1100 -R lentjay-AI-tech/fleet-render-probe final-v2.mp4 render-qc.json final-v2.sha256 frames-v2.zip --clobber
+          ls -lh final-v2.mp4
