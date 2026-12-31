@@ -1,6 +1,6 @@
 name: cfb-ep51-judge-packet
-# Judge access only: decrypt inside runner, upload small evidence packet.
-# No final mp4 / plaintext master in packet, no YouTube upload, no render.
+# Judge access only: decrypt inside runner, upload evidence packet + 540p proxy.
+# No final 4K mp4 / plaintext master in packet, no YouTube upload, no render.
 on:
   workflow_dispatch:
     inputs:
@@ -35,7 +35,12 @@ jobs:
           ls -lh art
           mkdir -p packet/frames work
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP51_PACKET_PASS -in art/final-ep51-4k.mp4.enc -out work/final-ep51-4k.mp4
-          SHA=$(python3 -c "import json;print(json.load(open('art/qc.json'))['sha256'])"); echo "$SHA  work/final-ep51-4k.mp4" | sha256sum -c -; echo "SHA=$SHA" >> "$GITHUB_ENV"
+          SHA=$(sha256sum work/final-ep51-4k.mp4 | cut -d' ' -f1)
+          QC_SHA=$(python3 -c "import json;print(json.load(open('art/qc.json'))['sha256'])")
+          test -n "$SHA" && test "$SHA" = "$QC_SHA" || { echo "::error::sha mismatch file=$SHA qc=$QC_SHA"; exit 1; }
+          echo "$SHA" > packet/sha256.txt; echo "SHA256_VERIFIED $SHA"
+          ffmpeg -v error -i work/final-ep51-4k.mp4 -vf "scale=960:540" -c:v libx264 -preset veryfast -crf 30 -r 24 -c:a aac -b:a 96k -movflags +faststart packet/proxy-ep51-540p.mp4
+          ls -lh packet/proxy-ep51-540p.mp4 packet/sha256.txt
           ffprobe -v error -show_format -show_streams -of json work/final-ep51-4k.mp4 > packet/ffprobe.json
           # Frames every 15s
           ffmpeg -v error -i work/final-ep51-4k.mp4 -vf "fps=1/15,scale=480:270" -q:v 6 packet/frames/f%04d.jpg
@@ -118,7 +123,9 @@ jobs:
           summary = {
               'source_run_id': int(os.environ.get('RENDER_RUN_ID','0')),
               'artifact': 'cfb-ep51-render-'+os.environ.get('RENDER_RUN_ID',''),
-              'sha256_verified': os.environ.get('SHA',''),
+              'sha256_verified': open('packet/sha256.txt').read().strip(),
+              'proxy_mp4': 'proxy-ep51-540p.mp4',
+              'proxy_bytes': os.path.getsize('packet/proxy-ep51-540p.mp4'),
               'format': probe.get('format', {}),
               'streams': [{k: s.get(k) for k in ('codec_type','codec_name','width','height','avg_frame_rate','sample_rate','channels','duration')} for s in probe.get('streams', [])],
               'frames_15s': len(frames),
@@ -175,8 +182,11 @@ jobs:
           rm -rf work art
           find packet -type f -printf "%s %p\n" | sort -k2
           du -sh packet
-          # Guard: no mp4/enc in packet
-          test -z "$(find packet -name '*.mp4' -o -name '*.enc' | head -1)"
+          # Guard: exactly the 540p proxy mp4, no final/enc; sha non-empty
+          test "$(find packet -name '*.mp4' | wc -l)" = "1"
+          test -f packet/proxy-ep51-540p.mp4 && test "$(stat -c%s packet/proxy-ep51-540p.mp4)" -gt 1000000
+          test -z "$(find packet -name '*.enc' | head -1)"
+          python3 -c "import json; d=json.load(open('packet/judge-summary.json')); assert len(d['sha256_verified'])==64, d['sha256_verified']; assert d['proxy_bytes']>1000000; print('PACKET ASSERT sha+proxy OK', d['sha256_verified'], d['proxy_bytes'])"
       - name: Upload judge packet only
         uses: actions/upload-artifact@v4
         with:

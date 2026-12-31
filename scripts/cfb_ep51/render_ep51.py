@@ -152,6 +152,71 @@ def _vis_content_ok(_title, _desc=""):
     if any(d in _l for d in _VIS_DENY): return False
     if not any(c in _title.lower() for c in _RETAIL_STRONG): return False
     return True
+# Cure11: global fit planner defined BEFORE sourcing so sourcing stops
+# when the 390-shot plan passes, not at an arbitrary pool size. Cure10
+# root cause: per-chapter lists (34-48) + chapter-order picking starved
+# scarce-term chapters (closed/empty/abandoned, discount/bargain/shelves,
+# closing/liquidation/sale) while generic chapters consumed their titles:
+# fit3 137/390 mean 4.68. Fix: scarcity-order chapters, versatility
+# penalty (titles fit>=5 for many chapters are spent last in scarce
+# chapters), series cap 2, distinct cap 1. Gate: fit3=0 AND mean>=4.9
+# on the PLAN, before downloads and before any shot renders.
+_CH_TERMS_ALL = {"Cold Open":("closed","empty","abandoned","ohio"),"The Rink":("hamilton","ohio","store","main street"),
+ "The Discount Idea":("discount","bargain","shelves","aisle"),"A Store Ohio Built":("ohio","store","downtown","main street"),
+ "Gray Drug Buys In":("drug","drugstore","pharmacy","cleveland"),"The Other Bargain City":("bargain","discount","toledo","store"),
+ "The Peak":("mall","shopping","department","plaza"),"The Squeeze":("discount","store","shopping","empty"),
+ "The Buyer from Cleveland":("cleveland","ohio","department","store"),"One Hundred and Fifteen Stores":("store","shopping","plaza","mall"),
+ "A Retail Civilization Goes Dark":("empty","closed","abandoned","dark"),"Chapter Eleven":("closed","empty","abandoned","storefront"),
+ "Going Out of Business":("closing","liquidation","going out of business","sale"),"The Last Three Stores":("closed","abandoned","empty","lima"),
+ "Lessons of the File":("empty","closed","storefront","abandoned"),"What Rink's Proved":("discount","store","ohio","shopping")}
+_NEEDS_APPROX = {"Cold Open":17,"The Rink":18,"The Discount Idea":27,"A Store Ohio Built":37,"Gray Drug Buys In":11,
+ "The Other Bargain City":20,"The Peak":41,"The Squeeze":31,"The Buyer from Cleveland":23,"One Hundred and Fifteen Stores":21,
+ "A Retail Civilization Goes Dark":22,"Chapter Eleven":31,"Going Out of Business":20,"The Last Three Stores":11,
+ "Lessons of the File":23,"What Rink's Proved":37}
+def _fit_terms(_t, _chname):
+    _l = _t.lower()
+    _sc = 3 + sum(2 for _w in _CH_TERMS_ALL.get(_chname, ()) if _w in _l)
+    if any(_w in _l for _w in ("ohio","cleveland","columbus","cincinnati","hamilton","lima","toledo","dayton","akron")): _sc += 1
+    if any(_w in _l for _w in ("closed","abandoned","empty","vacant","closing","liquidation","dead mall")): _sc += 1
+    return _sc
+def _fit_pre(_t, _chname, _meta):
+    if _t.startswith("local:") or not _vis_content_ok(_t, str((_meta.get(_t) or {}).get("description") or "")): return -999
+    return _fit_terms(_t, _chname)
+def _series_pre(_t):
+    _k = re.sub(r"^file:", "", _t.lower()); _k = re.sub(r"\(page \d+\)", "", _k)
+    _k = re.sub(r"- dpla - [0-9a-f]+", "", _k); _k = re.sub(r"\([^)]*\)", "", _k)
+    _k = re.sub(r"\b(19|20)\d{2}\b", "", _k); _k = re.sub(r"[^a-z ]+", " ", _k)
+    return " ".join(re.sub(r"\s+", " ", _k).strip().split()[:6])
+def _plan_visuals(_pool, _needs, _meta):
+    _pool = [t for t in _pool if not t.startswith("local:") and _vis_content_ok(t, str((_meta.get(t) or {}).get("description") or ""))]
+    _fit = {t: {ch: _fit_terms(t, ch) for ch in _needs} for t in _pool}
+    _vers = {t: sum(1 for ch in _needs if _fit[t][ch] >= 5) for t in _pool}
+    _order = sorted(_needs, key=lambda ch: sum(1 for t in _pool if _fit[t][ch] >= 5) / max(_needs[ch], 1))
+    _used = set(); _ser = {}; _picks = {}
+    for _ch in _order:
+        _cand = sorted([t for t in _pool if t not in _used], key=lambda t: (-_fit[t][_ch], _vers[t], t))
+        _sel = []
+        for _t in _cand:
+            if len(_sel) >= _needs[_ch]: break
+            if _ser.get(_series_pre(_t), 0) >= 2: continue
+            _sel.append(_t); _used.add(_t); _ser[_series_pre(_t)] = _ser.get(_series_pre(_t), 0) + 1
+        _picks[_ch] = _sel
+    _scores = [_fit[t][ch] for ch in _picks for t in _picks[ch]]
+    return _picks, _scores
+def _plan_stats(_pool, _needs, _meta):
+    _picks, _scores = _plan_visuals(_pool, _needs, _meta)
+    _need_n = sum(_needs.values())
+    _mean = sum(_scores) / max(len(_scores), 1)
+    _fit3 = sum(1 for x in _scores if x <= 3); _fit4 = sum(1 for x in _scores if x == 4)
+    _ok = len(_scores) == _need_n and _fit3 == 0 and _mean >= 4.9
+    _defects = {}
+    for _ch in _needs:
+        _s = [_fit_pre(t, _ch, _meta) for t in _picks.get(_ch, [])]
+        if len(_s) < _needs[_ch] or any(x <= 4 for x in _s):
+            _defects[_ch] = {"need": _needs[_ch], "picked": len(_s),
+                             "fit3": sum(1 for x in _s if x <= 3), "fit4": sum(1 for x in _s if x == 4),
+                             "mean": round(sum(_s) / max(len(_s), 1), 2)}
+    return _ok, _picks, _scores, _mean, _fit3, _fit4, _defects
 _VIS_Q = ["discount store storefront Ohio","department store Ohio",
  "closed department store","empty shopping mall interior",
  "going out of business store sale","drugstore storefront Ohio",
@@ -214,8 +279,7 @@ def _commons(_q, _ci, _cap):
         print(f"visuals commons ch{_ci} circuit-open skip q={_q[:40]}", flush=True)
         return 0
     _off = _COMMONS_STATE["offsets"].get(_q, 0)
-    _COMMONS_STATE["offsets"][_q] = _off + 100
-    for _try in range(2):  # cure9: was 4 tries x 20/40/80s sleeps per query
+    for _try in range(3):  # cure11: cirrussearch-too-busy is an error JSON, not empty results
         try:
             _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
                     "&generator=search&gsrnamespace=6&gsrlimit=100"
@@ -226,6 +290,10 @@ def _commons(_q, _ci, _cap):
             _req = urllib.request.Request(_url, headers={
                 "User-Agent":"ClosedForBusinessEp51/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
             _data = json.load(urllib.request.urlopen(_req, timeout=60))
+            if "error" in _data:  # cure11: search too busy/maxlag -- back off, same offset, never advance
+                print(f"visuals commons ch{_ci} api-error {_data['error'].get('code')} try{_try} off{_off} backoff", flush=True)
+                _data = {}; _time.sleep(25 * (_try + 1)); continue
+            _COMMONS_STATE["offsets"][_q] = _off + 100
             _COMMONS_STATE["consec_429"] = 0; break
         except Exception as _e:
             print(f"visuals commons ch{_ci} try{_try} off{_off} {type(_e).__name__} {str(_e)[:100]}", flush=True)
@@ -368,6 +436,15 @@ for _seed_run, _seed_label in ((52671711763, "cure4-52671711763"),):
         os.remove(_zip_path)
     except Exception as _e:
         print(f"visuals seed {_seed_label} fail", type(_e).__name__, str(_e)[:160], flush=True)
+# Cure11 backfill seed: titles sourced+verified offline (content-ok,
+# fit>=5 for a scarce chapter, free license, credited) so the plan gate
+# is provable before dispatch; every title re-verified here.
+try:
+    _seed_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cure11-backfill-seed.json")
+    if os.path.isfile(_seed_path):
+        _seed_pool(json.load(open(_seed_path)), "cure11-backfill-seed")
+except Exception as _e:
+    print("visuals seed cure11 fail", type(_e).__name__, str(_e)[:120], flush=True)
 # --- Cure4 source rotation: Openverse (no key) + Pixabay (key only if
 # PIXABAY_API_KEY secret is wired into env; name only, never logged).
 def _alt_add(_title, _url, _lic, _art, _src_url, _ci, _source):
@@ -432,12 +509,42 @@ def _pixabay(_q, _ci, _cap):
                            _r.get("pageURL") or "", _ci, "pixabay")
     print(f"visuals pixabay ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
     return _added
+def _loc(_q, _ci, _cap):
+    # Cure11 alternate: Library of Congress photos (free, credited).
+    # Only no-known-restrictions/public-domain rights text, title must
+    # pass content verification; circuit-broken on first failure.
+    if "loc" in _PROVIDER_DEAD or _src_expired("loc"): return 0
+    _added = 0
+    try:
+        _url = "https://www.loc.gov/photos/?fo=json&c=50&q=" + _up.quote(_q)
+        _req = urllib.request.Request(_url, headers={"User-Agent": "ClosedForBusinessEp51/1.0 (documentary visuals)"})
+        _data = json.load(urllib.request.urlopen(_req, timeout=45))
+    except Exception as _e:
+        print(f"visuals loc ch{_ci} {type(_e).__name__} {str(_e)[:80]}", flush=True)
+        _PROVIDER_DEAD.add("loc"); print("visuals loc circuit-BROKEN rest of run (cure11)", flush=True)
+        return 0
+    for _r in _data.get("results", []):
+        if _added >= _cap: break
+        if _r.get("access_restricted"): continue
+        _rights = str(_r.get("rights_advisory") or _r.get("rights") or "").lower()
+        if not any(k in _rights for k in ("public domain", "no known restrictions", "no known copyright")): continue
+        _title = re.sub(r"\s+", " ", str(_r.get("title") or "")).strip()
+        _img = _r.get("image_url") or ""
+        if isinstance(_img, list): _img = _img[-1] if _img else ""
+        if not _title or not str(_img).startswith("http"): continue
+        if not _vis_content_ok(_title): continue
+        _added += _alt_add(_title + " [loc]", str(_img), "Public domain (Library of Congress)",
+                           str(_r.get("creator") or "Library of Congress"),
+                           str(_r.get("url") or _r.get("id") or ""), _ci, "loc")
+    print(f"visuals loc ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
+    return _added
 def _rotate(_q, _ci, _cap):
     # One top-up step across sources: Commons first, alternates fill any
     # shortfall (incl. circuit-open skips) so a 429 host cannot starve pool.
     _n = _commons(_q, _ci, _cap)
     if _n < _cap: _n += _openverse(_q, _ci, _cap - _n)
     if _n < _cap: _n += _pixabay(_q, _ci, _cap - _n)
+    if _n < _cap: _n += _loc(_q, _ci, _cap - _n)
     return _n
 
 _VIS_Q4=["closed department store Ohio","abandoned department store Ohio","vacant storefront Ohio","going out of business store Ohio","empty discount store shelves Ohio","closed shopping mall Ohio","abandoned shopping mall Ohio","department store interior shoppers","discount store shelves customers","historic main street shops Ohio","vintage retail store interior","empty supermarket shelves","storefronts downtown Ohio","shopping center parking lot Ohio","variety store interior","drug store interior shelves","retail clothing store interior","furniture store interior showroom","grocery store aisle shelves","bookstore interior shelves","toy store interior shelves","electronics store interior","shoe store interior shelves","jewelry store storefront","small town main street stores","strip mall storefronts","plaza shopping stores exterior","closed store Lima Ohio","abandoned store Hamilton Ohio","vacant department store Cincinnati","empty store Columbus Ohio","closed discount store Cleveland","dead mall Toledo Ohio","store closing Dayton Ohio","abandoned plaza Akron Ohio"]
@@ -455,6 +562,9 @@ for _ci, _q in enumerate(_VIS_Q, 1):
 def _chap_n(_ci):
     return len([t for t in vis["chapters"].get(str(_ci), []) if t in vis["meta"]])
 for _ci in range(1, 17):
+    _pok, _pp, _ps, _pm, _pf3, _pf4, _pd = _plan_stats(list(vis["meta"]), _NEEDS_APPROX, vis["meta"])
+    if _pok and len(vis["meta"]) >= 500:
+        print(f"visuals chapter-floor sourcing skip cure11 plan PASS pool {len(vis['meta'])} mean {_pm:.2f} fit3 {_pf3}", flush=True); break
     if len(vis["meta"]) >= 650:
         print(f"visuals chapter-floor sourcing skip pool {len(vis['meta'])}>=650 (cure9; backfill shares)", flush=True); break
     for _q in [_VIS_Q3[_ci-1]] + _VIS_GLOBAL:
@@ -473,8 +583,12 @@ _VIS_Q5 += ["vacant storefront Ohio","closed store Ohio","empty shelves supermar
 for _round in range(8):
     for _q in _VIS_Q5+_VIS_Q4+_VIS_GLOBAL+_VIS_Q3+_VIS_Q2:
         if len(vis["meta"]) >= 650 or _src_expired("top-up"): break
+        _pok, _pp, _ps, _pm, _pf3, _pf4, _pd = _plan_stats(list(vis["meta"]), _NEEDS_APPROX, vis["meta"])
+        if _pok and len(vis["meta"]) >= 500:
+            print(f"visuals top-up stop cure11 plan PASS pool {len(vis['meta'])} mean {_pm:.2f} fit3 {_pf3} fit4 {_pf4}", flush=True); break
         _rotate(_q, 1, 40); _time.sleep(1)
-    if len(vis["meta"]) >= 650 or _src_expired("top-up-round"): break
+    _pok, _pp, _ps, _pm, _pf3, _pf4, _pd = _plan_stats(list(vis["meta"]), _NEEDS_APPROX, vis["meta"])
+    if (_pok and len(vis["meta"]) >= 500) or len(vis["meta"]) >= 650 or _src_expired("top-up-round"): break
     print(f"visuals top-up round {_round} pool {len(vis['meta'])} <650, next offset round", flush=True)
     _time.sleep(20)
 print(f"visuals pool after top-up {len(vis['meta'])}", flush=True)
@@ -1117,6 +1231,13 @@ def _thumb_url(url):
     # chapter 7 visuals <4 SEND_BACK. Wikimedia 429 body itself directs
     # clients to listed thumbnail sizes; convert originals to 1920px
     # thumbs (commons additions already thumburl) and pace+backoff below.
+    # Cure11 root cause: seeded URLs carry ?utm_source=... so the old
+    # $-anchored regex missed and full-size originals downloaded -> 429
+    # storm (cure10 deferred429 32, ready ratio 0.864). Strip query,
+    # force listed 1280px thumbnail size on both hosts.
+    url = url.split("?")[0]
+    m = re.match(r"(https://(?:upload|thumb)\.wikimedia\.org/wikipedia/[^/]+/thumb/[0-9a-f]/[0-9a-f]{2}/[^/]+/)(?:\d+px-)([^/]+)$", url, re.I)
+    if m: return f"{m.group(1)}1280px-{m.group(2)}"
     m = re.match(r"(https://upload\.wikimedia\.org/wikipedia/[^/]+/)([0-9a-f]/[0-9a-f]{2}/)([^/]+\.(?:jpg|jpeg|png))$", url, re.I)
     if not m or "/thumb/" in url: return url
     return f"{m.group(1)}thumb/{m.group(2)}{m.group(3)}/1280px-{m.group(3)}"
@@ -1129,7 +1250,7 @@ def fetch(url, path):
         # honored capped 30s, then caller pulls next chapter candidate.
         for attempt in range(2):  # cure9: was 4 attempts, 429 sleeps 15+30+60s/image
             try:
-                _time.sleep(0.7 + (hash(u) % 40)/100.0)  # pace+jitter: never burst Wikimedia
+                _time.sleep(1.0 + (hash(u) % 50)/100.0)  # cure11 pace+jitter 1.0-1.5s: never burst Wikimedia
                 req = urllib.request.Request(u, headers={
                     "User-Agent":"ClosedForBusinessEp51/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
                 open(path,"wb").write(urllib.request.urlopen(req, timeout=30).read())
@@ -1182,67 +1303,84 @@ def _dl(title):
         bg.paste(fg, ((2560-fg.width)//2, 0)); canvas = bg
     canvas.save(outp, quality=88); img_path[title] = outp
     os.remove(raw); return True
+# Cure11 plan-first download: plan on metadata BEFORE downloading or
+# rendering any shot. Backfill scarce chapters until fit3=0/mean>=4.9
+# or fail here with the defect list (minutes, not after shot render).
 _DL_T0 = _time.time()
-for title in list(vis["meta"]):
-    if _time.time() - _DL_T0 > 5400:  # cure9 90-min download wall cap, gates decide
-        print(f"visuals download wall-cap 5400s ready {len(img_path)} pool {len(vis['meta'])}", flush=True); break
+_needs = {}
+for _s0, _e0, _n0 in chap_bounds:
+    if _n0 == "Paid promotion": continue
+    _cnt, _tt = 0, _s0
+    while _tt < _e0 - 0.05:
+        _cnt += 1; _tt += min(6.0, _e0 - _tt)
+    _needs[_n0] = _cnt
+_shots_need = sum(_needs.values())
+print(f"visuals cure11 needs {_needs} total {_shots_need}", flush=True)
+_SCARCE_Q = {"Cold Open": ["closed store storefront", "empty storefront Ohio", "abandoned storefront"],
+ "The Discount Idea": ["discount store interior shelves", "bargain store interior", "empty shelves discount store"],
+ "Gray Drug Buys In": ["drugstore storefront Ohio", "old drugstore building", "Cleveland department store"],
+ "A Retail Civilization Goes Dark": ["abandoned department store", "empty shopping mall store", "closed department store building"],
+ "Chapter Eleven": ["vacant storefront", "closed store empty storefront", "dead mall storefront"],
+ "Going Out of Business": ["store closing liquidation sale", "going out of business sale storefront", "liquidation sale store"],
+ "The Last Three Stores": ["closed storefront Ohio", "abandoned storefront main street", "empty retail store interior"],
+ "Lessons of the File": ["empty storefront main street", "closed storefront", "vacant retail store"]}
+_pool_sourced = len(vis["meta"])
+for _bf_round in range(7):
+    _pok, _ppicks, _pscores, _pmean, _pfit3, _pfit4, _pdef = _plan_stats(list(vis["meta"]), _needs, vis["meta"])
+    print(f"QC-PROOF cure11 pre-download plan round {_bf_round} pool {len(vis['meta'])} plan {len(_pscores)}/{_shots_need} mean {_pmean:.2f} fit3 {_pfit3} fit4 {_pfit4} defects {_pdef}", flush=True)
+    if _pok: break
+    if _bf_round == 6 or _time.time() - _DL_T0 > 2700:
+        assert False, f"SEND_BACK cure11 pre-render fit gate plan {len(_pscores)}/{_shots_need} mean {_pmean:.2f} fit3 {_pfit3} defects {_pdef} -- backfill shortfall, no shot rendered"
+    for _ch in list(_pdef) or ["Cold Open"]:
+        for _q in _SCARCE_Q.get(_ch, ["closed store storefront Ohio", "empty department store"]):
+            _rotate(_q, name2idx.get(_ch, 1), 30); _time.sleep(2)
+_pool_sourced = len(vis["meta"])
+_plan_titles = [t for _ch in _ppicks for t in _ppicks[_ch]]
+# Alternates: next fit>=5 titles per chapter (download-failure substitutes)
+_alt = []
+for _ch in _needs:
+    _cands = sorted([t for t in vis["meta"] if t not in _plan_titles and t not in _alt and _fit_pre(t, _ch, vis["meta"]) >= 5],
+                    key=lambda t: (-_fit_pre(t, _ch, vis["meta"]), t))
+    _alt += _cands[:6]
+_download_set = list(dict.fromkeys(_plan_titles + _alt[:90]))
+print(f"visuals cure11 download set plan {len(_plan_titles)} alternates {len(_download_set)-len(_plan_titles)} pool_sourced {_pool_sourced}", flush=True)
+for title in _download_set:
+    if _time.time() - _DL_T0 > 5400:
+        print(f"visuals download wall-cap 5400s ready {len(img_path)}/{len(_download_set)}", flush=True); break
     _dl(title)
-print(f"visuals bulk download ready {len(img_path)}/{len(vis['meta'])} failed {len(_DL_FAILED)} deferred429 {len(_DL_429)} elapsed {_time.time()-_DL_T0:.0f}s", flush=True)
-if _DL_429 and len(img_path) < 560:
-    print("visuals deferred-429 cooldown 60s then ONE retry pass (cure9)", flush=True); _time.sleep(60)
+print(f"visuals bulk download ready {len(img_path)}/{len(_download_set)} failed {len(_DL_FAILED)} deferred429 {len(_DL_429)} elapsed {_time.time()-_DL_T0:.0f}s", flush=True)
+for _retry_round in range(3):
+    if not _DL_429: break
+    print(f"visuals deferred-429 round {_retry_round} cooldown 60s retry {len(_DL_429)} (cure11)", flush=True); _time.sleep(60)
     _retry, _DL_429 = list(_DL_429), []
     for _t in _retry:
-        if _time.time() - _DL_T0 > 7200: print("visuals deferred-429 wall-cap 7200s", flush=True); break
         _DL_FAILED.discard(_t); _dl(_t)
-    print(f"visuals deferred-429 pass done ready {len(img_path)}/{len(vis['meta'])} failed {len(_DL_FAILED)}", flush=True)
-# Substitute rescue: any chapter under 6 downloaded pulls fresh candidates
-# from broader tiers and downloads those, instead of dying at chapter>=4.
-for _ci in range(1, 17):
-    def _ok_n(_ci=_ci):
-        return len([x for x in vis["chapters"].get(str(_ci), []) if x in img_path])
-    def _ratio(_ci=_ci):
-        _tot = len([x for x in vis["chapters"].get(str(_ci), []) if x in vis["meta"]])
-        return _ok_n() / max(_tot, 1)
-    _nogrowth = 0; _prev = (len(vis["meta"]), _ok_n()); _rescue_t0 = _time.time()
-    for _qi, _q in enumerate([_VIS_Q3[_ci-1]] + _VIS_GLOBAL + _VIS_Q2):
-        if _ok_n() >= 20: break  # cure9 absolute sufficiency (~24 shots/ch, cap4/title; final gate >=8/0.50 unchanged)
-        if _ok_n() >= 10 and _ratio() >= 0.70: break
-        if _qi >= 6: print(f"visuals rescue ch{_ci} cycle-cap 6 ok {_ok_n()} ratio {_ratio():.2f} (cure9)", flush=True); break
-        if _time.time() - _rescue_t0 > 900: print(f"visuals rescue ch{_ci} wall-cap 900s (cure9)", flush=True); break
-        _rotate(_q, _ci, 12); _time.sleep(2)
-        for _t in [t for t in vis["chapters"].get(str(_ci), []) if t not in img_path and t not in _DL_FAILED]:
-            _dl(_t)
-            if _ok_n() >= 20 or (_ok_n() >= 12 and _ratio() >= 0.75): break
-        print(f"visuals rescue ch{_ci} ok {_ok_n()} ratio {_ratio():.2f} pool {len(vis['meta'])}", flush=True)
-        _cur = (len(vis["meta"]), _ok_n())
-        _nogrowth = _nogrowth + 1 if _cur == _prev else 0; _prev = _cur
-        if _nogrowth >= 2:
-            print(f"visuals rescue ch{_ci} no-growth break x2 ok {_ok_n()} pool {len(vis['meta'])} (cure9)", flush=True); break
-_gnogrowth = 0; _gprev = (len(vis["meta"]), len(img_path)); _grescue_t0 = _time.time()
-for _gi, _q in enumerate(_VIS_Q4+_VIS_GLOBAL+_VIS_Q3+_VIS_Q2+_VIS_Q):
-    if len(img_path) >= 560: break
-    if _gi >= 8: print(f"visuals global rescue cycle-cap 8 ready {len(img_path)} (cure9)", flush=True); break
-    if _time.time() - _grescue_t0 > 1200: print("visuals global rescue wall-cap 1200s (cure9)", flush=True); break
-    _before=set(vis["meta"]); _rotate(_q, 1, 24); _time.sleep(2)
-    for _t in [t for t in vis["meta"] if t not in _before and t not in img_path and t not in _DL_FAILED]: _dl(_t)
-    print(f"visuals global rescue ready {len(img_path)} pool {len(vis['meta'])} q={_q}",flush=True)
-    _gcur = (len(vis["meta"]), len(img_path))
-    _gnogrowth = _gnogrowth + 1 if _gcur == _gprev else 0; _gprev = _gcur
-    if _gnogrowth >= 2:
-        print(f"visuals global rescue no-growth break x2 ready {len(img_path)} pool {len(vis['meta'])} (cure9)", flush=True); break
-_ready_ratio = len(img_path) / max(len(vis["meta"]), 1)
-print(f"visuals ready {len(img_path)}/{len(vis['meta'])} ratio {_ready_ratio:.3f}", flush=True)
-assert len(img_path) >= 470, f"SEND_BACK visuals ready {len(img_path)} <470 distinct (FIT no-repeat cap1)"
-assert _ready_ratio >= 0.70, f"SEND_BACK visuals ready ratio {_ready_ratio:.3f} <0.70"
-_chap_ratio = {}
-for ch, titles in vis["chapters"].items():
-    ok = [x for x in titles if x in img_path]
-    _chap_ratio[ch] = f"{len(ok)}/{len(titles)}"
-    print(f"QC-PROOF chapter {ch} visuals {len(ok)}/{len(titles)} "
-          f"ratio {len(ok)/max(len(titles),1):.2f}", flush=True)
-    assert len(ok) >= 8, f"SEND_BACK visuals chapter {ch} ok {len(ok)} <8"
-    assert len(ok) / max(len(titles), 1) >= 0.50, \
-        f"SEND_BACK visuals chapter {ch} ready ratio {len(ok)}/{len(titles)} <0.50"
+    print(f"visuals deferred-429 round {_retry_round} done ready {len(img_path)}/{len(_download_set)} deferred429 {len(_DL_429)}", flush=True)
+_deferred429_final = len(_DL_429)
+_ready_ratio = len(img_path) / max(len(_download_set), 1)
+print(f"visuals ready {len(img_path)}/{len(_download_set)} ratio {_ready_ratio:.3f} deferred429 {_deferred429_final} pool_sourced {_pool_sourced}", flush=True)
+assert _deferred429_final == 0, f"SEND_BACK cure11 deferred-429 {_deferred429_final} at plan (never fill fit3)"
+assert _ready_ratio >= 0.95, f"SEND_BACK cure11 ready ratio {_ready_ratio:.3f} <0.95 ready {len(img_path)}/{len(_download_set)} failed {sorted(_DL_FAILED)[:10]}"
+assert len(img_path) >= _shots_need, f"SEND_BACK cure11 ready {len(img_path)} < shots {_shots_need}"
+# Final plan on READY titles only, still before any shot renders.
+for _bf_round in range(4):
+    _pok, _ppicks, _pscores, _pmean, _pfit3, _pfit4, _pdef = _plan_stats(list(img_path), _needs, vis["meta"])
+    print(f"QC-PROOF cure11 ready-plan round {_bf_round} ready {len(img_path)} plan {len(_pscores)}/{_shots_need} mean {_pmean:.2f} fit3 {_pfit3} fit4 {_pfit4} defects {_pdef}", flush=True)
+    if _pok: break
+    if _bf_round == 3:
+        assert False, f"SEND_BACK cure11 ready fit gate mean {_pmean:.2f} fit3 {_pfit3} defects {_pdef} -- no shot rendered"
+    _added_dl = 0
+    for _ch in list(_pdef) or ["Cold Open"]:
+        _cands = sorted([t for t in vis["meta"] if t not in img_path and t not in _DL_FAILED and _fit_pre(t, _ch, vis["meta"]) >= 5],
+                        key=lambda t: (-_fit_pre(t, _ch, vis["meta"]), t))
+        for _t in _cands[:12]:
+            if _dl(_t): _added_dl += 1
+    print(f"visuals cure11 ready backfill +{_added_dl} ready {len(img_path)}", flush=True)
+    if not _added_dl:
+        assert False, f"SEND_BACK cure11 ready backfill exhausted defects {_pdef} -- no shot rendered"
+_chap_ratio = {str(name2idx[_ch]): f"{len(_ppicks[_ch])}/{_needs[_ch]}" for _ch in _needs}
+for _ch in _needs:
+    print(f"QC-PROOF chapter {_ch} plan {len(_ppicks[_ch])}/{_needs[_ch]} ready-plan", flush=True)
 
 PANS = [("(in_w-out_w)*t/{d}","(in_h-out_h)/2"), ("(in_w-out_w)*(1-t/{d})","(in_h-out_h)/2"),
         ("(in_w-out_w)/2","(in_h-out_h)*t/{d}"), ("(in_w-out_w)/2","(in_h-out_h)*(1-t/{d})"),
@@ -1292,40 +1430,18 @@ def _series_key(_t):
     _k = re.sub(r"\s+", " ", _k).strip()
     return " ".join(_k.split()[:6])
 _vis_plan = {}
-_vis_use = {}
-_series_use = {}
-_vis_recent = []
+_pok, _ppicks, _pscores, _pmean, _pfit3, _pfit4, _pdef = _plan_stats(list(img_path), _needs, vis["meta"])
+assert _pok, f"SEND_BACK cure11 pre-shot fit gate mean {_pmean:.2f} fit3 {_pfit3} defects {_pdef}"
+print(f"QC-PROOF cure11 pre-shot plan {_shots_need} mean {_pmean:.2f} fit3 {_pfit3} fit4 {_pfit4} distinct {len(set(t for v in _ppicks.values() for t in v))}", flush=True)
 for _pi, (_ps, _pe, _pname) in enumerate(chap_bounds):
-    if _pname == "Paid promotion":
-        continue
-    _ptitles = [x for x in vis["chapters"][str(name2idx[_pname])] if x in img_path and _fit_score(x, _pname) >= 3]
-    _random.Random(5100 + name2idx[_pname]).shuffle(_ptitles)
-    _ptitles.sort(key=lambda t: -_fit_score(t, _pname))  # narration/chapter-matched first
-    _porder = {t: i for i, t in enumerate(_ptitles)}
-    _pn = 0; _pt = _ps
-    while _pt < _pe - 0.05:
-        _pn += 1; _pt += min(6.0, _pe - _pt)
-    _picks = []
-    for _ in range(_pn):
-        _cand = [t for t in _ptitles if _vis_use.get(t, 0) < _VIS_CAP and _series_use.get(_series_key(t), 0) < 2]
-        _fresh = [t for t in _cand if t not in _vis_recent[-12:]]
-        if _fresh:
-            _cand = _fresh
-        if _cand:
-            _pick = min(_cand, key=lambda t: (_vis_use.get(t, 0), _porder[t]))
-        else:
-            _glob = [t for t in img_path if _vis_use.get(t, 0) < _VIS_CAP and _series_use.get(_series_key(t), 0) < 2 and _fit_score(t, _pname) >= 4] or [t for t in img_path if _vis_use.get(t, 0) < _VIS_CAP and _series_use.get(_series_key(t), 0) < 2 and _fit_score(t, _pname) >= 3] or [t for t in img_path if _vis_use.get(t, 0) < _VIS_CAP and _fit_score(t, _pname) >= 3]
-            _glob.sort(key=lambda t: -_fit_score(t, _pname))
-            _gfresh = [t for t in _glob if t not in _vis_recent[-12:]]
-            if _gfresh:
-                _glob = _gfresh
-            assert _glob, "SEND_BACK visuals repeat-cap plan exhausted global pool"
-            _pick = min(_glob, key=lambda t: (_vis_use.get(t, 0), -_fit_score(t, _pname), t))
-        _picks.append(_pick)
-        _vis_use[_pick] = _vis_use.get(_pick, 0) + 1
-        _series_use[_series_key(_pick)] = _series_use.get(_series_key(_pick), 0) + 1
-        _vis_recent.append(_pick)
-    _vis_plan[_pi] = _picks
+    if _pname == "Paid promotion": continue
+    _vis_plan[_pi] = list(_ppicks[_pname])
+_vis_use = {}
+for _v in _vis_plan.values():
+    for _t in _v: _vis_use[_t] = _vis_use.get(_t, 0) + 1
+_series_use = {}
+for _t in _vis_use: _series_use[_series_key(_t)] = _series_use.get(_series_key(_t), 0) + 1
+_vis_recent = [t for _pi in sorted(_vis_plan) for t in _vis_plan[_pi]]
 _plan_max = max(_vis_use.values() or [0])
 print(f"visuals plan distinct {len(_vis_use)} shots {sum(len(v) for v in _vis_plan.values())} max_repeat {_plan_max} cap {_VIS_CAP}", flush=True)
 assert _plan_max <= _VIS_CAP, f"SEND_BACK visuals plan repeat {_plan_max} >{_VIS_CAP}"
@@ -1352,6 +1468,7 @@ print(f"QC-PROOF opening retail-core first={_open_picks[0][:80]} core_in_opening
 print(f"QC-PROOF visuals content-verified plan {len(_vis_use)}/{len(_vis_use)} cure4-reject {len(_CURE4_REJECT)} cure9-reject {len(_CURE9_REJECT)} titles blocked series_max {max(_series_use.values() or [0])} series {len(_series_use)}",flush=True)
 _vis_use = {}
 _pieces = []
+_shot_jobs = []
 for _ci2, (s, e, name) in enumerate(chap_bounds):
     if name == "Paid promotion":
         seg = "work/shots/infomercial.mp4"
@@ -1360,10 +1477,46 @@ for _ci2, (s, e, name) in enumerate(chap_bounds):
         # >=96px side / >=54px top-bottom safe margins so its burned top
         # banner + bottom captions sit fully inside frame, clear of the
         # ASS caption zone (no ASS cues in infomercial window anyway).
+        # Cure11 infomercial contrast rebuild: portrait segments carry
+        # baked white side panels with white banner/caption text on them
+        # (cure9 judges white-on-white, caption split). Detect white-panel
+        # intervals by frame sampling, darken ONLY those side panels with
+        # a black@0.62 backing so white text reads; center untouched.
+        os.makedirs("work/inf-frames", exist_ok=True)
         run(["ffmpeg","-y","-loglevel","error","-i","work/infomercial.mp4",
-             "-vf","scale=1728:972:force_original_aspect_ratio=decrease,"
+             "-vf","fps=1/2,scale=320:180","work/inf-frames/f%04d.jpg"])
+        import glob as _glob
+        _white_t = []
+        for _fp in sorted(_glob.glob("work/inf-frames/f*.jpg")):
+            _im = Image.open(_fp).convert("L"); _w, _h = _im.size
+            _px = list(_im.getdata())
+            def _side_mean(_x0, _x1):
+                _vals = [_px[_y*_w+_x] for _y in range(0, _h, 4) for _x in range(_x0, _x1, 4)]
+                return sum(_vals)/max(len(_vals),1)
+            if _side_mean(0, int(_w*0.28)) > 232 and _side_mean(int(_w*0.72), _w) > 232:
+                _white_t.append((int(os.path.basename(_fp)[1:5])-1)*2.0)
+        _intervals = []
+        for _t in _white_t:
+            if _intervals and _t - _intervals[-1][1] <= 4: _intervals[-1][1] = _t + 2
+            else: _intervals.append([max(_t-1,0), _t+2])
+        print(f"QC-PROOF infomercial white-panel intervals {_intervals}", flush=True)
+        _panel_vf = ""
+        if _intervals:
+            _en = "+".join(f"between(t,{_a:.0f},{_b:.0f})" for _a,_b in _intervals)
+            _panel_vf = (f"drawbox=x=0:y=0:w=iw*0.30:h=ih:color=black@0.62:t=fill:enable='{_en}',"
+                         f"drawbox=x=iw*0.70:y=0:w=iw*0.30:h=ih:color=black@0.62:t=fill:enable='{_en}',")
+        run(["ffmpeg","-y","-loglevel","error","-i","work/infomercial.mp4",
+             "-vf",_panel_vf+"scale=1728:972:force_original_aspect_ratio=decrease,"
                    "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps=24,format=yuv420p",
              "-an","-c:v","libx264","-preset","veryfast","-crf","20","-r","24",seg])
+        if _intervals:
+            _mid = (_intervals[0][0]+_intervals[0][1])/2
+            run(["ffmpeg","-y","-loglevel","error","-ss",f"{_mid:.1f}","-i",seg,
+                 "-frames:v","1","-vf","scale=320:180","work/inf-check.jpg"])
+            _im = Image.open("work/inf-check.jpg").convert("L"); _w,_h = _im.size; _px = list(_im.getdata())
+            _lm = sum(_px[_y*_w+_x] for _y in range(0,_h,4) for _x in range(0,int(_w*0.25),4))/max(len(range(0,_h,4))*len(range(0,int(_w*0.25),4)),1)
+            print(f"QC-PROOF infomercial panel contrast side_mean {_lm:.0f} (was >232 white) safe-margins 1728x972 in 1920x1080", flush=True)
+            assert _lm < 175, f"SEND_BACK infomercial white panel contrast side_mean {_lm:.0f}"
         _pieces.append({"chapter":name,"start_s":round(s,3),"end_s":round(e,3),"asset":"infomercial (own production)","license":"own","artist":"Closed for Business","source_url":""})
         shot_files.append(seg); continue
     titles = _vis_plan[_ci2]
@@ -1382,11 +1535,22 @@ for _ci2, (s, e, name) in enumerate(chap_bounds):
         _m = vis["meta"].get(_t) or {}
         _pieces.append({"shot":shot_n,"chapter":name,"start_s":round(tcur,3),"end_s":round(tcur+d,3),"asset":_t,"license":_m.get("license") or "","artist":_m.get("artist") or "Unknown author (see source page)","source_url":_m.get("source_url") or ("https://commons.wikimedia.org/wiki/"+_up.quote(_t.replace(" ","_")) if _t.startswith("File:") else ""),"fit":_is_fit(_t, name),"fit_score":_fit_score(_t, name)})
         seg = f"work/shots/s{shot_n:04d}.mp4"; shot_n += 1
-        run(["ffmpeg","-y","-loglevel","error","-loop","1","-framerate","24",
-             "-t",f"{d}","-i",img,"-vf",vf,"-an","-c:v","libx264",
-             "-preset","veryfast","-crf","20","-r","24",seg])
+        _shot_jobs.append((seg, img, vf, d))
         shot_files.append(seg); tcur += d; k += 1
     print(f"shots {name} done total {shot_n}", flush=True)
+# Cure11 parallel shot render (4 workers, same veryfast/CRF20 quality;
+# cure10 sequential shots burned 14 min before the fit gate failed).
+def _render_shot(_job):
+    _seg, _img, _vf, _d = _job
+    _r = subprocess.run(["ffmpeg","-y","-loglevel","error","-loop","1","-framerate","24",
+             "-t",f"{_d}","-i",_img,"-vf",_vf,"-an","-c:v","libx264",
+             "-preset","veryfast","-crf","20","-r","24",_seg], capture_output=True, text=True)
+    if _r.returncode != 0: raise RuntimeError(f"shot {_seg} {_r.stderr[-500:]}")
+    return _seg
+with ThreadPoolExecutor(max_workers=4) as _ex:
+    list(_ex.map(_render_shot, _shot_jobs))
+print(f"shots rendered parallel4 {len(_shot_jobs)}/{shot_n}", flush=True)
+assert all(os.path.getsize(_j[0]) > 1000 for _j in _shot_jobs), "SEND_BACK shot file missing/small"
 lst = "work/shots.txt"
 open(lst,"w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in shot_files))
 run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",lst,
@@ -1405,9 +1569,10 @@ assert all(x.get("fit") is True and x.get("fit_score",0) >= 3 for x in _shot_pie
 _fit_scores=[x["fit_score"] for x in _shot_pieces]
 print(f"QC-PROOF fit_score min {min(_fit_scores)} mean {sum(_fit_scores)/len(_fit_scores):.2f} pieces {len(_fit_scores)}/{shot_n} retail-core {len(_fit_scores)}/{shot_n}",flush=True)
 _fit3=sum(1 for x in _fit_scores if x<=3)
-print(f"QC-PROOF cure10 fit3 {_fit3}/{len(_fit_scores)}",flush=True)
+print(f"QC-PROOF cure11 fit3 {_fit3}/{len(_fit_scores)} still_max_s {max(x['end_s']-x['start_s'] for x in _shot_pieces):.2f}",flush=True)
+assert max(x["end_s"]-x["start_s"] for x in _shot_pieces) <= 6.01, "SEND_BACK still duration >6s"
 assert sum(_fit_scores)/len(_fit_scores) >= 4.9, f"SEND_BACK cure10 fit mean {sum(_fit_scores)/len(_fit_scores):.2f} <4.9 (cure9 4.75 judges visuals<=84)"
-assert _fit3 <= 80, f"SEND_BACK cure10 fit3 {_fit3} >80 (cure9 130/390)"
+assert _fit3 == 0, f"SEND_BACK cure11 fit3 {_fit3} != 0 (cure10 137/390, cure9 130/390)"
 json.dump({"slots":shot_n,"distinct":len({x["asset"] for x in _shot_pieces}),"max_repeat":1,"no_repeat_gate":"PASS","pieces":_pieces},open(f"{OUT}/piece-manifest.json","w"),indent=1)
 open(f"{OUT}/credits.txt","w").write("\n".join(f"{x['start_s']:.1f}-{x['end_s']:.1f}s | {x['asset']} | {x['artist']} | {x['license']} | {x['source_url']}" for x in _pieces)+"\n")
 print(f"NO-REPEAT GATE PASS slots {shot_n} distinct {_distinct} max_repeat {_maxrep} credits {len(_shot_pieces)}/{shot_n} manifest {len(_pieces)} pieces",flush=True)
@@ -1427,9 +1592,9 @@ print(f"QC-PROOF credits fail-fast clean {len(_shot_pieces)}/{shot_n} html0",flu
 run(["ffmpeg","-y","-loglevel","error","-i","work/video-1080.mp4",
      "-i","work/final-audio.wav","-filter_complex",
      f"[0:v]ass=work/captions.ass,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-     f":text='NEXT EPISODE BIG BEAR - SUBSCRIBE':fontsize=64:fontcolor=white"
-     f":borderw=3:bordercolor=black:box=1:boxcolor=black@0.55:boxborderw=30"
-     f":x=(w-text_w)/2:y=48:enable='between(t,{max(total-20,0):.1f},{total:.1f})'"
+     f":text='NEXT EPISODE BIG BEAR - SUBSCRIBE':fontsize=96:fontcolor=white"
+     f":borderw=4:bordercolor=black:box=1:boxcolor=black@0.60:boxborderw=42"
+     f":x=(w-text_w)/2:y=64:enable='between(t,{max(total-20,0):.1f},{total:.1f})'"
      ",scale=3840:2160:flags=lanczos,format=yuv420p[v]",
      "-map","[v]","-map","1:a","-c:v","libx264","-preset","veryfast","-crf","28",
      "-r","24","-c:a","aac","-b:a","192k","-ar","48000","-shortest",
@@ -1485,8 +1650,17 @@ pkg = json.load(open(f"{B}/ep51-upload-package.json"))
 old_ch = "\n".join(pkg["chapters"]); new_ch = "\n".join(chap_str)
 assert old_ch in pkg["description"]
 pkg["description"] = pkg["description"].replace(old_ch, new_ch)
-pkg["chapters"] = chap_str; pkg["publishAt"] = "2027-01-01T01:00:00Z"  # private+12h checker (Dec31 20:00 ET, cure10 shift)
-pkg["title"] = "Rink's Was Bargain City. Then the Bargains Ended."  # cure judge85 title mismatch
+pkg["chapters"] = chap_str; pkg["publishAt"] = None  # cure11: Dec30 20:00 ET slot missed; next publishAt is owner call at upload, never backdated/stale
+pkg["description"] = pkg["description"].replace("Civilisation", "Civilization")
+pkg["title"] = "Rink's Was Bargain City. Then the Bargains Ended."
+if "tag=sovereignco05-20" not in pkg["description"]:
+    _aff_line = ("The book that tells the other side of this story best: Sam Walton: Made in America: "
+                 "https://www.amazon.com/dp/0345538447/?tag=sovereignco05-20 "
+                 "As an Amazon Associate I earn from qualifying purchases.")
+    pkg["description"] = pkg["description"].replace(
+        "NEXT EPISODE:", _aff_line + "\n\nNEXT EPISODE:", 1) if "NEXT EPISODE:" in pkg["description"] else pkg["description"] + "\n\n" + _aff_line
+if "tag=sovereignco05-20" not in (pkg.get("comment_text") or ""):
+    pkg["comment_text"] = (pkg.get("comment_text") or "") + "\nSam Walton: Made in America: https://www.amazon.com/dp/0345538447/?tag=sovereignco05-20 As an Amazon Associate I earn from qualifying purchases."
 if any(k in pkg["description"].lower() for k in ("amazon.","amzn.","tag=sovereign","affiliate")) and "disclosure" not in pkg["description"].lower():
     pkg["description"] += "\n\nDisclosure: some links above are affiliate links; we may earn a commission at no extra cost to you."
 pkg["blockers"] = []
@@ -1585,7 +1759,8 @@ print(f"QC-PROOF scorecard_link {_has_score} affiliate_link {_has_aff} "
 assert _desc1, "SEND_BACK description empty"
 assert len(_tags) >= 5, f"SEND_BACK tags {len(_tags)} <5"
 assert _has_score, "SEND_BACK free Scorecard link missing from description"
-assert _has_aff or "http" in _low_desc, "SEND_BACK no affiliate/product link in description"
+assert _has_aff and "tag=sovereignco05-20" in _desc and "amazon associate" in _low_desc, "SEND_BACK cure11 affiliate_link must be true with live tagged URL + disclosure (cure9 false)"
+assert "Civilisation" not in _desc and "Civilisation" not in str(pkg.get("title")), "SEND_BACK US spelling Civilization"
 qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "size":os.path.getsize(final),"asr_pct":asr_pct,
           "loudnorm_input_i":loud["input_i"],"loudnorm_input_tp":loud["input_tp"],
@@ -1599,7 +1774,7 @@ qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "visuals_ready_ratio":round(_ready_ratio,3),
           "caption_srt":len(cues),"caption_cps_max":round(max(_cps),1),"caption_single_word":0,"infomercial_safe_margins":"1728x972 inside 1920x1080 (>=96px sides, >=54px top/bottom)","caption_infomercial":len(inf_cues),
           "description_first_line":_desc1,"tag_count":len(_tags),
-          "fit_score_min":min(_fit_scores),"fit_score_mean":round(sum(_fit_scores)/len(_fit_scores),2),
+          "fit_score_min":min(_fit_scores),"fit3":_fit3,"pool_sourced":_pool_sourced,"download_set":len(_download_set),"deferred429":_deferred429_final,"publishAt_owner_call":True,"fit_score_mean":round(sum(_fit_scores)/len(_fit_scores),2),
           "fit_refs_20":"20/20 scripts/cfb_ep51/fit-refs-20.md exact start/stop windows",
           "thumbnail_v15_owner_in_scene":True,"infomercial_links_pitch_matched":"7/7",
           "voiceforge_provenance":{"via":"VoiceForge ONLY","voice":"Orus",
