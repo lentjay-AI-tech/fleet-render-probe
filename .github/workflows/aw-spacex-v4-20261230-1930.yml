@@ -1,0 +1,72 @@
+name: aw-spacex-v4-20261230-1930
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  segment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        segment: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core > /dev/null
+          ffmpeg -version | head -1
+      - name: fetch bundle assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p bundle/assets
+          gh release download aw-spacex-v4-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'shot0*' -D bundle/assets
+          gh release download aw-spacex-v4-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'manifest.json' -p 'render_segment.py' -D bundle
+          ls bundle/assets | wc -l
+      - name: render clean segment (no ASS, zoompan motion every shot)
+        run: |
+          cd bundle && python3 render_segment.py ${{ matrix.segment }}
+          ls -lh seg-*.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aw4-seg-${{ matrix.segment }}
+          path: bundle/seg-*.mp4
+          retention-days: 3
+          if-no-files-found: error
+  assemble:
+    needs: segment
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core zip > /dev/null
+          ffmpeg -version | head -1; fc-list | grep -i "noto sans" | head -2
+      - name: fetch ass voice assemble
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p bundle/segs
+          gh release download aw-spacex-v4-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'captions-v4.ass' -p 'voice.mp3' -p 'assemble.py' -p 'manifest.json' -D bundle
+          ls -lh bundle
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: aw4-seg-*
+          path: bundle/segs
+          merge-multiple: true
+      - name: assemble single ASS burn final 3840x2160 600s -14LUFS crf20
+        run: |
+          cd bundle && ls -lh segs && python3 assemble.py
+          zip -qr /tmp/aw-spacex-v4-final.zip final-v4.mp4 render-qc-v4.json frames captions-v4.ass
+          ls -lh /tmp/aw-spacex-v4-final.zip final-v4.mp4
+          sha256sum final-v4.mp4 | tee final-v4.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aw-spacex-v4-20261230-1930-final
+          path: |
+            /tmp/aw-spacex-v4-final.zip
+            bundle/render-qc-v4.json
+            bundle/final-v4.sha256
+          retention-days: 7
+          if-no-files-found: error
