@@ -1,0 +1,47 @@
+name: aw-spacex-v5-assemble-20261230-1930
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core zip > /dev/null
+          ffmpeg -version | head -1
+      - name: fetch ass voice assemble
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p bundle/segs
+          gh release download aw-spacex-v5-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'captions-v5.ass' -p 'assemble.py' -p 'manifest.json' -D bundle
+          gh release download aw-spacex-v4-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'voice.mp3' -D bundle
+          ls -lh bundle
+      - name: fetch segment artifacts from run 52944559342
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52944559342 -R lentjay-AI-tech/fleet-render-probe -p 'aw5-seg-*' -D /tmp/segsdl
+          find /tmp/segsdl -name 'seg-*.mp4' -exec cp {} bundle/segs/ \;
+          ls -lh bundle/segs
+      - name: assemble final 3840x2160 600s -14LUFS crf18
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd bundle && ls -lh segs && python3 assemble.py
+          sha256sum final-v5.mp4 | tee final-v5.sha256
+          zip -qr /tmp/aw5-frames.zip frames render-qc-v5.json
+          gh release upload aw-spacex-v5-20261230-1930 -R lentjay-AI-tech/fleet-render-probe final-v5.mp4 render-qc-v5.json final-v5.sha256 /tmp/aw5-frames.zip --clobber
+          ls -lh final-v5.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aw-spacex-v5-assemble-20261230-1930-final
+          path: |
+            bundle/render-qc-v5.json
+            bundle/final-v5.sha256
+          retention-days: 7
+          if-no-files-found: error
