@@ -1,0 +1,76 @@
+name: aw-spacex-v5-20261230-1930
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  segment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        segment: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core > /dev/null
+          ffmpeg -version | head -1
+      - name: fetch bundles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p bundle/assets3 bundle/assets4
+          gh release download aw-spacex-v5-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'manifest.json' -p 'render_segment.py' -p 'endcard.jpg' -D bundle
+          gh release download aw-spacex-v3-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'shot*.mp4' -D bundle/assets3
+          gh release download aw-spacex-v4-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'shot*.jpg' -D bundle/assets4
+          ls bundle/assets3 | wc -l; ls bundle/assets4 | wc -l
+      - name: render segment
+        run: |
+          cd bundle && python3 render_segment.py ${{ matrix.segment }}
+          ls -lh seg-*.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aw5-seg-${{ matrix.segment }}
+          path: bundle/seg-*.mp4
+          retention-days: 3
+          if-no-files-found: error
+  assemble:
+    needs: segment
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core zip > /dev/null
+          ffmpeg -version | head -1
+      - name: fetch ass voice assemble
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p bundle/segs
+          gh release download aw-spacex-v5-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'captions-v5.ass' -p 'assemble.py' -p 'manifest.json' -D bundle
+          gh release download aw-spacex-v4-20261230-1930 -R lentjay-AI-tech/fleet-render-probe -p 'voice.mp3' -D bundle
+          ls -lh bundle
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: aw5-seg-*
+          path: bundle/segs
+          merge-multiple: true
+      - name: assemble final 3840x2160 600s -14LUFS crf18
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd bundle && ls -lh segs && python3 assemble.py
+          sha256sum final-v5.mp4 | tee final-v5.sha256
+          zip -qr /tmp/aw5-frames.zip frames render-qc-v5.json
+          gh release upload aw-spacex-v5-20261230-1930 -R lentjay-AI-tech/fleet-render-probe final-v5.mp4 render-qc-v5.json final-v5.sha256 /tmp/aw5-frames.zip --clobber
+          ls -lh final-v5.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aw-spacex-v5-20261230-1930-final
+          path: |
+            bundle/render-qc-v5.json
+            bundle/final-v5.sha256
+          retention-days: 7
+          if-no-files-found: error
