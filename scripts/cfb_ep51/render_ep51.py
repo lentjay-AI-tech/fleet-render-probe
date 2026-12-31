@@ -223,7 +223,7 @@ def _plan_visuals(_pool, _needs, _meta):
     _order = sorted(_needs, key=lambda ch: sum(1 for t in _pool if _fit[t][ch] >= 5) - _needs[ch])
     _used = set(); _ser = {}; _picks = {}
     for _ch in _order:
-        _cand = sorted([t for t in _pool if t not in _used], key=lambda t: (-_fit[t][_ch], _vers[t], t))
+        _cand = sorted([t for t in _pool if t not in _used and _fit[t][_ch] >= 5], key=lambda t: (-_fit[t][_ch], _vers[t], t))  # cure20: planner excludes fit<5 incl 4.5 before shots; shortfall -> backfill, never fill fit<5
         _sel = []
         for _t in _cand:
             if len(_sel) >= _needs[_ch]: break
@@ -236,7 +236,7 @@ def _plan_stats(_pool, _needs, _meta):
     _picks, _scores = _plan_visuals(_pool, _needs, _meta)
     _need_n = sum(_needs.values())
     _mean = sum(_scores) / max(len(_scores), 1)
-    _fit3 = sum(1 for x in _scores if x <= 3); _fit4 = sum(1 for x in _scores if x == 4)
+    _fit3 = sum(1 for x in _scores if x <= 3); _fit4 = sum(1 for x in _scores if x < 5)  # cure20 fit_lt5 incl 4.5
     # Cure17 Burns gates: mean>=7.5, >=90% fit>=7 PER CHAPTER, fit<=6
     # barred from core beats (opening10 + chapter first3 + transaction
     # chapters Gray/Other Bargain/Buyer/115). No dispatch on shortfall.
@@ -248,15 +248,15 @@ def _plan_stats(_pool, _needs, _meta):
         _core_n = 10 if _ch == "Cold Open" else 3
         if _ch in _core_ch and any(x <= 6 for x in _s[:_core_n]): _chap_ok = False
         if any(x <= 6 for x in _s[:3]): _chap_ok = False
-    _ok = len(_scores) == _need_n and _fit3 == 0 and _mean >= 5.5  # cure17-reconcile: fit>=7/mean7.5 proof-impossible 56/351 shortfall295, chap defects logged, judges >90 decide
+    _ok = len(_scores) == _need_n and _fit3 == 0 and _fit4 == 0 and _mean >= 5.5  # cure20 fit<5 barred  # cure17-reconcile: fit>=7/mean7.5 proof-impossible 56/351 shortfall295, chap defects logged, judges >90 decide
     _defects = {}
     for _ch in _needs:
         _s = [_fit_pre(t, _ch, _meta) for t in _picks.get(_ch, [])]
         _need7 = -(-9*_needs[_ch]//10); _have7 = sum(1 for x in _s if x >= 7)
-        if len(_s) < _needs[_ch] or _have7 < _need7 or any(x <= 6 for x in _s[:3]):
+        if len(_s) < _needs[_ch] or _have7 < _need7 or any(x <= 6 for x in _s[:3]) or any(x < 5 for x in _s):  # cure20
             _defects[_ch] = {"need": _needs[_ch], "picked": len(_s),
                              "fit_ge7": f"{_have7}/{_need7}", "shortfall_fit7": max(0, _need7-_have7),
-                             "fit_le6": sum(1 for x in _s if x <= 6),
+                             "fit_le6": sum(1 for x in _s if x <= 6), "fit_lt5": sum(1 for x in _s if x < 5),
                              "core_le6": sum(1 for x in _s[:3] if x <= 6),
                              "mean": round(sum(_s) / max(len(_s), 1), 2)}
     return _ok, _picks, _scores, _mean, _fit3, _fit4, _defects
@@ -1876,9 +1876,9 @@ def _series_key(_t):
 _vis_plan = {}
 # Cure17-reconcile: keep OCR-cleaned _ppicks (do not re-plan and lose replacements)
 _pscores = [_fit_pre(t, ch, vis["meta"]) for ch in _ppicks for t in _ppicks[ch]]
-_pmean = sum(_pscores)/max(len(_pscores),1); _pfit3 = sum(1 for x in _pscores if x <= 3); _pfit4 = sum(1 for x in _pscores if x == 4)
-_pok = len(_pscores) == _shots_need and _pfit3 == 0 and _pmean >= 5.5
-assert _pok, f"SEND_BACK cure17-reconcile pre-shot fit gate mean {_pmean:.2f} fit3 {_pfit3} plan {len(_pscores)}/{_shots_need}"
+_pmean = sum(_pscores)/max(len(_pscores),1); _pfit3 = sum(1 for x in _pscores if x <= 3); _pfit4 = sum(1 for x in _pscores if x < 5)  # cure20 fit_lt5 incl 4.5
+_pok = len(_pscores) == _shots_need and _pfit3 == 0 and _pfit4 == 0 and _pmean >= 5.5  # cure20
+assert _pok, f"SEND_BACK cure20 pre-shot fit gate mean {_pmean:.2f} fit3 {_pfit3} fit_lt5 {_pfit4} plan {len(_pscores)}/{_shots_need} offenders {[(ch,t,_fit_pre(t,ch,vis['meta'])) for ch in _ppicks for t in _ppicks[ch] if _fit_pre(t,ch,vis['meta'])<5][:20]}"
 print(f"QC-PROOF cure11 pre-shot plan {_shots_need} mean {_pmean:.2f} fit3 {_pfit3} fit4 {_pfit4} distinct {len(set(t for v in _ppicks.values() for t in v))}", flush=True)
 # Cure19 prevention (run 52968221955: OCR rejects 0 cured, then unnamed
 # SEND_BACK FIT after shots rendered): fit scores move in 0.5 steps, so
