@@ -220,7 +220,14 @@ def _plan_visuals(_pool, _needs, _meta):
     # Cold Open/Civilization/Chapter Eleven/Lessons consumed the shared
     # closed/abandoned/empty titles. Order by absolute surplus
     # (fit>=5 candidates - need) ascending: most-constrained first.
-    _order = sorted(_needs, key=lambda ch: sum(1 for t in _pool if _fit[t][ch] >= 5) - _needs[ch])
+    # Cure21 (cure20 run 52977990255 plan 384/388, Lessons 20/24 only
+    # shortfall): candidate-count surplus hides the series cap1/chapter
+    # -- Lessons had fit>=5 titles but <24 distinct series left after
+    # other chapters consumed shared closed/empty titles. Order by
+    # distinct-series surplus (series cap is the binding constraint),
+    # candidate surplus as tiebreak: most-constrained chapter first.
+    _order = sorted(_needs, key=lambda ch: (len({_series_pre(t) for t in _pool if _fit[t][ch] >= 5}) - _needs[ch],
+                                            sum(1 for t in _pool if _fit[t][ch] >= 5) - _needs[ch]))
     _used = set(); _ser = {}; _picks = {}
     for _ch in _order:
         _cand = sorted([t for t in _pool if t not in _used and _fit[t][_ch] >= 5], key=lambda t: (-_fit[t][_ch], _vers[t], t))  # cure20: planner excludes fit<5 incl 4.5 before shots; shortfall -> backfill, never fill fit<5
@@ -516,6 +523,21 @@ try:
         _seed_pool(json.load(open(_seed_path)), "cure13-backfill-seed")
 except Exception as _e:
     print("visuals seed cure13 fail", type(_e).__name__, str(_e)[:120], flush=True)
+# Cure21 backfill seed: cure20 run 52977990255 plan 384/388 fit_lt5 0
+# (fit<5 exclusion worked) but Lessons of the File 20/24 shortfall 4 --
+# fit>=5 supply exhausted, backfill diluted across all 16 fit_ge7
+# defect chapters. Lessons-targeted titles harvested offline (deep
+# allimages-prefix + category/subcategory + search, same
+# _vis_content_ok/license/dimension filters, fit>=5 for Lessons,
+# series-distinct, download-verified, margin over the 4 shortfall for
+# OCR/download rejects); every title re-verified in _seed_pool and
+# again by cure16 pool re-verification below.
+try:
+    _seed_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cure21-lessons-seed.json")
+    if os.path.isfile(_seed_path):
+        _seed_pool(json.load(open(_seed_path)), "cure21-lessons-seed")
+except Exception as _e:
+    print("visuals seed cure21 fail", type(_e).__name__, str(_e)[:120], flush=True)
 # Cure16 pool re-verification (root cause: bundle meta has NO description
 # and seeded meta descriptions were [:300] desc-first, so foreign origin in
 # Commons categories never reached _vis_content_ok -- 70+/390 used assets
@@ -783,6 +805,74 @@ def _commons_prefix(_ci, _cap):
         if not _cont or _pages >= 10:
             _COMMONS_STATE["prefix_idx"] = _COMMONS_STATE.get("prefix_idx", 0) + 1
             _COMMONS_STATE["prefix_cont"] = None
+    return _added
+# Cure21 targeted harvest: _commons_cat/_commons_prefix walk a global
+# sequential list, so backfill for one shortfall chapter harvested
+# whatever generic category/prefix came next (cure20: 6 rounds, net +2
+# Lessons). Named variants harvest ONLY the shortfall chapter's
+# categories/prefixes, with per-name pagination resume. Same
+# _vis_content_ok/license/dimension filters, gates unchanged.
+_NAMED_STATE = {"cat": {}, "prefix": {}}
+def _commons_named(_kind, _name, _ci, _cap):
+    _added = 0; _pages = 0
+    _cont = _NAMED_STATE[_kind].get(_name)
+    if _cont == "DONE": return 0
+    while _added < _cap and _pages < 20 and not _src_expired("commons-named"):
+        # Cure21 pagination: with prop=imageinfo the API continue token
+        # is iicontinue first, then gaicontinue/gcmcontinue -- reading
+        # only gaicontinue/gcmcontinue (old _commons_prefix/_cat) stops
+        # at page 1 forever. Pass the whole continue dict verbatim.
+        _cont_qs = ("&" + _up.urlencode(_cont)) if isinstance(_cont, dict) and _cont else ""
+        if _kind == "cat":
+            _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
+                    "&generator=categorymembers&gcmtype=file&gcmlimit=100"
+                    "&gcmtitle=" + _up.quote("Category:" + _name) + _cont_qs +
+                    "&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1280"
+                    "&iiextmetadatafilter=LicenseShortName|Artist|Credit|ImageDescription|Categories")
+        else:
+            _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
+                    "&generator=allimages&gailimit=100&gaiprefix=" + _up.quote(_name) + _cont_qs +
+                    "&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1280"
+                    "&iiextmetadatafilter=LicenseShortName|Artist|Credit|ImageDescription|Categories")
+        _data = None
+        for _try in range(3):
+            try:
+                _req = urllib.request.Request(_url, headers={
+                    "User-Agent":"ClosedForBusinessEp51/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
+                _data = json.load(urllib.request.urlopen(_req, timeout=45)); break
+            except Exception as _e:
+                print(f"visuals commons-named {_kind} {_name} p{_pages} try{_try} {type(_e).__name__} {str(_e)[:80]}", flush=True)
+                _time.sleep(20 * (_try + 1) if "429" in str(_e) else 5)
+        if not _data or "error" in _data:
+            print(f"visuals commons-named {_kind} {_name} p{_pages} api-error {(_data or {}).get('error',{}).get('code')}", flush=True); break
+        for _pg in (_data.get("query",{}).get("pages",{}) or {}).values():
+            if _added >= _cap: break
+            _title = _pg.get("title",""); _ii = (_pg.get("imageinfo") or [{}])[0]
+            _em = _ii.get("extmetadata") or {}
+            _lic = ((_em.get("LicenseShortName") or {}).get("value") or "").strip()
+            if not _lic or "NC" in _lic or "ND" in _lic: continue
+            if _title in vis["meta"]:
+                _lst = vis["chapters"].setdefault(str(_ci), [])
+                if _title not in _lst and len(_lst) < 48: _lst.append(_title)
+                continue
+            _desc = re.sub(r"<[^>]+>", " ", str(((_em.get("Categories") or {}).get("value") or "") + " " + ((_em.get("ImageDescription") or {}).get("value") or "")))
+            if not _vis_content_ok(_title, _desc): continue
+            if (_ii.get("width") or 0) <= (_ii.get("height") or 0): continue
+            if _ii.get("mime") not in ("image/jpeg","image/png"): continue
+            if (_ii.get("width") or 0) < 900 or (_ii.get("height") or 0) < 500: continue
+            if not _ii.get("thumburl"): continue
+            _art = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", ((_em.get("Artist") or {}).get("value") or (_em.get("Credit") or {}).get("value") or ""))).strip()
+            vis["meta"][_title] = {"url": _ii["thumburl"].split("?")[0], "source": "wikimedia-commons-named",
+                "license": _lic, "artist": _art or "Unknown author (see source page)",
+                "source_url": _ii.get("descriptionurl") or "", "chapter_query": _kind + ":" + _name,
+                "description": _desc[:4000]}
+            vis["chapters"].setdefault(str(_ci), []).append(_title); _added += 1
+        _pages += 1
+        _cont = (_data.get("continue") or None)
+        _NAMED_STATE[_kind][_name] = _cont or "DONE"
+        _time.sleep(3)
+        if not _cont: break
+    print(f"visuals commons-named {_kind} {_name} net+{_added} pages{_pages} pool {len(vis['meta'])}", flush=True)
     return _added
 def _rotate(_q, _ci, _cap):
     # One top-up step across sources: Commons first, alternates fill any
@@ -1634,7 +1724,26 @@ _SCARCE_Q = {"Cold Open": ["closed store storefront", "empty storefront Ohio", "
  "Chapter Eleven": ["vacant storefront", "closed store empty storefront", "dead mall storefront"],
  "Going Out of Business": ["store closing liquidation sale", "going out of business sale storefront", "liquidation sale store"],
  "The Last Three Stores": ["closed storefront Ohio", "abandoned storefront main street", "empty retail store interior"],
- "Lessons of the File": ["empty storefront main street", "closed storefront", "vacant retail store"]}
+ "Lessons of the File": ["empty storefront main street", "closed storefront", "vacant retail store",
+                        "boarded up storefront", "abandoned storefront Ohio", "closed store Ohio",
+                        "vacant storefront Ohio", "empty retail store interior", "dead mall storefront"]}
+# Cure21: targeted categories/prefixes per scarce chapter (index-backed,
+# answer while cirrussearch is too-busy). Lessons first: closed/empty/
+# abandoned storefront supply, series-distinct depth over shortfall.
+_SCARCE_CATS = {"Lessons of the File": ["Closed shops in the United States","Abandoned shops in the United States",
+                 "Vacant shops in Ohio","Closed shops","Abandoned shops","Dead malls","Empty shelves"],
+ "Cold Open": ["Closed shops in the United States","Abandoned shops in the United States","Vacant shops in Ohio"],
+ "A Retail Civilization Goes Dark": ["Dead malls","Abandoned shopping malls","Closed shops","Abandoned shops"],
+ "Chapter Eleven": ["Closed shops","Abandoned shops","Vacant shops in Ohio","Dead malls"],
+ "The Last Three Stores": ["Vacant shops in Ohio","Closed shops in the United States","Abandoned shops in the United States"],
+ "Going Out of Business": ["Closed shops","Abandoned shops"]}
+_SCARCE_PREFIXES = {"Lessons of the File": ["Closed storefront","Abandoned storefront","Empty storefront",
+                     "Vacant storefront","Boarded","Closed store","Abandoned store","Empty store","Vacant store"],
+ "Cold Open": ["Closed storefront","Abandoned storefront","Empty storefront","Vacant storefront"],
+ "A Retail Civilization Goes Dark": ["Abandoned mall","Closed mall","Empty mall","Dead mall"],
+ "Chapter Eleven": ["Vacant storefront","Closed storefront","Empty storefront","Abandoned storefront"],
+ "The Last Three Stores": ["Closed storefront","Abandoned storefront","Empty storefront","Vacant storefront"],
+ "Going Out of Business": ["Store closing","Going out of business","Closing sale","Liquidation sale"]}
 _pool_sourced = len(vis["meta"])
 # Cure13: backfill rounds added 0/round -- cirrussearch too-busy AND the
 # 3600s sourcing deadline had already expired in generic top-up, so every
@@ -1648,19 +1757,47 @@ for _bf_round in range(7):
     if _pok: break
     if _bf_round == 6 or _time.time() - _DL_T0 > 2700:
         assert False, f"SEND_BACK cure11 pre-render fit gate plan {len(_pscores)}/{_shots_need} mean {_pmean:.2f} fit3 {_pfit3} defects {_pdef} -- backfill shortfall, no shot rendered"
-    for _ch in list(_pdef) or ["Cold Open"]:
-        _commons_cat(name2idx.get(_ch, 1), 30)
-        _commons_prefix(name2idx.get(_ch, 1), 30)
+    # Cure21: backfill ONLY true shortfall chapters (picked<need).
+    # _pdef lists every chapter on the proof-impossible fit_ge7 defect
+    # (cure20: all 16), so iterating it diluted 6 rounds across 16
+    # chapters and Lessons gained net +2. Full-but-low-mean fallback:
+    # lowest-mean defect chapters only.
+    _short = [_ch for _ch in _needs if len(_ppicks.get(_ch, [])) < _needs[_ch]]
+    if not _short:
+        _short = sorted(_pdef, key=lambda _c: _pdef[_c].get("mean", 99))[:3] or ["Cold Open"]
+    print(f"QC-PROOF cure21 backfill round {_bf_round} shortfall chapters {_short} "
+          f"{[( _c, len(_ppicks.get(_c, [])), _needs[_c]) for _c in _short]}", flush=True)
+    for _ch in _short:
+        for _cat in _SCARCE_CATS.get(_ch, []):
+            _commons_named("cat", _cat, name2idx.get(_ch, 1), 40)
+        for _pref in _SCARCE_PREFIXES.get(_ch, []):
+            _commons_named("prefix", _pref, name2idx.get(_ch, 1), 40)
         for _q in _SCARCE_Q.get(_ch, ["closed store storefront Ohio", "empty department store"]):
-            _rotate(_q, name2idx.get(_ch, 1), 30); _time.sleep(2)
+            _commons(_q, name2idx.get(_ch, 1), 40); _time.sleep(2)
 _pool_sourced = len(vis["meta"])
 _plan_titles = [t for _ch in _ppicks for t in _ppicks[_ch]]
-# Alternates: next fit>=5 titles per chapter (download-failure substitutes)
-_alt = []
+# Alternates: next fit>=5 titles per chapter (download-failure/OCR
+# substitutes). Cure21 margin: series-distinct from the chapter's plan
+# picks (a same-series alternate cannot replace a reject), scarce
+# chapters get 12 alternates (Lessons shortfall chapter first), and
+# alternates interleave round-robin so the 90 cap cannot starve late
+# chapters (Lessons is 15/16; sequential fill cut its margin).
+_alt_by_ch = {}
 for _ch in _needs:
-    _cands = sorted([t for t in vis["meta"] if t not in _plan_titles and t not in _alt and _fit_pre(t, _ch, vis["meta"]) >= 5],
+    _plan_ser = {_series_pre(t) for t in _ppicks.get(_ch, [])}
+    _cands = sorted([t for t in vis["meta"] if t not in _plan_titles and _series_pre(t) not in _plan_ser and _fit_pre(t, _ch, vis["meta"]) >= 5],
                     key=lambda t: (-_fit_pre(t, _ch, vis["meta"]), t))
-    _alt += _cands[:6]
+    _seen_ser = set(); _uniq = []
+    for _t in _cands:
+        if _series_pre(_t) in _seen_ser: continue
+        _seen_ser.add(_series_pre(_t)); _uniq.append(_t)
+    _alt_by_ch[_ch] = _uniq[:12 if _ch in _SCARCE_CATS else 6]
+_alt = []
+for _i in range(12):
+    for _ch in _needs:
+        if _i < len(_alt_by_ch[_ch]) and _alt_by_ch[_ch][_i] not in _alt:
+            _alt.append(_alt_by_ch[_ch][_i])
+print("QC-PROOF cure21 alternates per chapter", {_ch: len(_alt_by_ch[_ch]) for _ch in _needs}, flush=True)
 _download_set = list(dict.fromkeys(_plan_titles + _alt[:90]))
 print(f"visuals cure11 download set plan {len(_plan_titles)} alternates {len(_download_set)-len(_plan_titles)} pool_sourced {_pool_sourced}", flush=True)
 for title in _download_set:
@@ -1712,10 +1849,23 @@ for _bf_round in range(4):
     if _bf_round == 3:
         assert False, f"SEND_BACK cure11 ready fit gate mean {_pmean:.2f} fit3 {_pfit3} defects {_pdef} -- no shot rendered"
     _added_dl = 0
-    for _ch in list(_pdef) or ["Cold Open"]:
-        _cands = sorted([t for t in vis["meta"] if t not in img_path and t not in _DL_FAILED and _fit_pre(t, _ch, vis["meta"]) >= 5],
+    # Cure21: ready backfill only true shortfall chapters (picked<need
+    # on ready titles), series-distinct candidates first (same-series
+    # downloads cannot fill a series-capped shortfall), deeper per
+    # chapter for OCR/download margin.
+    _short = [_ch for _ch in _needs if len(_ppicks.get(_ch, [])) < _needs[_ch]]
+    if not _short:
+        _short = sorted(_pdef, key=lambda _c: _pdef[_c].get("mean", 99))[:3] or ["Cold Open"]
+    print(f"QC-PROOF cure21 ready backfill round {_bf_round} shortfall chapters {_short}", flush=True)
+    for _ch in _short:
+        _plan_ser = {_series_pre(t) for t in _ppicks.get(_ch, [])}
+        _cands = sorted([t for t in vis["meta"] if t not in img_path and t not in _DL_FAILED and _series_pre(t) not in _plan_ser and _fit_pre(t, _ch, vis["meta"]) >= 5],
                         key=lambda t: (-_fit_pre(t, _ch, vis["meta"]), t))
-        for _t in _cands[:12]:
+        _seen_ser = set(); _uniq = []
+        for _t in _cands:
+            if _series_pre(_t) in _seen_ser: continue
+            _seen_ser.add(_series_pre(_t)); _uniq.append(_t)
+        for _t in _uniq[:24]:
             if _dl(_t): _added_dl += 1
     print(f"visuals cure11 ready backfill +{_added_dl} ready {len(img_path)}", flush=True)
     if not _added_dl:
