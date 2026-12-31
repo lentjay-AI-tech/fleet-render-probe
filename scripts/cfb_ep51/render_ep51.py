@@ -257,7 +257,7 @@ _VIS_GLOBAL = ["department store building","discount store interior",
 # Commons and lets Openverse/Pixabay rotation carry the top-up;
 # (c) pool re-seeded from prior run artifacts (below) instead of
 # re-scraping ~400 already-vetted FIT assets from zero every cure.
-_COMMONS_STATE = {"consec_429": 0, "paused_until": 0.0, "offsets": {}}
+_COMMONS_STATE = {"consec_429": 0, "paused_until": 0.0, "offsets": {}, "too_busy": 0, "search_paused_until": 0.0, "cat_idx": 0}
 # Cure9 (cure8 run 52786710804 CANCELLED at 350-min timeout): sourcing/
 # rescue looped for hours -- dead providers retried every cycle, failed
 # downloads re-fetched every rescue cycle (no failed-set), fetch 429
@@ -275,7 +275,7 @@ def _src_expired(_where):
 def _commons(_q, _ci, _cap):
     _added = 0
     if _src_expired("commons"): return 0
-    if _time.time() < _COMMONS_STATE["paused_until"]:
+    if _time.time() < _COMMONS_STATE["paused_until"] or _time.time() < _COMMONS_STATE["search_paused_until"]:
         print(f"visuals commons ch{_ci} circuit-open skip q={_q[:40]}", flush=True)
         return 0
     _off = _COMMONS_STATE["offsets"].get(_q, 0)
@@ -290,11 +290,17 @@ def _commons(_q, _ci, _cap):
             _req = urllib.request.Request(_url, headers={
                 "User-Agent":"ClosedForBusinessEp51/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
             _data = json.load(urllib.request.urlopen(_req, timeout=60))
-            if "error" in _data:  # cure11: search too busy/maxlag -- back off, same offset, never advance
-                print(f"visuals commons ch{_ci} api-error {_data['error'].get('code')} try{_try} off{_off} backoff", flush=True)
-                _data = {}; _time.sleep(25 * (_try + 1)); continue
+            if "error" in _data:  # cure11b: run 52884543278 cirrussearch-too-busy ~60min, 25/50/75s backoff burned sourcing wall cap (+13 pool, 440<500). Short backoff, circuit-break search after 6, rotate to categorymembers (not search-backed).
+                _COMMONS_STATE["too_busy"] += 1
+                print(f"visuals commons ch{_ci} api-error {_data['error'].get('code')} try{_try} off{_off} too_busy {_COMMONS_STATE['too_busy']}", flush=True)
+                _data = {}
+                if _COMMONS_STATE["too_busy"] >= 6:
+                    _COMMONS_STATE["search_paused_until"] = _time.time() + 600
+                    print("visuals commons SEARCH circuit OPEN 600s -> categorymembers harvest (cure11b)", flush=True)
+                    return 0
+                _time.sleep(8 * (_try + 1)); continue
             _COMMONS_STATE["offsets"][_q] = _off + 100
-            _COMMONS_STATE["consec_429"] = 0; break
+            _COMMONS_STATE["consec_429"] = 0; _COMMONS_STATE["too_busy"] = 0; break
         except Exception as _e:
             print(f"visuals commons ch{_ci} try{_try} off{_off} {type(_e).__name__} {str(_e)[:100]}", flush=True)
             _data = {}
@@ -516,9 +522,9 @@ def _loc(_q, _ci, _cap):
     if "loc" in _PROVIDER_DEAD or _src_expired("loc"): return 0
     _added = 0
     try:
-        _url = "https://www.loc.gov/photos/?fo=json&c=50&q=" + _up.quote(_q)
+        _url = "https://www.loc.gov/photos/?fo=json&c=20&q=" + _up.quote(_q)
         _req = urllib.request.Request(_url, headers={"User-Agent": "ClosedForBusinessEp51/1.0 (documentary visuals)"})
-        _data = json.load(urllib.request.urlopen(_req, timeout=45))
+        _data = json.load(urllib.request.urlopen(_req, timeout=15))
     except Exception as _e:
         print(f"visuals loc ch{_ci} {type(_e).__name__} {str(_e)[:80]}", flush=True)
         _PROVIDER_DEAD.add("loc"); print("visuals loc circuit-BROKEN rest of run (cure11)", flush=True)
@@ -538,10 +544,64 @@ def _loc(_q, _ci, _cap):
                            str(_r.get("url") or _r.get("id") or ""), _ci, "loc")
     print(f"visuals loc ch{_ci} +{_added} pool {len(vis['meta'])}", flush=True)
     return _added
+_COMMONS_CATS = ["Empty shelves","Dead malls","Discount stores","Department stores in Ohio",
+ "Drugstores in the United States","Shopping mall interiors in Ohio","Abandoned shopping malls",
+ "Former department stores","Defunct department stores of the United States","Shopping malls in Ohio",
+ "Interiors of supermarkets in Ohio","Main streets in Ohio","Downtown Cleveland","Downtown Columbus, Ohio",
+ "Downtown Hamilton, Ohio","Downtown Toledo, Ohio","Downtown Dayton, Ohio","Downtown Akron, Ohio",
+ "Abandoned buildings in Ohio","Supermarkets in Ohio","Variety stores","General stores in the United States",
+ "Shopping centers in Ohio","Commercial buildings in Cleveland","Commercial buildings in Columbus, Ohio",
+ "Commercial buildings in Cincinnati","Commercial buildings in Hamilton, Ohio","Stores in the United States",
+ "Department store buildings","Strip malls in Ohio","Drugstores in Ohio"]
+def _commons_cat(_ci, _cap):
+    # Cure11b prevention: categorymembers API is not cirrussearch-backed
+    # and kept answering while search was too-busy (verified locally).
+    _added = 0
+    while _added < _cap and _COMMONS_STATE["cat_idx"] < len(_COMMONS_CATS) and not _src_expired("commons-cat"):
+        _cat = _COMMONS_CATS[_COMMONS_STATE["cat_idx"]]; _COMMONS_STATE["cat_idx"] += 1
+        try:
+            _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
+                    "&generator=categorymembers&gcmtype=file&gcmlimit=100"
+                    "&gcmtitle=" + _up.quote("Category:" + _cat) +
+                    "&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1280"
+                    "&iiextmetadatafilter=LicenseShortName|Artist|Credit|ImageDescription|Categories")
+            _req = urllib.request.Request(_url, headers={
+                "User-Agent":"ClosedForBusinessEp51/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
+            _data = json.load(urllib.request.urlopen(_req, timeout=45))
+        except Exception as _e:
+            print(f"visuals commons-cat {_cat} {type(_e).__name__} {str(_e)[:80]}", flush=True); _time.sleep(5); continue
+        if "error" in _data:
+            print(f"visuals commons-cat {_cat} api-error {_data['error'].get('code')}", flush=True); continue
+        for _pg in (_data.get("query",{}).get("pages",{}) or {}).values():
+            if _added >= _cap: break
+            _title = _pg.get("title",""); _ii = (_pg.get("imageinfo") or [{}])[0]
+            _em = _ii.get("extmetadata") or {}
+            _lic = ((_em.get("LicenseShortName") or {}).get("value") or "").strip()
+            if not _lic or "NC" in _lic or "ND" in _lic: continue
+            if _title in vis["meta"]:
+                _lst = vis["chapters"].setdefault(str(_ci), [])
+                if _title not in _lst and len(_lst) < 48: _lst.append(_title)
+                continue
+            _desc = re.sub(r"<[^>]+>", " ", str(((_em.get("ImageDescription") or {}).get("value") or "") + " " + ((_em.get("Categories") or {}).get("value") or "")))
+            if not _vis_content_ok(_title, _desc): continue
+            if (_ii.get("width") or 0) <= (_ii.get("height") or 0): continue
+            if _ii.get("mime") not in ("image/jpeg","image/png"): continue
+            if (_ii.get("width") or 0) < 900 or (_ii.get("height") or 0) < 500: continue
+            if not _ii.get("thumburl"): continue
+            _art = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", ((_em.get("Artist") or {}).get("value") or (_em.get("Credit") or {}).get("value") or ""))).strip()
+            vis["meta"][_title] = {"url": _ii["thumburl"].split("?")[0], "source": "wikimedia-commons-cat",
+                "license": _lic, "artist": _art or "Unknown author (see source page)",
+                "source_url": _ii.get("descriptionurl") or "", "chapter_query": "Category:" + _cat,
+                "description": _desc[:300]}
+            vis["chapters"].setdefault(str(_ci), []).append(_title); _added += 1
+        print(f"visuals commons-cat {_cat} +{_added} pool {len(vis['meta'])}", flush=True)
+        _time.sleep(1)
+    return _added
 def _rotate(_q, _ci, _cap):
     # One top-up step across sources: Commons first, alternates fill any
     # shortfall (incl. circuit-open skips) so a 429 host cannot starve pool.
     _n = _commons(_q, _ci, _cap)
+    if _n < _cap: _n += _commons_cat(_ci, _cap - _n)
     if _n < _cap: _n += _openverse(_q, _ci, _cap - _n)
     if _n < _cap: _n += _pixabay(_q, _ci, _cap - _n)
     if _n < _cap: _n += _loc(_q, _ci, _cap - _n)
