@@ -1,0 +1,40 @@
+name: aw-grok5-v4
+on: workflow_dispatch
+permissions: {contents: write, actions: read}
+jobs:
+  segment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: {fail-fast: false, matrix: {segment: [0,1,2,3,4,5,6,7,8,9]}}
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core unzip > /dev/null
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p bundle
+          gh release download aw-grok5-v3 -R lentjay-AI-tech/fleet-render-probe -p 'bundle-v3.zip' -p 'bundle-v3.sha256' -D bundle
+          gh release download aw-grok5-v4 -R lentjay-AI-tech/fleet-render-probe -p 'overlay-v4.zip' -p 'overlay-v4.sha256' -D bundle
+          cd bundle && sha256sum -c bundle-v3.sha256 && sha256sum -c overlay-v4.sha256 && unzip -q -o bundle-v3.zip && unzip -q -o overlay-v4.zip && unzip -q -o footage/assets-v4.zip && python3 render_segment.py ${{ matrix.segment }}
+      - uses: actions/upload-artifact@v4
+        with: {name: "awg5v4-seg-${{ matrix.segment }}", path: "bundle/seg-*.mp4", retention-days: 3, if-no-files-found: error}
+  assemble:
+    needs: segment
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core zip > /dev/null
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p bundle/segs
+          gh release download aw-grok5-v3 -R lentjay-AI-tech/fleet-render-probe -p 'bundle-v3.zip' -p 'bundle-v3.sha256' -D bundle
+          gh release download aw-grok5-v4 -R lentjay-AI-tech/fleet-render-probe -p 'overlay-v4.zip' -p 'overlay-v4.sha256' -D bundle
+          cd bundle && sha256sum -c bundle-v3.sha256 && sha256sum -c overlay-v4.sha256 && unzip -q -o bundle-v3.zip && unzip -q -o overlay-v4.zip && unzip -q -o footage/assets-v4.zip
+      - uses: actions/download-artifact@v4
+        with: {pattern: "awg5v4-seg-*", path: segsdl, merge-multiple: true}
+      - env: {GH_TOKEN: "${{ github.token }}", VOICE: "voice-grok5.mp3", CAPTIONS: "captions-render-v4.ass", DURATION: "593.096"}
+        run: |
+          cp segsdl/seg-*.mp4 bundle/segs/ && ls -lh bundle/segs
+          cd bundle && python3 assemble.py
+          sha256sum final-v4.mp4 | tee final-v4.sha256
+          zip -qr frames-v4.zip frames render-qc-v4.json bundle-manifest-v4.json
+          gh release upload aw-grok5-v4 -R lentjay-AI-tech/fleet-render-probe final-v4.mp4 render-qc-v4.json final-v4.sha256 frames-v4.zip --clobber
+          ls -lh final-v4.mp4
