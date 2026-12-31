@@ -20,7 +20,7 @@ CH = [("Cold Open",1),("The Rink",3),("The Discount Idea",5),
       ("A Store Ohio Built",8),("Gray Drug Buys In",12),
       ("The Other Bargain City",13),("The Peak",15),("The Squeeze",19),
       ("The Buyer from Cleveland",23),("One Hundred and Fifteen Stores",25),
-      ("A Retail Civilisation Goes Dark",27),("Chapter Eleven",29),
+      ("A Retail Civilization Goes Dark",27),("Chapter Eleven",29),
       ("Going Out of Business",32),("The Last Three Stores",34),
       ("Lessons of the File",35),("What Rink's Proved",37)]
 BED = {1:"inescapable",2:"event-departure",3:"inception",4:"heaven-and-hell",
@@ -81,7 +81,39 @@ _VIS_DENY = ("chesterton","halle","banana","walmart","99 cent","99c",
              "auto dealership","barber","liquor","sweet shoppe","frito pie",
              "christmas goods","christmas lights","toy aisle","confection",
              "corn dog","downtown columbus aerial","aerial view of downtown",
-             "aerial views of downtown","bayside stores","pier shops")
+             "aerial views of downtown","bayside stores","pier shops",
+             # Cure10 (judges SEND_BACK 3/3 visuals 74/84/58): readable
+             # other-chain brands + foreign signage/locations in cure9.
+             "sears","borders","wegmans","macy's","macys","apple store",
+             "louis vuitton","uniqlo","odakyu","fancl","daikin","qd stores",
+             "farmacia","beijing","entetsu","debenhams","guildford","surrey",
+             "cienfuegos","fenwick","abdalla","atkinsons","kinsons","muji",
+             "autozone","fiesta mall","zabka","hudson's bay","robinsons",
+             "gymboree","herberger","seria","docomo","softbank","blackstone",
+             "buyrite","chase bank","harrods","kintetsu","co-operative",
+             "kodaks","pop-up shop","panadol","post-card","post card","£",
+             "arabic","cyrillic","japan","tokyo","china","shanghai","korea",
+             "taiwan","hong kong","singapore","malaysia","thailand","vietnam",
+             "in india","india,","russia","ukraine","poland","germany","france",
+             "spain","italy","london","england","scotland","wales","ireland",
+             "canada","toronto","vancouver","mexico","brazil","argentina",
+             "chile","peru","colombia","egypt","morocco","turkey","israel",
+             "dubai","qatar","saudi","indonesia","philippines","pakistan",
+             "bangladesh","sri lanka","nepal","myanmar","cambodia","laos",
+             "mongolia","kazakhstan","uzbekistan","armenia","azerbaijan",
+             "belarus","lithuania","latvia","estonia","finland","sweden",
+             "norway","denmark","netherlands","belgium","switzerland","austria",
+             "portugal","greece","hungary","romania","bulgaria","croatia",
+             "serbia","slovakia","slovenia","czech","albania","macedonia",
+             "montenegro","bosnia","moldova","iceland","malta","cyprus",
+             "luxembourg","monaco","andorra","liechtenstein","san marino",
+             "vatican","faroe","greenland","bermuda","bahamas","jamaica",
+             "cuba","haiti","dominican republic","puerto rico","guam","samoa",
+             "fiji","papua","solomon islands","vanuatu","tonga","kiribati",
+             "micronesia","marshall islands","palau","nauru","tuvalu",
+             "tesco express","vip clothing","manga","anime","hatsune",
+             "luxury handbag","handbag boutique","parking garage","car park",
+             "underground parking","coastal cityscape","palm trees")
 _VIS_FIT = ("store","shop","mall","retail","ohio","cleveland","columbus",
             "marietta","drug","department","discount","main street",
             "shopping","closing","abandoned","empty")
@@ -1217,7 +1249,7 @@ _CH_TERMS = {"Cold Open":("closed","empty","abandoned","ohio"),"The Rink":("hami
  "Gray Drug Buys In":("drug","drugstore","pharmacy","cleveland"),"The Other Bargain City":("bargain","discount","toledo","store"),
  "The Peak":("mall","shopping","department","plaza"),"The Squeeze":("discount","store","shopping","empty"),
  "The Buyer from Cleveland":("cleveland","ohio","department","store"),"One Hundred and Fifteen Stores":("store","shopping","plaza","mall"),
- "A Retail Civilisation Goes Dark":("empty","closed","abandoned","dark"),"Chapter Eleven":("closed","empty","abandoned","storefront"),
+ "A Retail Civilization Goes Dark":("empty","closed","abandoned","dark"),"Chapter Eleven":("closed","empty","abandoned","storefront"),
  "Going Out of Business":("closing","liquidation","going out of business","sale"),"The Last Three Stores":("closed","abandoned","empty","lima"),
  "Lessons of the File":("empty","closed","storefront","abandoned"),"What Rink's Proved":("discount","store","ohio","shopping")}
 def _fit_score(_t, _chname=""):
@@ -1337,6 +1369,10 @@ assert all(x["license"] and x["artist"] and x["source_url"] for x in _shot_piece
 assert all(x.get("fit") is True and x.get("fit_score",0) >= 3 for x in _shot_pieces), "SEND_BACK FIT unverified asset used"
 _fit_scores=[x["fit_score"] for x in _shot_pieces]
 print(f"QC-PROOF fit_score min {min(_fit_scores)} mean {sum(_fit_scores)/len(_fit_scores):.2f} pieces {len(_fit_scores)}/{shot_n} retail-core {len(_fit_scores)}/{shot_n}",flush=True)
+_fit3=sum(1 for x in _fit_scores if x<=3)
+print(f"QC-PROOF cure10 fit3 {_fit3}/{len(_fit_scores)}",flush=True)
+assert sum(_fit_scores)/len(_fit_scores) >= 4.9, f"SEND_BACK cure10 fit mean {sum(_fit_scores)/len(_fit_scores):.2f} <4.9 (cure9 4.75 judges visuals<=84)"
+assert _fit3 <= 80, f"SEND_BACK cure10 fit3 {_fit3} >80 (cure9 130/390)"
 json.dump({"slots":shot_n,"distinct":len({x["asset"] for x in _shot_pieces}),"max_repeat":1,"no_repeat_gate":"PASS","pieces":_pieces},open(f"{OUT}/piece-manifest.json","w"),indent=1)
 open(f"{OUT}/credits.txt","w").write("\n".join(f"{x['start_s']:.1f}-{x['end_s']:.1f}s | {x['asset']} | {x['artist']} | {x['license']} | {x['source_url']}" for x in _pieces)+"\n")
 print(f"NO-REPEAT GATE PASS slots {shot_n} distinct {_distinct} max_repeat {_maxrep} credits {len(_shot_pieces)}/{shot_n} manifest {len(_pieces)} pieces",flush=True)
@@ -1356,8 +1392,8 @@ print(f"QC-PROOF credits fail-fast clean {len(_shot_pieces)}/{shot_n} html0",flu
 run(["ffmpeg","-y","-loglevel","error","-i","work/video-1080.mp4",
      "-i","work/final-audio.wav","-filter_complex",
      f"[0:v]ass=work/captions.ass,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-     f":text='NEXT EPISODE BIG BEAR - SUBSCRIBE':fontsize=44:fontcolor=white"
-     f":borderw=3:bordercolor=black:box=1:boxcolor=black@0.55:boxborderw=16"
+     f":text='NEXT EPISODE BIG BEAR - SUBSCRIBE':fontsize=64:fontcolor=white"
+     f":borderw=3:bordercolor=black:box=1:boxcolor=black@0.55:boxborderw=30"
      f":x=(w-text_w)/2:y=48:enable='between(t,{max(total-20,0):.1f},{total:.1f})'"
      ",scale=3840:2160:flags=lanczos,format=yuv420p[v]",
      "-map","[v]","-map","1:a","-c:v","libx264","-preset","veryfast","-crf","28",
@@ -1457,8 +1493,7 @@ open(f"{OUT}/credits.txt","w").write("\n".join(
 _cred_seen={}
 for _x in _shot_pieces: _cred_seen.setdefault((_x["artist"],_x["license"]),0); _cred_seen[(_x["artist"],_x["license"])]+=1
 _old_cred="Photo and footage credits: Wikimedia Commons / Openverse / Internet Archive (CC BY / CC BY-SA / CC0 / public domain). Full per-asset credits in the production package."
-_cred_head=("Photo credits (Wikimedia Commons): full per-asset credits + exact start/stop manifest (390/390): "
- "https://github.com/lentjay-AI-tech/fleet-render-probe/blob/main/scripts/cfb_ep51/credits-ep51-cure2.md\n")
+_cred_head=("Photo credits (Wikimedia Commons): full per-asset credits + exact start/stop manifest in production package (credits.txt + piece-manifest.json, bound to this render):\n")
 _room = 4950 - (len(pkg["description"]) - len(_old_cred)) - len(_cred_head)
 _entries=[]
 for (a,l) in _cred_seen:
