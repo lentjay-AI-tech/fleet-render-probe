@@ -1470,8 +1470,10 @@ def _dl(title):
         _DL_FAILED.add(title)
         if getattr(e, "code", None) == 429 and title not in _DL_429: _DL_429.append(title)
         return False
-    if title.startswith("local:"): _DL_FAILED.add(title); return False  # cure2: local stills were mismatched (Rio flea/Beverley court/Thailand shop)
-    if im.width <= im.height: _DL_FAILED.add(title); return False  # portrait rejected: no blur side bars ever
+    if title.startswith("local:"):
+        print("IMG REJECT local", title, flush=True); _DL_FAILED.add(title); return False  # cure2: local stills were mismatched (Rio flea/Beverley court/Thailand shop)
+    if im.width <= im.height:
+        print(f"IMG REJECT portrait {im.width}x{im.height}", title, flush=True); _DL_FAILED.add(title); return False  # portrait rejected: no blur side bars ever
     is_logo = ("logo" in title.lower() or title.lower().endswith(".svg")
                or "Halle" in title)
     if is_logo:
@@ -1552,10 +1554,33 @@ for _retry_round in range(3):
         _DL_FAILED.discard(_t); _dl(_t)
     print(f"visuals deferred-429 round {_retry_round} done ready {len(img_path)}/{len(_download_set)} deferred429 {len(_DL_429)}", flush=True)
 _deferred429_final = len(_DL_429)
-_ready_ratio = len(img_path) / max(len(_download_set), 1)
-print(f"visuals ready {len(img_path)}/{len(_download_set)} ratio {_ready_ratio:.3f} deferred429 {_deferred429_final} pool_sourced {_pool_sourced}", flush=True)
+# Cure14 prevention (run 52911263338): pool 655 plan 390/390 mean 5.78
+# fit3 0 fit4 0, but ready 434/467=0.929<0.95 -- 33 failed, only 1 logged
+# IMG FAIL (429, recovered deferred429 0); the other 32 were silent
+# portrait/local rejects in _dl (seed/bundle meta carries no dimensions,
+# so harvest landscape filter never saw them). The ready-plan backfill
+# below was unreachable behind this assert, and 188 pool titles sat
+# unused. Fix: replacement top-up BEFORE the assert -- each failed slot
+# is refilled 1-for-1 from unused fit>=5 pool titles (per-chapter
+# round-robin), denominator stays the original download-set size, gate
+# ready>=0.95 unchanged. Cure14 needed +10 filled slots (444/467).
+_dl_slots = len(_download_set)
+_topup_attempts = 0
+while len(img_path) / max(_dl_slots, 1) < 0.95 and _topup_attempts < 160 and _time.time() - _DL_T0 <= 5400:
+    _progress = False
+    for _ch in _needs:
+        if len(img_path) / max(_dl_slots, 1) >= 0.95 or _topup_attempts >= 160: break
+        _cands = sorted([t for t in vis["meta"] if t not in img_path and t not in _DL_FAILED and t not in _download_set and _fit_pre(t, _ch, vis["meta"]) >= 5],
+                        key=lambda t: (-_fit_pre(t, _ch, vis["meta"]), t))
+        if not _cands: continue
+        _topup_attempts += 1; _progress = True
+        if _dl(_cands[0]): _download_set.append(_cands[0])
+    if not _progress: break
+print(f"visuals cure14 ready top-up attempts {_topup_attempts} ready {len(img_path)}/{_dl_slots} ratio {len(img_path)/max(_dl_slots,1):.3f} failed {len(_DL_FAILED)}", flush=True)
+_ready_ratio = len(img_path) / max(_dl_slots, 1)
+print(f"visuals ready {len(img_path)}/{_dl_slots} ratio {_ready_ratio:.3f} deferred429 {_deferred429_final} pool_sourced {_pool_sourced}", flush=True)
 assert _deferred429_final == 0, f"SEND_BACK cure11 deferred-429 {_deferred429_final} at plan (never fill fit3)"
-assert _ready_ratio >= 0.95, f"SEND_BACK cure11 ready ratio {_ready_ratio:.3f} <0.95 ready {len(img_path)}/{len(_download_set)} failed {sorted(_DL_FAILED)[:10]}"
+assert _ready_ratio >= 0.95, f"SEND_BACK cure11 ready ratio {_ready_ratio:.3f} <0.95 ready {len(img_path)}/{_dl_slots} shortfall {int(0.95*_dl_slots+0.999)-len(img_path)} failed {sorted(_DL_FAILED)[:10]}"
 assert len(img_path) >= _shots_need, f"SEND_BACK cure11 ready {len(img_path)} < shots {_shots_need}"
 # Final plan on READY titles only, still before any shot renders.
 for _bf_round in range(4):
