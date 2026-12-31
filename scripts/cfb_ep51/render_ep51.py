@@ -1729,7 +1729,19 @@ for _ch in _needs:
 # missing OCR = fail closed, never silent pass.
 import shutil as _sh17
 assert _sh17.which("tesseract"), "SEND_BACK cure17 tesseract missing - OCR gate cannot run"
-_OCR_DENY17 = tuple(_CURE17_DENY) + ("£","€","¥","tesco","lidl","aldi","carrefour","farmacia","supermercado","kaufhaus","shopping centre")
+_OCR_DENY17 = ("ocr-timeout-reject",) + tuple(_CURE17_DENY) + ("£","€","¥","tesco","lidl","aldi","carrefour","farmacia","supermercado","kaufhaus","shopping centre")
+def _ocr_text17(_path):
+    # Cure17 prevention (run 52952293257 FAILED tesseract 60s timeout on
+    # full-size image): downscale to <=1600px before OCR, 20s timeout,
+    # timeout/error = OCR reject marker (replaceable), never crash render.
+    try:
+        _im = Image.open(_path).convert("RGB"); _im.thumbnail((1600,1600))
+        _tmp = "/tmp/ep51-ocr.jpg"; _im.save(_tmp, quality=85)
+        _r = subprocess.run(["tesseract", _tmp, "stdout", "--psm", "11"], capture_output=True, text=True, timeout=20)
+        return (_r.stdout or "").lower()
+    except Exception as _e:
+        print(f"QC-PROOF cure17 OCR timeout/error {_path} {type(_e).__name__} -> reject", flush=True)
+        return "ocr-timeout-reject"
 def _dhash17(_path):
     _im = Image.open(_path).convert("L").resize((9,8)); _px = list(_im.getdata())
     _bits = 0
@@ -1741,8 +1753,7 @@ _ocr_rejects, _phash = [], {}
 for _ch in _ppicks:
     _seen_hash = []
     for _t in list(_ppicks[_ch]):
-        _r = subprocess.run(["tesseract", img_path[_t], "stdout", "--psm", "11"], capture_output=True, text=True, timeout=60)
-        _txt = (_r.stdout or "").lower()
+        _txt = _ocr_text17(img_path[_t])
         _bad = [d for d in _OCR_DENY17 if d in _txt] or (["non-latin-ocr"] if re.search(r"[\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]", _txt) else [])
         _h = _dhash17(img_path[_t]); _phash[_t] = _h
         _dupe = any(bin(_h ^ _o).count("1") <= 6 for _o in _seen_hash)
@@ -1767,8 +1778,7 @@ for _ocr_round in range(4):
                         key=lambda t: (-_fit_pre(t, _ch, vis["meta"]), t))
         _repl = None
         for _cand in _cands[:60]:
-            _r = subprocess.run(["tesseract", img_path[_cand], "stdout", "--psm", "11"], capture_output=True, text=True, timeout=60)
-            _txt = (_r.stdout or "").lower()
+            _txt = _ocr_text17(img_path[_cand])
             if any(d in _txt for d in _OCR_DENY17): continue
             if re.search(r"[\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]", _txt): continue
             _h = _dhash17(img_path[_cand])
@@ -1781,8 +1791,7 @@ for _ocr_round in range(4):
     for _ch in _ppicks:
         _seen_hash = []
         for _t in list(_ppicks[_ch]):
-            _r = subprocess.run(["tesseract", img_path[_t], "stdout", "--psm", "11"], capture_output=True, text=True, timeout=60)
-            _txt = (_r.stdout or "").lower()
+            _txt = _ocr_text17(img_path[_t])
             _bad = [d for d in _OCR_DENY17 if d in _txt] or (["non-latin-ocr"] if re.search(r"[\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]", _txt) else [])
             _h = _dhash17(img_path[_t]); _phash[_t] = _h
             _dupe = any(bin(_h ^ _o).count("1") <= 6 for _o in _seen_hash)
