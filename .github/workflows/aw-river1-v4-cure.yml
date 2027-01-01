@@ -1,0 +1,48 @@
+name: aw-river1-v4-cure
+on:
+  workflow_dispatch:
+permissions: {contents: write, actions: read}
+jobs:
+  cure1-assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core unzip > /dev/null
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          mkdir -p bundle/segs dl
+          # prep + 10 segments from run 53113401331 (artifact API; no re-render/re-voice)
+          for pair in prep:18390943275 seg-0:18391441684 seg-1:18391172252 seg-2:18391521335 seg-3:18391595467 seg-4:18391232472 seg-5:18391615647 seg-6:18390448211 seg-7:18391253116 seg-8:18390883668 seg-9:18390714271; do
+            name="${pair%%:*}"; id="${pair##*:}"
+            gh api "repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/$id/zip" > "dl/$name.zip"
+            echo "$name $(stat -c%s dl/$name.zip)"
+          done
+          unzip -oq dl/prep.zip -d prepdl
+          cp prepdl/manifest.json prepdl/manifest-v4.json prepdl/captions-render-river1-v4.ass prepdl/ticker.json prepdl/credits-v4.json prepdl/credits-v4.txt prepdl/chapters-v4.json prepdl/prep-report-v4.json bundle/
+          for i in 0 1 2 3 4 5 6 7 8 9; do unzip -oq "dl/seg-$i.zip" -d bundle/segs; done
+          gh release download aw-river1-v4 -R lentjay-AI-tech/fleet-render-probe -p 'voice-stem-v4.mp3' -p 'assemble_cure1.py' -p 'package-base.json' -p 'thumbnail-river1-v4.jpg' -D bundle --clobber
+          ls -lh bundle bundle/segs
+          test "$(ls bundle/segs/seg-*.mp4 | wc -l)" = "10"
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          cd bundle
+          VOICE=voice-stem-v4.mp3 python3 assemble_cure1.py
+          ls -lh final-river1-v4-cure1.mp4 cure1-frames/
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate,channels -show_entries format=duration,size -of default=noprint_wrappers=1 final-river1-v4-cure1.mp4
+          sha256sum final-river1-v4-cure1.mp4
+          gh release upload aw-river1-v4 -R lentjay-AI-tech/fleet-render-probe final-river1-v4-cure1.mp4 final-river1-v4-cure1.mp4.sha256 captions-render-river1-v4-cure1.ass render-qc-river1-v4-cure1.json package-river1-v4-cure1.json cure1-frames/early-20.0s.jpg cure1-frames/mid-301.1s.jpg cure1-frames/cta-594.3s.jpg --clobber
+          gh release view aw-river1-v4 -R lentjay-AI-tech/fleet-render-probe --json assets -q '.assets[]|select(.name|test("cure1"))|.name+" "+(.size|tostring)'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: "awriver1v4-cure1"
+          path: |
+            bundle/final-river1-v4-cure1.mp4
+            bundle/final-river1-v4-cure1.mp4.sha256
+            bundle/captions-render-river1-v4-cure1.ass
+            bundle/render-qc-river1-v4-cure1.json
+            bundle/package-river1-v4-cure1.json
+            bundle/cure1-frames/*.jpg
+          retention-days: 3
+          if-no-files-found: error
