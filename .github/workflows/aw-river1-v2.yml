@@ -2,9 +2,8 @@ name: aw-river1-v2
 on:
   workflow_dispatch:
     inputs:
-      manifest_tag: {description: "release tag holding manifest-v2.json (Ken)", required: true}
-      manifest_asset: {description: "manifest asset name", required: false, default: "manifest-v2.json"}
-      assets_tag: {description: "release tag holding plates/F assets (new assets overlay v1)", required: false, default: "aw-river1-v1"}
+      manifest_ref: {description: "branch holding Ken manifest-v2", required: false, default: "cure-river1-manifest-v2"}
+      manifest_path: {description: "manifest path in justjay472026/video-pipeline", required: false, default: "ep-20261231-2100-river1/cure/MANIFEST-v2-ken-burns.json"}
 permissions: {contents: write, actions: read}
 jobs:
   prep:
@@ -12,39 +11,58 @@ jobs:
     timeout-minutes: 20
     steps:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core python3-pil python3-numpy > /dev/null
-      - env: {GH_TOKEN: "${{ github.token }}"}
+      - env:
+          GH_TOKEN: "${{ github.token }}"
+          FLEET_PAT: "${{ secrets.FLEET_PAT }}"
+          BUNDLE_PAT: "${{ secrets.BUNDLE_PAT }}"
         run: |
+          set -e
           mkdir -p bundle/plates
-          gh release download "${{ inputs.manifest_tag }}" -R lentjay-AI-tech/fleet-render-probe -p "${{ inputs.manifest_asset }}" -D bundle
-          mv "bundle/${{ inputs.manifest_asset }}" bundle/manifest-v2.json
+          # Ken manifest-v2 pulled from its branch (not a release asset), sha-gated in prep
+          TOK="${FLEET_PAT:-$BUNDLE_PAT}"; TOK="${TOK:-$GH_TOKEN}"
+          GH_TOKEN="$TOK" gh api -H "Accept: application/vnd.github.raw" \
+            "repos/justjay472026/video-pipeline/contents/${{ inputs.manifest_path }}?ref=${{ inputs.manifest_ref }}" \
+            > bundle/manifest-v2.json
+          echo "ea5740661772e921896e786b68b64c54593bc5a94e9f2507303ed361b517a8f2  bundle/manifest-v2.json" | sha256sum -c -
           gh release download aw-river1-v1 -R lentjay-AI-tech/fleet-render-probe -p 'captions-render-river1-v1.ass' -p 'package-river1-v1.json' -D bundle
-          gh release download aw-river1-v1 -R lentjay-AI-tech/fleet-render-probe -p 'G*.jpg' -p 'P*.jpg' -D bundle/plates
-          if [ "${{ inputs.assets_tag }}" != "aw-river1-v1" ]; then gh release download "${{ inputs.assets_tag }}" -R lentjay-AI-tech/fleet-render-probe -p 'G*.jpg' -p 'P*.jpg' -D bundle/plates --clobber || true; fi
+          gh release download aw-river1-v1 -R lentjay-AI-tech/fleet-render-probe -p 'H*.jpg' -D bundle/plates
           gh release download aw-river1-v2 -R lentjay-AI-tech/fleet-render-probe -p 'prep_v2.py' -D bundle
           cd bundle && python3 prep_v2.py
       - uses: actions/upload-artifact@v4
-        with: {name: "awriver1v2-prep", path: "bundle/manifest.json\nbundle/captions-render-river1-v2.ass\nbundle/ticker.json\nbundle/package-river1-v2.json\nbundle/credits-river1-v2.json\nbundle/credits-river1-v2.txt\nbundle/graphics-proof-v2.json\nbundle/prep-report-v2.json\nbundle/links-evidence-v2.json", retention-days: 3, if-no-files-found: error}
+        with:
+          name: "awriver1v2-prep"
+          path: |
+            bundle/manifest.json
+            bundle/manifest-v2.json
+            bundle/captions-render-river1-v2.ass
+            bundle/ticker.json
+            bundle/package-river1-v2.json
+            bundle/credits-river1-v2.json
+            bundle/credits-river1-v2.txt
+            bundle/graphics-proof-v2.json
+            bundle/plate-proof-v2.json
+            bundle/prep-report-v2.json
+            bundle/links-evidence-v2.json
+            bundle/plates_gen/*.jpg
+          retention-days: 3
+          if-no-files-found: error
   segment:
     needs: prep
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy: {fail-fast: false, matrix: {segment: [0,1,2,3,4,5,6,7,8,9]}}
     steps:
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core unzip > /dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core unzip curl > /dev/null
       - uses: actions/download-artifact@v4
         with: {name: "awriver1v2-prep", path: prep}
       - env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          mkdir -p bundle/plates bundle/assets
+          set -e
+          mkdir -p bundle
           cp prep/manifest.json bundle/
+          cp -r prep/plates_gen bundle/
           gh release download aw-river1-v2 -R lentjay-AI-tech/fleet-render-probe -p 'render_segment_v2.py' -D bundle
-          gh release download aw-river1-v1 -R lentjay-AI-tech/fleet-render-probe -p 'H*.jpg' -p 'P*.jpg' -p 'G*.jpg' -D bundle/plates
-          gh release download aw-river1-v1 -R lentjay-AI-tech/fleet-render-probe -p 'F*.img' -p 'F*.mp4' -D bundle/assets
-          if [ "${{ inputs.assets_tag }}" != "aw-river1-v1" ]; then
-            gh release download "${{ inputs.assets_tag }}" -R lentjay-AI-tech/fleet-render-probe -p 'H*.jpg' -p 'P*.jpg' -p 'G*.jpg' -D bundle/plates --clobber || true
-            gh release download "${{ inputs.assets_tag }}" -R lentjay-AI-tech/fleet-render-probe -p 'F*.img' -p 'F*.mp4' -D bundle/assets --clobber || true
-          fi
-          cd bundle && ls plates | wc -l && ls assets | wc -l && python3 render_segment_v2.py ${{ matrix.segment }}
+          cd bundle && ls plates_gen | wc -l && python3 render_segment_v2.py ${{ matrix.segment }}
       - uses: actions/upload-artifact@v4
         with: {name: "awriver1v2-seg-${{ matrix.segment }}", path: "bundle/seg-*.mp4", retention-days: 3, if-no-files-found: error}
   assemble:
@@ -59,17 +77,19 @@ jobs:
         with: {pattern: "awriver1v2-seg-*", path: segsdl, merge-multiple: true}
       - env: {GH_TOKEN: "${{ github.token }}"}
         run: |
+          set -e
           mkdir -p bundle/segs
-          cp prep/manifest.json prep/captions-render-river1-v2.ass prep/ticker.json prep/package-river1-v2.json prep/credits-river1-v2.json prep/credits-river1-v2.txt prep/graphics-proof-v2.json prep/prep-report-v2.json prep/links-evidence-v2.json bundle/
+          cp prep/manifest.json prep/manifest-v2.json prep/captions-render-river1-v2.ass prep/ticker.json prep/package-river1-v2.json prep/credits-river1-v2.json prep/credits-river1-v2.txt prep/graphics-proof-v2.json prep/plate-proof-v2.json prep/prep-report-v2.json prep/links-evidence-v2.json bundle/
           gh release download aw-river1-v1 -R lentjay-AI-tech/fleet-render-probe -p 'voice-river1.mp3' -D bundle
           gh release download aw-river1-v2 -R lentjay-AI-tech/fleet-render-probe -p 'assemble_v2.py' -p 'asr_proof.py' -D bundle
           cp segsdl/seg-*.mp4 bundle/segs/ && ls -lh bundle/segs
       - env: {GH_TOKEN: "${{ github.token }}", VOICE: "voice-river1.mp3", CAPTIONS: "captions-render-river1-v2.ass", DURATION: "599.02"}
         run: |
+          set -e
           cd bundle && python3 assemble_v2.py
           pip install -q faster-whisper 2>/dev/null || true
           python3 asr_proof.py || echo '{"status":"unavailable"}' > asr-proof-v2.json
           sha256sum final-river1-v2.mp4 | tee final-river1-v2.sha256
-          zip -qr frames-river1-v2.zip frames render-qc-river1-v2.json graphics-proof-v2.json prep-report-v2.json
-          gh release upload aw-river1-v2 -R lentjay-AI-tech/fleet-render-probe final-river1-v2.mp4 final-river1-v2.sha256 render-qc-river1-v2.json frames-river1-v2.zip captions-render-river1-v2.ass package-river1-v2.json credits-river1-v2.json credits-river1-v2.txt graphics-proof-v2.json prep-report-v2.json links-evidence-v2.json asr-proof-v2.json manifest.json --clobber
+          zip -qr frames-river1-v2.zip frames render-qc-river1-v2.json graphics-proof-v2.json plate-proof-v2.json prep-report-v2.json
+          gh release upload aw-river1-v2 -R lentjay-AI-tech/fleet-render-probe final-river1-v2.mp4 final-river1-v2.sha256 render-qc-river1-v2.json frames-river1-v2.zip captions-render-river1-v2.ass package-river1-v2.json credits-river1-v2.json credits-river1-v2.txt graphics-proof-v2.json plate-proof-v2.json prep-report-v2.json links-evidence-v2.json asr-proof-v2.json manifest.json manifest-v2.json --clobber
           ls -lh final-river1-v2.mp4
