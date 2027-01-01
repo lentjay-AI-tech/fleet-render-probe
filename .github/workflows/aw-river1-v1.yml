@@ -1,0 +1,39 @@
+name: aw-river1-v1
+on: workflow_dispatch
+permissions: {contents: write, actions: read}
+jobs:
+  segment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: {fail-fast: false, matrix: {segment: [0,1,2,3,4,5,6,7,8,9]}}
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core unzip > /dev/null
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p bundle/plates
+          gh release download aw-river1-v1 -R lentjay-AI-tech/fleet-render-probe -p 'manifest.json' -p 'render_segment.py' -D bundle
+          gh release download aw-river1-v1 -R lentjay-AI-tech/fleet-render-probe -p 'H*.jpg' -p 'P*.jpg' -p 'G*.jpg' -D bundle/plates
+          cd bundle && ls plates | wc -l && python3 render_segment.py ${{ matrix.segment }}
+      - uses: actions/upload-artifact@v4
+        with: {name: "awriver1-seg-${{ matrix.segment }}", path: "bundle/seg-*.mp4", retention-days: 3, if-no-files-found: error}
+  assemble:
+    needs: segment
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core zip > /dev/null
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir -p bundle/segs
+          gh release download aw-river1-v1 -R lentjay-AI-tech/fleet-render-probe -p 'manifest.json' -p 'assemble.py' -p 'voice-river1.mp3' -p 'captions-render-river1-v1.ass' -D bundle
+          ls -lh bundle
+      - uses: actions/download-artifact@v4
+        with: {pattern: "awriver1-seg-*", path: segsdl, merge-multiple: true}
+      - env: {GH_TOKEN: "${{ github.token }}", VOICE: "voice-river1.mp3", CAPTIONS: "captions-render-river1-v1.ass", DURATION: "599.02"}
+        run: |
+          cp segsdl/seg-*.mp4 bundle/segs/ && ls -lh bundle/segs
+          cd bundle && python3 assemble.py
+          sha256sum final-river1-v1.mp4 | tee final-river1-v1.sha256
+          zip -qr frames-river1-v1.zip frames render-qc-river1-v1.json manifest.json
+          gh release upload aw-river1-v1 -R lentjay-AI-tech/fleet-render-probe final-river1-v1.mp4 render-qc-river1-v1.json final-river1-v1.sha256 frames-river1-v1.zip --clobber
+          ls -lh final-river1-v1.mp4
