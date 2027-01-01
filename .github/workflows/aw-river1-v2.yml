@@ -94,7 +94,7 @@ jobs:
         run: |
           set -e
           cd bundle && python3 assemble_v2.py
-          pip install -q faster-whisper 2>/dev/null || true
+          pip install -q vosk 2>/dev/null || true
           python3 asr_proof.py || echo '{"status":"unavailable"}' > asr-proof-v2.json
           sha256sum final-river1-v2.mp4 | tee final-river1-v2.sha256
           zip -qr frames-river1-v2.zip frames render-qc-river1-v2.json graphics-proof-v2.json plate-proof-v2.json prep-report-v2.json
