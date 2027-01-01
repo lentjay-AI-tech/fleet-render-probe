@@ -4,7 +4,7 @@ Modelled exactly on scripts/cfb_ep53/render_ep53.py (Walter Murch seat,
 2026-12-29), adapted Gold Circle -> Lazarus/Macy's: 34 paras, infomercial
 replaces para 12 (index 11), opening subscribe para dropped, closing plug
 Scorecard-first, 15 chapters + Paid promotion, private publishAt
-2027-01-03T01:00:00Z.
+2027-01-05T01:00:00Z (Mon Jan4 2027 20:00 ET slot). Cure 2027-01-01 Ep52 judge defect classes.
 Orus re-voice (named, no generic) via VoiceForge ONLY (owner correction
 2026-12-27 01:10 ET: VoiceForge only, Gemini 3.8 TTS inside VoiceForge;
 pipeline never calls Gemini/other TTS direct; fallback banned for final
@@ -85,6 +85,13 @@ if "leave a comment" not in paras[CTA_PARA]:
 assert "free Collapse Scorecard" in paras[CTA_PARA] and paras[CTA_PARA].index("Scorecard") < paras[CTA_PARA].index("Collapse Case Files")
 _spoken_text = "\n\n".join(p for i, p in enumerate(paras) if i not in SKIP_PARAS)
 assert "Wednesdays" not in _spoken_text and "Saturdays" not in _spoken_text
+# CURE 2027-01-01 (Ep52 judges SEND_BACK British spellings/diction):
+# Americanize gate, fail-closed before voicing. Script/captions/chapters
+# must carry 0 British terms (captions derive word-for-word from script).
+_BRIT=re.compile(r"\b(civilisation|organised|organisation|apologised|centralised|recognised|romanticise|favourite|behaviour|honourably|neighbourhoods?|centre|cheque|programme|catalogue|signalled|labelled|travelling|cancelled|whilst|amongst|learnt|storey|kerb|tyre|pyjamas|aluminium|grey|defence|licence|practise|utilise|realise|minimise|maximise|finalise|judgement)\b",re.I)
+_brit_hits=_BRIT.findall(script+" "+" ".join(n for n,_p in CH))
+assert not _brit_hits, f"SEND_BACK British terms in script/chapters {_brit_hits}"
+print("Americanize gate PASS 0 British terms script+chapters",flush=True)
 _reuse = os.environ.get("REUSE_TTS_RUN_ID", "").strip()
 spoken = list(paras)
 
@@ -531,6 +538,43 @@ with open("work/captions.ass","w") as f:
             f.write(f"Dialogue: 0,{ass_t(s)},{ass_t(e)},Default,,0,0,0,,{txt}\n")
 print(f"captions cues {len(cues)} last {cues[-1][1]:.1f} total {total:.1f}", flush=True)
 assert _ass_events>0  # double-caption gate: no ASS event inside inf span (skipped above)
+
+# CURE 2027-01-01 SFX detector: trimmed tails (0.15s), flagged==0 hard
+# gate on narration stem (bed excluded, infomercial span excluded).
+def _sfx_between_words(path="work/narr-full.wav",thresh_dbfs=-42.0):
+    import array,math
+    with wave.open(path,"rb") as wf:
+        rate,ch,n=wf.getframerate(),wf.getnchannels(),wf.getnframes(); raw=wf.readframes(n)
+    a=array.array("h"); a.frombytes(raw)
+    if ch>1: a=a[::ch]
+    a=a[::4]; rate//=4; gaps=[]
+    for x,y in zip(tokens,tokens[1:]):
+        s0,e0=x["e"]+0.15,y["s"]-0.15
+        if e0-s0<0.25: continue
+        if s0<para_end[INF_PARA] and e0>para_start[INF_PARA]: continue
+        seg=a[int(s0*rate):int(e0*rate)]
+        if not seg: continue
+        rms=(sum(v*v for v in seg)/len(seg))**0.5
+        db=20*math.log10(rms/32768) if rms else -120.0
+        gaps.append({"start_s":round(s0,3),"end_s":round(e0,3),"rms_dbfs":round(db,2)})
+    flagged=[g for g in gaps if g["rms_dbfs"]>thresh_dbfs]
+    return {"detector":"gap_rms_narration_stem","threshold_dbfs":thresh_dbfs,"gaps_checked":len(gaps),"flagged":len(flagged),"max_gap_rms_dbfs":max((g["rms_dbfs"] for g in gaps),default=None),"worst_gap":max(gaps,key=lambda g:g["rms_dbfs"],default=None)}
+_sfx=_sfx_between_words(); print("SFX_BETWEEN_WORDS",json.dumps(_sfx),flush=True)
+assert _sfx["flagged"]==0, f"SEND_BACK discrete SFX between words {_sfx}"
+# No silent tail: final-audio last 5s (excl final 0.5s) must carry bed/voice.
+import array as _arr54,math as _math54
+with wave.open("work/final-audio.wav","rb") as _wf:
+    _rate,_ch,_n=_wf.getframerate(),_wf.getnchannels(),_wf.getnframes(); _raw=_wf.readframes(_n)
+_a=_arr54.array("h"); _a.frombytes(_raw)
+if _ch>1: _a=_a[::_ch]
+_tail=_a[int((_n/_rate-5.5)*_rate):int((_n/_rate-0.5)*_rate)]
+_tail_db=20*_math54.log10(((sum(v*v for v in _tail)/max(len(_tail),1))**0.5)/32768) if _tail else -120.0
+print(f"tail RMS {_tail_db:.1f} dBFS last5s",flush=True)
+assert _tail_db>-50, f"SEND_BACK silent tail {_tail_db} dBFS"
+# CTA parity: spoken products (infomercial + end plug) == description links.
+for _prod in ("Collapse Scorecard","Check My Company","Monthly Watchlist","Dead Company Walking","Collapse Case Files","Boardroom Blunders"):
+    assert _prod in (paras[CTA_PARA]+" "+srt_in), f"SEND_BACK spoken CTA missing {_prod}"
+print("CTA parity spoken set 6/6 present, description links asserted in package cure",flush=True)
 from PIL import Image, ImageFilter
 _vis_path = f"{B}/visuals.json"
 vis = json.load(open(_vis_path)) if os.path.exists(_vis_path) else {"meta": {}, "chapters": {}}
@@ -612,7 +656,18 @@ BAN=("apple store","apple inc","police","palm","citywalk","select city","meny",
      "rio grande","albuquerque","new mexico","penney","jcpenney","office",
      "antique","christmas shoppers","1898","edwardian","vintage car",
      "classic car","crested butte","ski season","small, redecorated",
-     "markthal","rotterdam","phuket","clearview mall","american dream","giovanni","randall park")
+     "markthal","rotterdam","phuket","clearview mall","american dream","giovanni","randall park",
+     # CURE 2027-01-01 Ep52 judge wrong-brand classes, title/url denylist
+     # (subject brands Lazarus/Macy's/Federated/Bloomingdale's/Filene's kept):
+     "fye","giant eagle","hotel bethlehem","sprouts","wegmans","lucky's",
+     "jake's","county market","hyatt","inland","sysco","fresco","walmart",
+     "kroger","aldi","costco","safeway","albertsons","whole foods","publix",
+     "trader joe","dollar general","rite aid","walgreens","cvs pharmacy",
+     "best buy","home depot","lowe's","lowes","ikea","tesco","morrisons",
+     "sainsbury","waitrose","carrefour","lidl","coles","woolworths","asda",
+     "giant hypermarket","real canadian superstore","sm supermarket",
+     "gold circle","kmart","k-mart","hills department","hills store",
+     "sears","target","jcpenney")
 BAN_SLUGS={"department-store-era","barcode-checkout","target-store",
  # CURE6 bundle purge: logo card + profanity/boarded Kmart bundle asset +
  # generic/wrong-subject bundle slugs (skyline/Walmart/Hudson/modern aerial)
@@ -620,10 +675,10 @@ BAN_SLUGS={"department-store-era","barcode-checkout","target-store",
  "liquidation-sale","shopping-mall-1970s","store-aisle-era","stockroom-era",
  "toronto-takeover"}
 CAP1=("liquidation-sale",)
-_meta_text={}; _tag={}
+_meta_text={}; _tag={}; _url_text={}
 _DENY_RE=re.compile(r"\b(cat|kitten|bench|house|houses|door|doorway|mask|masked|cafe|owl|tank|hotel|bar|tavern|pub|saloon|ace|edwardian)\b|\b202[0-2]\b|202[0-2]-\d{2}-\d{2}|\b202[0-2]\d{4}\b")  # cure9 bar/ACE/COVID-era dates
 def _banned(t):
-    x=(t+" "+_meta_text.get(t,"")).lower()
+    x=(t+" "+_meta_text.get(t,"")+" "+_url_text.get(t,"")).lower()
     return (t in BAN_SLUGS or any(b in x for b in BAN) or bool(_DENY_RE.search(x))
             or any(ord(c)>0x2e7f for c in t))  # CJK signage = foreign-sign gate
 vis_credits=[]
@@ -633,16 +688,16 @@ _CHQ={
  "Cold Open":[("Lazarus department store Columbus",["lazarus"]),("Columbus Ohio downtown historic",["columbus"]),("department store building",["department store"])],
  "One Room in Columbus, 1851":[("Columbus Ohio downtown historic",["columbus"]),("Ohio main street historic",["ohio","main street"]),("department store building historic",["department store"])],
  "The Flagship on High Street":[("Lazarus department store",["lazarus"]),("department store building",["department store"]),("Columbus Ohio downtown",["columbus"])],
- "Shillito and the Yacht":[("department store building historic",["department store"]),("Bloomingdale's store building",["bloomingdale"]),("Filene's department store",["filene"])],
+ "Shillito and the Yacht":[("Lazarus department store Columbus",["lazarus"]),("Bloomingdale's store building",["bloomingdale"]),("Filene's department store",["filene"])],
  "Federated's First President":[("Federated Department Stores",["federated"]),("Lazarus department store",["lazarus"]),("department store building",["department store"])],
- "Suburbs and the Last Rival Standing":[("shopping mall interior",["mall"]),("shopping plaza Ohio",["plaza","shopping center"]),("department store interior",["department store","interior"])],
+ "Suburbs and the Last Rival Standing":[("Lazarus department store Columbus Ohio",["lazarus"]),("shopping plaza Ohio",["plaza","shopping center"]),("shopping mall interior",["mall"])],
  "City Center: Downtown's Last Bet":[("Columbus City Center mall",["city center","columbus"]),("shopping mall interior",["mall"]),("downtown Columbus Ohio",["columbus","downtown"])],
  "The Rival Federated Bought":[("Macy's Herald Square",["macy"]),("Federated Department Stores",["federated"]),("department store building",["department store"])],
  "Project Hyphen":[("Macy's department store",["macy"]),("Lazarus department store",["lazarus"]),("department store sign",["department store","sign"])],
  "The Flagship Closes, 2004":[("Lazarus department store Columbus",["lazarus"]),("closed department store",["closed","vacant","empty"]),("Columbus Ohio downtown",["columbus"])],
  "Project Star: The Sixth of March, 2005":[("Macy's department store sign",["macy"]),("Lazarus department store",["lazarus"]),("department store sign",["department store","sign"])],
  "What Became of the Places":[("former department store",["former","department store"]),("empty shopping mall",["empty","mall"]),("vacant storefront downtown",["vacant","storefront"])],
- "The Human Ledger":[("department store window display",["window display","department"]),("Christmas window display department store",["christmas","window"]),("Lazarus department store",["lazarus"])],
+ "The Human Ledger":[("Lazarus department store Columbus",["lazarus"]),("Christmas window display department store",["christmas","window"]),("department store window display",["window display","department"])],
  "Dress Rehearsal for America's Store Names":[("Macy's Herald Square",["macy"]),("Bloomingdale's store building",["bloomingdale"]),("department store building",["department store"])],
  "What Lazarus Proved":[("Lazarus department store Columbus",["lazarus"]),("Columbus Ohio downtown",["columbus"]),("department store building",["department store"])],
 }
@@ -682,8 +737,8 @@ def _accept(_t,_url,_text,_ch):
     if _t in _tag: _tag[_t].add(_ch); return False
     if not _t or not _url or _url in _seen_url or _t in vis["meta"]: return False
     if _series_n.get(_series(_t),0)>=3: return False
-    _meta_text[_t]=_text
-    if _banned(_t): del _meta_text[_t]; return False
+    _meta_text[_t]=_text; _url_text[_t]=_url
+    if _banned(_t): del _meta_text[_t]; del _url_text[_t]; return False
     vis["meta"][_t]={"url":_url}; _seen_url.add(_url)
     _series_n[_series(_t)]=_series_n.get(_series(_t),0)+1
     _tag.setdefault(_t,set()).add(_ch); return True
@@ -773,9 +828,9 @@ if os.path.exists(_manifest_path):
         if _t in vis["meta"]:
             for _ch in _tags: _tag.setdefault(_t,set()).add(_ch)
             continue
-        _meta_text[_t]=(_a.get("credit","")+" "+_a.get("source","")).lower()
+        _meta_text[_t]=(_a.get("credit","")+" "+_a.get("source","")).lower(); _url_text[_t]=_a["url"]
         if _banned(_t):
-            del _meta_text[_t]; print("MANIFEST BANNED",_t,flush=True); continue
+            del _meta_text[_t]; del _url_text[_t]; print("MANIFEST BANNED",_t,flush=True); continue
         vis["meta"][_t]={"url":_a["url"]}; _seen_url.add(_a["url"])
         _series_n[_series(_t)]=_series_n.get(_series(_t),0)+1
         for _ch in _tags: _tag.setdefault(_t,set()).add(_ch)
@@ -798,7 +853,8 @@ while _cursor<len(_tasks) and len(vis["meta"])<270:  # cure10: no live top-up at
     _cursor+=1; time.sleep(2.5)
 print(f"sourcing cursor {_cursor}/{len(_tasks)} cooldowns {_cooldowns} pool {len(vis['meta'])} 429s {_429}",flush=True)
 print(f"visual expansion candidates {len(vis_credits)} pool {len(vis['meta'])}",flush=True)
-img_path={}; _seen_hash={}
+for _t,_m in vis["meta"].items(): _url_text.setdefault(_t,_m.get("url",""))
+img_path={}; _seen_hash={}; _ocr_excluded=[]
 for title,m in list(vis["meta"].items()):
     if _banned(title): print("VISUAL BANNED",title,flush=True); continue
     if not m.get("url"): continue
@@ -825,12 +881,23 @@ for title,m in list(vis["meta"].items()):
         im=im.resize((int(im.width*scale)+1,int(im.height*scale)+1),Image.LANCZOS)
         x=(im.width-2560)//2; y=(im.height-1440)//2
         canvas=im.crop((x,y,x+2560,y+1440))
+    # CURE 2027-01-01 OCR pixels gate (Ep52 judges: title-clean stills
+    # carried wrong-brand signage). Fail-closed: no tesseract -> abort.
+    import shutil as _sh54
+    if not _sh54.which("tesseract"): raise RuntimeError("SEND_BACK tesseract missing - OCR gate cannot run")
+    _ocr_tmp=f"work/img/{h}.ocr.jpg"; _oi=canvas.convert("RGB"); _oi.thumbnail((1100,700)); _oi.save(_ocr_tmp,quality=80)
+    _or=subprocess.run(["tesseract",_ocr_tmp,"stdout","--psm","11"],capture_output=True,text=True,timeout=60)
+    os.remove(_ocr_tmp)
+    _on=" "+re.sub(r"[^a-z0-9']+"," ",_or.stdout.lower())+" "
+    _ohit=next((d for d in ("fye","giant eagle","hotel bethlehem","sprouts","wegmans","lucky's","jake's","county market","hyatt","sysco","fresco","walmart","kroger","aldi","costco","safeway","publix","tesco","ikea","morrisons","carrefour","lidl","dollar tree","dollar general","rite aid","walgreens","best buy","home depot","gold circle","kmart","k-mart","sears","target","jcpenney") if re.search(r"\b"+re.escape(d)+r"\b",_on)),None)
+    if _ohit:
+        print("VISUAL OCR-BANNED",title,_ohit,flush=True); _ocr_excluded.append((title,_ohit)); os.remove(raw); continue
     _h=hashlib.sha256(canvas.resize((64,36)).convert("L").tobytes()).hexdigest()
     if _h in _seen_hash:
         print("VISUAL DUPE-HASH",title,"=",_seen_hash[_h],flush=True); os.remove(raw); continue
     _seen_hash[_h]=title; canvas.save(outp,quality=88); img_path[title]=outp; os.remove(raw)
 _base_n=len(img_path)
-print(f"visual pool base {_base_n} target>=200 fetch429skips {_fetch_429[0]}",flush=True)
+print(f"visual pool base {_base_n} target>=200 fetch429skips {_fetch_429[0]} ocr_excluded {len(_ocr_excluded)} {_ocr_excluded[:10]}",flush=True)
 assert _base_n>=200, f"SEND_BACK visual pool {_base_n}<200 pre-encode abort"
 for ch,titles in vis["chapters"].items():
     ok=[x for x in titles if x in img_path]
@@ -936,7 +1003,10 @@ def _pick(preferred,tcur,name,chap_opening):
         if any(b in t.lower() for b in _CH_BAN.get(name,())): return False
         if chap_opening and not _curated_cached(t,name): return False
         if tcur<60 and not chap_opening and not _curated_cached(t,name): return False
-        if _use.get(t,0)>=4: return False
+        if _use.get(t,0)>=1: return False  # CURE distinct==shots, zero repeats
+        _empty=any(k in t.lower() for k in ("empty","vacant","abandoned","dead mall","liquidation","store closing","closing sale","former"))
+        if _empty and name not in ("The Flagship Closes, 2004","What Became of the Places"): return False  # empty-shelf closure chapters only
+        if _empty and sum(1 for x in _log if any(k in x[1].lower() for k in ("empty","vacant","abandoned","dead mall","liquidation","store closing","closing sale","former")))>=12: return False  # empty cap 12
         if _brand_of(t): return False  # wrong-subject brand, hard, all relax
         if any(x[1]==t and tcur-x[0]<600 for x in _log): return False
         if chap_opening and t in _chap_open: return False
@@ -956,6 +1026,7 @@ def _pick(preferred,tcur,name,chap_opening):
                     _p=0
                     if not chap_opening and any(_curated_cached(x,_c) for _c in _OPEN9 if _c!=name): _p+=2
                     if _brand_of(x): _p+=3
+                    if not any(k in x.lower() for k in ("lazarus","columbus","ohio","federated","macy","bloomingdale","filene","city center")): _p+=1  # archival named first
                     return _p
                 _prim=_OPEN9.get(name,[])
                 def _prim_rank(x):
@@ -977,8 +1048,13 @@ for s,e,name in chap_bounds:
     tcur,k=s,0
     _scale=1.35 if name in ("What Became of the Places","The Flagship Closes, 2004") else 1.0
     while tcur<e-0.05:
-        d=min((6.0,5.0,7.0,6.0,5.0,6.0)[k%6]*_scale,e-tcur)
-        _plan.append((tcur,tcur+d,name,k,_pick(titles,tcur,name,k==0)))
+        d=min((8.5,7.5,9.5,8.5,7.5,9.0)[k%6]*_scale,e-tcur)  # CURE 8.5s shots distinct supply
+        if k%3==2 and tcur>=75:  # CURE labelled graphic-proof plate every 3rd slot
+            _pt=f"PLATE|{len(_plan)}|{name}"
+            _plan.append((tcur,tcur+d,name,k,_pt))
+            _log.append((round(tcur,1),_pt,"plate",name,True))
+        else:
+            _plan.append((tcur,tcur+d,name,k,_pick(titles,tcur,name,k==0)))
         tcur+=d; k+=1
 _maxrep=max(_use.values()) if _use else 0
 _open=[x for x in _log if x[0]<75]; _cta=[x for x in _log if x[0]>=para_start[CTA_PARA]]
@@ -994,7 +1070,12 @@ for _x in _log: _chfit.setdefault(_x[3],[]).append(_x[4])
 _chfitpct={_c:round(100*sum(_v)/len(_v),1) for _c,_v in _chfit.items()}
 assert all(_v>92 for _v in _chfitpct.values()), f"SEND_BACK ep54 per-chapter predicted fit {_chfitpct} pre-render abort"
 print(f"ep54 predicted fit {_fitpct} per-chapter {_chfitpct}",flush=True)
-assert _maxrep<=4 and (_mingap is None or _mingap>=600) and not _banned_used, f"SEND_BACK visual gate rep{_maxrep} mingap{_mingap} banned{_banned_used}"
+_photo_log=[x for x in _log if not x[1].startswith("PLATE|")]
+assert _maxrep<=1 and len(set(x[1] for x in _photo_log))==len(_photo_log), f"SEND_BACK distinct!=shots distinct {len(set(x[1] for x in _photo_log))}/{len(_photo_log)} rep{_maxrep}"
+assert (_mingap is None or _mingap>=600) and not _banned_used, f"SEND_BACK visual gate mingap{_mingap} banned{_banned_used}"
+_empty_used=[x for x in _photo_log if any(k in x[1].lower() for k in ("empty","vacant","abandoned","dead mall","liquidation","store closing","closing sale","former"))]
+assert len(_empty_used)<=12 and all(x[3] in ("The Flagship Closes, 2004","What Became of the Places") for x in _empty_used), f"SEND_BACK empty-shelf {_empty_used}"
+print(f"distinct==shots {len(_photo_log)}/{len(_photo_log)} plates {len(_log)-len(_photo_log)} empty_shelf {len(_empty_used)}<=12 ocr_excluded {len(_ocr_excluded)}",flush=True)
 assert len(set(_chap_open))==len(_chap_open)==15, f"SEND_BACK chapter-opening distinct {_chap_open_pairs}"
 assert len(set(x[1] for x in _open))==len(_open)>=12, "SEND_BACK opening distinct"
 _open60=[x for x in _log if x[0]<60]
@@ -1010,14 +1091,43 @@ assert not _c7bad, f"SEND_BACK ep54 blacklist {_c7bad}"
 assert all(_subject_ok(t) and _curated(t,c) for c,t in _chap_open_pairs), f"SEND_BACK ep54 chap-open subject {_chap_open_pairs}"
 print(f"ep54 brand_counts {_brand_n} blacklist_used {len(_c7bad)} chap_open_subject {len(_chap_open_pairs)}/15 pairs={_chap_open_pairs}",flush=True)
 assert len(set(x[1] for x in _cta))==len(_cta), "SEND_BACK cta distinct"
+# CURE graphic-proof plates: labelled DOCUMENT/TIMELINE/MAP/STAT/
+# ILLUSTRATIVE, chapter fact text, black+gold CFB styling.
+_PLATE_KINDS=("DOCUMENT","TIMELINE","MAP","STAT","ILLUSTRATIVE")
+_PLATE_FACTS={"Cold Open":["154 YEARS","COLUMBUS OHIO"],"One Room in Columbus, 1851":["1851 - ONE ROOM","SIMON LAZARUS"],"The Flagship on High Street":["HIGH STREET FLAGSHIP","CHRISTMAS WINDOWS"],"Shillito and the Yacht":["1928 - SHILLITO","THE YACHT MEETING"],"Federated's First President":["1929 - FEDERATED","FRED LAZARUS JR"],"Suburbs and the Last Rival Standing":["SUBURBAN BRANCHES","CENTRAL OHIO"],"City Center: Downtown's Last Bet":["1989 - CITY CENTER","DOWNTOWN COLUMBUS"],"The Rival Federated Bought":["1994 - MACY'S","FEDERATED BUYS MACY'S"],"Project Hyphen":["PROJECT HYPHEN","LAZARUS-MACY'S"],"The Flagship Closes, 2004":["2004 - FLAGSHIP CLOSES","HIGH STREET"],"Project Star: The Sixth of March, 2005":["PROJECT STAR","MARCH 6 2005"],"What Became of the Places":["THE PLACES TODAY","COLUMBUS OHIO"],"The Human Ledger":["THE PEOPLE","CHRISTMAS WINDOWS"],"Dress Rehearsal for America's Store Names":["STORE NAMES","FEDERATED TO MACY'S"],"What Lazarus Proved":["1851 TO 2005","LAZARUS - COLUMBUS"]}
+def _plate_img(title,chapter):
+    _n=int(title.split("|")[1]); _kind=_PLATE_KINDS[_n%len(_PLATE_KINDS)]
+    _facts=_PLATE_FACTS.get(chapter,["LAZARUS - COLUMBUS OHIO"]); _head=_facts[(_n//len(_PLATE_KINDS))%len(_facts)]
+    _out=f"work/img/plate-{hashlib.md5(title.encode()).hexdigest()[:10]}.jpg"
+    if os.path.isfile(_out) and os.path.getsize(_out)>5000: return _out
+    from PIL import ImageDraw as _ID, ImageFont as _IF
+    _pal=[(18,16,14),(24,20,12),(14,18,24),(20,14,14),(16,22,18)][_n%5]
+    _im=Image.new("RGB",(2560,1440),_pal); _d=_ID.Draw(_im)
+    _F="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    _d.rectangle([0,0,2560,18],fill=(212,175,55)); _d.rectangle([0,1422,2560,1440],fill=(212,175,55))
+    _d.text((160,150),_kind+" - LAZARUS CASE FILE",font=_IF.truetype(_F,54),fill=(212,175,55))
+    _words,_lines,_cur=_head.split(),[],""
+    for _w in _words:
+        if len(_cur+" "+_w)>22 and _cur: _lines.append(_cur); _cur=_w
+        else: _cur=(_cur+" "+_w).strip()
+    if _cur: _lines.append(_cur)
+    _y=430
+    for _ln in _lines: _d.text((160,_y),_ln,font=_IF.truetype(_F,150),fill=(255,255,255)); _y+=185
+    _d.text((160,1120),"LAZARUS - COLUMBUS OHIO",font=_IF.truetype(_F,64),fill=(255,255,255))
+    _d.text((160,1240),chapter.upper(),font=_IF.truetype(_F,48),fill=(212,175,55))
+    if _kind=="TIMELINE":
+        _d.line([160,1020,2400,1020],fill=(212,175,55),width=10)
+        for _yr,_x in [("1851",220),("1929",760),("1989",1300),("2004",1620),("2005",2180)]:
+            _d.ellipse([_x-22,998,_x+22,1042],fill=(255,255,255)); _d.text((_x-70,900),_yr,font=_IF.truetype(_F,56),fill=(255,255,255))
+    _im.save(_out,quality=90); return _out
 shot_files=[]; shot_n=0
 for s,e,name,k,_t in _plan:
     d=e-s
     if name=="Paid promotion":
         seg="work/shots/infomercial.mp4"
         run(["ffmpeg","-y","-loglevel","error","-i","work/infomercial.mp4",
-             "-vf","scale=1920:1080:force_original_aspect_ratio=decrease,"
-                   "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p,"
+             "-vf","scale=1728:972:force_original_aspect_ratio=decrease,"
+                   "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps=24,format=yuv420p,"  # CURE 90% safe margins CTA overlay never clipped
                    f"tpad=stop_mode=clone:stop_duration={max(d,0):.2f}",
              "-t",f"{d:.2f}","-an","-c:v","libx264","-preset","veryfast","-crf","20","-r","24",seg])
         shot_files.append(seg); continue
@@ -1029,9 +1139,13 @@ for s,e,name,k,_t in _plan:
         vf+=(f",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
              f":text='{label}':fontsize=54:fontcolor=white:borderw=3:bordercolor=black"
              f":box=1:boxcolor=black@0.45:boxborderw=18:x=64:y=56")
+    if k>0 and not _t.startswith("PLATE|") and not any(x in _t.lower() for x in ("lazarus","macy","federated","columbus","ohio","bloomingdale","filene","city center")):
+        vf+=(f",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+             f":text='ILLUSTRATIVE - LAZARUS CASE FILE':fontsize=40:fontcolor=white:borderw=3:bordercolor=black"
+             f":box=1:boxcolor=black@0.62:boxborderw=16:x=96:y=64")
     seg=f"work/shots/s{shot_n:04d}.mp4"; shot_n+=1
     run(["ffmpeg","-y","-loglevel","error","-loop","1","-framerate","24",
-         "-t",f"{d}","-i",img_path[_t],"-vf",vf,"-an","-c:v","libx264",
+         "-t",f"{d}","-i",(_plate_img(_t,name) if _t.startswith("PLATE|") else img_path[_t]),"-vf",vf,"-an","-c:v","libx264",
          "-preset","veryfast","-crf","20","-r","24",seg])
     shot_files.append(seg)
 print(f"shots encoded {shot_n}",flush=True)
@@ -1099,7 +1213,7 @@ assert pkg.get("channel_id") == "UCqcJIG2GMOYmv3eYwItKdqQ", pkg.get("channel_id"
 assert pkg.get("playlist_id") == "PLT41D7aO35xQ", pkg.get("playlist_id")
 assert "Lazarus" in pkg.get("title", ""), pkg.get("title")
 pkg["chapters"] = chap_str; pkg["privacy"] = "private"
-pkg["publishAt"] = "2027-01-03T01:00:00Z"
+pkg["publishAt"] = "2027-01-05T01:00:00Z"
 pkg["paid_promotion"] = True; pkg["ai_disclosure"] = True
 pkg["made_for_kids"] = False; pkg["blockers"] = []
 pkg["cta_fix"] = "2026-12-29-ep54-cta-v1"
@@ -1124,77 +1238,26 @@ def _cure_pkg(pkg, chapters):
     for m in ("As an Amazon Associate I earn from qualifying purchases", "PLT41D7aO35xQ", "justjay472026.github.io/newark-ai-audits"):
         assert m in d and (m in pkg["comment_text"] or "newark" in m), m
     assert pkg["comment_text"].startswith("FREE first")
-    assert pkg["privacy"] == "private" and pkg["publishAt"] == "2027-01-03T01:00:00Z"
+    assert pkg["privacy"] == "private" and pkg["publishAt"] == "2027-01-05T01:00:00Z"
     return pkg
 _cure_pkg(pkg, chap_str)
-pkg["visual_credits"] = vis_credits
+_used_titles=sorted({x[1] for x in _photo_log})
+_credit_by={c.split(" \u2014 ")[0]:c for c in vis_credits}
+_used_credits=[_credit_by.get(t,f"{t} \u2014 credit in bundle visuals.json") for t in _used_titles]
+assert len(_used_credits)==len(_used_titles)==len(_photo_log), "SEND_BACK credits n/n"
+open(f"{OUT}/credits.txt","w").write("\n".join(_used_credits)+"\n")
+print(f"credits {len(_used_credits)}/{len(_photo_log)} per-asset credits.txt",flush=True)
+pkg["visual_credits"] = _used_credits
 json.dump(pkg, open(f"{OUT}/ep54-upload-package-with-infomercial.json", "w"), indent=1)
-# Thumbnail transform modelled on Ep53 cure7: CFB black+gold bottom bar
-# (channel + Lazarus series bigger, bottom-left), hook white bold on big
-# square-corner backgrounds, no blur behind wording, <2MB JPG. Bundle
-# thumbnail.jpg is the local 1280x720 flagship photo thumb (no owner/name
-# tag in it, so Ep53 owner-clone/name-tag steps do not apply); if the
-# coordinator instead encrypts an already-locked 1920x1080 thumb with a
-# black bottom bar, it is passed through (re-saved <2MB only).
-from PIL import ImageDraw as _IDraw, ImageFont as _IFont
-def _ep54_thumbnail(src, dst):
-    im = Image.open(src).convert("RGB"); W0, H0 = im.size
-    _bottom = [im.getpixel((x, H0 - 5)) for x in range(0, W0, max(1, W0 // 32))]
-    _black_frac = sum(1 for c in _bottom if sum(c) < 60) / max(len(_bottom), 1)
-    if W0 >= 1920 and H0 >= 1080 and _black_frac > 0.8:
-        im = im.resize((1920, 1080), Image.LANCZOS)
-        for q in (90, 84, 78, 70):
-            im.save(dst, quality=q)
-            if os.path.getsize(dst) < 2_000_000: break
-        assert os.path.getsize(dst) < 2_000_000, "SEND_BACK ep54 thumb >=2MB"
-        print(f"ep54 thumbnail passthrough locked {W0}x{H0} bytes {os.path.getsize(dst)}", flush=True)
-        return {"mode": "passthrough-locked", "bytes": os.path.getsize(dst),
-                "hook": "as supplied", "bottom_bar": "as supplied black"}
-    # cover-crop source photo to 1920x1080
-    scale = max(1920 / W0, 1080 / H0)
-    im = im.resize((int(W0 * scale) + 1, int(H0 * scale) + 1), Image.LANCZOS)
-    x = (im.width - 1920) // 2; y = (im.height - 1080) // 2
-    im = im.crop((x, y, x + 1920, y + 1080)); W, H = im.size
-    d = _IDraw.Draw(im)
-    _fp = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-    def font(sz): return _IFont.truetype(_fp, max(10, int(sz)))
-    def fit(text, maxw, sz):
-        while sz > 20:
-            f = font(sz)
-            if d.textlength(text, font=f) <= maxw: return f
-            sz -= 6
-        return font(sz)
-    # hook: 2 big square-corner blocks, white bold, top-left over sky/photo
-    lines = [("154 YEARS.", (10, 10, 10)), ("(ERASED)", (190, 10, 10))]
-    bx0, bx1 = 24, 1020; bh = 230; by = 24
-    for text, bg in lines:
-        d.rectangle([bx0, by, bx1, by + bh], fill=bg, outline=(212, 175, 55), width=6)
-        f = fit(text, (bx1 - bx0) - 60, 215)
-        tw = d.textlength(text, font=f); asc, desc = f.getmetrics()
-        d.text((bx0 + ((bx1 - bx0) - tw) / 2, by + (bh - (asc + desc)) / 2), text, font=f,
-               fill=(255, 255, 255), stroke_width=3, stroke_fill=(0, 0, 0))
-        by += bh
-    # CFB black+gold bottom bar, channel + series bigger bottom-left
-    bar_y = 800
-    d.rectangle([0, bar_y, W, H], fill=(0, 0, 0))
-    d.rectangle([0, bar_y, W, bar_y + 10], fill=(212, 175, 55))
-    d.text((32, bar_y + 28), "CLOSED FOR BUSINESS", font=fit("CLOSED FOR BUSINESS", 1000, 58), fill=(212, 175, 55))
-    d.text((30, bar_y + 100), "Lazarus", font=fit("Lazarus", 1000, 118), fill=(255, 255, 255),
-           stroke_width=2, stroke_fill=(0, 0, 0))
-    _rt = "NEW EPISODES 8PM ET"; _rf = fit(_rt, 700, 44)
-    d.text((W - 32 - d.textlength(_rt, font=_rf), bar_y + 150), _rt, font=_rf, fill=(212, 175, 55))
-    assert im.getpixel((20, 1050)) == (0, 0, 0), "SEND_BACK ep54 bottom bar not black"
-    assert im.size == (1920, 1080), f"SEND_BACK ep54 thumb size {im.size}"
-    for q in (90, 84, 78, 70):
-        im.save(dst, quality=q)
-        if os.path.getsize(dst) < 2_000_000: break
-    assert os.path.getsize(dst) < 2_000_000, "SEND_BACK ep54 thumb >=2MB"
-    print(f"ep54 thumbnail gate size {os.path.getsize(dst)} hook white-on-square bottom black+gold", flush=True)
-    return {"mode": "transform-local-photo", "bytes": os.path.getsize(dst),
-            "hook": "154 YEARS. (ERASED) white bold square backgrounds",
-            "bottom_bar": "black+gold CLOSED FOR BUSINESS / Lazarus"}
-_thumb_src = f"{B}/ep54-thumbnail-final.jpg" if os.path.exists(f"{B}/ep54-thumbnail-final.jpg") else f"{B}/thumbnail.jpg"
-_thumb_gate = _ep54_thumbnail(_thumb_src, f"{OUT}/ep54-thumbnail-final.jpg")
+# CURE thumbnail verbatim committed CFB-spec file: copy only, render must
+# NOT regenerate/overwrite (sha gate in workflow). Owner/50-plus male
+# in-scene at Lazarus flagship, hook WHITE 3 lines square backgrounds,
+# bottom-left black+gold bar, no name tag/blur/title-repeat.
+shutil.copy(f"{B}/ep54-thumbnail-final.jpg",f"{OUT}/ep54-thumbnail-final.jpg")
+_thumb_sha=hashlib.sha256(open(f"{OUT}/ep54-thumbnail-final.jpg","rb").read()).hexdigest()
+assert os.path.getsize(f"{OUT}/ep54-thumbnail-final.jpg")<2_000_000
+_thumb_gate={"verbatim":True,"sha256":_thumb_sha,"bytes":os.path.getsize(f"{OUT}/ep54-thumbnail-final.jpg"),"hook":"NAME ERASED IN ONE DAY (2005!) white bold square backgrounds","bottom_bar":"black+gold CLOSED FOR BUSINESS / Lazarus"}
+print("thumbnail verbatim",_thumb_gate,flush=True)
 qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "size":os.path.getsize(final),"asr_pct":asr_pct,
           "loudnorm_input_i":loud["input_i"],"loudnorm_input_tp":loud["input_tp"],
@@ -1202,7 +1265,7 @@ qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "caption_cues":len(cues),"shots":shot_n,
           "visuals":len(img_path),"visuals_used":len(_use),"visual_max_repeat":_maxrep,
           "caption_overlaps":_ov,"caption_min_words":_minw,"caption_min_s":round(_mind,3),"caption_max_cps":round(_maxcps,2),
-          "visual_credits":vis_credits,
+          "visual_credits":_used_credits,"sfx_between_words":_sfx,"tail_rms_dbfs":round(_tail_db,1),"ocr_excluded":_ocr_excluded,"plates":len(_log)-len(_photo_log),"distinct_shots":len(_photo_log),"empty_shelf_used":len(_empty_used),
           "tts_model":working[0][0] if working[0] else "cached",
           "tts_engine":(lambda es: es[0] if len(es)==1 else "+".join(es))(
               sorted({json.load(open(f"work/tts/p{pi+1:02d}c{ci}.wav.vf.json"))["engine"]

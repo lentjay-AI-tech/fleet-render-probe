@@ -1,14 +1,18 @@
 name: cfb-ep54-lazarus
-# Ep54 Lazarus Jan2 2027 20:00 ET slot, publishAt 2027-01-03T01:00:00Z.
+# Ep54 Lazarus Mon Jan4 2027 20:00 ET slot, publishAt 2027-01-05T01:00:00Z.
+# Cure 2027-01-01 Ep52 judge defect classes. Bundle assembled from committed
+# fixes/ (enc bundle decryptability unverifiable without secret exposure;
+# committed source is canonical, masters still AES-encrypted).
 # Private + 12h checker only on judge PASS: dispatch mode=upload only after
 # judge PASS on the render artifact. Public repo: masters AES-encrypted,
 # secrets only as Actions secrets, never in repo/logs. Orus named voice.
 on:
   workflow_dispatch:
     inputs:
-      mode: {description: "render|upload", required: true, type: string, default: "render"}
+      mode: {description: "prefetch|render|upload", required: true, type: string, default: "render"}
       render_run_id: {description: "render run id (upload mode)", required: false, type: string, default: ""}
       reuse_tts_run_id: {description: "prior render run id with tts cache", required: false, type: string, default: ""}
+      allow_fresh_tts: {description: "true only for intentional full revoice after quota reset", required: false, type: string, default: "false"}
 concurrency: {group: cfb-ep54, cancel-in-progress: false}
 permissions: {contents: read, actions: read}
 jobs:
@@ -30,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Prevention gate inputs + judge verdict exists (upload)
         run: |
-          case "${{ inputs.mode }}" in render|upload) ;; *) echo "::error::mode must be render|upload"; exit 1;; esac
+          case "${{ inputs.mode }}" in prefetch|render|upload) ;; *) echo "::error::mode must be prefetch|render|upload"; exit 1;; esac
           if [ "${{ inputs.mode }}" = upload ]; then
             case "${{ inputs.render_run_id }}" in ''|*[!0-9]*) echo "::error::upload requires numeric render_run_id"; exit 1;; esac
             test -f "scripts/cfb_ep54/judge-verdict-${{ inputs.render_run_id }}.json" || { echo "::error::no committed judge verdict for render ${{ inputs.render_run_id }} - upload barred until PASS >90 every part"; exit 1; }
@@ -44,11 +48,16 @@ jobs:
           [ -n "$EP54_PACKET_PASS" ] || { echo "::error::EP54_PACKET_PASS secret is empty/missing - restore repo secret before dispatch"; missing=1; }
           [ -n "$EP51_INF_PASS" ] || { echo "::error::EP51_INF_PASS secret is empty/missing - restore repo secret before dispatch"; missing=1; }
           exit $missing
+      - name: Guard TTS cache reuse (prevention gate, VoiceForge quota)
+        if: inputs.mode == 'render' && inputs.reuse_tts_run_id == '' && inputs.allow_fresh_tts != 'true'
+        run: |
+          echo "::error::render without reuse_tts_run_id revoices all chunks and burns VoiceForge quota. Pass reuse_tts_run_id or allow_fresh_tts=true (only after quota reset, Ep52+Ep53 first)."
+          exit 1
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - name: Install ffmpeg + deps
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip tesseract-ocr
           pip install -q "faster-whisper>=1.1" "av<14" pillow google-auth requests
           ffmpeg -version | head -1; df -h . | tail -1
       - name: Reuse TTS cache (optional)
@@ -59,6 +68,21 @@ jobs:
           run-id: ${{ inputs.reuse_tts_run_id }}
           github-token: ${{ github.token }}
           path: tts-cache-in
+      - name: Pool proof prefetch Ep54 (no TTS, no render)
+        if: inputs.mode == 'prefetch'
+        run: |
+          set -euo pipefail
+          mkdir -p work/bundle
+          cp -r scripts/cfb_ep54/fixes/* work/bundle/
+          python3 scripts/cfb_ep54/pool_proof.py
+      - name: Upload pool proof (prefetch)
+        if: always() && inputs.mode == 'prefetch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep54-pool-proof-${{ github.run_id }}
+          path: out-ep54/pool-proof.json
+          retention-days: 7
+          if-no-files-found: warn
       - name: Render Ep54
         if: inputs.mode == 'render'
         env:
@@ -69,9 +93,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p work/bundle
-          gh release download cfb-ep54-enc-20261229 -R "${{ github.repository }}" -p "ep54-bundle.tar.enc" -O work/bundle.tar.enc
-          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP54_PACKET_PASS -in work/bundle.tar.enc -out work/bundle.tar
-          tar -xf work/bundle.tar -C work/bundle && rm work/bundle.tar work/bundle.tar.enc
+          # Cure 2027-01-01: assemble bundle verbatim from committed fixes/
+          # (Americanized script, verbatim CFB-spec thumbnail), sha-gated.
+          cp -r scripts/cfb_ep54/fixes/* work/bundle/
+          echo "e401bc6bb503732183e2aab753f717e2bf98cff10effbb893833aa11291f85f2  work/bundle/ep54-script-fixed.md" | sha256sum -c -
+          echo "9e103e606b4bb2bc10b17b760b2e20a4629cafcf5cda28ff15cb32d1f518e4bb  work/bundle/ep54-thumbnail-final.jpg" | sha256sum -c -
           ls -R work/bundle | head -30
           if [ -f tts-cache-in/tts-cache.tar.enc ]; then
             mkdir -p work/tts
@@ -131,8 +157,8 @@ jobs:
           import json
           pkg=json.load(open("work/a/ep54-upload-package-with-infomercial.json"))
           assert pkg["privacy"]=="private", pkg.get("privacy")
-          assert pkg["publishAt"]=="2027-01-03T01:00:00Z", pkg.get("publishAt")
-          print("SLOT_GATE private publishAt=2027-01-03T01:00:00Z")
+          assert pkg["publishAt"]=="2027-01-05T01:00:00Z", pkg.get("publishAt")
+          print("SLOT_GATE private publishAt=2027-01-05T01:00:00Z")
           PYSLOT
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP54_PACKET_PASS -in work/a/final-ep54-4k.mp4.enc -out work/a/final-ep54-4k.mp4
           rm work/a/final-ep54-4k.mp4.enc
@@ -151,7 +177,7 @@ jobs:
           print("PLAYLIST_HAS",vid in [i["snippet"]["resourceId"]["videoId"] for i in pl.get("items",[])])
           v=s.get("https://www.googleapis.com/youtube/v3/videos",params={"part":"snippet,status","id":vid}).json()["items"][0]
           assert v["status"].get("privacyStatus")=="private", v["status"]
-          assert v["status"].get("publishAt")=="2027-01-03T01:00:00Z", v["status"]
+          assert v["status"].get("publishAt")=="2027-01-05T01:00:00Z", v["status"]
           print("FINAL_VERIFY",json.dumps({"id":vid,"privacy":v["status"].get("privacyStatus"),"publishAt":v["status"].get("publishAt"),"madeForKids":v["status"].get("madeForKids"),"thumbnails":list(v["snippet"].get("thumbnails",{}).keys())}))
           PY
           rm -f work/a/final-ep54-4k.mp4

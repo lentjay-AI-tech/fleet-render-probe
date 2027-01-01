@@ -1,0 +1,51 @@
+{
+ "ai_disclosure": true,
+ "category_id": "27",
+ "channel_id": "UCqcJIG2GMOYmv3eYwItKdqQ",
+ "comment_text": "Collapse Case Files, Volume Eleven ($29): https://buy.stripe.com/fZu7sM9NXgOkg9M0rbbMQ0l\nBoardroom Blunders checklist ($19): https://buy.stripe.com/eVqdRa7FPeGc2iW2zjbMQ05\nVolume Eleven Bundle ($39): https://buy.stripe.com/cNi3cw2lvbu0cXA2zjbMQ0m\nAs an Amazon Associate I earn from qualifying purchases.",
+ "description": "Lazarus was Columbus for 154 years. Founded in 1851 in a one-room men's clothing shop, it became the city's living room, helped found Federated Department Stores in 1929 \u2014 Federated's first president was Fred Lazarus Jr. \u2014 and dominated central Ohio. Then, on March 6, 2005, the company Lazarus helped create retired its founding name and converted every store to Macy's. This is the full case file.\n\nCollapse Case Files, Volume Eleven ($29): https://buy.stripe.com/fZu7sM9NXgOkg9M0rbbMQ0l\nBoardroom Blunders checklist ($19): https://buy.stripe.com/eVqdRa7FPeGc2iW2zjbMQ05\nVolume Eleven Bundle ($39): https://buy.stripe.com/cNi3cw2lvbu0cXA2zjbMQ0m\n\nAs an Amazon Associate I earn from qualifying purchases.\n\nCHAPTERS\n0:00 Cold Open\n1:40 One Room in Columbus, 1851\n3:58 The Flagship on High Street\n6:30 Shillito and the Yacht\n8:47 Federated's First President\n9:58 Suburbs and the Last Rival Standing\n13:12 City Center: Downtown's Last Bet\n14:18 The Rival Federated Bought\n17:49 Project Hyphen\n18:52 The Flagship Closes, 2004\n20:06 Project Star: The Sixth of March, 2005\n22:46 What Became of the Places\n26:50 The Human Ledger\n33:27 Dress Rehearsal for America's Store Names\n37:17 What Lazarus Proved\n\nNEXT EPISODE: Value City \u2014 Columbus's off-price giant, 91 years from 1917 to its 2008 liquidation.\n\nPhoto and footage credits: Wikimedia Commons (CC BY / CC BY-SA / CC0 / public domain). Full per-asset credits in the production package.\n\nNewark AI Audits \u2014 Is AI recommending your competitors instead of you? Get found by AI search: https://justjay472026.github.io/newark-ai-audits/ \u2014 call 740-258-4752",
+ "made_for_kids": false,
+ "playlist_id": "PLT41D7aO35xQ",
+ "playlist_name": "Dead Retailers",
+ "privacy": "private",
+ "tags": [
+  "lazarus department store",
+  "f&r lazarus",
+  "lazarus columbus ohio",
+  "federated department stores",
+  "macy's conversion 2005",
+  "columbus ohio history",
+  "dead retailers",
+  "department store history",
+  "retail documentary",
+  "business documentary",
+  "closed for business",
+  "lazarus flagship",
+  "project star",
+  "fred lazarus",
+  "downtown columbus",
+  "ohio retail history",
+  "defunct department stores",
+  "macys inc history"
+ ],
+ "title": "Lazarus Was Columbus for 154 Years. Then Macy's Erased It.",
+ "token_file": "token_closed-for-business.json",
+ "end_screen": {
+  "required": true,
+  "window": "final_20s",
+  "elements": [
+   {
+    "type": "playlist",
+    "playlist_id": "PLT41D7aO35xQ",
+    "playlist_name": "Dead Retailers"
+   },
+   {
+    "type": "subscribe"
+   }
+  ],
+  "status": "specified_not_applied_studio_required",
+  "hold_if_missing": true
+ },
+ "publishAt": "2027-01-05T01:00:00Z",
+ "paid_promotion": true
+}

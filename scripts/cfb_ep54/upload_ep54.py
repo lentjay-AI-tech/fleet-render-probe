@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ep54 upload: private+publishAt 2027-01-03T01:00:00Z, dedupe exact title,
+"""Ep54 upload: private+publishAt 2027-01-05T01:00:00Z, dedupe exact title,
 thumb/captions/playlist/AI YES, verify. Modelled exactly on
 scripts/cfb_ep53/upload_ep53.py, adapted Gold Circle -> Lazarus/Macy's."""
 import json, os, sys, time
@@ -26,12 +26,12 @@ def _cure_pkg(pkg, chapters):
     for m in ("As an Amazon Associate I earn from qualifying purchases", "PLT41D7aO35xQ", "justjay472026.github.io/newark-ai-audits"):
         assert m in d and (m in pkg["comment_text"] or "newark" in m), m
     assert pkg["comment_text"].startswith("FREE first")
-    assert pkg["privacy"] == "private" and pkg["publishAt"] == "2027-01-03T01:00:00Z"
+    assert pkg["privacy"] == "private" and pkg["publishAt"] == "2027-01-05T01:00:00Z"
     return pkg
 _cure_pkg(pkg,pkg["chapters"])
 assert "Collapse Scorecard" in pkg["description"] and pkg["comment_text"].startswith("FREE first")
 assert pkg.get("end_screen",{}).get("required") is True
-assert pkg["privacy"]=="private" and pkg["publishAt"]=="2027-01-03T01:00:00Z"
+assert pkg["privacy"]=="private" and pkg["publishAt"]=="2027-01-05T01:00:00Z"
 assert pkg["ai_disclosure"] is True and pkg["made_for_kids"] is False and pkg["paid_promotion"] is True
 video=f"{W}/final-ep54-4k.mp4"; thumb=f"{W}/ep54-thumbnail-final.jpg"; caps=f"{W}/ep54-captions-with-infomercial.srt"
 for p in (video,thumb,caps): assert os.path.getsize(p)>1000,p

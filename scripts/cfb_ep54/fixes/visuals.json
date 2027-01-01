@@ -1,0 +1,57 @@
+{
+ "meta": {
+  "christmas-windows": {
+   "url": "local:img/christmas-windows.jpg"
+  },
+  "columbus-downtown": {
+   "url": "local:img/columbus-downtown.jpg"
+  },
+  "department-store": {
+   "url": "local:img/department-store.jpg"
+  },
+  "downtown-street": {
+   "url": "local:img/downtown-street.jpg"
+  },
+  "escalator": {
+   "url": "local:img/escalator.jpg"
+  },
+  "lazarus-corner": {
+   "url": "local:img/lazarus-corner.jpg"
+  },
+  "lazarus-flagship": {
+   "url": "local:img/lazarus-flagship.jpg"
+  },
+  "lazarus-logo": {
+   "url": "local:img/lazarus-logo.jpg"
+  },
+  "lazarus-macys-logo": {
+   "url": "local:img/lazarus-macys-logo.jpg"
+  },
+  "macys-herald": {
+   "url": "local:img/macys-herald.jpg"
+  },
+  "shopping-mall": {
+   "url": "local:img/shopping-mall.jpg"
+  },
+  "simon-lazarus": {
+   "url": "local:img/simon-lazarus.jpg"
+  }
+ },
+ "chapters": {
+  "1": [
+   "christmas-windows",
+   "columbus-downtown",
+   "department-store",
+   "downtown-street",
+   "escalator",
+   "lazarus-corner",
+   "lazarus-flagship",
+   "lazarus-logo",
+   "lazarus-macys-logo",
+   "macys-herald",
+   "shopping-mall",
+   "simon-lazarus"
+  ]
+ },
+ "credits": "Wikimedia Commons / Openverse CC BY / CC BY-SA / CC0 / public domain stills (tier1-commons)."
+}
