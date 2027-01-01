@@ -53,18 +53,28 @@ jobs:
           print("BEFORE id=",v["id"],"title=",sn["title"],"channelId=",sn.get("channelId"))
           print("BEFORE status=",json.dumps(st))
           assert v["id"]==VID and sn["title"]==TITLE and sn.get("channelId")==CH, "ABORT identity mismatch, no change"
+          if st["privacyStatus"]=="private" and not st.get("publishAt"):
+              print("ALREADY_CLEARED private unscheduled, no change")
+              sched=scheduled_scan("AFTER_SCAN")
+              assert sched is not None and len(sched)==1 and sched[0][0]=="V2Jk6-9EdIY", sched
+              print("HOLD_PRIVATE_OK already cleared, scheduled Ep51-only"); raise SystemExit(0)
           assert st["privacyStatus"]=="private" and st.get("publishAt")==PUB, "ABORT state mismatch, no change"
           scheduled_scan("BEFORE_SCAN")
-          status={"privacyStatus":"private",
+          status={"privacyStatus":"private","publishAt":None,
             "license":st.get("license","youtube"),"embeddable":st.get("embeddable",True),
             "publicStatsViewable":st.get("publicStatsViewable",True)}
           if "selfDeclaredMadeForKids" in st: status["selfDeclaredMadeForKids"]=st["selfDeclaredMadeForKids"]
-          # publishAt deliberately absent -> cleared, stays private unscheduled
+          # publishAt explicit null -> cleared, stays private unscheduled (omission alone did not clear, run 53144514537)
           r=s.put(B+"/videos",params={"part":"status"},json={"id":VID,"status":status})
           print("PUT videos status private no-publishAt ->",r.status_code)
           print("PUT response status=",json.dumps(r.json().get("status",r.text[:500])))
           assert r.status_code==200, r.text[:500]
-          v2=get(VID); st2=v2["status"]
+          import time
+          for attempt in range(6):
+              v2=get(VID); st2=v2["status"]
+              print("AFTER_POLL",attempt,json.dumps(st2))
+              if not st2.get("publishAt"): break
+              time.sleep(10)
           print("AFTER title=",v2["snippet"]["title"])
           print("AFTER status=",json.dumps(st2))
           assert v2["snippet"]["title"]==TITLE and v2["snippet"].get("channelId")==CH
