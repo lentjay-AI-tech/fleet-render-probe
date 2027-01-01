@@ -701,21 +701,24 @@ _CHQ={
  "Dress Rehearsal for America's Store Names":[("Macy's Herald Square",["macy"]),("Bloomingdale's store building",["bloomingdale"]),("department store building",["department store"])],
  "What Lazarus Proved":[("Lazarus department store Columbus",["lazarus"]),("Columbus Ohio downtown",["columbus"]),("department store building",["department store"])],
 }
-_FIT={"Cold Open":["lazarus","columbus","department store"],
- "One Room in Columbus, 1851":["columbus","lazarus","department store","main street","ohio"],
- "The Flagship on High Street":["lazarus","department store","columbus","christmas window","window display"],
- "Shillito and the Yacht":["department store","bloomingdale","filene","lazarus","federated"],
- "Federated's First President":["federated","lazarus","department store","bloomingdale","filene"],
- "Suburbs and the Last Rival Standing":["mall","plaza","department store","shopping center","lazarus"],
- "City Center: Downtown's Last Bet":["city center","mall","columbus","downtown","department store","plaza"],
- "The Rival Federated Bought":["macy","federated","bloomingdale","filene","department store"],
- "Project Hyphen":["macy","lazarus","federated","department store"],
- "The Flagship Closes, 2004":["lazarus","columbus","department store","closed","vacant","empty","former"],
- "Project Star: The Sixth of March, 2005":["macy","lazarus","federated","department store"],
- "What Became of the Places":["former","vacant","empty","abandoned","dead mall","mall","department store","columbus"],
- "The Human Ledger":["lazarus","christmas","window","department store","columbus"],
- "Dress Rehearsal for America's Store Names":["macy","bloomingdale","filene","federated","department store"],
- "What Lazarus Proved":["lazarus","columbus","department store","federated","macy"]}
+# CURE fit keys: adjacent retail-subject terms per chapter (non-named
+# stills carry ILLUSTRATIVE overlay); final verdict chapter recap-wide so
+# distinct==shots supply cannot exhaust in the last chapter (sim-proven).
+_FIT={"Cold Open":["lazarus","columbus","department store","ohio","downtown"],
+ "One Room in Columbus, 1851":["columbus","lazarus","department store","main street","ohio","downtown","storefront"],
+ "The Flagship on High Street":["lazarus","department store","columbus","christmas window","window display","window","ohio"],
+ "Shillito and the Yacht":["department store","bloomingdale","filene","lazarus","federated","columbus"],
+ "Federated's First President":["federated","lazarus","department store","bloomingdale","filene","columbus"],
+ "Suburbs and the Last Rival Standing":["mall","plaza","department store","shopping center","lazarus","columbus","ohio"],
+ "City Center: Downtown's Last Bet":["city center","mall","columbus","downtown","department store","plaza","ohio"],
+ "The Rival Federated Bought":["macy","federated","bloomingdale","filene","department store","herald square"],
+ "Project Hyphen":["macy","lazarus","federated","department store","columbus","sign"],
+ "The Flagship Closes, 2004":["lazarus","columbus","department store","closed","vacant","empty","former","ohio"],
+ "Project Star: The Sixth of March, 2005":["macy","lazarus","federated","department store","sign","columbus"],
+ "What Became of the Places":["former","vacant","empty","abandoned","dead mall","mall","department store","columbus","plaza","ohio"],
+ "The Human Ledger":["lazarus","christmas","window","department store","columbus","ohio"],
+ "Dress Rehearsal for America's Store Names":["macy","bloomingdale","filene","federated","department store","sign","herald square"],
+ "What Lazarus Proved":["lazarus","columbus","department store","federated","macy","ohio","mall","plaza","christmas","window","storefront","shopping center","main street","downtown","sign"]}
 def _series(t): return re.sub(r'[^a-z ]','',re.sub(r'\d+','',t.lower())).strip()
 _series_n={}; _seen_url=set()
 for _t in list(vis["meta"]): _series_n[_series(_t)]=_series_n.get(_series(_t),0)+1
@@ -997,8 +1000,16 @@ def _pick(preferred,tcur,name,chap_opening):
     _idx=_order.index(name) if name in _order else -1
     _reserve=set()
     for _f in _order[_idx+1:_idx+3]: _reserve.update(_ALLOW.get(_f,[]))
+    # CURE chapter-opening supply reserve: never consume a future chapter's
+    # last curated opening titles (sim-proven final-chapter exhaustion:
+    # all Lazarus curated titles burned before "What Lazarus Proved").
+    _scarce_reserve=set()
+    for _f in _order[_idx+1:]:
+        _unused=[_t for _t in _ALLOW.get(_f,[]) if _use.get(_t,0)==0]
+        if len(_unused)<=4: _scarce_reserve.update(_unused)
     def ok(t,relax=0):
         if relax<3 and not chap_opening and tcur>=60 and t in _reserve and t not in _chap_open: return False
+        if not chap_opening and t in _scarce_reserve: return False
         if _banned(t): return False
         if any(b in t.lower() for b in _CH_BAN.get(name,())): return False
         if chap_opening and not _curated_cached(t,name): return False
@@ -1046,7 +1057,7 @@ for s,e,name in chap_bounds:
     if name=="Paid promotion": _plan.append((s,e,name,0,None)); continue
     titles=[x for x in vis["chapters"].get(str(name2idx.get(name,8)),[]) if x in img_path]
     tcur,k=s,0
-    _scale=1.35 if name in ("What Became of the Places","The Flagship Closes, 2004") else 1.0
+    _scale=1.35 if name in ("What Became of the Places","The Flagship Closes, 2004","What Lazarus Proved") else 1.0
     while tcur<e-0.05:
         d=min((8.5,7.5,9.5,8.5,7.5,9.0)[k%6]*_scale,e-tcur)  # CURE 8.5s shots distinct supply
         if k%3==2 and tcur>=75:  # CURE labelled graphic-proof plate every 3rd slot
