@@ -43,6 +43,32 @@ for _m in re.finditer("text" + r"='([^']*)'", open(__file__).read()):
         f"SEND_BACK inline drawtext literal needs textfile route: {_m.group(1)!r}"
 print("drawtext literal gate PASS", flush=True)
 
+# Prevention gate 2027-01-01 run 52757046545: package cure strip required
+# a trailing newline, but comment_text ends "...book... As an Amazon
+# Associate..." at EOF with no newline -> book text survived, late assert
+# killed the run AFTER the full 4K render (14:15Z). Strip is now EOF-safe
+# and validated at import (fail fast, before visuals/TTS/render).
+_PKG_SELL="Closed for Business tells the full case files of the companies America lost - subscribe for a new case file every night at 8 o'clock."
+_PKG_SCORE="FREE first - the Collapse Scorecard, the free checklist for spotting a dying company before the signs come down: https://drive.google.com/file/d/1dy7RCbQTxd9Vw2IksLhmqvXy41DIRt1Z/view?usp=drivesdk"
+def _cure_pkg_text(_t):
+    _t=re.sub(r"The book that tells[^\n]*(\n|$)","",_t)
+    _t=re.sub(r"As an Amazon Associate[^\n]*(\n|$)","",_t)
+    _t=re.sub(r"FREE first[^\n]*Collapse Scorecard[^\n]*\n\n?","",_t)
+    _t=re.sub(r"Closed for Business tells the full case files[^\n]*\n\n?","",_t)
+    return _PKG_SELL+"\n"+_PKG_SCORE+"\n\n"+_t.lstrip("\n")
+# Synthetic EOF regression (exact 52757046545 shape) must strip clean.
+_syn=_cure_pkg_text("x\nThe book that tells this story best: B. As an Amazon Associate I earn from qualifying purchases.")
+assert "Amazon Associate" not in _syn and "The book that tells" not in _syn, "SEND_BACK pkg cure EOF regression"
+if os.path.isfile(f"{B}/ep52-upload-package.json"):
+    _pre=json.load(open(f"{B}/ep52-upload-package.json"))
+    for _f in ("description","comment_text"):
+        _c=_cure_pkg_text(_pre[_f])
+        assert _c.splitlines()[0]==_PKG_SELL and "Collapse Scorecard" in _c.splitlines()[1], f"SEND_BACK pkg preflight {_f} sell/score"
+        assert "Amazon Associate" not in _c and "The book that tells" not in _c, f"SEND_BACK pkg preflight {_f} banned text survives cure"
+    print("pkg cure preflight gate PASS 2/2 fields", flush=True)
+else:
+    print("pkg cure preflight gate SKIP bundle package absent (late assert still guards)", flush=True)
+
 def run(cmd, **kw):
     r = subprocess.run(cmd, capture_output=True, text=True, **kw)
     if r.returncode != 0:
@@ -1110,17 +1136,11 @@ pkg["chapters"] = chap_str; pkg["publishAt"] = "2027-01-01T01:00:00Z"  # Dec31 2
 pkg["blockers"] = list(pkg.get("blockers") or [])  # cure: never wipe; owed appends below
 # Cure 2026-12-29 package: line1 channel-sell+subscribe, Scorecard line2,
 # unlinked book + Amazon disclosure removed (no book link to disclose).
-_SELL="Closed for Business tells the full case files of the companies America lost - subscribe for a new case file every night at 8 o'clock."
-_SCORE="FREE first - the Collapse Scorecard, the free checklist for spotting a dying company before the signs come down: https://drive.google.com/file/d/1dy7RCbQTxd9Vw2IksLhmqvXy41DIRt1Z/view?usp=drivesdk"
+_SELL=_PKG_SELL; _SCORE=_PKG_SCORE
 for _field in ("description","comment_text"):
-    _t=pkg[_field]
-    _t=re.sub(r"The book that tells this story.*\n","",_t)
-    _t=re.sub(r"As an Amazon Associate.*\n?","",_t)
-    _t=re.sub(r"FREE first[^\n]*Collapse Scorecard[^\n]*\n\n?","",_t)
-    _t=re.sub(r"Closed for Business tells the full case files[^\n]*\n\n?","",_t)
-    pkg[_field]=_SELL+"\n"+_SCORE+"\n\n"+_t.lstrip("\n")
+    pkg[_field]=_cure_pkg_text(pkg[_field])
     assert pkg[_field].splitlines()[0]==_SELL and "Collapse Scorecard" in pkg[_field].splitlines()[1]
-    assert "Amazon Associate" not in pkg[_field] and "The book that tells" not in pkg[_field]
+    assert "Amazon Associate" not in pkg[_field] and "The book that tells" not in pkg[_field], f"SEND_BACK pkg cure {_field} banned text survives"
 # CTA parity (judge SEND_BACK): spoken infomercial products == linked
 # products; unpitched Vol11/Blunders/bundle removed from desc+comment.
 _SPOKEN = [("Check My Company scored report ($49)",
