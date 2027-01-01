@@ -1,0 +1,103 @@
+name: aw-river1-v4
+on:
+  workflow_dispatch:
+permissions: {contents: write, actions: read}
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core unzip > /dev/null
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          mkdir -p bundle
+          gh release download aw-river1-v4 -R lentjay-AI-tech/fleet-render-probe -D bundle --clobber
+          gh release download aw-river1-v4-footage -R lentjay-AI-tech/fleet-render-probe -p 'manifest-v4.json' -p 'assets-v4.zip' -D bundle --clobber
+          cd bundle
+          ls -lh
+          echo "e66c39f0ca53145f9dc4906dab846665168f510a0dae39d4fc1a315f47f3906a  manifest-v4.json" | sha256sum -c -
+          unzip -oq assets-v4.zip
+          VOICE=$(ls voice-stem-v4.* | head -1)
+          echo "voice=$VOICE"
+          VOICE_FILE="$VOICE" python3 prep_v4.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: "awriver1v4-prep"
+          path: |
+            bundle/manifest.json
+            bundle/manifest-v4.json
+            bundle/SCRIPT-*.md
+            bundle/captions-render-river1-v4.ass
+            bundle/ticker.json
+            bundle/credits-v4.json
+            bundle/credits-v4.txt
+            bundle/chapters-v4.json
+            bundle/prep-report-v4.json
+            bundle/assets-v4/*.jpg
+          retention-days: 3
+          if-no-files-found: error
+  segment:
+    needs: prep
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: {fail-fast: false, matrix: {segment: [0,1,2,3,4,5,6,7,8,9]}}
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core > /dev/null
+      - uses: actions/download-artifact@v4
+        with: {name: "awriver1v4-prep", path: prep}
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          mkdir -p bundle
+          cp prep/manifest.json bundle/
+          cp -r prep/assets-v4 bundle/
+          gh release download aw-river1-v4 -R lentjay-AI-tech/fleet-render-probe -p 'render_segment_v4.py' -D bundle --clobber
+          cd bundle && python3 render_segment_v4.py ${{ matrix.segment }}
+      - uses: actions/upload-artifact@v4
+        with: {name: "awriver1v4-seg-${{ matrix.segment }}", path: "bundle/seg-*.mp4", retention-days: 3, if-no-files-found: error}
+  assemble:
+    needs: [prep, segment]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core zip unzip python3-numpy > /dev/null
+      - uses: actions/download-artifact@v4
+        with: {name: "awriver1v4-prep", path: prep}
+      - uses: actions/download-artifact@v4
+        with: {pattern: "awriver1v4-seg-*", path: segsdl, merge-multiple: true}
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          mkdir -p bundle/segs
+          cp prep/manifest.json prep/manifest-v4.json prep/SCRIPT-*.md prep/captions-render-river1-v4.ass prep/ticker.json prep/credits-v4.json prep/credits-v4.txt prep/chapters-v4.json prep/prep-report-v4.json bundle/
+          gh release download aw-river1-v4 -R lentjay-AI-tech/fleet-render-probe -p 'voice-stem-v4.*' -p 'assemble_v4.py' -p 'package-base.json' -p 'thumbnail-river1-v4.jpg' -D bundle --clobber
+          cp segsdl/seg-*.mp4 bundle/segs/ && ls -lh bundle/segs bundle
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          cd bundle
+          pip install -q vosk || true
+          curl -sL -o vosk-model.zip https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip && unzip -oq vosk-model.zip || echo "vosk model unavailable"
+          VOICE=$(ls voice-stem-v4.* | head -1)
+          VOICE="$VOICE" python3 assemble_v4.py
+          ls -lh final-river1-v4.mp4 judge-bundle-river1-v4.zip
+          gh release upload aw-river1-v4 -R lentjay-AI-tech/fleet-render-probe final-river1-v4.mp4 final-river1-v4.sha256 package-river1-v4.json description-v4.txt captions-render-river1-v4.ass credits-v4.json credits-v4.txt chapters-v4.json prep-report-v4.json render-qc-river1-v4.json asr-proof-v4.json render-report-river1-v4.md judge-bundle-river1-v4.zip thumbnail-river1-v4.jpg --clobber
+          gh release view aw-river1-v4 -R lentjay-AI-tech/fleet-render-probe --json assets -q '.assets[]|.name+" "+(.size|tostring)'
+      - env:
+          BUNDLE_PAT: "${{ secrets.BUNDLE_PAT }}"
+          FLEET_PAT: "${{ secrets.FLEET_PAT }}"
+        run: |
+          # mirror final+package+judge bundle+thumbnail to the v3 repo (best effort)
+          cd bundle
+          for TOK in "$BUNDLE_PAT" "$FLEET_PAT"; do
+            [ -n "$TOK" ] || continue
+            if GH_TOKEN="$TOK" gh release view aw-river1-v4 -R lentjay-AI-tech/alexa-wire-cure-20261229 > /dev/null 2>&1 || \
+               GH_TOKEN="$TOK" gh release create aw-river1-v4 -R lentjay-AI-tech/alexa-wire-cure-20261229 -t "THE ALEXA WIRE River-1 final-v4 3840 (Walter Murch render cure)" -n "Mirror of fleet-render-probe aw-river1-v4. See render-report-river1-v4.md. Expiry 2027-01-01 07:30 ET. No judge/post by render seat."; then
+              if GH_TOKEN="$TOK" gh release upload aw-river1-v4 -R lentjay-AI-tech/alexa-wire-cure-20261229 final-river1-v4.mp4 final-river1-v4.sha256 package-river1-v4.json judge-bundle-river1-v4.zip thumbnail-river1-v4.jpg render-report-river1-v4.md --clobber; then
+                echo "mirror ok"; exit 0
+              fi
+            fi
+            echo "mirror route failed, trying next token"
+          done
+          echo "mirror failed (primary release fleet-render-probe aw-river1-v4 stands)"
