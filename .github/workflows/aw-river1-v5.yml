@@ -1,0 +1,92 @@
+name: aw-river1-v5
+on:
+  workflow_dispatch:
+permissions: {contents: write, actions: read}
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq unzip > /dev/null
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          mkdir -p bundle
+          gh release download aw-river1-v5-footage-cure2 -R lentjay-AI-tech/fleet-render-probe -D bundle --clobber
+          gh release download aw-river1-v4 -R lentjay-AI-tech/fleet-render-probe -p 'captions-render-river1-v4-cure1.ass' -D bundle --clobber
+          cd bundle
+          echo "5287736046c529493a53358a12da72d09ff4df17014a0ed8ef854beae39aa0d7  manifest-v5.json" | sha256sum -c -
+          echo "4bf260fc3ba13b5e29f5a513dc071209de1fb0d9b87fdd91be6f6f3cdf846ece  assets-v5.zip" | sha256sum -c -
+          unzip -oq assets-v5.zip
+          test "$(ls assets-v5/*.jpg | wc -l)" = "227"
+          python3 validate_v5.py captions-render-river1-v4-cure1.ass
+      - uses: actions/upload-artifact@v4
+        with:
+          name: "awriver1v5-prep"
+          path: |
+            bundle/manifest-v5.json
+            bundle/credits-v5.txt
+            bundle/assets-v5/*.jpg
+          retention-days: 3
+          if-no-files-found: error
+  segment:
+    needs: prep
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: {fail-fast: false, matrix: {segment: [0,1,2,3,4,5,6,7,8,9]}}
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core > /dev/null
+      - uses: actions/download-artifact@v4
+        with: {name: "awriver1v5-prep", path: prep}
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          mkdir -p bundle
+          cp prep/manifest-v5.json bundle/
+          cp -r prep/assets-v5 bundle/
+          gh release download aw-river1-v5 -R lentjay-AI-tech/fleet-render-probe -p 'render_segment_v5.py' -D bundle --clobber
+          cd bundle && python3 render_segment_v5.py ${{ matrix.segment }}
+      - uses: actions/upload-artifact@v4
+        with: {name: "awriver1v5-seg-${{ matrix.segment }}", path: "bundle/seg-*.mp4", retention-days: 3, if-no-files-found: error}
+  assemble:
+    needs: [prep, segment]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core zip unzip python3-numpy > /dev/null
+      - uses: actions/download-artifact@v4
+        with: {name: "awriver1v5-prep", path: prep}
+      - uses: actions/download-artifact@v4
+        with: {pattern: "awriver1v5-seg-*", path: segsdl, merge-multiple: true}
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          mkdir -p bundle/segs
+          cp prep/manifest-v5.json prep/credits-v5.txt bundle/
+          gh release download aw-river1-v5 -R lentjay-AI-tech/fleet-render-probe -p 'assemble_v5.py' -p 'captions-river1-v5-cure.ass' -p 'package-river1-v5-cure.json' -p 'thumbnail-river1-v4.jpg' -p 'SCRIPT-v5-akira-kurosawa.md' -D bundle --clobber
+          gh release download aw-river1-v4 -R lentjay-AI-tech/fleet-render-probe -p 'voice-stem-v4.mp3' -D bundle --clobber
+          cp segsdl/seg-*.mp4 bundle/segs/ && ls -lh bundle/segs bundle
+          test "$(ls bundle/segs/seg-*.mp4 | wc -l)" = "10"
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          cd bundle
+          pip install -q vosk || true
+          curl -sL -o vosk-model.zip https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip && unzip -oq vosk-model.zip || echo "vosk model unavailable"
+          VOICE=voice-stem-v4.mp3 python3 assemble_v5.py
+          ls -lh final-river1-v5.mp4 judge-bundle-river1-v5.zip
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate,channels -show_entries format=duration,size -of default=noprint_wrappers=1 final-river1-v5.mp4
+          sha256sum final-river1-v5.mp4
+          gh release upload aw-river1-v5 -R lentjay-AI-tech/fleet-render-probe final-river1-v5.mp4 final-river1-v5.mp4.sha256 package-river1-v5.json description-river1-v5.txt captions-river1-v5-cure.ass credits-v5.txt manifest-v5.json render-qc-river1-v5.json asr-proof-v5.json render-report-river1-v5.md judge-bundle-river1-v5.zip thumbnail-river1-v4.jpg frames/early-20.0s.jpg frames/mid-301.1s.jpg frames/caller-200.0s.jpg frames/cta-594.3s.jpg --clobber
+          gh release view aw-river1-v5 -R lentjay-AI-tech/fleet-render-probe --json assets -q '.assets[]|.name+" "+(.size|tostring)'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: "awriver1v5-final"
+          path: |
+            bundle/final-river1-v5.mp4.sha256
+            bundle/render-qc-river1-v5.json
+            bundle/asr-proof-v5.json
+            bundle/package-river1-v5.json
+            bundle/render-report-river1-v5.md
+          retention-days: 3
+          if-no-files-found: error
