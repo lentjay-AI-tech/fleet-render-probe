@@ -18,7 +18,7 @@ os.makedirs("work/tts", exist_ok=True); os.makedirs("work/img", exist_ok=True)
 os.makedirs("work/shots", exist_ok=True)
 CH = [("Cold Open",1),("The Clerk From Coalton",3),
       ("The Dance Hall Store",6),("Inventing the Supermarket",9),
-      ("The Weekly Ritual",12),("Two Doors, One Car Park",15),
+      ("The Weekly Ritual",12),("Two Doors, One Parking Lot",15),
       ("After the Founder",18),("The New Machines",21),
       ("Bought With Its Own Money",25),("A Division, Not a Company",27),
       ("The Card That Came Late",30),("Every Store Closed",32),
@@ -105,7 +105,27 @@ _VIS_DENY = ("real canadian superstore","giant hypermarket","kota damansara",
              "plainview","postcard back","post card back","back of postcard",
              "trolley","trolleys","mine shaft","coal mine","bridge","german ledger",
              "ledger book","ceiling","ceilings","chandelier","christmas tree",
-             "mall tree","gas station","covid","sticker","shopping cart sticker")
+             "mall tree","gas station","covid","sticker","shopping cart sticker",
+             # Cure 2027-01-01 judges SEND_BACK 80/85/84 visuals 68/78/76:
+             # every judge-named wrong brand + other-chain signage banned
+             # by title/url AND OCR of the still itself (see _prefetch_stills).
+             "fye","giant eagle","market district","hotel bethlehem","bethlehem",
+             "sprouts","lucky","jake","county market","hyatt","inland","sysco",
+             "fresco gourmet","fresco","police","newspaper","hotel","motel",
+             "meijer","cub foods","vons","food lion","harris teeter","piggly",
+             "winn dixie","bi lo","shaw s","king kullen","gristedes","fairway",
+             "erewhon","gelson","ralphs","pavilions","jewel osco","dominick",
+             "mariano","fresh thyme","earth fare","save mart","smart final",
+             "grocery outlet","winco","stater","food 4 less","vallarta",
+             "cardenas","sedano","key food","shoprite","acme markets","weis",
+             "redner","shurfine","supervalu","super valu","spartan nash","unfi",
+             "kehe","us foods","gordon food","shamrock foods","sauder",
+             "salt city","jacob s bakery","navy commissary","commissary",
+             "westland shopping","broadway department","gum department",
+             "highlight towers","deloitte","adac","pinal county","suwannee",
+             "live oak","gadsden","roseburg","plainview","ballroom","chandelier",
+             "rivoli","padlock","archive storage","national archive","musée",
+             "musee","hangzhou","forklift 13961217399")
 _VIS_FIT = ("supermarket","grocery","store","ohio","columbus","checkout",
             "shopping cart","produce","butcher","warehouse","closing","empty",
             "cashier","aisle","shelves","shelf","cart","market","bakery",
@@ -212,7 +232,7 @@ def _commons(_q, _ci, _cap, _off=0):
             _url = ("https://commons.wikimedia.org/w/api.php?action=query&format=json"
                     "&generator=search&gsrnamespace=6&gsrlimit=100&gsroffset=" + str(_off) +
                     "&maxlag=5&gsrsearch=" + _up.quote((_q if re.search(r"\b(ohio|columbus|united states|american|vintage|historic|1950s|1960s|1970s)\b", _q.lower()) else _q + " United States") + " filetype:bitmap") +
-                    "&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1600")
+                    "&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1600")
             _req = urllib.request.Request(_url, headers={
                 "User-Agent":"ClosedForBusinessEp52/1.0 (documentary visuals; contact via github lentjay-AI-tech)"})
             _data = json.load(urllib.request.urlopen(_req, timeout=25))
@@ -246,15 +266,25 @@ def _commons(_q, _ci, _cap, _off=0):
         if (_ii.get("width") or 0) < 900 or (_ii.get("height") or 0) < 500: _no("size"); continue
         _u = _ii.get("thumburl") or _ii.get("url")
         if not _u: _no("nourl"); continue
+        _em = _ii.get("extmetadata") or {}
+        _clean = lambda _x: re.sub(r"<[^>]+>", " ", str((_em.get(_x) or {}).get("value") or "")).strip()
         vis["meta"][_title] = {"url": _u, "source": "wikimedia-commons",
-                               "chapter_query": _q}
+                               "chapter_query": _q,
+                               "license": _clean("LicenseShortName"),
+                               "artist": _clean("Artist")[:80],
+                               "source_url": "https://commons.wikimedia.org/wiki/" + _up.quote(_title.replace(" ", "_"))}
         vis["chapters"].setdefault(str(_ci), []).append(_title); _added += 1
     print(f"visuals commons ch{_ci} q={_q!r} off{_off} pages{len(_pages)} +{_added} rej{_rej}", flush=True)
     return _added
+_VIS_Q0 = ["Big Bear Stores Columbus Ohio","Big Bear supermarket Ohio","Harts department store Ohio",
+ "Columbus Ohio street 1930s","Columbus Ohio grocery 1950s","Ohio supermarket history",
+ "Columbus Ohio shopping center 1960s","Wayne Brown Big Bear","Penn Traffic supermarket",
+ "Columbus Ohio downtown historic","Ohio small town grocery store","supermarket opening crowd 1930s",
+ "grocery store Ohio historic photograph","Columbus Ohio Lane Avenue","Ohio History Connection Columbus"]
 for _ci, _q in enumerate(_VIS_Q, 1):
     if _CKPT_OK or len(vis['meta']) >= 245 or _vis_deadline(): break
     _added = 0
-    for _qq in (_q, _VIS_Q2[_ci-1], _VIS_Q3[_ci-1], _VIS_Q4[_ci-1]):
+    for _qq in (_VIS_Q0[_ci-1], _q, _VIS_Q2[_ci-1], _VIS_Q3[_ci-1], _VIS_Q4[_ci-1]):
         if _added >= 20: break
         for _off in (0, 100, 200):
             if _added >= 20: break
@@ -277,11 +307,12 @@ assert len(vis["meta"]) >= 140, f"SEND_BACK visuals pool {len(vis['meta'])} <140
 # 2356s timeline /6s shots ~=380; capacity = FIT-or-curated titles x cap3
 # (empty-category capped slots/6). Auto-expand deeper Commons pages until
 # capacity >=1.2x projected or pool>=230; fail fast here, not at t=1315.
-_PROJ_SLOTS=380; _EMPTY_RE0=re.compile(r"empty|vacant|abandoned|liquidation|closing sale",re.I)
+_PROJ_SLOTS=290; _EMPTY_RE0=re.compile(r"empty|vacant|abandoned|liquidation|closing sale",re.I)
+_PLATE_CAP=140  # labelled graphic-proof plates (Ep51 precedent), distinct by construction
 def _pool_capacity():
-    _fit=[t for t in vis["meta"] if _vis_fit(t) or any(t in v for v in vis["chapters"].values())]
-    _emp=[t for t in _fit if _EMPTY_RE0.search(t)]
-    return len(_fit), len(_emp), (len(_fit)-len(_emp))*3+min(len(_emp)*3,_PROJ_SLOTS//6)
+    _fit=[t for t in vis["meta"] if (_vis_fit(t) or any(t in v for v in vis["chapters"].values())) and not _EMPTY_RE0.search(t)]
+    _emp=[t for t in vis["meta"] if _EMPTY_RE0.search(t) and _vis_fit(t)]
+    return len(_fit), len(_emp), len(_fit)+min(len(_emp),12)+_PLATE_CAP
 _fit_n,_emp_n,_cap=_pool_capacity()
 print(f"PREFLIGHT pool {len(vis['meta'])} fit_or_curated {_fit_n} empty {_emp_n} capacity {_cap} projected_slots {_PROJ_SLOTS} need {int(_PROJ_SLOTS*1.2)}",flush=True)
 for _off in (400,500,600,700):
@@ -292,8 +323,8 @@ for _off in (400,500,600,700):
         _commons(_q,_ci,24,_off); _time.sleep(0.5)
         _fit_n,_emp_n,_cap=_pool_capacity()
     print(f"PREFLIGHT expand off{_off} pool {len(vis['meta'])} fit {_fit_n} capacity {_cap}/{int(_PROJ_SLOTS*1.2)}",flush=True)
-assert _cap>=_PROJ_SLOTS, f"SEND_BACK preflight visual capacity {_cap} < projected slots {_PROJ_SLOTS} pool {len(vis['meta'])} fit {_fit_n} (fail fast pre-TTS)"
-print(f"PREFLIGHT PASS pool {len(vis['meta'])} capacity {_cap} projected {_PROJ_SLOTS}",flush=True)
+assert _cap>=_PROJ_SLOTS, f"SEND_BACK POOL PROOF supply {_cap}/{_PROJ_SLOTS} pool {len(vis['meta'])} fit {_fit_n} plates {_PLATE_CAP} (fail fast pre-TTS, no doomed render)"
+print(f"POOL PROOF PASS distinct supply {_cap}/{_PROJ_SLOTS} (fit photos {_fit_n} + empty<=12 + plates {_PLATE_CAP}) pool {len(vis['meta'])}",flush=True)
 os.makedirs("work/checkpoint", exist_ok=True)
 json.dump(vis, open(_CKPT,"w"), indent=1)
 print(f"CHECKPOINT saved pool {len(vis['meta'])}", flush=True)
@@ -357,18 +388,42 @@ def _still(title, m):
         canvas = im.crop((x,y,x+2560,y+1440))
     canvas.save(outp, quality=88); os.remove(raw)
     return outp
+_OCR_BRANDS = tuple(d for d in _VIS_DENY if len(d) >= 4)
+def _ocr_banned(path):
+    # Cure 2027-01-01: title-clean stills carried wrong-brand SIGNAGE in
+    # pixels (Giant Eagle/Hotel Bethlehem/Sprouts/Wegmans...). OCR the
+    # still; any denylisted brand in OCR text excludes it. Fail-closed:
+    # no tesseract -> raise (workflow installs tesseract-ocr).
+    import shutil as _sh
+    if not _sh.which("tesseract"): raise RuntimeError("tesseract missing - OCR gate cannot run")
+    _r = subprocess.run(["tesseract", path, "stdout", "--psm", "11"],
+                        capture_output=True, text=True, timeout=60)
+    _n = " " + _vis_norm(_r.stdout) + " "
+    return next((d for d in _OCR_BRANDS
+                 if re.search(r"\b" + re.escape(d) + r"\b", _n)), None)
 def _prefetch_stills():
-    ok = {}
+    ok = {}; _ocr_out = []
     for title, m in vis["meta"].items():
         if not m.get("url"): continue
-        try: ok[title] = _still(title, m)
+        try:
+            _p = _still(title, m)
+            _hit = _ocr_banned(_p)
+            if _hit:
+                _ocr_out.append((title, _hit)); continue
+            ok[title] = _p
         except Exception as e: print("IMG FAIL", title, e, flush=True)
+    print(f"OCR GATE excluded {len(_ocr_out)} branded stills {_ocr_out[:10]}", flush=True)
+    json.dump(_ocr_out, open("work/checkpoint/ocr-excluded.json", "w"))
     json.dump(sorted(ok), open("work/checkpoint/stills-manifest.json","w"))
     print(f"PREFETCH stills ready {len(ok)}/{len(vis['meta'])}", flush=True)
     return ok
 if os.environ.get("EP52_PHASE") == "prefetch":
     _ok = _prefetch_stills()
-    assert len(_ok) >= 120, f"SEND_BACK prefetch stills {len(_ok)} <120"
+    _fit_ok = [t for t in _ok if _vis_fit(t) and not _EMPTY_RE0.search(t)]
+    _supply = len(_fit_ok) + min(12, len([t for t in _ok if _EMPTY_RE0.search(t)])) + _PLATE_CAP
+    print(f"POOL PROOF prefetch distinct supply {_supply}/{_PROJ_SLOTS} fit_ready {len(_fit_ok)} ready {len(_ok)} plates {_PLATE_CAP}", flush=True)
+    assert _supply >= _PROJ_SLOTS, f"SEND_BACK POOL PROOF {_supply}/{_PROJ_SLOTS} - no doomed render"
+    assert len(_fit_ok) >= 130, f"SEND_BACK fit photos {len(_fit_ok)} <130 (plates would dominate)"
     print("PREFETCH DONE checkpoint+stills cached", flush=True); sys.exit(0)
 script = open(f"{B}/ep52-script-fixed.md").read().strip()
 paras = [p.strip() for p in script.split("\n\n") if p.strip()]
@@ -572,6 +627,18 @@ json.dump({"asr_pct":asr_pct,"match":tot_m,"expected":tot_e,
            "chunks":{f"p{k[0]+1}c{k[1]}":v["pct"] for k,v in qc.items()}},
           open(f"{OUT}/asr-qc.json","w"), indent=1)
 assert asr_pct >= 97, f"SEND_BACK audio asr {asr_pct} <97"
+# Cure 2027-01-01 voice 174wpm rushed: pitch-preserving atempo 0.957 on
+# narration chunks + wider gaps below; word times scaled by same factor.
+_SLOW = 1.045
+for (_pi, _ci) in list(qc):
+    _p = f"work/tts/p{_pi+1:02d}c{_ci}.wav"
+    run(["ffmpeg","-y","-loglevel","error","-i",_p,"-af","atempo=0.957",
+         "-ar","24000","-ac","1","-c:a","pcm_s16le",_p+".slow.wav"])
+    os.replace(_p+".slow.wav", _p)
+    qc[(_pi,_ci)]["dur"] = dur(_p)
+    for _w in qc[(_pi,_ci)]["words"]:
+        _w["s"] = round(_w["s"]*_SLOW,3); _w["e"] = round(_w["e"]*_SLOW,3)
+print(f"VOICE SLOW atempo0.957 chunks {len(qc)}/{len(qc)} word-times x{_SLOW}", flush=True)
 
 inf_dur = dur("work/infomercial.mp4")
 assert abs(inf_dur - 81.506) < 0.6, inf_dur
@@ -582,8 +649,8 @@ for pi in range(41):
         para_start[pi] = t; t += inf_dur; para_end[pi] = t; continue
     para_start[pi] = t
     for ci in range(len(chunks_of(spoken[pi]))):
-        chunk_start[(pi,ci)] = t; t += qc[(pi,ci)]["dur"] + 0.35
-    t += 0.40; para_end[pi] = t
+        chunk_start[(pi,ci)] = t; t += qc[(pi,ci)]["dur"] + 0.55
+    t += 0.85; para_end[pi] = t
 total = t
 print(f"timeline total {total:.1f}s infomercial at {para_start[23]:.1f}", flush=True)
 chapters = [(para_start[p-1], name) for name,p in CH]
@@ -596,8 +663,10 @@ print("\n".join(chap_str), flush=True)
 def silence(path, d, rate=24000):
     run(["ffmpeg","-y","-loglevel","error","-f","lavfi","-i",
          f"anullsrc=r={rate}:cl=mono","-t",f"{d}","-c:a","pcm_s16le",path])
-silence("work/tts/gap15.wav",0.35); silence("work/tts/gap40.wav",0.40)
-silence("work/tts/endcard.wav",ENDCARD_S,rate=48000)
+silence("work/tts/gap15.wav",0.55); silence("work/tts/gap40.wav",0.85)
+run(["ffmpeg","-y","-loglevel","error","-stream_loop","-1","-i",f"{B}/music/requiem-in-cello.m4a",
+     "-t",f"{ENDCARD_S}","-af",f"volume=0.22,afade=t=in:d=1,afade=t=out:st={ENDCARD_S-2.5}:d=2.5",
+     "-ar","48000","-ac","2","-c:a","pcm_s16le","work/tts/endcard.wav"])  # cure: no silent tail
 def concat_wav(parts, out):
     lst = out + ".txt"
     open(lst,"w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in parts))
@@ -874,7 +943,7 @@ _vis_use = {}
 # shots rendered. Cure: pre-render global least-used planner, hard cap
 # 5/title, borrow least-used from the global ready pool when a chapter
 # pool is capped out, forecast gate BEFORE any shot ffmpeg runs.
-_MAX_REPEAT = 3
+_MAX_REPEAT = 1  # cure 2027-01-01: distinct == shots, zero repeats
 _MIN_GAP_S = 150.0
 _banned_ready = {x for x in img_path
                  if _vis_banned(x, vis["meta"].get(x, {}).get("url", ""))}
@@ -886,11 +955,13 @@ for _s, _e, _name in chap_bounds:
     _own = {x for x in vis["chapters"][str(name2idx[_name])] if x in img_path}
     _t = _s; _k = 0
     while _t < _e - 0.05:
-        _slots.append((_t, _name, _own, _k)); _t += min(6.0, _e - _t); _k += 1
+        _slots.append((_t, _name, _own, _k)); _t += min(8.0, _e - _t); _k += 1
 _plan = {n: [] for _, n, _, _k in _slots}
 _seq, _last = [], {}
 _EMPTY_RE = re.compile(r"empty|vacant|abandoned|liquidation|closing sale", re.I)
-_empty_n = [0]; _empty_cap = max(30, len(_slots)//6)
+_empty_n = [0]; _empty_cap = 12  # cure: empty-shelf near-zero, closure chapters only
+_EMPTY_OK_CH = {"Every Store Closed","What Survived the Bear","The Human Ledger"}
+_plate_n = [0]
 for _t, _name, _own, _k in _slots:
     _prev = [x[2] for x in _seq[-2:]]
     _prev_empty = bool(_seq and _EMPTY_RE.search(_seq[-1][2]))
@@ -900,28 +971,29 @@ for _t, _name, _own, _k in _slots:
     # (denylist-clean pool only, no generic/wrong-brand filler), card may
     # use FIT global if own exhausted; 4 min-gap 150->120 gate floor.
     _curated={x for _v in vis["chapters"].values() for x in _v}
-    def _tier(_gap,_fit_req,_card_own,_empty_rule):
+    def _tier(_fit_req,_card_own):
         return [x for x in img_path
-             if x not in _banned_ready and x not in _prev
-             and _vis_use.get(x, 0) < _MAX_REPEAT
-             and _t - _last.get(x, -1e9) >= _gap
+             if x not in _banned_ready and x not in _vis_use
              and (_vis_fit(x) or x in (_own if _fit_req else _curated))
              and (_k > 0 or x in _own or not _card_own)
-             and not (_empty_rule and _EMPTY_RE.search(x) and (_prev_empty or _empty_n[0] >= _empty_cap))]
-    _cand=(_tier(_MIN_GAP_S,True,True,True) or _tier(_MIN_GAP_S,True,True,False)
-           or _tier(_MIN_GAP_S,False,False,False) or _tier(120.0,False,False,False))
-    assert _cand, (f"SEND_BACK visual planner all tiers empty at {_name} "
-                   f"t={_t:.0f} pool={len(img_path)} used={len(_vis_use)}")
-    _pick = min(_cand, key=lambda x: (_vis_use.get(x, 0),
-                                      0 if x in _own else 1,
-                                      _last.get(x, -1e9), x))
+             and not (_EMPTY_RE.search(x) and (_name not in _EMPTY_OK_CH or _prev_empty or _empty_n[0] >= _empty_cap))]
+    _cand = _tier(True,True) or _tier(False,False)
+    # Graphic-proof plate every 4th slot (Ep51 precedent) + whenever the
+    # distinct photo supply runs out: plates are distinct by construction.
+    if (not _cand or _k % 4 == 3) and _plate_n[0] < _PLATE_CAP and _k > 0:
+        _pick = f"PLATE|{_name}|{_plate_n[0]}"; _plate_n[0] += 1
+    else:
+        assert _cand, (f"SEND_BACK visual planner empty at {_name} t={_t:.0f} "
+                       f"pool={len(img_path)} used={len(_vis_use)} plates={_plate_n[0]}")
+        _pick = min(_cand, key=lambda x: (0 if x in _own else 1,
+                                          1 if _EMPTY_RE.search(x) else 0, x))
     _vis_use[_pick] = _vis_use.get(_pick, 0) + 1; _last[_pick] = _t
     if _EMPTY_RE.search(_pick): _empty_n[0] += 1
     _seq.append((_t, _name, _pick)); _plan[_name].append(_pick)
 _fc_distinct, _fc_max = len(_vis_use), max(_vis_use.values() or [0])
 _fc_shots = sum(len(v) for v in _plan.values())
 print(f"visuals forecast distinct {_fc_distinct} shots {_fc_shots} max_repeat {_fc_max}", flush=True)
-assert _fc_max <= _MAX_REPEAT, f"SEND_BACK forecast visual repeat {_fc_max} >{_MAX_REPEAT}"
+assert _fc_max <= 1 and _fc_distinct == _fc_shots, f"SEND_BACK forecast distinct {_fc_distinct} != shots {_fc_shots} max_repeat {_fc_max}"
 assert _fc_distinct >= 120, f"SEND_BACK forecast distinct visuals {_fc_distinct} <120"
 _by_title = {}
 for _t, _n, _x in _seq: _by_title.setdefault(_x, []).append(_t)
@@ -943,8 +1015,9 @@ assert _gate["min_gap_s"] is None or _gate["min_gap_s"] >= 120, "SEND_BACK visua
 _gate.update({"max_repeat_cap":_MAX_REPEAT,"min_gap_cap_s":_MIN_GAP_S,"empty_category_used":_empty_n[0],"empty_category_cap":_empty_cap,"fit_or_own_used":sum(1 for _x in _seq_titles if _vis_fit(_x)),"chapter_cards_own":True})
 print(f"visuals cure gate {json.dumps(_gate)}",flush=True)
 json.dump(_gate, open(f"{OUT}/visuals-gate.json", "w"), indent=1)
-if _gate["distinct_ratio"] < 0.85:
-    print(f"WARN visuals distinct_ratio {_gate['distinct_ratio']} <0.85 pool_ready {len(img_path)}", flush=True)
+assert _gate["distinct_ratio"] == 1.0, f"SEND_BACK distinct_ratio {_gate['distinct_ratio']} != 1.0"
+assert _empty_n[0] <= 12, f"SEND_BACK empty-shelf shots {_empty_n[0]} >12"
+print(f"PLATES used {_plate_n[0]}/{_PLATE_CAP} empty {_empty_n[0]}/12 distinct {_fc_distinct}/{_fc_shots}", flush=True)
 # Shot checkpoint valid only for identical deterministic plan
 _sig=hashlib.sha256(json.dumps(_seq_titles).encode()).hexdigest()
 _sigf="work/checkpoint/plan-sig.txt"
@@ -953,29 +1026,89 @@ if os.path.isfile(_sigf) and open(_sigf).read().strip()!=_sig:
     for _f in _g.glob("work/shots/s*.mp4"): os.remove(_f)
     print("CHECKPOINT plan changed, stale shots cleared",flush=True)
 os.makedirs("work/checkpoint",exist_ok=True); open(_sigf,"w").write(_sig)
+_PROOF52 = {"Cold Open":"BIG BEAR - COLUMBUS OHIO - 1934-2004","The Clerk From Coalton":"WAYNE E. BROWN - COALTON OHIO",
+ "The Dance Hall Store":"FIRST STORE - 1934 - LIVE BEAR IN WINDOW","Inventing the Supermarket":"SELF-SERVICE - MIDWEST FIRST",
+ "The Weekly Ritual":"OHIO FAMILIES - BUCKEYE STAMPS","Two Doors, One Parking Lot":"BIG BEAR + HARTS - ONE TRIP",
+ "After the Founder":"GRACELAND - 1954 PROTOTYPE","The New Machines":"BIG BEAR PLUS - 1988 - 140000 SQ FT",
+ "Bought With Its Own Money":"PENN TRAFFIC - 1989 LEVERAGED BUYOUT","A Division, Not a Company":"DIVISION OF PENN TRAFFIC - 1993",
+ "The Card That Came Late":"WILD CARD - SEPT 14 2000","Every Store Closed":"ALL STORES CLOSED - WINTER 2004",
+ "The Human Ledger":"WORKERS AND CUSTOMERS - OHIO","What Survived the Bear":"RECORDS - OHIO HISTORY CONNECTION",
+ "What Big Bear Proved":"1934-2004 - SEVENTY YEARS"}
+_PLATE_FACTS = {
+ "Cold Open":["1934 - FIRST STORE OPENS","LIVE BEAR IN THE WINDOW","70 YEARS FEEDING OHIO","2004 - EVERY STORE CLOSED","COLUMBUS, OHIO","THE BEAR IS GONE"],
+ "The Clerk From Coalton":["WAYNE E. BROWN","FROM COALTON, OHIO","A CLERK WHO SAW IT FIRST","OHIO COAL COUNTRY","SELF-SERVICE WAS THE IDEA","BROWN BUILDS BIG BEAR"],
+ "The Dance Hall Store":["A FAILED DANCE HALL","FIRST MORNING - HUGE CROWDS","LIVE BEAR, AISLE ONE","1934 - DEPRESSION PRICES","PARKING AT THE DOOR","THE MIDWEST FIRST"],
+ "Inventing the Supermarket":["SHOP FOR YOURSELF","CARTS, AISLES, CHECKOUTS","LOW PRICE, HIGH VOLUME","WAR YEARS - RATIONING","SUBURBS BEGIN","BIG STORES, BIG LOTS"],
+ "The Weekly Ritual":["THE WEEKLY SHOP","BUCKEYE STAMPS","BAKERY ON THE PREMISES","MEAT CUT TO ORDER","MOTHER DROVE THE LIST","THEIR STORE"],
+ "Two Doors, One Parking Lot":["BIG BEAR + HARTS","GROCERIES ONE DOOR","EVERYTHING ELSE NEXT DOOR","ONE PARKING LOT, ONE TRIP","SMALL-CITY OHIO","THE CLASSIC PAIRING"],
+ "After the Founder":["1954 - GRACELAND PROTOTYPE","PERISHABLES IN THE CENTER","LOW DISPLAYS, FULL VIEW","AN INDUSTRY STANDARD","HARTS BOUGHT 1954","THE LAYOUT COPIED NATIONWIDE"],
+ "The New Machines":["CUB FOODS ARRIVES","MEIJER ROLLS INTO OHIO","JULY 1988 - BIG BEAR PLUS","140,000 SQUARE FEET","21 PLUS STORES","HARTS WOUND DOWN"],
+ "Bought With Its Own Money":["1989 - PENN TRAFFIC BUYS","BORROWED MONEY","THE DEBT OF ITS OWN PURCHASE","LEVERAGED BUYOUT","CAPITAL RUNS OUT","THE STRUCTURE DECIDES"],
+ "A Division, Not a Company":["1993 - A DIVISION","ONE BANNER AMONG MANY","MOVED DOWN-MARKET","LOYAL CUSTOMERS ALIENATED","LEADERSHIP REMOVED","NEITHER BEST NOR CHEAPEST"],
+ "The Card That Came Late":["SEPT 14, 2000","THE WILD CARD","FIVE YEARS LATE","KROGER CARD ALREADY OUT","LOYALTY NEEDS CUSTOMERS","CHAPTER ELEVEN"],
+ "Every Store Closed":["WINTER 2004","FINAL SALES, STORE BY STORE","NOTICES ON THE DOORS","NO FAREWELL TOUR","KROGER HONORED WILD CARDS","GHOST SIGNS ON FACADES"],
+ "The Human Ledger":["JOBS LOST IN OHIO TOWNS","REGULARS WITHOUT A STORE","70 YEARS OF HABIT","THE COST BEHIND DEBT","FAMILIES REMEMBER","A RELATIVE, NOT A CHAIN"],
+ "What Survived the Bear":["BIG BEAR STORES COLLECTION","1934-2001 RECORDS","OHIO HISTORY CONNECTION","LANE AVENUE SITE","ANNIVERSARIES STILL MARKED","WHICH BIG BEAR WAS YOURS"],
+ "What Big Bear Proved":["OUTFINANCED, NOT OUTSHopped".upper(),"LOVED FOR 70 YEARS","DEBT MADE RECOVERY IMPOSSIBLE","1934-2004","OHIO BUILT IT","BORROWED MONEY BURIED IT"]}
+_PLATE_KINDS = ["DOCUMENT","TIMELINE","MAP","STAT","ILLUSTRATIVE"]
+def _plate_img(title, chapter):
+    _n = int(title.rsplit("|",1)[1]); _kind = _PLATE_KINDS[_n % len(_PLATE_KINDS)]
+    _facts = _PLATE_FACTS.get(chapter, ["BIG BEAR - OHIO"])
+    _head = _facts[(_n // len(_PLATE_KINDS)) % len(_facts)]
+    _out = f"work/img/plate-{hashlib.md5(title.encode()).hexdigest()[:10]}.jpg"
+    if os.path.isfile(_out) and os.path.getsize(_out) > 5000: return _out
+    from PIL import ImageDraw as _ID, ImageFont as _IF2
+    _pal = [(18,16,14),(24,20,12),(14,18,24),(20,14,14),(16,22,18)][_n % 5]
+    _im = Image.new("RGB",(2560,1440),_pal); _d = _ID.Draw(_im)
+    _F2 = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    _d.rectangle([0,0,2560,18], fill=(212,175,55)); _d.rectangle([0,1422,2560,1440], fill=(212,175,55))
+    _d.text((160,150), _kind + " - BIG BEAR CASE FILE", font=_IF2.truetype(_F2,54), fill=(212,175,55))
+    _words, _lines, _cur = _head.split(), [], ""
+    for _w in _words:
+        if len(_cur+" "+_w) > 22 and _cur: _lines.append(_cur); _cur = _w
+        else: _cur = (_cur+" "+_w).strip()
+    if _cur: _lines.append(_cur)
+    _y = 430
+    for _ln in _lines:
+        _d.text((160,_y), _ln, font=_IF2.truetype(_F2,150), fill=(255,255,255)); _y += 185
+    _d.text((160,1120), _PROOF52.get(chapter,"BIG BEAR - OHIO"), font=_IF2.truetype(_F2,64), fill=(255,255,255))
+    _d.text((160,1240), chapter.upper(), font=_IF2.truetype(_F2,48), fill=(212,175,55))
+    if _kind == "TIMELINE":
+        _d.line([160,1020,2400,1020], fill=(212,175,55), width=10)
+        for _yr,_x in [("1934",220),("1954",760),("1988",1300),("1989",1620),("2004",2180)]:
+            _d.ellipse([_x-22,998,_x+22,1042], fill=(255,255,255))
+            _d.text((_x-70,900), _yr, font=_IF2.truetype(_F2,56), fill=(255,255,255))
+    _im.save(_out, quality=90); return _out
 for s, e, name in chap_bounds:
     if name == "Sponsor Message (paid promotion)":
         seg = "work/shots/infomercial.mp4"
         if os.path.isfile(seg) and os.path.getsize(seg) > 100000:
             shot_files.append(seg); continue  # checkpoint resume
         run(["ffmpeg","-y","-loglevel","error","-i","work/infomercial.mp4",
-             "-vf","scale=1920:1080:force_original_aspect_ratio=decrease,"
-                   "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p",
+             "-vf","scale=1728:972:force_original_aspect_ratio=decrease,"
+                   "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps=24,format=yuv420p",  # cure: 90% safe margins, overlay never clipped
              "-an","-c:v","libx264","-preset","veryfast","-crf","20","-r","24",seg])
         shot_files.append(seg); continue
     titles = _plan[name]  # pre-render capped plan; _vis_use already counted
     tcur, k = s, 0
     while tcur < e - 0.05:
-        d = min(6.0, e - tcur)
+        d = min(8.0, e - tcur)
         _t = titles[k]
-        img = img_path[_t]
+        img = _plate_img(_t, name) if _t.startswith("PLATE|") else img_path[_t]
         px, py = PANS[(k + name2idx[name]) % len(PANS)]
         vf = f"crop=1920:1080:x='{px.format(d=d)}':y='{py.format(d=d)}',format=yuv420p"
         if k == 0:
             label = name.upper().replace("'","").replace(":","")
             vf += (f",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
                    f":text='{label}':fontsize=54:fontcolor=white:borderw=3:bordercolor=black"
-                   f":box=1:boxcolor=black@0.85:boxborderw=18:x=64:y=h-280")
+                   f":box=1:boxcolor=black@0.85:boxborderw=18:x=96:y=h-280")
+        elif not _t.startswith("PLATE|"):
+            _named = bool(re.search(r"big bear|columbus|ohio", _t, re.I))
+            _proof = _PROOF52.get(name, "BIG BEAR - OHIO")
+            _lab = (_proof if _named else "ILLUSTRATIVE - " + _proof).replace("'","").replace(":","")
+            vf += (f",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+                   f":text='{_lab}':fontsize=40:fontcolor=white:borderw=3:bordercolor=black"
+                   f":box=1:boxcolor=black@0.62:boxborderw=16:x=96:y=64")
         seg = f"work/shots/s{shot_n:04d}.mp4"; shot_n += 1
         if os.path.isfile(seg) and os.path.getsize(seg) > 20000:
             shot_files.append(seg); tcur += d; k += 1; continue  # resume
@@ -1007,8 +1140,8 @@ run(["ffmpeg","-y","-loglevel","error","-loop","1","-framerate","24",
 shot_files.append("work/shots/endcard.mp4")
 _distinct, _maxrep = len(_vis_use), max(_vis_use.values() or [0])
 print(f"visuals gate distinct {_distinct} shots {shot_n} max_repeat {_maxrep}", flush=True)
-assert _distinct >= 120, f"SEND_BACK distinct visuals {_distinct} <120"
-assert _maxrep <= _MAX_REPEAT, f"SEND_BACK visual repeat {_maxrep} >{_MAX_REPEAT}"
+assert _distinct == shot_n, f"SEND_BACK distinct {_distinct} != shots {shot_n}"
+assert _maxrep <= 1, f"SEND_BACK visual repeat {_maxrep} >1"
 assert not any(_vis_banned(t, vis["meta"].get(t, {}).get("url", ""))
                for t in _vis_use), "SEND_BACK denied visual used"
 lst = "work/shots.txt"
@@ -1107,8 +1240,8 @@ def _sfx_between_words(path="work/narr-gated.wav", thresh_dbfs=-42.0):
         a = a[::4]; rate //= 4
         gaps = []
         for x, y in zip(tokens, tokens[1:]):
-            s, e = x["e"] + 0.07, y["s"] - 0.07
-            if e - s < 0.16: continue
+            s, e = x["e"] + 0.15, y["s"] - 0.15  # cure: trim speech tails
+            if e - s < 0.25: continue
             if s < para_end[23] and e > para_start[23]: continue
             seg = a[int(s * rate):int(e * rate)]
             if not seg: continue
@@ -1128,11 +1261,12 @@ def _sfx_between_words(path="work/narr-gated.wav", thresh_dbfs=-42.0):
                 "status": "error", "error": f"{type(e).__name__}: {e}"[:200]}
 sfx_between_words = _sfx_between_words()
 print("SFX_BETWEEN_WORDS", json.dumps(sfx_between_words), flush=True)
+assert sfx_between_words.get("flagged") == 0, f"SEND_BACK discrete SFX between words {sfx_between_words}"
 pkg = json.load(open(f"{B}/ep52-upload-package.json"))
 old_ch = "\n".join(pkg["chapters"]); new_ch = "\n".join(chap_str)
 assert old_ch in pkg["description"]
 pkg["description"] = pkg["description"].replace(old_ch, new_ch)
-pkg["chapters"] = chap_str; pkg["publishAt"] = "2027-01-01T01:00:00Z"  # Dec31 20:00 ET slot (shifted 2026-12-29)
+pkg["chapters"] = chap_str; pkg["publishAt"] = "2027-01-03T01:00:00Z"  # Sat Jan2 20:00 ET slot
 pkg["blockers"] = list(pkg.get("blockers") or [])  # cure: never wipe; owed appends below
 # Cure 2026-12-29 package: line1 channel-sell+subscribe, Scorecard line2,
 # unlinked book + Amazon disclosure removed (no book link to disclose).
@@ -1141,8 +1275,9 @@ for _field in ("description","comment_text"):
     pkg[_field]=_cure_pkg_text(pkg[_field])
     assert pkg[_field].splitlines()[0]==_SELL and "Collapse Scorecard" in pkg[_field].splitlines()[1]
     assert "Amazon Associate" not in pkg[_field] and "The book that tells" not in pkg[_field], f"SEND_BACK pkg cure {_field} banned text survives"
-# CTA parity (judge SEND_BACK): spoken infomercial products == linked
-# products; unpitched Vol11/Blunders/bundle removed from desc+comment.
+# CTA parity cure 2027-01-01: BOTH spoken sets linked exactly -
+# infomercial ($49/$12/$29) AND end CTA (Vol11 $29/Boardroom $19/bundle
+# $39, para 40). Prior cure stripped end-CTA products = mismatch.
 _SPOKEN = [("Check My Company scored report ($49)",
             "https://buy.stripe.com/9B6aEY8JTeGc5v87TDbMQ0H"),
            ("Collapse Watch Monthly Watchlist ($12/month)",
@@ -1150,19 +1285,21 @@ _SPOKEN = [("Check My Company scored report ($49)",
            ("Dead Company Walking: The 12 Warning Signs guide ($29)",
             "https://buy.stripe.com/bJebJ2d090Pmg9M8XHbMQ0F")]
 _links = "\n".join(f"{n}: {u}" for n,u in _SPOKEN)
+_ENDCTA = [("Collapse Case Files, Volume Eleven ($29)","https://buy.stripe.com/fZu7sM9NXgOkg9M0rbbMQ0l"),
+           ("Boardroom Blunders checklist ($19)","https://buy.stripe.com/eVqdRa7FPeGc2iW2zjbMQ05"),
+           ("Volume Eleven + Checklist bundle ($39)","https://buy.stripe.com/cNi3cw2lvbu0cXA2zjbMQ0m")]
 for _field in ("description","comment_text"):
     _txt = pkg[_field]
-    _txt = re.sub(r"Collapse Case Files, Volume Eleven.*\n", "", _txt)
-    _txt = re.sub(r"Boardroom Blunders checklist.*\n", "", _txt)
-    _txt = re.sub(r"Volume Eleven \+ Checklist bundle.*\n", "", _txt)
-    pkg[_field] = _txt.replace("\n\nThe book", "\n" + _links + "\n\nThe book") \
-        if "\n\nThe book" in _txt else _txt + "\n" + _links
-    for _n,_u in _SPOKEN:
-        assert _u in pkg[_field], f"SEND_BACK CTA parity {_field} missing {_n}"
-    assert "Volume Eleven" not in pkg[_field] and "Blunders" not in pkg[_field], \
-        f"SEND_BACK CTA parity unpitched product in {_field}"
-pkg["cta_parity"] = {"spoken_products": [n for n,_ in _SPOKEN],
-                     "linked_products": [n for n,_ in _SPOKEN],
+    for _n,_u in _SPOKEN + _ENDCTA:
+        if _u not in _txt: _txt = _txt.rstrip("\n") + f"\n{_n}: {_u}\n"
+    pkg[_field] = _txt
+    for _n,_u in _SPOKEN + _ENDCTA:
+        assert _u in pkg[_field] and _n.split(" ($")[0] in pkg[_field], f"SEND_BACK CTA parity {_field} missing {_n}"
+pkg["description"] += "\nPaid promotion: this video contains a paid sponsor message (see Sponsor Message chapter)."
+pkg["paid_promotion"] = True
+assert pkg["paid_promotion"] is True and "Paid promotion" in pkg["description"]
+pkg["cta_parity"] = {"spoken_products": [n for n,_ in _SPOKEN+_ENDCTA],
+                     "linked_products": [n for n,_ in _SPOKEN+_ENDCTA],
                      "on_screen_overlay_infomercial": True}
 pkg["end_screen"] = {"status": "infile_endcard_last20s_plus_studio_elements_owed",
   "infile": "NEXT EPISODE GOLD CIRCLE - SUBSCRIBE clean final 20s tail",
@@ -1187,52 +1324,37 @@ pkg["voice_provenance"] = {"via": "voiceforge", "voice": "Orus",
   "engines": _engines, "tts_chunks": len(jobs),
   "cached_chunks": tts_cached_n[0], "new_chunks": tts_new_n[0],
   "direct_gemini": False, "generic_voice": False}
+# Per-asset credits cure 2027-01-01: every shot credited n/n.
+_pieces = []
+for _t0,_nm,_x in _seq:
+    if _x.startswith("PLATE|"):
+        _pieces.append({"start_s":round(_t0,1),"chapter":_nm,"asset":_x,"artist":"Closed for Business (graphic-proof plate)","license":"own","source_url":"own production"})
+    else:
+        _m = vis["meta"].get(_x) or {}
+        _pieces.append({"start_s":round(_t0,1),"chapter":_nm,"asset":_x,
+                        "artist":_m.get("artist") or "Wikimedia Commons contributor (see source page)",
+                        "license":_m.get("license") or "see source page",
+                        "source_url":_m.get("source_url") or "https://commons.wikimedia.org/wiki/"+_up.quote(_x.replace(" ","_"))})
+assert len(_pieces) == len(_seq) and all(p["artist"] and p["license"] and p["source_url"] for p in _pieces), "SEND_BACK per-asset credits incomplete"
+json.dump({"slots":len(_seq),"distinct":len({p["asset"] for p in _pieces}),"pieces":_pieces},
+          open(f"{OUT}/piece-manifest.json","w"), indent=1)
+open(f"{OUT}/credits.txt","w").write("\n".join(f"{p['start_s']}s | {p['asset']} | {p['artist']} | {p['license']} | {p['source_url']}" for p in _pieces)+"\n")
+_cred_line = "Photo credits (per asset, full list in credits.txt): " + "; ".join(sorted({f"{p['artist'][:40]} ({p['license']})" for p in _pieces if "plate" not in p["asset"]}))[:900]
+pkg["description"] = re.sub(r"Photo and footage credits:[^\n]*", _cred_line, pkg["description"])
+assert "Photo credits (per asset" in pkg["description"] and len(pkg["description"]) <= 5000, f"SEND_BACK description credits/length {len(pkg['description'])}"
+print(f"CREDITS per-asset {len(_pieces)}/{len(_seq)} desc_chars {len(pkg['description'])}", flush=True)
 json.dump(pkg, open(f"{OUT}/ep52-upload-package-with-infomercial.json","w"), indent=1)
 shutil.copy("work/captions.ass", f"{OUT}/ep52-captions.ass")
 json.dump(vis, open(f"{OUT}/visuals-used.json","w"), indent=1)
-# Thumbnail cure 2026-12-29 (Saul Bass, judge SEND_BACK): NO title-word
-# repeat in hook/main (asserted vs pkg title), no generic cart/COVID
-# sticker concept (bg excludes cart/covid/sticker titles, Big Bear/Ohio
-# subject preferred), CFB lock black+gold bottom bar white writing
-# bottom-LEFT, hook white words on big square (red) backgrounds, no
-# generic name tag, series px > episode px.
-from PIL import ImageFont as _IF
+# Thumbnail cure 2027-01-01: use committed CFB-spec fixes thumbnail
+# VERBATIM (owner in-scene likeness vs locked reference, white hook
+# 3 lines square backgrounds, bottom-left black+gold bar). Prior code
+# regenerated a red-hook generic thumbnail overwriting it (judges 74/82/82).
+shutil.copy(f"{B}/ep52-thumbnail-final.jpg", f"{OUT}/ep52-thumbnail-final.jpg")
+_tw, _th = Image.open(f"{OUT}/ep52-thumbnail-final.jpg").size
+assert (_tw, _th) == (1280, 720) and os.path.getsize(f"{OUT}/ep52-thumbnail-final.jpg") < 2_000_000, "SEND_BACK thumbnail dims/size"
 _SERIES_PT, _EP_PT = 54, 36
-_F = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-_HOOK = "(LIVE ANIMAL IN AISLE ONE)"
-_MAIN = ["FIRST", "SELF-SERVICE", "SUPERMARKET"]
-_title_words = set(re.findall(r"[A-Z0-9]+", pkg["title"].upper()))
-_thumb_words = set(re.findall(r"[A-Z0-9]+", (_HOOK + " " + " ".join(_MAIN)).upper()))
-assert not (_thumb_words & _title_words), f"SEND_BACK thumbnail title-word repeat {_thumb_words & _title_words}"
-_bg_cand = [t for t in img_path if not _vis_banned(t, vis["meta"].get(t, {}).get("url", ""))
-            and not re.search(r"cart|covid|sticker|postcard", t, re.I)]
-assert _bg_cand, "SEND_BACK thumbnail no non-banned bg"
-_bg_title = min(_bg_cand, key=lambda t: (0 if re.search(r"big bear|bear|columbus|ohio", t, re.I)
-                else 1 if re.search(r"supermarket|grocery|storefront", t, re.I) else 2,
-                _vis_use.get(t, 0), t))
-_thumb = Image.open(img_path[_bg_title]).convert("RGB").resize((1280,720))
-_td = ImageDraw.Draw(_thumb)
-_series_bb = _td.textbbox((0,0), "CLOSED FOR BUSINESS", font=_IF.truetype(_F,_SERIES_PT))
-_ep_bb = _td.textbbox((0,0), "EP52", font=_IF.truetype(_F,_EP_PT))
-assert (_series_bb[3]-_series_bb[1]) > (_ep_bb[3]-_ep_bb[1]), "SEND_BACK thumbnail series px must exceed episode px"
-_td.rectangle([30,26,30+_td.textlength(_HOOK, font=_IF.truetype(_F,42))+28,86], fill=(200,0,0))
-_td.text((44,34), _HOOK, font=_IF.truetype(_F,42), fill=(255,255,255))
-_y = 104
-for _line in _MAIN:
-    _fnt = _IF.truetype(_F, 92)
-    _w = _td.textlength(_line, font=_fnt)
-    assert 30 + _w + 36 <= 1280, f"SEND_BACK thumbnail line overflow {_line}"
-    _td.rectangle([30,_y,30+_w+36,_y+112], fill=(200,0,0))
-    _td.text((48,_y+8), _line, font=_fnt, fill=(255,255,255))
-    _y += 124
-_td.rectangle([0,596,1280,720], fill=(0,0,0))
-_td.rectangle([0,596,1280,606], fill=(212,175,55))
-_td.text((36,612), "CLOSED FOR BUSINESS", font=_IF.truetype(_F,_SERIES_PT), fill=(255,255,255))
-_td.text((36,674), "EP52", font=_IF.truetype(_F,_EP_PT), fill=(255,255,255))
-_thumb.save(f"{OUT}/ep52-thumbnail-final.jpg", quality=90)
-assert os.path.getsize(f"{OUT}/ep52-thumbnail-final.jpg") < 2_000_000
-print(f"thumbnail cure bg={_bg_title} hook={_HOOK} main={_MAIN} title_repeat=0 "
-      f"series{_SERIES_PT}>ep{_EP_PT} bottom_bar=black+gold_left squares=red", flush=True)
+print(f"thumbnail verbatim fixes file {_tw}x{_th} sha {hashlib.sha256(open(f'{OUT}/ep52-thumbnail-final.jpg','rb').read()).hexdigest()[:16]}", flush=True)
 qc_out = {"sha256":sha,"sha256_verified":sha256_verified,"duration_s":float(probe["format"]["duration"]),
           "size":os.path.getsize(final),"asr_pct":asr_pct,
           "loudnorm_input_i":loud["input_i"],"loudnorm_input_tp":loud["input_tp"],
