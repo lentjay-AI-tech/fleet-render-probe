@@ -1,0 +1,80 @@
+name: aw-openai55-cure-v5
+on: {workflow_dispatch: null}
+permissions: {contents: write, actions: read}
+jobs:
+  ocr-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq unzip python3-pil fonts-dejavu-core tesseract-ocr > /dev/null
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          gh release download aw-openai55-cure-v5-kenburns -R lentjay-AI-tech/fleet-render-probe -p 'bundle-cure-v5.zip' --clobber
+          unzip -oq bundle-cure-v5.zip
+          echo "afbc417f6c3c447681f5c56a2c01c94ecaa4c7e0e01e82f7dddf7369315ea402  MANIFEST-CURE-V5.json" | sha256sum -c -
+          python3 ocr_gate_v5.py
+          gh release upload aw-openai55-cure-v5-kenburns ocr-gate-v5.json -R lentjay-AI-tech/fleet-render-probe --clobber
+  segment:
+    needs: ocr-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: {fail-fast: false, matrix: {segment: [0,1,2,3,4,5,6,7]}}
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip python3-pil fonts-dejavu-core > /dev/null
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          gh release download aw-openai55-cure-v5-kenburns -R lentjay-AI-tech/fleet-render-probe -p 'bundle-cure-v5.zip' -p 'cure-v5-assets-A.zip' -p 'cure-v5-assets-B.zip' --clobber
+          unzip -oq bundle-cure-v5.zip
+          mkdir -p assets && unzip -oq cure-v5-assets-A.zip -d assets && unzip -oq cure-v5-assets-B.zip -d assets
+          ls assets | head; find assets -name '*.jpg' | wc -l
+          gh release download aw-openai55-cure-v4-kenburns -R lentjay-AI-tech/fleet-render-probe -p 'bundle-cure-v4.zip' --clobber
+          unzip -oq bundle-cure-v4.zip 'motion/*'
+          ls -lh motion/
+          python3 render_v5.py ${{ matrix.segment }}
+      - uses: actions/upload-artifact@v4
+        with: {name: "awcurev5-seg-${{ matrix.segment }}", path: "seg-${{ matrix.segment }}.mp4", retention-days: 3, if-no-files-found: error}
+  assemble:
+    needs: segment
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core fonts-liberation2 python3-pil > /dev/null
+      - uses: actions/download-artifact@v4
+        with: {pattern: "awcurev5-seg-*", merge-multiple: true}
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          gh release download aw-openai55-cure-v5-kenburns -R lentjay-AI-tech/fleet-render-probe -p 'bundle-cure-v5.zip' --clobber
+          unzip -oq bundle-cure-v5.zip
+          gh release download aw-openai55-cure-v4-audio -R lentjay-AI-tech/fleet-render-probe -p 'audio-final-v4.wav' --clobber
+          gh release download aw-openai55-cure-v4-kenburns -R lentjay-AI-tech/fleet-render-probe -p 'package-openai55-v4.json' -p 'entry-packet-openai55-v4.json' --clobber
+          echo "9f144bf04a8f3d5fc7b5a6c0ce60d0c9ea6d29c6a3b4e8525c15a6fffdcb4e60  audio-final-v4.wav" | sha256sum -c -
+          test "$(grep -c '^Dialogue:' captions-openai55-v5.ass)" = "1473"
+          ls -lh seg-*.mp4
+          python3 assemble_v5.py
+          sha256sum final-openai55-cure-v5.mp4 | tee final-openai55-cure-v5.mp4.sha256
+          {
+            echo "== sha256 =="; cat final-openai55-cure-v5.mp4.sha256
+            echo "== ffprobe =="
+            ffprobe -v error -show_entries format=duration,size,bit_rate -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate,channels -of default=noprint_wrappers=1 final-openai55-cure-v5.mp4
+            echo "== black/freeze (960x540) =="
+            ffmpeg -hide_banner -i final-openai55-cure-v5.mp4 -vf "scale=960:540,blackdetect=d=0.5:pix_th=0.10,freezedetect=n=-60dB:d=2" -an -f null - 2>&1 | grep -E 'black_start|freeze_start|freeze_duration' || echo "black=0 freeze=0"
+            echo "== silence -50dB d=1.0 =="
+            ffmpeg -hide_banner -i final-openai55-cure-v5.mp4 -af "silencedetect=n=-50dB:d=1.0" -vn -f null - 2>&1 | grep -E 'silence_(start|end)' || echo "silence=0"
+            echo "== loudnorm measure =="
+            ffmpeg -hide_banner -i final-openai55-cure-v5.mp4 -vn -af loudnorm=print_format=json -f null - 2>&1 | tail -14
+          } | tee render-qc-cure-v5.txt
+          grep -q 'black=0 freeze=0' render-qc-cure-v5.txt
+          grep -q 'silence=0' render-qc-cure-v5.txt
+          python3 make_package_v5.py
+          for t in 1 2 5 9 20 70 140 220 300 400 500 590 603; do ffmpeg -y -v error -ss $t -i final-openai55-cure-v5.mp4 -frames:v 1 -vf scale=960:540 frame-$t.jpg; done
+          python3 - <<'PYEOF'
+          from PIL import Image
+          ts=[1,2,5,9,20,70,140,220,300,400,500,590,603]
+          sheet=Image.new('RGB',(960*3,540*5),(15,15,15))
+          for n,t in enumerate(ts): sheet.paste(Image.open(f'frame-{t}.jpg'),((n%3)*960,(n//3)*540))
+          sheet.save('final-frames-sheet-cure-v5.jpg',quality=85)
+          PYEOF
+          gh release upload aw-openai55-cure-v5-kenburns final-openai55-cure-v5.mp4 final-openai55-cure-v5.mp4.sha256 render-qc-cure-v5.txt final-frames-sheet-cure-v5.jpg package-openai55-v5.json entry-packet-openai55-v5.json description-openai55-v5.txt RENDER-REPORT-walter-murch-cure-v5.md -R lentjay-AI-tech/fleet-render-probe --clobber
