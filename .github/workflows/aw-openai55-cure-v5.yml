@@ -13,8 +13,9 @@ jobs:
           gh release download aw-openai55-cure-v5-kenburns -R lentjay-AI-tech/fleet-render-probe -p 'bundle-cure-v5.zip' --clobber
           unzip -oq bundle-cure-v5.zip
           echo "afbc417f6c3c447681f5c56a2c01c94ecaa4c7e0e01e82f7dddf7369315ea402  MANIFEST-CURE-V5.json" | sha256sum -c -
-          python3 ocr_gate_v5.py
+          set +e; python3 ocr_gate_v5.py; rc=$?; set -e
           gh release upload aw-openai55-cure-v5-kenburns ocr-gate-v5.json -R lentjay-AI-tech/fleet-render-probe --clobber
+          exit $rc
   segment:
     needs: ocr-gate
     runs-on: ubuntu-latest
