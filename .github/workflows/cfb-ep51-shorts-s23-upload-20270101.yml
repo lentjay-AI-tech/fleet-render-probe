@@ -1,0 +1,184 @@
+name: cfb-ep51-shorts-s23-upload-20270101
+run-name: cfb-ep51-shorts-${{ inputs.slot }}-upload-20270101
+on:
+  workflow_dispatch:
+    inputs:
+      slot: {required: true, type: string}
+      run_id: {required: true, type: string}
+      artifact_name: {required: true, type: string}
+      title: {required: true, type: string}
+      expect_sha: {required: true, type: string}
+      description_b64: {required: true, type: string}
+      tags_json: {required: true, type: string}
+concurrency: {group: cfb-ep51-shorts-s23-upload-20270101, cancel-in-progress: false}
+permissions: {actions: read, contents: read}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests
+      - name: Dedupe, sha-verify, upload public, thumbnail, captions, playlist, readback
+        env:
+          SLOT: ${{ inputs.slot }}
+          RUN_ID: ${{ inputs.run_id }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+          TITLE: ${{ inputs.title }}
+          EXPECT_SHA: ${{ inputs.expect_sha }}
+          DESC_B64: ${{ inputs.description_b64 }}
+          TAGS_JSON: ${{ inputs.tags_json }}
+          BUNDLE_KEY: ${{ secrets.BUNDLE_KEY }}
+          YT_TOKEN_CFB_JSON: ${{ secrets.YT_TOKEN_CFB_JSON }}
+          CFB_YT_TOKEN_JSON: ${{ secrets.CFB_YT_TOKEN_JSON }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, io, json, os, re, subprocess, sys, time, zipfile
+          import requests
+          SLOT=os.environ['SLOT']; TITLE=os.environ['TITLE']
+          DESC=base64.b64decode(os.environ['DESC_B64']).decode()
+          TAGS=json.loads(os.environ['TAGS_JSON'])
+          CHANNEL='UCqcJIG2GMOYmv3eYwItKdqQ'; PLAYLIST='PLT41D7aO35xQ'
+          EP='https://www.youtube.com/watch?v=V2Jk6-9EdIY'
+          assert DESC.splitlines()[0].strip().endswith(EP), 'description episode link not first'
+          # --- fetch packet artifact ---
+          gh={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'}
+          r=requests.get(f"https://api.github.com/repos/lentjay-AI-tech/fleet-render-probe/actions/runs/{os.environ['RUN_ID']}/artifacts",headers=gh); r.raise_for_status()
+          arts=[a for a in r.json()['artifacts'] if a['name']==os.environ['ARTIFACT_NAME']]
+          assert arts, 'artifact not found'
+          print('artifact',arts[0]['id'],arts[0]['size_in_bytes'],flush=True)
+          r=requests.get(f"https://api.github.com/repos/lentjay-AI-tech/fleet-render-probe/actions/artifacts/{arts[0]['id']}/zip",headers=gh); r.raise_for_status()
+          z=zipfile.ZipFile(io.BytesIO(r.content)); print('artifact_files',z.namelist(),flush=True)
+          enc=[n for n in z.namelist() if n.endswith('.enc')]
+          assert enc, 'no .enc in artifact'
+          raw=z.read(enc[0])
+          try:
+              inner=zipfile.ZipFile(io.BytesIO(raw)); names=inner.namelist()
+              def read(suffix):
+                  m=[n for n in names if n.endswith(suffix)]; assert m,suffix
+                  return inner.read(m[0])
+          except zipfile.BadZipFile:
+              open('/tmp/bundle.enc','wb').write(raw)
+              subprocess.run(['openssl','enc','-d','-aes-256-cbc','-pbkdf2','-pass','env:BUNDLE_KEY','-in','/tmp/bundle.enc','-out','/tmp/bundle.zip'],check=True)
+              inner=zipfile.ZipFile('/tmp/bundle.zip'); names=inner.namelist()
+              def read(suffix):
+                  m=[n for n in names if n.endswith(suffix)]; assert m,suffix
+                  return inner.read(m[0])
+          print('inner_files',names,flush=True)
+          video=read('final-4k.mp4'); thumb=read('thumb.jpg')
+          try: ass=read('captions.ass').decode(errors='replace')
+          except AssertionError: ass=''
+          sha=hashlib.sha256(video).hexdigest()
+          print('final_bytes',len(video),'sha256',sha,'thumb_bytes',len(thumb),flush=True)
+          assert sha==os.environ['EXPECT_SHA'], 'SHA MISMATCH '+sha
+          print('SHA_VERIFIED',SLOT,sha,flush=True)
+          # --- YouTube auth (existing CFB token secret) ---
+          tok=os.environ.get('YT_TOKEN_CFB_JSON') or os.environ.get('CFB_YT_TOKEN_JSON')
+          assert tok, 'no CFB YouTube token secret configured'
+          d=json.loads(tok)
+          r=requests.post(d['token_uri'],data={'client_id':d['client_id'],'client_secret':d['client_secret'],'refresh_token':d['refresh_token'],'grant_type':'refresh_token'})
+          print('token_refresh',r.status_code,flush=True); r.raise_for_status()
+          s=requests.Session(); s.headers['Authorization']='Bearer '+r.json()['access_token']
+          r=s.get('https://www.googleapis.com/youtube/v3/channels',params={'part':'snippet,contentDetails','mine':'true'}); r.raise_for_status()
+          ch=r.json()['items'][0]; print('CHANNEL',ch['id'],ch['snippet']['title'],flush=True)
+          assert ch['id']==CHANNEL
+          uploads=ch['contentDetails']['relatedPlaylists']['uploads']
+          # --- dedupe exact title across all uploads ---
+          page=None; scanned=0; existing=None
+          while True:
+              kw={'part':'snippet','playlistId':uploads,'maxResults':50}
+              if page: kw['pageToken']=page
+              rr=s.get('https://www.googleapis.com/youtube/v3/playlistItems',params=kw); rr.raise_for_status()
+              for it in rr.json().get('items',[]):
+                  scanned+=1
+                  if it['snippet']['title']==TITLE: existing=it['snippet']['resourceId']['videoId']
+              page=rr.json().get('nextPageToken')
+              if not page: break
+          print('dedupe_scanned',scanned,'exact_title_hits',1 if existing else 0,flush=True)
+          result={'slot':SLOT,'title':TITLE,'sha256':sha,'dedupe_scanned':scanned}
+          if existing:
+              result.update({'video_id':existing,'url':'https://www.youtube.com/watch?v='+existing,'deduped_existing':True})
+              print('DEDUPE_EXISTING',existing,flush=True)
+              vid=existing
+          else:
+              size=len(video)
+              body={'snippet':{'title':TITLE,'description':DESC,'tags':TAGS,'categoryId':'27','defaultLanguage':'en'},
+                    'status':{'privacyStatus':'public','selfDeclaredMadeForKids':False,'containsSyntheticMedia':True}}
+              r=s.post('https://www.googleapis.com/upload/youtube/v3/videos',params={'uploadType':'resumable','part':'snippet,status'},
+                       headers={'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Length':str(size),'X-Upload-Content-Type':'video/mp4'},
+                       data=json.dumps(body))
+              print('upload_init',r.status_code, r.text[:500] if r.status_code!=200 else '',flush=True)
+              if r.status_code!=200:
+                  print('UPLOAD_INIT_FAILED exact_error_above no blind retry',flush=True); sys.exit(2)
+              loc=r.headers['Location']; off=0; vid=None; CH=8*1024*1024
+              while off<size:
+                  end=min(off+CH,size)-1
+                  rr=requests.put(loc,headers={'Content-Length':str(end-off+1),'Content-Range':f'bytes {off}-{end}/{size}'},data=video[off:end+1])
+                  if rr.status_code==308:
+                      rng=rr.headers.get('Range',''); off=int(rng.split('-')[-1])+1 if rng else end+1; continue
+                  if rr.status_code in (200,201): vid=rr.json()['id']; break
+                  print('PUT_FAIL',rr.status_code,rr.text[:500],flush=True); sys.exit(3)
+              assert vid
+              result.update({'video_id':vid,'url':'https://www.youtube.com/watch?v='+vid,'deduped_existing':False})
+              print('VIDEO_ID',vid,result['url'],flush=True)
+              # thumbnail
+              r=s.post('https://www.googleapis.com/upload/youtube/v3/thumbnails/set',params={'videoId':vid,'uploadType':'media'},
+                       headers={'Content-Type':'image/jpeg'},data=thumb)
+              result['thumbnail_set_status']=r.status_code
+              print('thumbnail_set',r.status_code, r.text[:300] if r.status_code!=200 else '',flush=True)
+              # captions ASS -> SRT
+              def ts(t):
+                  h,m,sec=t.strip().split(':'); sec=float(sec)
+                  return f"{int(h):02d}:{int(m):02d}:{int(sec):02d},{int(round((sec-int(sec))*1000)):03d}"
+              cues=[]
+              for line in ass.splitlines():
+                  if line.startswith('Dialogue:'):
+                      p=line.split(',',9)
+                      if len(p)==10:
+                          txt=re.sub(r'\{[^}]*\}','',p[9]).replace('\\N',' ').strip()
+                          if txt: cues.append((p[1],p[2],txt))
+              result['caption_cues']=len(cues)
+              if cues:
+                  srt=''.join(f"{i+1}\n{ts(a)} --> {ts(b)}\n{t}\n\n" for i,(a,b,t) in enumerate(cues)).encode()
+                  bnd='----cfbboundary'
+                  cap=json.dumps({'snippet':{'videoId':vid,'language':'en','name':'','isDraft':False}})
+                  bodyb=(f"--{bnd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{cap}\r\n--{bnd}\r\nContent-Type: application/octet-stream\r\n\r\n").encode()+srt+f"\r\n--{bnd}--".encode()
+                  r=s.post('https://www.googleapis.com/upload/youtube/v3/captions',params={'uploadType':'multipart','part':'snippet'},
+                           headers={'Content-Type':f'multipart/related; boundary={bnd}'},data=bodyb)
+                  result['captions_insert_status']=r.status_code
+                  print('captions_insert',r.status_code, r.text[:300] if r.status_code not in (200,201) else '',flush=True)
+              # playlist insert
+              r=s.post('https://www.googleapis.com/youtube/v3/playlistItems',params={'part':'snippet'},
+                       json={'snippet':{'playlistId':PLAYLIST,'resourceId':{'kind':'youtube#video','videoId':vid}}})
+              result['playlist_insert_status']=r.status_code
+              print('playlist_insert',r.status_code, r.text[:300] if r.status_code not in (200,201) else '',flush=True)
+          # --- readback n/n ---
+          time.sleep(15)
+          r=s.get('https://www.googleapis.com/youtube/v3/videos',params={'part':'snippet,status,contentDetails','id':vid}); r.raise_for_status()
+          it=r.json()['items'][0]
+          desc=it['snippet'].get('description','')
+          result['readback']={'privacy':it['status'].get('privacyStatus'),'title':it['snippet']['title'],
+            'duration':it['contentDetails'].get('duration'),'thumbs':sorted(it['snippet'].get('thumbnails',{}).keys()),
+            'madeForKids':it['status'].get('madeForKids'),'containsSyntheticMedia':it['status'].get('containsSyntheticMedia'),
+            'desc_episode_link_first':desc.splitlines()[0].strip().endswith(EP) if desc else False,
+            'desc_playlist_link':PLAYLIST in desc,'tags':it['snippet'].get('tags',[])}
+          r=s.get('https://www.googleapis.com/youtube/v3/captions',params={'part':'snippet','videoId':vid})
+          result['captions_list_status']=r.status_code
+          result['captions']=[{'language':c['snippet'].get('language'),'isDraft':c['snippet'].get('isDraft'),'trackKind':c['snippet'].get('trackKind')} for c in r.json().get('items',[])] if r.status_code==200 else r.text[:300]
+          page=None; in_playlist=False; pl_scanned=0
+          while True:
+              kw={'part':'snippet','playlistId':PLAYLIST,'maxResults':50}
+              if page: kw['pageToken']=page
+              rr=s.get('https://www.googleapis.com/youtube/v3/playlistItems',params=kw)
+              if rr.status_code!=200: break
+              for x in rr.json().get('items',[]):
+                  pl_scanned+=1
+                  if x['snippet']['resourceId'].get('videoId')==vid: in_playlist=True
+              page=rr.json().get('nextPageToken')
+              if not page: break
+          result['playlist_readback']={'in_playlist':in_playlist,'scanned':pl_scanned}
+          result['studio_owed']=['paid promotion YES (no API field)','related video = Ep51 V2Jk6-9EdIY (no API field)','pin comment if wanted']
+          print('RESULT_JSON',json.dumps(result),flush=True)
+          PY
