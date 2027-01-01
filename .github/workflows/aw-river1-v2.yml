@@ -19,11 +19,18 @@ jobs:
           set -e
           mkdir -p bundle/plates
           # Ken manifest-v2 pulled from its branch (not a release asset), sha-gated in prep
-          TOK="${FLEET_PAT:-$BUNDLE_PAT}"; TOK="${TOK:-$GH_TOKEN}"
-          GH_TOKEN="$TOK" gh api -H "Accept: application/vnd.github.raw" \
-            "repos/justjay472026/video-pipeline/contents/${{ inputs.manifest_path }}?ref=${{ inputs.manifest_ref }}" \
-            > bundle/manifest-v2.json
-          echo "ea5740661772e921896e786b68b64c54593bc5a94e9f2507303ed361b517a8f2  bundle/manifest-v2.json" | sha256sum -c -
+          ok=0
+          for TOK in "$BUNDLE_PAT" "$FLEET_PAT" "$GH_TOKEN"; do
+            [ -n "$TOK" ] || continue
+            if GH_TOKEN="$TOK" gh api -H "Accept: application/vnd.github.raw" \
+              "repos/justjay472026/video-pipeline/contents/${{ inputs.manifest_path }}?ref=${{ inputs.manifest_ref }}" \
+              > bundle/manifest-v2.json 2>/dev/null \
+              && echo "ea5740661772e921896e786b68b64c54593bc5a94e9f2507303ed361b517a8f2  bundle/manifest-v2.json" | sha256sum -c -; then
+              ok=1; break
+            fi
+            echo "manifest pull route failed, trying next token"
+          done
+          [ "$ok" = 1 ]
           gh release download aw-river1-v1 -R lentjay-AI-tech/fleet-render-probe -p 'captions-render-river1-v1.ass' -p 'package-river1-v1.json' -D bundle
           gh release download aw-river1-v1 -R lentjay-AI-tech/fleet-render-probe -p 'H*.jpg' -D bundle/plates
           gh release download aw-river1-v2 -R lentjay-AI-tech/fleet-render-probe -p 'prep_v2.py' -D bundle
