@@ -1,0 +1,63 @@
+name: cfb-ep51-studio-finish-api
+# Ep51 V2Jk6-9EdIY Studio-finish API seat 2027-01-01: AI disclosure re-assert + comment dedupe/insert attempt only.
+# Paid promotion + end screen + pin have no Data API endpoint (Studio only). No publishAt/title/thumbnail/privacy change.
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  finish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q google-auth requests
+      - name: Ep51 API finish (AI disclosure + comment)
+        env:
+          YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"
+        run: |
+          python3 - <<'PYEOF'
+          import json,os,sys
+          from google.oauth2.credentials import Credentials
+          from google.auth.transport.requests import AuthorizedSession
+          VID="V2Jk6-9EdIY"; PUB="2027-01-02T01:00:00Z"
+          COMMENT='FREE Collapse Scorecard: https://drive.google.com/file/d/1dy7RCbQTxd9Vw2IksLhmqvXy41DIRt1Z/view?usp=drivesdk\nCollapse Case Files, Volume Eleven ($29): https://buy.stripe.com/fZu7sM9NXgOkg9M0rbbMQ0l\nBoardroom Blunders checklist ($19): https://buy.stripe.com/eVqdRa7FPeGc2iW2zjbMQ05\nBundle ($39): https://buy.stripe.com/cNi3cw2lvbu0cXA2zjbMQ0m\nThe book that tells the other side of this story best: Sam Walton: Made in America. As an Amazon Associate I earn from qualifying purchases.\nSam Walton: Made in America: https://www.amazon.com/dp/0345538447/?tag=sovereignco05-20 As an Amazon Associate I earn from qualifying purchases.\nFrom the paid promotion: Check My Company scored report ($49): https://buy.stripe.com/9B6aEY8JTeGc5v87TDbMQ0H\nCollapse Watch Monthly Watchlist ($12/month): https://buy.stripe.com/14A6oIgcl0Pm2iW2zjbMQ0G\nDead Company Walking: The 12 Warning Signs ($29): https://buy.stripe.com/bJebJ2d090Pmg9M8XHbMQ0F'
+          s=AuthorizedSession(Credentials.from_authorized_user_info(json.loads(os.environ["YT_TOKEN_CFB_JSON"])))
+          B="https://www.googleapis.com/youtube/v3"
+          def get():
+              r=s.get(B+"/videos",params={"part":"snippet,status","id":VID}); print("GET videos",r.status_code)
+              items=r.json().get("items",[]); assert len(items)==1, r.text[:500]
+              return items[0]
+          v=get(); st=v["status"]
+          print("BEFORE title=",v["snippet"]["title"])
+          print("BEFORE status=",json.dumps(st))
+          assert st["privacyStatus"]=="private" and st.get("publishAt")==PUB, "ABORT state mismatch, no change"
+          body={"id":VID,"status":{"privacyStatus":"private","publishAt":PUB,
+            "license":st.get("license","youtube"),"embeddable":st.get("embeddable",True),
+            "publicStatsViewable":st.get("publicStatsViewable",True),
+            "selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}
+          r=s.put(B+"/videos",params={"part":"status"},json=body)
+          print("PUT videos status containsSyntheticMedia=true ->",r.status_code)
+          print("PUT response status=",json.dumps(r.json().get("status",r.text[:500])))
+          v2=get(); st2=v2["status"]
+          print("AFTER status=",json.dumps(st2))
+          assert st2["privacyStatus"]=="private" and st2.get("publishAt")==PUB and v2["snippet"]["title"]==v["snippet"]["title"]
+          print("AI_DISCLOSURE_API_SET", "OK" if r.status_code==200 else "FAIL")
+          # comment dedupe + insert attempt (pin itself has no API endpoint)
+          r=s.get(B+"/commentThreads",params={"part":"snippet","videoId":VID,"maxResults":20})
+          print("GET commentThreads ->",r.status_code, r.text[:300] if r.status_code!=200 else "")
+          found=False
+          if r.status_code==200:
+              for it in r.json().get("items",[]):
+                  t=it["snippet"]["topLevelComment"]["snippet"].get("textOriginal","")
+                  print("EXISTING_COMMENT",it["id"],t[:80].replace(chr(10)," "))
+                  if "1dy7RCbQTxd9Vw2IksLhmqvXy41DIRt1Z" in t: found=True
+          if found:
+              print("COMMENT_DEDUPE already present, insert skipped")
+          else:
+              r=s.post(B+"/commentThreads",params={"part":"snippet"},json={"snippet":{"videoId":VID,"topLevelComment":{"snippet":{"textOriginal":COMMENT}}}})
+              print("POST commentThreads ->",r.status_code, r.text[:400])
+              if r.status_code==200: print("COMMENT_POSTED id=",r.json().get("id"))
+          print("PAID_PROMOTION NO_API_ENDPOINT Studio-only")
+          print("END_SCREEN NO_API_ENDPOINT Studio-only")
+          print("PIN_COMMENT NO_API_ENDPOINT Studio-only")
+          PYEOF
