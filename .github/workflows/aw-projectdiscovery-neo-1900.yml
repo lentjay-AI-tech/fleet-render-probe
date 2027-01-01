@@ -1,0 +1,76 @@
+name: aw-projectdiscovery-neo-1900
+on: {workflow_dispatch: null}
+permissions: {contents: write, actions: read}
+jobs:
+  segment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: {fail-fast: false, matrix: {segment: [0,1,2,3,4,5,6,7]}}
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip python3-pil fonts-dejavu-core > /dev/null
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          gh release download aw-projectdiscovery-neo-1900 -R lentjay-AI-tech/fleet-render-probe -p 'render-bundle-1900.zip' --clobber
+          gh release download ep-20270101-1900-projectdiscovery-neo-footage-v1 -R lentjay-AI-tech/fleet-render-probe -p 'ep-20270101-1900-projectdiscovery-neo-footage.zip' -p 'MANIFEST.json' --clobber
+          echo "3ca17962a3d19c6d78edd5e26588562926a0fa5bec95aa5d03ca3d84c7efb5f4  ep-20270101-1900-projectdiscovery-neo-footage.zip" | sha256sum -c -
+          unzip -oq render-bundle-1900.zip
+          unzip -oq ep-20270101-1900-projectdiscovery-neo-footage.zip 'bundle/assets/*'
+          ls bundle/assets | wc -l
+          python3 render_seg.py ${{ matrix.segment }}
+      - uses: actions/upload-artifact@v4
+        with: {name: "aw1900-seg-${{ matrix.segment }}", path: "seg-${{ matrix.segment }}.mp4", retention-days: 3, if-no-files-found: error}
+  assemble:
+    needs: segment
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core fonts-liberation2 python3-pil tesseract-ocr > /dev/null
+      - uses: actions/download-artifact@v4
+        with: {pattern: "aw1900-seg-*", merge-multiple: true}
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          gh release download aw-projectdiscovery-neo-1900 -R lentjay-AI-tech/fleet-render-probe -p 'render-bundle-1900.zip' -p 'audio-final.flac' -p 'captions.ass' -p 'SCRIPT.md' -p 'thumbnail-v2.jpg' -p 'turn-timings.json' --clobber
+          gh release download ep-20270101-1900-projectdiscovery-neo-footage-v1 -R lentjay-AI-tech/fleet-render-probe -p 'MANIFEST.json' -p 'CREDITS.txt' --clobber
+          gh release download aw-openai55-cure-v5-kenburns -R lentjay-AI-tech/fleet-render-probe -p 'package-openai55-v5.json' --clobber
+          unzip -oq render-bundle-1900.zip
+          echo "9b03fa75ba0e72256dabd2fa93fba524d04e3d9fb70073f3616532a54bd04737  SCRIPT.md" | sha256sum -c -
+          echo "4f4ef4bbd5a79f0d6d95ea791aee43464f722398e15dca467b9719d54f44fd70  audio-final.flac" | sha256sum -c -
+          echo "d71ec74584fcb528d4a709131b7b57d380240c39d8e83119ed5cbe2691b47d45  captions.ass" | sha256sum -c -
+          echo "0a0ad213ec656c5199bbd9ac54098a82fca8c20471124bfd03c4bc694ce5a4d3  thumbnail-v2.jpg" | sha256sum -c -
+          test "$(grep -c '^Dialogue:' captions.ass)" = "1463"
+          ls -lh seg-*.mp4
+          python3 assemble.py
+          sha256sum final-projectdiscovery-neo-1900.mp4 | tee final-projectdiscovery-neo-1900.mp4.sha256
+          {
+            echo "== sha256 =="; cat final-projectdiscovery-neo-1900.mp4.sha256
+            echo "== ffprobe =="
+            ffprobe -v error -show_entries format=duration,size,bit_rate -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate,channels -of default=noprint_wrappers=1 final-projectdiscovery-neo-1900.mp4
+            echo "== black/freeze (960x540) =="
+            ffmpeg -hide_banner -i final-projectdiscovery-neo-1900.mp4 -vf "scale=960:540,blackdetect=d=0.5:pix_th=0.10,freezedetect=n=-60dB:d=2" -an -f null - 2>&1 | grep -E 'black_start|freeze_start|freeze_duration' || echo "black=0 freeze=0"
+            echo "== silence -50dB d=1.0 =="
+            ffmpeg -hide_banner -i final-projectdiscovery-neo-1900.mp4 -af "silencedetect=n=-50dB:d=1.0" -vn -f null - 2>&1 | grep -E 'silence_(start|end)' || echo "silence=0"
+            echo "== loudnorm measure =="
+            ffmpeg -hide_banner -i final-projectdiscovery-neo-1900.mp4 -vn -af loudnorm=print_format=json -f null - 2>&1 | tail -14
+          } | tee render-qc-1900.txt
+          grep -q 'black=0 freeze=0' render-qc-1900.txt
+          grep -q 'silence=0' render-qc-1900.txt
+          grep -q 'width=3840' render-qc-1900.txt
+          grep -q 'height=2160' render-qc-1900.txt
+          grep -q 'duration=605' render-qc-1900.txt
+          set +e; python3 qc_final.py; rc=$?; set -e
+          gh release upload aw-projectdiscovery-neo-1900 qc-final-1900.json render-qc-1900.txt -R lentjay-AI-tech/fleet-render-probe --clobber
+          test "$rc" = "0"
+          python3 make_package.py
+          for t in 1 5 20 70 140 220 300 400 500 590 603; do ffmpeg -y -v error -ss $t -i final-projectdiscovery-neo-1900.mp4 -frames:v 1 -vf scale=960:540 frame-$t.jpg; done
+          python3 - <<'PYEOF'
+          from PIL import Image
+          ts=[1,5,20,70,140,220,300,400,500,590,603]
+          sheet=Image.new('RGB',(960*3,540*4),(15,15,15))
+          for n,t in enumerate(ts): sheet.paste(Image.open(f'frame-{t}.jpg'),((n%3)*960,(n//3)*540))
+          sheet.save('final-frames-sheet-1900.jpg',quality=85)
+          PYEOF
+          gh release upload aw-projectdiscovery-neo-1900 final-projectdiscovery-neo-1900.mp4 final-projectdiscovery-neo-1900.mp4.sha256 render-qc-1900.txt qc-final-1900.json final-frames-sheet-1900.jpg package-projectdiscovery-neo-1900.json entry-packet-projectdiscovery-neo-1900.json description-projectdiscovery-neo-1900.txt CLAIM.json RENDER-REPORT-walter-murch-1900.md -R lentjay-AI-tech/fleet-render-probe --clobber
+          test "$(gh release view aw-projectdiscovery-neo-1900 -R lentjay-AI-tech/fleet-render-probe --json assets --jq '[.assets[]|select(.name|startswith("final-"))|select(.name|endswith(".mp4"))]|length')" = "1"
+          echo "NO_DUPLICATE final assets=1 CLAIM in release"
