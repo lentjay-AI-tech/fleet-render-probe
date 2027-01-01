@@ -5,7 +5,7 @@ jobs:
   segment:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy: {fail-fast: false, matrix: {segment: [0,1,2,3,4,5,6,7]}}
+    strategy: {fail-fast: false, matrix: {segment: [4]}}
     steps:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip python3-pil fonts-dejavu-core > /dev/null
       - env: {GH_TOKEN: "${{ github.token }}"}
@@ -27,7 +27,9 @@ jobs:
     steps:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core fonts-liberation2 python3-pil tesseract-ocr > /dev/null
       - uses: actions/download-artifact@v4
-        with: {pattern: "aw1900-seg-*", merge-multiple: true}
+        with: {pattern: "aw1900-seg-*", merge-multiple: true, run-id: 53210344564, github-token: "${{ github.token }}"}
+      - uses: actions/download-artifact@v4
+        with: {name: "aw1900-seg-4"}
       - env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           set -e
