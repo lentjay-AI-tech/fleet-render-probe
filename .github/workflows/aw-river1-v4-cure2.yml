@@ -11,7 +11,7 @@ jobs:
       matrix: {i: [0,1,2,3,4,5,6,7,8,9,10]}
     steps:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-liberation unzip > /dev/null
-      - env: {GH_TOKEN: "${{ github.token }}"}
+      - env: {GH_TOKEN: "${{ github.token }}", SEG: "${{ matrix.i }}"}
         run: |
           set -e
           gh release download aw-river1-v4 -R lentjay-AI-tech/fleet-render-probe -p 'cure2-bundle.zip' --clobber
@@ -34,7 +34,6 @@ jobs:
             -frames:v "$(cat frames.txt)" -r 30 -an -c:v libx264 -preset veryfast -crf 21 \
             -maxrate 5000k -bufsize 10000k -profile:v high -video_track_timescale 30000 seg-${{ matrix.i }}.mp4
           ffprobe -v error -show_entries stream=codec_name,width,height -show_entries format=duration,size -of default=nw=1 seg-${{ matrix.i }}.mp4
-        env: {SEG: "${{ matrix.i }}"}
       - uses: actions/upload-artifact@v4
         with: {name: "cure2-seg-${{ matrix.i }}", path: "seg-${{ matrix.i }}.mp4", retention-days: 3, if-no-files-found: error}
   assemble:
