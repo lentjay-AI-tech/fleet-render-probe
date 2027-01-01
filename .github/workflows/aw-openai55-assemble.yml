@@ -12,13 +12,13 @@ jobs:
         with:
           pattern: "awopenai55-seg-*"
           merge-multiple: true
-          run-id: 53143033389
+          run-id: 53150069132
           github-token: "${{ github.token }}"
       - env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           set -e
-          gh release download aw-openai55-0800 -R lentjay-AI-tech/fleet-render-probe -p 'bundle-openai55.zip' --clobber
-          unzip -oq bundle-openai55.zip captions-openai55.ass assemble.py voice-final-48k.wav shotlist.json
+          gh release download aw-openai55-0800 -R lentjay-AI-tech/fleet-render-probe -p 'bundle-openai55.zip' -p 'assemble.py' --clobber
+          unzip -oq bundle-openai55.zip captions-openai55.ass voice-final-48k.wav intro-sting.wav shotlist.json
           ls -lh seg-*.mp4
           python3 assemble.py
           ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate,channels -of default=noprint_wrappers=1 final-openai55-0800.mp4
@@ -34,12 +34,12 @@ jobs:
             echo "== loudnorm measure =="
             ffmpeg -hide_banner -i final-openai55-0800.mp4 -vn -af loudnorm=print_format=json -f null - 2>&1 | tail -14
           } | tee render-qc-openai55.txt
-          for t in 5 60 130 165 200 285 380 470 545 580 592; do
+          for t in 3 9 20 70 140 180 220 300 400 500 560 600; do
             ffmpeg -y -v error -ss $t -i final-openai55-0800.mp4 -frames:v 1 -vf scale=960:540 frame-$t.jpg
           done
           python3 - <<'PY'
           from PIL import Image
-          ts=[5,60,130,165,200,285,380,470,545,580,592]
+          ts=[3,9,20,70,140,180,220,300,400,500,560,600]
           sheet=Image.new('RGB',(960*3,540*4),(15,15,15))
           for n,t in enumerate(ts):
               sheet.paste(Image.open(f'frame-{t}.jpg'),((n%3)*960,(n//3)*540))
