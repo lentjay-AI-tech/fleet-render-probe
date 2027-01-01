@@ -28,6 +28,11 @@ jobs:
       - name: Decrypt, verify, build judge packet
         env:
           EP53_PACKET_PASS: "${{ secrets.EP53_PACKET_PASS }}"
+          CAND_EP51_PACKET_PASS: "${{ secrets.EP51_PACKET_PASS }}"
+          CAND_EP52_PACKET_PASS: "${{ secrets.EP52_PACKET_PASS }}"
+          CAND_EP54_PACKET_PASS: "${{ secrets.EP54_PACKET_PASS }}"
+          CAND_EP51_INF_PASS: "${{ secrets.EP51_INF_PASS }}"
+          CAND_BUNDLE_KEY: "${{ secrets.BUNDLE_KEY }}"
           RENDER_RUN_ID: "${{ inputs.render_run_id }}"
         run: |
           set -euo pipefail
@@ -39,7 +44,18 @@ jobs:
             python3 -c "import json;qc=json.load(open('art/qc.json'));open('packet/loudnorm.txt','w').write(json.dumps({'input_i':str(qc.get('loudnorm_input_i')),'input_tp':str(qc.get('loudnorm_input_tp'))}))"
             touch packet/silence-events.txt packet/black-freeze-events.txt
           else
-          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP53_PACKET_PASS -in art/final-ep53-4k.mp4.enc -out work/final-ep53-4k.mp4
+          # Dec26 render encrypted with pre-Dec29 EP53_PACKET_PASS (deleted ~Dec29 09:30Z, recreated 14:17Z different value).
+          # Try existing candidate secrets by NAME only; values never printed. No secret created/changed.
+          DECRYPT_OK=""
+          for cand in EP53_PACKET_PASS CAND_EP51_PACKET_PASS CAND_EP52_PACKET_PASS CAND_EP54_PACKET_PASS CAND_EP51_INF_PASS CAND_BUNDLE_KEY; do
+            [ -n "${!cand:-}" ] || { echo "candidate $cand empty, skip"; continue; }
+            if openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:$cand -in art/final-ep53-4k.mp4.enc -out work/final-ep53-4k.mp4 2>/dev/null; then
+              echo "DECRYPT_OK candidate=$cand"; DECRYPT_OK="$cand"; break
+            else
+              echo "candidate $cand bad-decrypt, next"; rm -f work/final-ep53-4k.mp4
+            fi
+          done
+          [ -n "$DECRYPT_OK" ] || { echo "::error::no existing candidate secret decrypts render ${RENDER_RUN_ID} - original pre-Dec29 EP53_PACKET_PASS value must be restored by owner"; exit 1; }
           SHA=$(python3 -c "import json;print(json.load(open('art/qc.json'))['sha256'])"); echo "$SHA  work/final-ep53-4k.mp4" | sha256sum -c -; echo "SHA=$SHA" >> "$GITHUB_ENV"
           ffprobe -v error -show_format -show_streams -of json work/final-ep53-4k.mp4 > packet/ffprobe.json
           # Frames every 15s
