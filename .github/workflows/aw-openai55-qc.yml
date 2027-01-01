@@ -1,0 +1,37 @@
+name: aw-openai55-qc
+on:
+  workflow_dispatch:
+permissions: {contents: write, actions: read}
+jobs:
+  qc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          gh release download aw-openai55-0800 -R lentjay-AI-tech/fleet-render-probe -p 'final-openai55-0800.mp4' --clobber
+          {
+            echo "== sha256 =="; sha256sum final-openai55-0800.mp4
+            echo "== ffprobe =="
+            ffprobe -v error -show_entries format=duration,size,bit_rate -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate,channels -of default=noprint_wrappers=1 final-openai55-0800.mp4
+            echo "== black/freeze (960x540) =="
+            ffmpeg -hide_banner -i final-openai55-0800.mp4 -vf "scale=960:540,blackdetect=d=0.5:pix_th=0.10,freezedetect=n=-60dB:d=2" -an -f null - 2>&1 | grep -E 'black_start|freeze_start|freeze_duration' || echo "black=0 freeze=0"
+            echo "== silence -50dB d=1.0 =="
+            ffmpeg -hide_banner -i final-openai55-0800.mp4 -af "silencedetect=n=-50dB:d=1.0" -vn -f null - 2>&1 | grep -E 'silence_(start|end)' || echo "silence=0"
+            echo "== loudnorm measure =="
+            ffmpeg -hide_banner -i final-openai55-0800.mp4 -vn -af loudnorm=print_format=json -f null - 2>&1 | tail -14
+          } | tee render-qc-openai55.txt
+          for t in 5 60 130 165 200 285 380 470 545 580 592; do
+            ffmpeg -y -v error -ss $t -i final-openai55-0800.mp4 -frames:v 1 -vf scale=960:540 frame-$t.jpg
+          done
+          python3 - <<'PY'
+          from PIL import Image
+          ts=[5,60,130,165,200,285,380,470,545,580,592]
+          sheet=Image.new('RGB',(960*3,540*4),(15,15,15))
+          for n,t in enumerate(ts):
+              sheet.paste(Image.open(f'frame-{t}.jpg'),((n%3)*960,(n//3)*540))
+          sheet.save('final-frames-sheet.jpg',quality=85)
+          PY
+          gh release upload aw-openai55-0800 render-qc-openai55.txt final-frames-sheet.jpg -R lentjay-AI-tech/fleet-render-probe --clobber
