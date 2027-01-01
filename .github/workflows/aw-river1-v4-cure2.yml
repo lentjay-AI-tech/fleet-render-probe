@@ -21,7 +21,8 @@ jobs:
           import json,os
           i=int(os.environ['SEG']); sec=json.load(open('sections.json'))[i]
           FONT="/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
-          vf=(f"crop=1920:1080:x='64+40*sin((t+{sec['start']})*0.45)':y=36,"
+          vf=(f"crop=1920:1080:x='64+56*sin((t+{sec['start']})*0.9)':y='36+18*sin((t+{sec['start']})*0.7+1)',"
+              "eq=saturation=1.04:brightness='0.012*sin(2*PI*t)':eval=frame,"
               f"scale=3840:2160:flags=lanczos,ass=ass-{i}.ass,"
               "drawbox=x=0:y=0:w=3840:h=116:color=0x000000@1.0:t=fill,"
               "drawbox=x=0:y=116:w=3840:h=6:color=0xffd640:t=fill,"
