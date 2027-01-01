@@ -18,7 +18,7 @@ jobs:
           ls -lh
           echo "e66c39f0ca53145f9dc4906dab846665168f510a0dae39d4fc1a315f47f3906a  manifest-v4.json" | sha256sum -c -
           unzip -oq assets-v4.zip
-          VOICE=$(ls voice-stem-v4.* | head -1)
+          VOICE=voice-stem-v4.mp3
           echo "voice=$VOICE"
           VOICE_FILE="$VOICE" python3 prep_v4.py
       - uses: actions/upload-artifact@v4
@@ -79,7 +79,7 @@ jobs:
           cd bundle
           pip install -q vosk || true
           curl -sL -o vosk-model.zip https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip && unzip -oq vosk-model.zip || echo "vosk model unavailable"
-          VOICE=$(ls voice-stem-v4.* | head -1)
+          VOICE=voice-stem-v4.mp3
           VOICE="$VOICE" python3 assemble_v4.py
           ls -lh final-river1-v4.mp4 judge-bundle-river1-v4.zip
           gh release upload aw-river1-v4 -R lentjay-AI-tech/fleet-render-probe final-river1-v4.mp4 final-river1-v4.sha256 package-river1-v4.json description-v4.txt captions-render-river1-v4.ass credits-v4.json credits-v4.txt chapters-v4.json prep-report-v4.json render-qc-river1-v4.json asr-proof-v4.json render-report-river1-v4.md judge-bundle-river1-v4.zip thumbnail-river1-v4.jpg --clobber
