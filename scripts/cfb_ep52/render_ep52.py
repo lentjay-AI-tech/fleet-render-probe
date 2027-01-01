@@ -483,7 +483,7 @@ def tts_one(job, attempt=0, force=False):
                 print(f"tts p{pi+1:02d}c{ci} cached-voiceforge {dur(out):.1f}s", flush=True)
                 return out
         except Exception: pass
-    for rnd in range(2):
+    for rnd in range(5):  # cure-loop 429 backoff: changed chunks only, quota may be per-minute
         try:
             mp3, meta = voiceforge_synth(text, VF_VOICE_ID, speaker_boost=False,
                                          fmt="mp3", engine="voiceforge",
@@ -502,12 +502,12 @@ def tts_one(job, attempt=0, force=False):
         except Exception as e:
             with lock: consec_fails[0]+=1
             print(f"tts p{pi+1:02d}c{ci} voiceforge fail r{rnd}: {type(e).__name__} {str(e)[:160]}", flush=True)
-            if rnd == 0: time.sleep(60)
+            if rnd < 4: time.sleep(90*(rnd+1))
     return None
 
 first = tts_one(jobs[0])
 assert first, "SEND_BACK tts first chunk VoiceForge 3.8-inside failed"
-with ThreadPoolExecutor(max_workers=2) as ex:
+with ThreadPoolExecutor(max_workers=1) as ex:  # sequential: never hammer VoiceForge pool
     results = list(ex.map(tts_one, jobs[1:]))
 assert all(results), f"SEND_BACK tts {sum(bool(r) for r in results)+1}/{len(jobs)}"
 print(f"TTS DONE {len(jobs)}/{len(jobs)} model={working[0][0] if working[0] else 'cached'}", flush=True)
