@@ -82,7 +82,9 @@ jobs:
           grep -q 'width=3840' render-qc-cure-v7.txt
           grep -q 'height=2160' render-qc-cure-v7.txt
           grep -q 'duration=605' render-qc-cure-v7.txt
-          python3 qc_gate_v7.py --final final-openai55-cure-v7.mp4
+          set +e; python3 qc_gate_v7.py --final final-openai55-cure-v7.mp4; rc=$?; set -e
+          gh release upload aw-openai55-cure-v7-kenburns qc-final-v7.json -R lentjay-AI-tech/fleet-render-probe --clobber
+          test "$rc" = "0"
           python3 make_package_v7.py
           for t in 1 2 5 9 20 70 140 220 300 400 500 590 603; do ffmpeg -y -v error -ss $t -i final-openai55-cure-v7.mp4 -frames:v 1 -vf scale=960:540 frame-$t.jpg; done
           python3 - <<'PYEOF'
