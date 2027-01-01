@@ -54,7 +54,7 @@ def _cure_pkg_text(_t):
     _t=re.sub(r"The book that tells[^\n]*(\n|$)","",_t)
     _t=re.sub(r"As an Amazon Associate[^\n]*(\n|$)","",_t)
     _t=re.sub(r"FREE first[^\n]*Collapse Scorecard[^\n]*\n\n?","",_t)
-    _t=re.sub(r"Closed for Business tells the full case files[^\n]*\n\n?","",_t)
+    _t=re.sub(r"Closed for Business tells the full case files[^.\n]*8 o'clock\.\s*","",_t)  # strip sell sentence only; hook shares the line in fixes pkg, keep it
     return _PKG_SELL+"\n"+_PKG_SCORE+"\n\n"+_t.lstrip("\n")
 # Synthetic EOF regression (exact 52757046545 shape) must strip clean.
 _syn=_cure_pkg_text("x\nThe book that tells this story best: B. As an Amazon Associate I earn from qualifying purchases.")
