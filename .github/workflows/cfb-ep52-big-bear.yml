@@ -1,5 +1,5 @@
 name: cfb-ep52-big-bear
-# Ep52 Big Bear Dec31 20:00 ET slot, publishAt 2027-01-01T01:00:00Z (shifted 2026-12-29; Ep51 Dec30, Ep53 Jan1, Ep54 Jan2). Prevention 2026-12-29 run 52614999333: prefetch/cache stills, capped retries, checkpoint/resume, timeout split. Public repo: masters AES-encrypted,
+# Ep52 Big Bear Sat Jan2 20:00 ET slot, publishAt 2027-01-03T01:00:00Z. Cure 2027-01-01 judges 80/85/84. Prevention 2026-12-29 run 52614999333: prefetch/cache stills, capped retries, checkpoint/resume, timeout split. Public repo: masters AES-encrypted,
 # secrets only as Actions secrets, never in repo/logs. Orus named voice.
 on:
   workflow_dispatch:
@@ -43,7 +43,7 @@ jobs:
         with: {python-version: "3.12"}
       - name: Install ffmpeg + deps
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip tesseract-ocr
           pip install -q "faster-whisper>=1.1" "av<14" pillow google-auth requests
           ffmpeg -version | head -1; df -h . | tail -1
       - name: Reuse TTS cache (optional)
@@ -90,9 +90,9 @@ jobs:
           cp scripts/cfb_ep52/fixes/ep52-upload-package.json work/bundle/ep52-upload-package.json
           cp scripts/cfb_ep52/fixes/ep52-thumbnail-final.jpg work/bundle/ep52-thumbnail-final.jpg
           cp scripts/cfb_ep52/fixes/visuals.json work/bundle/visuals.json
-          echo "e9cb77b17746cfff2a46ca653fc6d1b44e659935010251ff3e90a1be9edb19dc  work/bundle/ep52-script-fixed.md" | sha256sum -c -
-          echo "33eba51755d1d12b8fdc3fc21d7e0430a82e131f8b2f753ce4e3eef581b1e63a  work/bundle/ep52-upload-package.json" | sha256sum -c -
-          echo "e2ef79396e9975e54e34eb2ae7383fd6829c4e6c900f4d3beae0a964a0c4e195  work/bundle/ep52-thumbnail-final.jpg" | sha256sum -c -
+          echo "187f051c6d63f9965b4ab8ceb2de4814fe86c8a03f8ef5fe10f7160503cd641c  work/bundle/ep52-script-fixed.md" | sha256sum -c -
+          echo "289facfdd92c0a3122e6a78be408d9e656e5e798db4f55bae45a69507ee2fe51  work/bundle/ep52-upload-package.json" | sha256sum -c -
+          echo "73cdface4ec47e5c75cd4dfaadc9edcf2771453a4bb0959502ab24305c93a303  work/bundle/ep52-thumbnail-final.jpg" | sha256sum -c -
           echo "23b4d8045c605a3007c256b794c192353f5b8df498560f1c3f2631bfcb79e179  work/bundle/visuals.json" | sha256sum -c -
           if [ -f tts-cache-in/tts-cache.tar.enc ]; then
             mkdir -p work/tts
@@ -194,7 +194,7 @@ jobs:
           print("PLAYLIST_HAS",vid in [i["snippet"]["resourceId"]["videoId"] for i in pl.get("items",[])])
           v=s.get("https://www.googleapis.com/youtube/v3/videos",params={"part":"snippet,status","id":vid}).json()["items"][0]
           assert v["status"].get("privacyStatus")=="private", v["status"]
-          assert v["status"].get("publishAt")=="2027-01-01T01:00:00Z", v["status"]
+          assert v["status"].get("publishAt")=="2027-01-03T01:00:00Z", v["status"]
           print("FINAL_VERIFY",json.dumps({"id":vid,"privacy":v["status"].get("privacyStatus"),"publishAt":v["status"].get("publishAt"),"madeForKids":v["status"].get("madeForKids"),"thumbnails":list(v["snippet"].get("thumbnails",{}).keys())}))
           PY
           rm -f work/a/final-ep52-4k.mp4
