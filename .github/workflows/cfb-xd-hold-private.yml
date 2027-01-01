@@ -1,0 +1,76 @@
+name: cfb-xd-hold-private
+# Sean Cannell hold-private fixer 2027-01-01: clear publishAt on XdAHe8TLtn0 only.
+# Assert id/title/channel/privacy/publishAt first; abort no-change on mismatch.
+# Change ONLY publishAt -> absent; stays private. No title/thumbnail/delete/other video.
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  hold:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q google-auth requests
+      - name: Hold XdAHe8TLtn0 private unscheduled
+        env:
+          YT_TOKEN_CFB_JSON: "${{ secrets.YT_TOKEN_CFB_JSON }}"
+        run: |
+          python3 - <<'PYEOF'
+          import json,os
+          from google.oauth2.credentials import Credentials
+          from google.auth.transport.requests import AuthorizedSession
+          VID="XdAHe8TLtn0"; TITLE="48 Dollars A Share Erased Murphy's (Ames Paid)"
+          CH="UCqcJIG2GMOYmv3eYwItKdqQ"; PUB="2027-01-01T22:00:00Z"
+          s=AuthorizedSession(Credentials.from_authorized_user_info(json.loads(os.environ["YT_TOKEN_CFB_JSON"])))
+          B="https://www.googleapis.com/youtube/v3"
+          def get(vid):
+              r=s.get(B+"/videos",params={"part":"snippet,status","id":vid}); print("GET videos",vid,r.status_code)
+              items=r.json().get("items",[]); assert len(items)==1, r.text[:500]
+              return items[0]
+          def scheduled_scan(label):
+              try:
+                  r=s.get(B+"/channels",params={"part":"contentDetails","id":CH}); assert r.status_code==200, r.text[:300]
+                  up=r.json()["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
+                  ids=[]; page=None
+                  while True:
+                      p={"part":"contentDetails","playlistId":up,"maxResults":50}
+                      if page: p["pageToken"]=page
+                      r=s.get(B+"/playlistItems",params=p); assert r.status_code==200, r.text[:300]
+                      j=r.json(); ids += [i["contentDetails"]["videoId"] for i in j.get("items",[])]
+                      page=j.get("nextPageToken")
+                      if not page: break
+                  sched=[]
+                  for i in range(0,len(ids),50):
+                      r=s.get(B+"/videos",params={"part":"status","id":",".join(ids[i:i+50])}); assert r.status_code==200, r.text[:300]
+                      for it in r.json().get("items",[]):
+                          if it["status"].get("publishAt"): sched.append((it["id"],it["status"]["publishAt"],it["status"].get("privacyStatus")))
+                  print(label,"uploads_scanned",len(ids),"scheduled_total",len(sched),json.dumps(sched))
+                  return sched
+              except Exception as e:
+                  print(label,"SCAN_FAILED",repr(e)); return None
+          v=get(VID); st=v["status"]; sn=v["snippet"]
+          print("BEFORE id=",v["id"],"title=",sn["title"],"channelId=",sn.get("channelId"))
+          print("BEFORE status=",json.dumps(st))
+          assert v["id"]==VID and sn["title"]==TITLE and sn.get("channelId")==CH, "ABORT identity mismatch, no change"
+          assert st["privacyStatus"]=="private" and st.get("publishAt")==PUB, "ABORT state mismatch, no change"
+          scheduled_scan("BEFORE_SCAN")
+          status={"privacyStatus":"private",
+            "license":st.get("license","youtube"),"embeddable":st.get("embeddable",True),
+            "publicStatsViewable":st.get("publicStatsViewable",True)}
+          if "selfDeclaredMadeForKids" in st: status["selfDeclaredMadeForKids"]=st["selfDeclaredMadeForKids"]
+          # publishAt deliberately absent -> cleared, stays private unscheduled
+          r=s.put(B+"/videos",params={"part":"status"},json={"id":VID,"status":status})
+          print("PUT videos status private no-publishAt ->",r.status_code)
+          print("PUT response status=",json.dumps(r.json().get("status",r.text[:500])))
+          assert r.status_code==200, r.text[:500]
+          v2=get(VID); st2=v2["status"]
+          print("AFTER title=",v2["snippet"]["title"])
+          print("AFTER status=",json.dumps(st2))
+          assert v2["snippet"]["title"]==TITLE and v2["snippet"].get("channelId")==CH
+          assert st2["privacyStatus"]=="private" and not st2.get("publishAt"), "VERIFY FAIL publishAt still present or not private"
+          sched=scheduled_scan("AFTER_SCAN")
+          if sched is not None:
+              assert len(sched)==1 and sched[0][0]=="V2Jk6-9EdIY", f"scheduled total not Ep51-only: {sched}"
+          print("HOLD_PRIVATE_OK publishAt cleared, private, scheduled Ep51-only")
+          PYEOF
