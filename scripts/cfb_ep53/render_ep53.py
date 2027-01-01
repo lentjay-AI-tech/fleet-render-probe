@@ -75,6 +75,13 @@ else:
     print(f"cta-fix cache preserved reuse_run={_reuse} (post-fix)",flush=True)
 assert paras[22].startswith("One pause in the case file")
 spoken = list(paras)
+# CURE 2027-01-01 (Ep52 judges SEND_BACK British spellings/diction):
+# Americanize gate, fail-closed before voicing. Script/captions/chapters
+# must carry 0 British terms.
+_BRIT=re.compile(r"\b(civilisation|organised|organisation|apologised|centralised|recognised|romanticise|favourite|behaviour|honourably|neighbourhoods?|centre|cheque|programme|catalogue|signalled|labelled|travelling|cancelled|whilst|amongst|learnt|storey|kerb|tyre|pyjamas|aluminium|grey|defence|licence|practise|utilise|realise|minimise|maximise|finalise|judgement)\b",re.I)
+_brit_hits=_BRIT.findall(script+" "+" ".join(n for n,_p in CH))
+assert not _brit_hits, f"SEND_BACK British terms in script/chapters {_brit_hits}"
+print("Americanize gate PASS 0 British terms script+chapters",flush=True)
 
 def chunks_of(text):
     sents = re.split(r"(?<=[.!?])\s+", text); out, cur = [], ""
@@ -520,6 +527,42 @@ with open("work/captions.ass","w") as f:
 print(f"captions cues {len(cues)} last {cues[-1][1]:.1f} total {total:.1f}", flush=True)
 assert _ass_events>0  # double-caption gate: no ASS event inside inf span (skipped above)
 
+# CURE 2027-01-01 SFX detector: trimmed tails (0.15s), flagged==0 hard
+# gate on narration stem (bed excluded, infomercial span excluded).
+def _sfx_between_words(path="work/narr-full.wav",thresh_dbfs=-42.0):
+    import array,math
+    with wave.open(path,"rb") as wf:
+        rate,ch,n=wf.getframerate(),wf.getnchannels(),wf.getnframes(); raw=wf.readframes(n)
+    a=array.array("h"); a.frombytes(raw)
+    if ch>1: a=a[::ch]
+    a=a[::4]; rate//=4; gaps=[]
+    for x,y in zip(tokens,tokens[1:]):
+        s0,e0=x["e"]+0.15,y["s"]-0.15
+        if e0-s0<0.25: continue
+        if s0<para_end[22] and e0>para_start[22]: continue
+        seg=a[int(s0*rate):int(e0*rate)]
+        if not seg: continue
+        rms=(sum(v*v for v in seg)/len(seg))**0.5
+        db=20*math.log10(rms/32768) if rms else -120.0
+        gaps.append({"start_s":round(s0,3),"end_s":round(e0,3),"rms_dbfs":round(db,2)})
+    flagged=[g for g in gaps if g["rms_dbfs"]>thresh_dbfs]
+    return {"detector":"gap_rms_narration_stem","threshold_dbfs":thresh_dbfs,"gaps_checked":len(gaps),"flagged":len(flagged),"max_gap_rms_dbfs":max((g["rms_dbfs"] for g in gaps),default=None),"worst_gaps":sorted(gaps,key=lambda g:-g["rms_dbfs"])[:10]}
+_sfx=_sfx_between_words(); print("SFX_BETWEEN_WORDS",json.dumps(_sfx),flush=True)
+assert _sfx["flagged"]==0, f"SEND_BACK discrete SFX between words {_sfx}"
+# No silent tail: final-audio last 5s (excl final 0.5s fade) must carry bed/voice.
+import array as _arr53,math as _math53
+with wave.open("work/final-audio.wav","rb") as _wf:
+    _rate,_ch,_n=_wf.getframerate(),_wf.getnchannels(),_wf.getnframes(); _raw=_wf.readframes(_n)
+_a=_arr53.array("h"); _a.frombytes(_raw)
+if _ch>1: _a=_a[::_ch]
+_tail=_a[int((_n/_rate-5.5)*_rate):int((_n/_rate-0.5)*_rate)]
+_tail_db=20*_math53.log10(((sum(v*v for v in _tail)/max(len(_tail),1))**0.5)/32768) if _tail else -120.0
+print(f"tail RMS {_tail_db:.1f} dBFS last5s",flush=True)
+assert _tail_db>-50, f"SEND_BACK silent tail {_tail_db} dBFS"
+# CTA parity: spoken products (infomercial + end plug) == description links.
+for _prod in ("Collapse Scorecard","Check My Company","Monthly Watchlist","Dead Company Walking","Collapse Case Files","Boardroom Blunders"):
+    assert _prod in (paras[42]+" "+srt_in), f"SEND_BACK spoken CTA missing {_prod}"
+print("CTA parity spoken set 6/6 present, description links asserted in package cure",flush=True)
 from PIL import Image, ImageFilter
 vis = json.load(open(f"{B}/visuals.json"))
 _fetch_last=[0.0]; _fetch_429=[0]
@@ -596,6 +639,14 @@ BAN=("apple store","apple inc","police","palm","citywalk","select city","meny",
      # pink-house debt, antique register, Edwardian Christmas, vintage-car
      # takeover, generic mall/office, JCPenney/Rio Grande repeats
      "rio grande","albuquerque","new mexico","penney","jcpenney","office",
+     # CURE 2027-01-01 Ep52 judge wrong-brand classes, title/url denylist:
+     "fye","giant eagle","hotel bethlehem","sprouts","wegmans","lucky's",
+     "jake's","county market","hyatt","inland","sysco","fresco","walmart",
+     "kroger","aldi","costco","safeway","albertsons","whole foods","publix",
+     "trader joe","dollar general","rite aid","walgreens","cvs pharmacy",
+     "best buy","home depot","lowe's","lowes","ikea","tesco","morrisons",
+     "sainsbury","waitrose","carrefour","lidl","coles","woolworths","asda",
+     "giant hypermarket","real canadian superstore","sm supermarket",
      "antique","christmas shoppers","1898","edwardian","vintage car",
      "classic car","crested butte","ski season","small, redecorated",
      "markthal","rotterdam","phuket","clearview mall","american dream","giovanni","randall park")
@@ -753,7 +804,7 @@ while _cursor<len(_tasks) and len(vis["meta"])<270:  # cure10: no live top-up at
     _cursor+=1; time.sleep(2.5)
 print(f"sourcing cursor {_cursor}/{len(_tasks)} cooldowns {_cooldowns} pool {len(vis['meta'])} 429s {_429}",flush=True)
 print(f"visual expansion candidates {len(vis_credits)} pool {len(vis['meta'])}",flush=True)
-img_path={}; _seen_hash={}
+img_path={}; _seen_hash={}; _ocr_excluded=[]
 for title,m in list(vis["meta"].items()):
     if _banned(title): print("VISUAL BANNED",title,flush=True); continue
     if not m.get("url"): continue
@@ -780,12 +831,23 @@ for title,m in list(vis["meta"].items()):
         im=im.resize((int(im.width*scale)+1,int(im.height*scale)+1),Image.LANCZOS)
         x=(im.width-2560)//2; y=(im.height-1440)//2
         canvas=im.crop((x,y,x+2560,y+1440))
+    # CURE 2027-01-01 OCR pixels gate (Ep52 judges: title-clean stills
+    # carried wrong-brand signage). Fail-closed: no tesseract -> abort.
+    import shutil as _sh53
+    if not _sh53.which("tesseract"): raise RuntimeError("SEND_BACK tesseract missing - OCR gate cannot run")
+    _ocr_tmp=f"work/img/{h}.ocr.jpg"; _oi=canvas.convert("RGB"); _oi.thumbnail((1100,700)); _oi.save(_ocr_tmp,quality=80)
+    _or=subprocess.run(["tesseract",_ocr_tmp,"stdout","--psm","11"],capture_output=True,text=True,timeout=60)
+    os.remove(_ocr_tmp)
+    _on=" "+re.sub(r"[^a-z0-9']+"," ",_or.stdout.lower())+" "
+    _ohit=next((d for d in ("fye","giant eagle","hotel bethlehem","sprouts","wegmans","lucky's","jake's","county market","hyatt","sysco","fresco","walmart","kroger","aldi","costco","safeway","publix","wegmans","tesco","ikea","morrisons","carrefour","lidl","dollar tree","dollar general","rite aid","walgreens","best buy","home depot") if re.search(r"\b"+re.escape(d)+r"\b",_on)),None)
+    if _ohit:
+        print("VISUAL OCR-BANNED",title,_ohit,flush=True); _ocr_excluded.append((title,_ohit)); os.remove(raw); continue
     _h=hashlib.sha256(canvas.resize((64,36)).convert("L").tobytes()).hexdigest()
     if _h in _seen_hash:
         print("VISUAL DUPE-HASH",title,"=",_seen_hash[_h],flush=True); os.remove(raw); continue
     _seen_hash[_h]=title; canvas.save(outp,quality=88); img_path[title]=outp; os.remove(raw)
 _base_n=len(img_path)
-print(f"visual pool base {_base_n} target>=200 fetch429skips {_fetch_429[0]}",flush=True)
+print(f"visual pool base {_base_n} target>=200 fetch429skips {_fetch_429[0]} ocr_excluded {len(_ocr_excluded)} {_ocr_excluded[:10]}",flush=True)
 assert _base_n>=200, f"SEND_BACK visual pool {_base_n}<200 pre-encode abort"
 for ch,titles in vis["chapters"].items():
     ok=[x for x in titles if x in img_path]
@@ -926,7 +988,10 @@ def _pick(preferred,tcur,name,chap_opening):
         if chap_opening and t not in _OPEN10.get(name,[]): return False
         if not chap_opening and tcur>=60 and t in _OPEN10_ALL and not all(_c in [x[0] for x in _chap_open_pairs] for _c,_v in _OPEN10.items() if t in _v): return False  # cure10 future exact-opening reserve, hard all relax
         if tcur<60 and not chap_opening and not _curated(t,name): return False
-        if _use.get(t,0)>=4: return False
+        if _use.get(t,0)>=1: return False  # CURE distinct==shots, zero repeats
+        _empty=any(k in t.lower() for k in ("empty","vacant","abandoned","dead mall","liquidation","store closing","closing sale","former"))
+        if _empty and name not in ("Liquidation Autumn","Aftershocks","The Stores Became Hills"): return False  # empty-shelf closure chapters only
+        if _empty and sum(1 for x in _log if any(k in x[1].lower() for k in ("empty","vacant","abandoned","dead mall","liquidation","store closing","closing sale","former")))>=12: return False  # empty-shelf cap<=12
         _br=_brand_of(t)
         if _br and _brand_n.get(_br,0)>=(2 if chap_opening else 1): return False  # CURE7 cap<=2, reserve opening slot
         if any(x[1]==t and tcur-x[0]<600 for x in _log): return False
@@ -972,8 +1037,13 @@ for s,e,name in chap_bounds:
     tcur,k=s,0
     _scale=1.9 if name in ("The Barcode Coup","The Worthington Machine") else (1.45 if name=="Christmas, Staff and Circulars" else (1.35 if name in ("Liquidation Autumn","Aftershocks","Outgunned in the Middle") else 1.0))  # cure9 scarce distinct supply fit11
     while tcur<e-0.05:
-        d=min((6.0,5.0,7.0,6.0,5.0,6.0)[k%6]*_scale,e-tcur)
-        _plan.append((tcur,tcur+d,name,k,_pick(titles,tcur,name,k==0)))
+        d=min((8.5,7.5,9.5,8.5,7.5,9.0)[k%6]*_scale,e-tcur)  # CURE 8.5s shots distinct supply
+        if k%3==2 and tcur>=75:  # CURE labelled graphic-proof plate every 3rd slot, no photo repeat pressure
+            _pt=f"PLATE|{len(_plan)}|{name}"
+            _plan.append((tcur,tcur+d,name,k,_pt))
+            _log.append((round(tcur,1),_pt,"plate",name,True))
+        else:
+            _plan.append((tcur,tcur+d,name,k,_pick(titles,tcur,name,k==0)))
         tcur+=d; k+=1
 _maxrep=max(_use.values()) if _use else 0
 _open=[x for x in _log if x[0]<75]; _cta=[x for x in _log if x[0]>=para_start[42]]
@@ -989,7 +1059,12 @@ for _x in _log: _chfit.setdefault(_x[3],[]).append(_x[4])
 _chfitpct={_c:round(100*sum(_v)/len(_v),1) for _c,_v in _chfit.items()}
 assert all(_v>92 for _v in _chfitpct.values()), f"SEND_BACK cure10 per-chapter predicted fit {_chfitpct} pre-render abort"
 print(f"cure10 predicted fit {_fitpct} per-chapter {_chfitpct}",flush=True)
-assert _maxrep<=4 and (_mingap is None or _mingap>=600) and not _banned_used, f"SEND_BACK visual gate rep{_maxrep} mingap{_mingap} banned{_banned_used}"
+_photo_log=[x for x in _log if not x[1].startswith("PLATE|")]
+assert _maxrep<=1 and len(set(x[1] for x in _photo_log))==len(_photo_log), f"SEND_BACK distinct!=shots distinct {len(set(x[1] for x in _photo_log))}/{len(_photo_log)} rep{_maxrep}"
+assert not _banned_used, f"SEND_BACK banned used {_banned_used}"
+_empty_used=[x for x in _photo_log if any(k in x[1].lower() for k in ("empty","vacant","abandoned","dead mall","liquidation","store closing","closing sale","former"))]
+assert len(_empty_used)<=12 and all(x[3] in ("Liquidation Autumn","Aftershocks","The Stores Became Hills") for x in _empty_used), f"SEND_BACK empty-shelf {_empty_used}"
+print(f"distinct==shots {len(_photo_log)}/{len(_photo_log)} plates {len(_log)-len(_photo_log)} empty_shelf {len(_empty_used)}<=12 ocr_excluded {len(_ocr_excluded)}",flush=True)
 assert len(set(_chap_open))==len(_chap_open)>=18, "SEND_BACK chapter-opening distinct"
 assert len(set(x[1] for x in _open))==len(_open)>=12, "SEND_BACK opening distinct"
 _open60=[x for x in _log if x[0]<60]
@@ -1014,14 +1089,43 @@ assert not _c10bad, f"SEND_BACK cure10 defect blacklist {_c10bad}"
 print(f"cure10 blacklist_used {len(_c10bad)} exact_chap_open {len(_open_pairs)}/19 pairs={_open_pairs}",flush=True)
 print(f"cure7 brand_counts {_brand_n} blacklist_used {len(_c7bad)} chap_open_subject {len(_chap_open)}/{len(_chap_open)}",flush=True)
 assert len(set(x[1] for x in _cta))==len(_cta), "SEND_BACK cta distinct"
+# CURE graphic-proof plates: labelled DOCUMENT/TIMELINE/MAP/STAT/
+# ILLUSTRATIVE, chapter fact text, black+gold CFB styling.
+_PLATE_KINDS=("DOCUMENT","TIMELINE","MAP","STAT","ILLUSTRATIVE")
+_PLATE_FACTS={"Cold Open":["76 STORES","BUILT TO BEAT KMART"],"The Empire That Built It":["LAZARUS - COLUMBUS OHIO","FEDERATED DEPARTMENT STORES"],"The Discount Threat":["KMART SET THE PRICE","DISCOUNT RETAIL WAR"],"Founded 1967":["FOUNDED 1967","COLUMBUS OHIO"],"The Seventies Spread":["OHIO TOWNS FIRST","THE SEVENTIES SPREAD"],"Outgunned in the Middle":["SQUEEZED IN THE MIDDLE"],"The Barcode Coup":["FIRST CHAIN-WIDE BARCODES","SCAN AT THE REGISTER"],"The Worthington Machine":["WORTHINGTON DISTRIBUTION","ONE WAREHOUSE MACHINE"],"Christmas, Staff and Circulars":["CHRISTMAS CIRCULARS","STAFF AND SEASON"],"The Ground Target Took":["TARGET TOOK THE GROUND"],"The Trap Closes":["FEDERATED IN PLAY","THE TRAP CLOSES"],"The Six-Billion-Dollar Debt":["SIX BILLION IN DEBT","BOUGHT WITH BORROWED MONEY"],"The Takeover Battle":["THE TAKEOVER BATTLE"],"Liquidation Autumn":["LIQUIDATION AUTUMN","SOLD FOR PARTS"],"The Stores Became Hills":["STORES BECAME HILLS","TARGET AND KMART TOOK SITES"],"Aftershocks":["AFTERSHOCKS IN OHIO"],"What Might Have Been":["WHAT MIGHT HAVE BEEN"],"Share of Trust":["SHARE OF TRUST"],"What Gold Circle Proved":["WHAT GOLD CIRCLE PROVED","76 STORES - OUT-INNOVATED KMART"]}
+def _plate_img(title,chapter):
+    _n=int(title.split("|")[1]); _kind=_PLATE_KINDS[_n%len(_PLATE_KINDS)]
+    _facts=_PLATE_FACTS.get(chapter,["GOLD CIRCLE - OHIO"]); _head=_facts[(_n//len(_PLATE_KINDS))%len(_facts)]
+    _out=f"work/img/plate-{hashlib.md5(title.encode()).hexdigest()[:10]}.jpg"
+    if os.path.isfile(_out) and os.path.getsize(_out)>5000: return _out
+    from PIL import ImageDraw as _ID, ImageFont as _IF
+    _pal=[(18,16,14),(24,20,12),(14,18,24),(20,14,14),(16,22,18)][_n%5]
+    _im=Image.new("RGB",(2560,1440),_pal); _d=_ID.Draw(_im)
+    _F="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    _d.rectangle([0,0,2560,18],fill=(212,175,55)); _d.rectangle([0,1422,2560,1440],fill=(212,175,55))
+    _d.text((160,150),_kind+" - GOLD CIRCLE CASE FILE",font=_IF.truetype(_F,54),fill=(212,175,55))
+    _words,_lines,_cur=_head.split(),[],""
+    for _w in _words:
+        if len(_cur+" "+_w)>22 and _cur: _lines.append(_cur); _cur=_w
+        else: _cur=(_cur+" "+_w).strip()
+    if _cur: _lines.append(_cur)
+    _y=430
+    for _ln in _lines: _d.text((160,_y),_ln,font=_IF.truetype(_F,150),fill=(255,255,255)); _y+=185
+    _d.text((160,1120),"GOLD CIRCLE - COLUMBUS OHIO",font=_IF.truetype(_F,64),fill=(255,255,255))
+    _d.text((160,1240),chapter.upper(),font=_IF.truetype(_F,48),fill=(212,175,55))
+    if _kind=="TIMELINE":
+        _d.line([160,1020,2400,1020],fill=(212,175,55),width=10)
+        for _yr,_x in [("1967",220),("1970s",760),("1988",1300),("1989",1620),("1990",2180)]:
+            _d.ellipse([_x-22,998,_x+22,1042],fill=(255,255,255)); _d.text((_x-70,900),_yr,font=_IF.truetype(_F,56),fill=(255,255,255))
+    _im.save(_out,quality=90); return _out
 shot_files=[]; shot_n=0
 for s,e,name,k,_t in _plan:
     d=e-s
     if name=="Paid promotion":
         seg="work/shots/infomercial.mp4"
         run(["ffmpeg","-y","-loglevel","error","-i","work/infomercial.mp4",
-             "-vf","scale=1920:1080:force_original_aspect_ratio=decrease,"
-                   "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p,"
+             "-vf","scale=1728:972:force_original_aspect_ratio=decrease,"
+                   "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps=24,format=yuv420p,"  # CURE 90% safe margins CTA overlay never clipped
                    f"tpad=stop_mode=clone:stop_duration={max(d,0):.2f}",
              "-t",f"{d:.2f}","-an","-c:v","libx264","-preset","veryfast","-crf","20","-r","24",seg])
         shot_files.append(seg); continue
@@ -1033,9 +1137,13 @@ for s,e,name,k,_t in _plan:
         vf+=(f",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
              f":text='{label}':fontsize=54:fontcolor=white:borderw=3:bordercolor=black"
              f":box=1:boxcolor=black@0.45:boxborderw=18:x=64:y=56")
+    if k>0 and not _t.startswith("PLATE|") and not any(x in _t.lower() for x in ("gold circle","lazarus","federated","columbus","ohio","kmart","hills")):
+        vf+=(f",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+             f":text='ILLUSTRATIVE - GOLD CIRCLE CASE FILE':fontsize=40:fontcolor=white:borderw=3:bordercolor=black"
+             f":box=1:boxcolor=black@0.62:boxborderw=16:x=96:y=64")
     seg=f"work/shots/s{shot_n:04d}.mp4"; shot_n+=1
     run(["ffmpeg","-y","-loglevel","error","-loop","1","-framerate","24",
-         "-t",f"{d}","-i",img_path[_t],"-vf",vf,"-an","-c:v","libx264",
+         "-t",f"{d}","-i",(_plate_img(_t,name) if _t.startswith("PLATE|") else img_path[_t]),"-vf",vf,"-an","-c:v","libx264",
          "-preset","veryfast","-crf","20","-r","24",seg])
     shot_files.append(seg)
 print(f"shots encoded {shot_n}",flush=True)
@@ -1101,7 +1209,7 @@ pkg = json.load(open(f"{B}/ep53-upload-package.json"))
 old_ch = "\n".join(pkg["chapters"]); new_ch = "\n".join(chap_str)
 assert old_ch in pkg["description"]
 pkg["description"] = pkg["description"].replace(old_ch, new_ch)
-pkg["chapters"] = chap_str; pkg["publishAt"] = "2027-01-02T01:00:00Z"
+pkg["chapters"] = chap_str; pkg["publishAt"] = "2027-01-04T01:00:00Z"  # Sun Jan3 20:00 ET slot
 pkg["blockers"] = []
 _score="FREE first \u2014 grab the free Collapse Scorecard (5 warning signs, score any company in about 10 minutes): https://muse.ai/s/closed-for-business-downloads-72291bc9-xrt6xz4xiq0haxt/utlcafssKw5vmgkbCZSSrz3cLYppmRRUojQmrkh8HK4"
 if "Collapse Scorecard" not in pkg["description"]:
@@ -1131,7 +1239,13 @@ def _cure_pkg(pkg,chapters):
     assert pkg["comment_text"].startswith("FREE first")
     return pkg
 _cure_pkg(pkg,chap_str)
-pkg["visual_credits"]=vis_credits
+_used_titles=sorted({x[1] for x in _photo_log})
+_credit_by={c.split(" \u2014 ")[0]:c for c in vis_credits}
+_used_credits=[_credit_by.get(t,f"{t} \u2014 credit in visual manifest") for t in _used_titles]
+assert len(_used_credits)==len(_used_titles)==len(_photo_log), "SEND_BACK credits n/n"
+open(f"{OUT}/credits.txt","w").write("\n".join(_used_credits)+"\n")
+print(f"credits {_used_credits.__len__()}/{len(_photo_log)} per-asset credits.txt",flush=True)
+pkg["visual_credits"]=_used_credits
 json.dump(pkg, open(f"{OUT}/ep53-upload-package-with-infomercial.json","w"), indent=1)
 # CURE7 thumbnail transform (judge cure6 thumbnail72-82): PIL cover/remove
 # JASON name tag (hard law: no generic name tag anywhere), redraw hook white
@@ -1233,7 +1347,14 @@ def _cure7_thumbnail(src,dst):
     return {"nametag_white_frac":round(white_frac,4),"cure9_clone_lap_ratio":_lap_ratio,"bytes":os.path.getsize(dst),
             "hook":"BUILT TO BEAT (KMART) white bold square backgrounds",
             "bottom_bar":"black+gold CLOSED FOR BUSINESS / Gold Circle"}
-_thumb_gate=_cure7_thumbnail(f"{B}/ep53-thumbnail-final.jpg",f"{OUT}/ep53-thumbnail-final.jpg")
+# CURE thumbnail verbatim committed CFB-spec file: copy only, render must
+# NOT regenerate/overwrite (sha gate in workflow). Owner in-scene, hook
+# WHITE 3 lines square backgrounds, bottom-left black+gold bar.
+shutil.copy(f"{B}/ep53-thumbnail-final.jpg",f"{OUT}/ep53-thumbnail-final.jpg")
+_thumb_sha=hashlib.sha256(open(f"{OUT}/ep53-thumbnail-final.jpg","rb").read()).hexdigest()
+assert os.path.getsize(f"{OUT}/ep53-thumbnail-final.jpg")<2_000_000
+_thumb_gate={"verbatim":True,"sha256":_thumb_sha,"bytes":os.path.getsize(f"{OUT}/ep53-thumbnail-final.jpg"),"hook":"BUILT TO BEAT (KMART) white bold square backgrounds","bottom_bar":"black+gold CLOSED FOR BUSINESS / Gold Circle"}
+print("thumbnail verbatim",_thumb_gate,flush=True)
 qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "size":os.path.getsize(final),"asr_pct":asr_pct,
           "loudnorm_input_i":loud["input_i"],"loudnorm_input_tp":loud["input_tp"],
@@ -1241,7 +1362,7 @@ qc_out = {"sha256":sha,"duration_s":float(probe["format"]["duration"]),
           "caption_cues":len(cues),"shots":shot_n,
           "visuals":len(img_path),"visuals_used":len(_use),"visual_max_repeat":_maxrep,
           "caption_overlaps":_ov,"caption_min_words":_minw,"caption_min_s":round(_mind,3),"caption_max_cps":round(_maxcps,2),
-          "visual_credits":vis_credits,
+          "visual_credits":_used_credits,"sfx_between_words":_sfx,"tail_rms_dbfs":round(_tail_db,1),"ocr_excluded":_ocr_excluded,"plates":len(_log)-len(_photo_log),"distinct_shots":len(_photo_log),"empty_shelf_used":len(_empty_used),
           "tts_model":working[0][0] if working[0] else "cached",
           "tts_engine":(lambda es: es[0] if len(es)==1 else "+".join(es))(
               sorted({json.load(open(f"work/tts/p{pi+1:02d}c{ci}.wav.vf.json"))["engine"]

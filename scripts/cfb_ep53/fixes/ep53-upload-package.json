@@ -1,0 +1,68 @@
+{
+ "ai_disclosure": true,
+ "category_id": "27",
+ "channel_id": "UCqcJIG2GMOYmv3eYwItKdqQ",
+ "comment_text": "Collapse Case Files, Volume Eleven ($29): https://buy.stripe.com/fZu7sM9NXgOkg9M0rbbMQ0l\nBoardroom Blunders checklist ($19): https://buy.stripe.com/eVqdRa7FPeGc2iW2zjbMQ05\nVolume Eleven + Checklist bundle ($39): https://buy.stripe.com/cNi3cw2lvbu0cXA2zjbMQ0m",
+ "description": "Closed for Business \u2014 a new dead-company case file every night at 8. Subscribe so you never miss one.\n\nGold Circle was built in Columbus in nineteen sixty-seven by Federated Department Stores to beat Kmart at its own game \u2014 seventy-six stores, the first chain-wide barcode scanning in American discount retail, and a formula that held its towns at Kmart's peak. Then Federated was bought with borrowed money, and Gold Circle was sold for parts: its stores became Hills, Target and Kmart locations in a single season. This is the full case file.\n\nCollapse Case Files, Volume Eleven ($29): https://buy.stripe.com/fZu7sM9NXgOkg9M0rbbMQ0l\nBoardroom Blunders checklist ($19): https://buy.stripe.com/eVqdRa7FPeGc2iW2zjbMQ05\nVolume Eleven + Checklist bundle ($39): https://buy.stripe.com/cNi3cw2lvbu0cXA2zjbMQ0m\n\nCHAPTERS\n0:00 Cold Open\n2:11 The Empire That Built It\n3:11 The Discount Threat\n4:09 Founded 1967\n6:03 The Seventies Spread\n7:43 Outgunned in the Middle\n9:26 The Barcode Coup\n11:12 The Worthington Machine\n12:54 Christmas, Staff and Circulars\n15:19 The Ground Target Took\n16:27 The Trap Closes\n18:59 The Six-Billion-Dollar Debt\n23:55 Liquidation Autumn\n26:34 The Stores Became Hills\n28:38 Aftershocks\n31:04 What Might Have Been\n34:06 Share of Trust\n36:07 What Gold Circle Proved\n\nNEXT EPISODE: Lazarus \u2014 the house that built Federated, and the empire Gold Circle's parent came from.\n\nPhoto and footage credits: Wikimedia Commons / Openverse / Internet Archive (CC BY / CC BY-SA / CC0 / public domain). Full per-asset credits in the production package.\n\nNewark AI Audits \u2014 Is AI recommending your competitors instead of you? Get found by AI search: https://justjay472026.github.io/newark-ai-audits/ \u2014 call 740-258-4752",
+ "made_for_kids": false,
+ "playlist_id": "PLT41D7aO35xQ",
+ "playlist_name": "Dead Retailers",
+ "privacy": "private",
+ "tags": [
+  "gold circle stores",
+  "gold circle columbus",
+  "federated department stores",
+  "dead retailers",
+  "discount store history",
+  "kmart history",
+  "hills department stores",
+  "columbus ohio",
+  "ohio history",
+  "retail documentary",
+  "business documentary",
+  "closed for business",
+  "barcode scanning history",
+  "campeau corporation",
+  "defunct discount stores",
+  "ohio retail"
+ ],
+ "title": "Gold Circle Had 76 Stores and Out-Innovated Kmart. Then Its Parent Sold It for Parts.",
+ "end_screen": {
+  "required": true,
+  "window": "final_20s",
+  "elements": [
+   {
+    "type": "playlist",
+    "playlist_id": "PLT41D7aO35xQ",
+    "playlist_name": "Dead Retailers"
+   },
+   {
+    "type": "subscribe"
+   }
+  ],
+  "status": "specified_not_applied_studio_required",
+  "hold_if_missing": true
+ },
+ "chapters": [
+  "0:00 Cold Open",
+  "2:11 The Empire That Built It",
+  "3:11 The Discount Threat",
+  "4:09 Founded 1967",
+  "6:03 The Seventies Spread",
+  "7:43 Outgunned in the Middle",
+  "9:26 The Barcode Coup",
+  "11:12 The Worthington Machine",
+  "12:54 Christmas, Staff and Circulars",
+  "15:19 The Ground Target Took",
+  "16:27 The Trap Closes",
+  "18:59 The Six-Billion-Dollar Debt",
+  "23:55 Liquidation Autumn",
+  "26:34 The Stores Became Hills",
+  "28:38 Aftershocks",
+  "31:04 What Might Have Been",
+  "34:06 Share of Trust",
+  "36:07 What Gold Circle Proved"
+ ],
+ "publishAt": "2027-01-04T01:00:00Z",
+ "paid_promotion": true
+}

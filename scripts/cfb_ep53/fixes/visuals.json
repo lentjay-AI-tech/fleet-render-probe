@@ -1,0 +1,413 @@
+{
+ "meta": {
+  "gold-circle-morse-rd-1989": {
+   "url": "local:img/gold-circle-morse-rd-1989.jpg"
+  },
+  "gold-circle-olentangy-1989": {
+   "url": "local:img/gold-circle-olentangy-1989.jpg"
+  },
+  "gold-circle-olentangy-2": {
+   "url": "local:img/gold-circle-olentangy-2.jpg"
+  },
+  "gold-circle-olentangy-3": {
+   "url": "local:img/gold-circle-olentangy-3.jpg"
+  },
+  "gold-circle-westerville": {
+   "url": "local:img/gold-circle-westerville.jpg"
+  },
+  "gold-circle-westerville-2": {
+   "url": "local:img/gold-circle-westerville-2.jpg"
+  },
+  "gold-circle-logo": {
+   "url": "local:img/gold-circle-logo.png"
+  },
+  "lazarus-columbus": {
+   "url": "local:img/lazarus-columbus.jpg"
+  },
+  "department-store-era": {
+   "url": "local:img/department-store-era.jpg"
+  },
+  "shopping-mall-1970s": {
+   "url": "local:img/shopping-mall-1970s.jpg"
+  },
+  "distribution-warehouse": {
+   "url": "local:img/distribution-warehouse.jpg"
+  },
+  "barcode-checkout": {
+   "url": "local:img/barcode-checkout.jpg"
+  },
+  "store-aisle-era": {
+   "url": "local:img/store-aisle-era.jpg"
+  },
+  "christmas-retail": {
+   "url": "local:img/christmas-retail.jpg"
+  },
+  "toronto-takeover": {
+   "url": "local:img/toronto-takeover.jpg"
+  },
+  "liquidation-sale": {
+   "url": "local:img/liquidation-sale.jpg"
+  },
+  "columbus-today": {
+   "url": "local:img/columbus-today.jpg"
+  },
+  "target-store": {
+   "url": "local:img/target-store.jpg"
+  },
+  "discount-rivals-1962": {
+   "url": "local:img/discount-rivals-1962.jpg"
+  },
+  "newspaper-circulars": {
+   "url": "local:img/newspaper-circulars.jpg"
+  },
+  "kmart-empty-interior": {
+   "url": "local:img/kmart-empty-interior.jpg"
+  },
+  "stockroom-era": {
+   "url": "local:img/stockroom-era.jpg"
+  }
+ },
+ "chapters": {
+  "1": [
+   "gold-circle-morse-rd-1989",
+   "gold-circle-olentangy-1989",
+   "gold-circle-westerville",
+   "gold-circle-logo",
+   "barcode-checkout",
+   "kmart-empty-interior"
+  ],
+  "2": [
+   "lazarus-columbus",
+   "columbus-today",
+   "department-store-era",
+   "store-aisle-era",
+   "gold-circle-logo",
+   "gold-circle-morse-rd-1989"
+  ],
+  "3": [
+   "discount-rivals-1962",
+   "kmart-empty-interior",
+   "target-store",
+   "department-store-era",
+   "store-aisle-era",
+   "newspaper-circulars"
+  ],
+  "4": [
+   "gold-circle-olentangy-1989",
+   "gold-circle-westerville",
+   "gold-circle-morse-rd-1989",
+   "gold-circle-logo",
+   "store-aisle-era",
+   "department-store-era"
+  ],
+  "5": [
+   "shopping-mall-1970s",
+   "store-aisle-era",
+   "christmas-retail",
+   "department-store-era",
+   "gold-circle-olentangy-2",
+   "gold-circle-westerville-2"
+  ],
+  "6": [
+   "discount-rivals-1962",
+   "target-store",
+   "kmart-empty-interior",
+   "store-aisle-era",
+   "newspaper-circulars",
+   "stockroom-era"
+  ],
+  "7": [
+   "barcode-checkout",
+   "store-aisle-era",
+   "stockroom-era",
+   "distribution-warehouse",
+   "department-store-era",
+   "gold-circle-logo"
+  ],
+  "8": [
+   "distribution-warehouse",
+   "stockroom-era",
+   "barcode-checkout",
+   "store-aisle-era",
+   "columbus-today",
+   "department-store-era"
+  ],
+  "9": [
+   "christmas-retail",
+   "newspaper-circulars",
+   "store-aisle-era",
+   "department-store-era",
+   "shopping-mall-1970s",
+   "gold-circle-morse-rd-1989"
+  ],
+  "10": [
+   "target-store",
+   "shopping-mall-1970s",
+   "store-aisle-era",
+   "department-store-era",
+   "discount-rivals-1962",
+   "gold-circle-olentangy-3"
+  ],
+  "11": [
+   "toronto-takeover",
+   "department-store-era",
+   "lazarus-columbus",
+   "newspaper-circulars",
+   "kmart-empty-interior",
+   "stockroom-era"
+  ],
+  "12": [
+   "toronto-takeover",
+   "lazarus-columbus",
+   "department-store-era",
+   "newspaper-circulars",
+   "distribution-warehouse",
+   "gold-circle-logo"
+  ],
+  "13": [
+   "liquidation-sale",
+   "kmart-empty-interior",
+   "gold-circle-morse-rd-1989",
+   "gold-circle-olentangy-1989",
+   "gold-circle-westerville",
+   "newspaper-circulars"
+  ],
+  "14": [
+   "kmart-empty-interior",
+   "target-store",
+   "gold-circle-olentangy-2",
+   "gold-circle-westerville-2",
+   "gold-circle-morse-rd-1989",
+   "columbus-today"
+  ],
+  "15": [
+   "liquidation-sale",
+   "shopping-mall-1970s",
+   "columbus-today",
+   "target-store",
+   "department-store-era",
+   "store-aisle-era"
+  ],
+  "16": [
+   "barcode-checkout",
+   "target-store",
+   "store-aisle-era",
+   "stockroom-era",
+   "shopping-mall-1970s",
+   "gold-circle-logo"
+  ],
+  "17": [
+   "store-aisle-era",
+   "christmas-retail",
+   "department-store-era",
+   "gold-circle-morse-rd-1989",
+   "gold-circle-westerville",
+   "columbus-today"
+  ],
+  "18": [
+   "gold-circle-logo",
+   "gold-circle-morse-rd-1989",
+   "gold-circle-olentangy-1989",
+   "gold-circle-westerville",
+   "lazarus-columbus",
+   "columbus-today"
+  ]
+ },
+ "credits": {
+  "lazarus-columbus": {
+   "file": "lazarus-columbus.jpg",
+   "license": "CC BY-SA 2.0",
+   "artist": "Warren LeMay",
+   "source": "Wikimedia Commons",
+   "source_url": "https://upload.wikimedia.org/wikipedia/commons/e/e9/Downtown_Dayton_from_Grafton_Hill%2C_Dayton%2C_OH.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+   "title": "File:Downtown Dayton from Grafton Hill, Dayton, OH.jpg",
+   "w": 4032,
+   "h": 3024,
+   "bytes": 1137219,
+   "winning_query": "downtown Columbus Ohio 1960s",
+   "winning_worker": 3
+  },
+  "department-store-era": {
+   "file": "department-store-era.jpg",
+   "license": "CC BY 2.0",
+   "artist": "Phillip Pessar",
+   "source": "Wikimedia Commons",
+   "source_url": "https://upload.wikimedia.org/wikipedia/commons/3/3a/Apple_Store_Dadeland_Mall%2C_Miami_2023_-_Exterior_with_police_car.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+   "title": "File:Apple Store Dadeland Mall, Miami 2023 - Exterior with police car.jpg",
+   "w": 4032,
+   "h": 3024,
+   "bytes": 726715,
+   "winning_query": "downtown department store exterior",
+   "winning_worker": 3
+  },
+  "shopping-mall-1970s": {
+   "file": "shopping-mall-1970s.jpg",
+   "license": "CC BY-SA 4.0",
+   "artist": "Szeremeta",
+   "source": "Wikimedia Commons",
+   "source_url": "https://upload.wikimedia.org/wikipedia/commons/5/5b/ShopRite_at_Wall_Towne_Center%2C_Wall_Township%2C_August_2025_%28Aerial_2%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+   "title": "File:ShopRite at Wall Towne Center, Wall Township, August 2025 (Aerial 2).jpg",
+   "w": 12288,
+   "h": 8192,
+   "bytes": 860942,
+   "winning_query": "shopping center parking lot aerial",
+   "winning_worker": 3
+  },
+  "distribution-warehouse": {
+   "file": "distribution-warehouse.jpg",
+   "license": "Public domain",
+   "artist": "U.S. Department of Agriculture\n\nLance Cheung",
+   "source": "Wikimedia Commons",
+   "source_url": "https://upload.wikimedia.org/wikipedia/commons/e/e2/20150916-OSEC-LSC-0137_%2821450664470%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+   "title": "File:20150916-OSEC-LSC-0137 (21450664470).jpg",
+   "w": 7360,
+   "h": 4912,
+   "bytes": 819450,
+   "winning_query": "distribution center warehouse trucks",
+   "winning_worker": 1
+  },
+  "barcode-checkout": {
+   "file": "barcode-checkout.jpg",
+   "license": "CC BY-SA 4.0",
+   "artist": "Wolfmann",
+   "source": "Wikimedia Commons",
+   "source_url": "https://upload.wikimedia.org/wikipedia/commons/8/87/Self-service_check-out_Barcode_scanning_Payment_machine_Grocery_store_%28Selvbetjent_kasse_Skanning_Betalingsautomat%29_Interior_etc_Meny_Supermarket_Industrivegen_Os%C3%B8yro_Norway_2019-11-28_DSC01146.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+   "title": "File:Self-service check-out Barcode scanning Payment machine Grocery store (Selvbetjent kasse Skanning Betalingsautomat) Interior etc Meny Supermarket Industrivegen Os\u00f8yro Norway 2019-11-28 DSC01146.jpg",
+   "w": 5472,
+   "h": 3648,
+   "bytes": 729659,
+   "winning_query": "barcode scanning checkout",
+   "winning_worker": 3
+  },
+  "store-aisle-era": {
+   "file": "store-aisle-era.jpg",
+   "license": "CC BY-SA 3.0",
+   "artist": "Daniel Case",
+   "source": "Wikimedia Commons",
+   "source_url": "https://upload.wikimedia.org/wikipedia/commons/2/2d/Endcaps_at_a_Wal-Mart.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+   "title": "File:Endcaps at a Wal-Mart.jpg",
+   "w": 4872,
+   "h": 3624,
+   "bytes": 883314,
+   "winning_query": "discount store interior shelves",
+   "winning_worker": 3
+  },
+  "christmas-retail": {
+   "file": "christmas-retail.jpg",
+   "license": "CC BY-SA 3.0",
+   "artist": "Nomu420",
+   "source": "Wikimedia Commons",
+   "source_url": "https://upload.wikimedia.org/wikipedia/commons/d/d1/Saket_mall_christmas_decoration_02.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+   "title": "File:Saket mall christmas decoration 02.JPG",
+   "w": 5184,
+   "h": 3456,
+   "bytes": 809080,
+   "winning_query": "Christmas shoppers mall",
+   "winning_worker": 3
+  },
+  "toronto-takeover": {
+   "file": "toronto-takeover.jpg",
+   "license": "CC BY-SA 3.0",
+   "artist": "Martin St-Amant (S23678)",
+   "source": "Wikimedia Commons",
+   "source_url": "https://upload.wikimedia.org/wikipedia/commons/b/b6/122_-_Toronto_-_Septembre_2009.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+   "title": "File:122 - Toronto - Septembre 2009.jpg",
+   "w": 16700,
+   "h": 4478,
+   "bytes": 180704,
+   "winning_query": "Toronto skyline CN Tower",
+   "winning_worker": 1
+  },
+  "liquidation-sale": {
+   "file": "liquidation-sale.jpg",
+   "license": "CC BY-SA 4.0",
+   "artist": "Sikander Iqbal",
+   "source": "Wikimedia Commons",
+   "source_url": "https://upload.wikimedia.org/wikipedia/commons/4/45/Hudson%27s_Bay_-_Store_closing_sale_-_20250524_-_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+   "title": "File:Hudson's Bay - Store closing sale - 20250524 - 01.jpg",
+   "w": 4080,
+   "h": 3072,
+   "bytes": 499189,
+   "winning_query": "store closing sale signs",
+   "winning_worker": 1
+  },
+  "columbus-today": {
+   "file": "columbus-today.jpg",
+   "license": "CC BY 2.0",
+   "artist": "pasa47",
+   "source": "Wikimedia Commons",
+   "source_url": "https://upload.wikimedia.org/wikipedia/commons/2/2b/Columbus_Skyline_Panorama.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+   "title": "File:Columbus Skyline Panorama.jpg",
+   "w": 15600,
+   "h": 4691,
+   "bytes": 235219,
+   "winning_query": "Columbus Ohio skyline",
+   "winning_worker": 1
+  },
+  "target-store": {
+   "file": "target-store.jpg",
+   "license": "CC BY 4.0",
+   "artist": "G. Edward Johnson",
+   "source": "Wikimedia Commons",
+   "source_url": "https://upload.wikimedia.org/wikipedia/commons/b/b5/Village_Shops_at_Paradise_Beach_from_road_Indiatlantic_FL_2023-02-17_07-23-52.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+   "title": "File:Village Shops at Paradise Beach from road Indiatlantic FL 2023-02-17 07-23-52.jpg",
+   "w": 8256,
+   "h": 4128,
+   "bytes": 443754,
+   "winning_query": "retail strip mall storefronts",
+   "winning_worker": 3
+  },
+  "discount-rivals-1962": {
+   "file": "discount-rivals-1962.jpg",
+   "license": "Public domain",
+   "artist": "",
+   "source": "Wikimedia Commons",
+   "source_url": "",
+   "title": "S. S. Kresge Co. storefront (Kmart parent), era photo",
+   "w": 5876,
+   "h": 4740,
+   "bytes": 665621,
+   "winning_query": "Kresge store (manual swap after visual QA: original winner was an empty modern Kmart interior)",
+   "winning_worker": 3
+  },
+  "newspaper-circulars": {
+   "file": "newspaper-circulars.jpg",
+   "license": "Public domain",
+   "artist": "Miscellaneous Items in High Demand, PPOC, Library of Congress",
+   "source": "Wikimedia Commons",
+   "source_url": "https://upload.wikimedia.org/wikipedia/commons/1/14/Interior_view_of_newspaper_delivery_room_showing_man_taking_stack_of_newspapers_from_machine%29_-_World-Telegram_photo_LCCN95506971.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+   "title": "File:Interior view of newspaper delivery room showing man taking stack of newspapers from machine) - World-Telegram photo LCCN95506971.jpg",
+   "w": 4096,
+   "h": 3262,
+   "bytes": 460159,
+   "winning_query": "newspapers stack",
+   "winning_worker": 3
+  },
+  "kmart-empty-interior": {
+   "file": "kmart-empty-interior.jpg",
+   "license": "CC BY-SA 4.0",
+   "artist": "",
+   "source": "Wikimedia Commons",
+   "source_url": "",
+   "title": "Empty Kmart interior (generic ruin still)",
+   "w": 8160,
+   "h": 6120,
+   "bytes": 411905,
+   "winning_query": "Kmart (reclassed generic after visual QA)",
+   "winning_worker": 1
+  },
+  "stockroom-era": {
+   "file": "stockroom-era.jpg",
+   "license": "Public domain",
+   "artist": "",
+   "source": "Wikimedia Commons",
+   "source_url": "",
+   "title": "Department-store stockroom, era photo (generic)",
+   "w": 1660,
+   "h": 1040,
+   "bytes": 298179,
+   "winning_query": "Lazarus department store Columbus Ohio candidate w1 (visual QA: stockroom, not Lazarus storefront \u2014 generic)",
+   "winning_worker": 1
+  }
+ }
+}

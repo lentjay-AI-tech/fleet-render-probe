@@ -28,7 +28,7 @@ def _cure_pkg(pkg,chapters):
 _cure_pkg(pkg,pkg["chapters"])
 assert "Collapse Scorecard" in pkg["description"] and pkg["comment_text"].startswith("FREE first")
 assert pkg.get("end_screen",{}).get("required") is True
-assert pkg["privacy"]=="private" and pkg["publishAt"]=="2027-01-02T01:00:00Z"
+assert pkg["privacy"]=="private" and pkg["publishAt"]=="2027-01-04T01:00:00Z"
 assert pkg["ai_disclosure"] is True and pkg["made_for_kids"] is False and pkg["paid_promotion"] is True
 video=f"{W}/final-ep53-4k.mp4"; thumb=f"{W}/ep53-thumbnail-final.jpg"; caps=f"{W}/ep53-captions-with-infomercial.srt"
 for p in (video,thumb,caps): assert os.path.getsize(p)>1000,p

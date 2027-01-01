@@ -1,12 +1,13 @@
 name: cfb-ep53-gold-circle
-# Ep53 Gold Circle Jan1 2027 20:00 ET slot, publishAt 2027-01-02T01:00:00Z. Public repo: masters AES-encrypted,
+# Ep53 Gold Circle Sun Jan3 2027 20:00 ET slot, publishAt 2027-01-04T01:00:00Z. Cure 2027-01-01 Ep52 judge defect classes. Bundle assembled from committed fixes/ (old enc bundle undecryptable, original EP53_PACKET_PASS deleted Dec29). Public repo: masters AES-encrypted,
 # secrets only as Actions secrets, never in repo/logs. Orus named voice.
 on:
   workflow_dispatch:
     inputs:
-      mode: {description: "render|upload", required: true, type: string, default: "render"}
+      mode: {description: "prefetch|render|upload", required: true, type: string, default: "render"}
       render_run_id: {description: "render run id (upload mode)", required: false, type: string, default: ""}
       reuse_tts_run_id: {description: "prior render run id with tts cache", required: false, type: string, default: ""}
+      allow_fresh_tts: {description: "true only for intentional full revoice after quota reset", required: false, type: string, default: "false"}
 concurrency: {group: cfb-ep53, cancel-in-progress: false}
 permissions: {contents: read, actions: read}
 jobs:
@@ -36,16 +37,21 @@ jobs:
           echo "secret-presence gate PASS (values not printed)"
       - name: Prevention gate inputs + judge verdict exists (upload)
         run: |
-          case "${{ inputs.mode }}" in render|upload) ;; *) echo "::error::mode must be render|upload"; exit 1;; esac
+          case "${{ inputs.mode }}" in prefetch|render|upload) ;; *) echo "::error::mode must be prefetch|render|upload"; exit 1;; esac
           if [ "${{ inputs.mode }}" = upload ]; then
             case "${{ inputs.render_run_id }}" in ''|*[!0-9]*) echo "::error::upload requires numeric render_run_id"; exit 1;; esac
             test -f "scripts/cfb_ep53/judge-verdict-${{ inputs.render_run_id }}.json" || { echo "::error::no committed judge verdict for render ${{ inputs.render_run_id }} - upload barred until PASS >90 every part"; exit 1; }
           fi
+      - name: Guard TTS cache reuse (prevention gate, VoiceForge quota)
+        if: inputs.mode == 'render' && inputs.reuse_tts_run_id == '' && inputs.allow_fresh_tts != 'true'
+        run: |
+          echo "::error::render without reuse_tts_run_id revoices all chunks and burns VoiceForge quota. Pass reuse_tts_run_id or allow_fresh_tts=true (only after quota reset, Ep52 first)."
+          exit 1
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - name: Install ffmpeg + deps
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core unzip tesseract-ocr
           pip install -q "faster-whisper>=1.1" "av<14" pillow google-auth requests
           ffmpeg -version | head -1; df -h . | tail -1
       - name: Reuse TTS cache (optional)
@@ -56,6 +62,21 @@ jobs:
           run-id: ${{ inputs.reuse_tts_run_id }}
           github-token: ${{ github.token }}
           path: tts-cache-in
+      - name: Pool proof prefetch Ep53 (no TTS, no render)
+        if: inputs.mode == 'prefetch'
+        run: |
+          set -euo pipefail
+          mkdir -p work/bundle
+          cp -r scripts/cfb_ep53/fixes/* work/bundle/
+          python3 scripts/cfb_ep53/pool_proof.py
+      - name: Upload pool proof (prefetch)
+        if: always() && inputs.mode == 'prefetch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfb-ep53-pool-proof-${{ github.run_id }}
+          path: out-ep53/pool-proof.json
+          retention-days: 7
+          if-no-files-found: warn
       - name: Render Ep53
         if: inputs.mode == 'render'
         env:
@@ -66,9 +87,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p work/bundle
-          gh release download cfb-ep53-enc-20261225 -R "${{ github.repository }}" -p "ep53-bundle.tar.enc" -O work/bundle.tar.enc
-          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:EP53_PACKET_PASS -in work/bundle.tar.enc -out work/bundle.tar
-          tar -xf work/bundle.tar -C work/bundle && rm work/bundle.tar work/bundle.tar.enc
+          # Cure 2027-01-01: enc bundle undecryptable (original pass deleted
+          # Dec29, recreated different; Dec30 run bad-decrypt). Assemble
+          # bundle verbatim from committed fixes/, sha-gated.
+          cp -r scripts/cfb_ep53/fixes/* work/bundle/
+          echo "da6abbef5b6976a63c8e36ad86d77d6f6d637b3655ded7fc58e41a81bd6b1c84  work/bundle/ep53-script.txt" | sha256sum -c -
+          echo "e93b751f854dbbe9326cfe4d8236f12280007c0d322be4b28037d620fe61c957  work/bundle/ep53-thumbnail-final.jpg" | sha256sum -c -
           ls -R work/bundle | head -30
           if [ -f tts-cache-in/tts-cache.tar.enc ]; then
             mkdir -p work/tts
@@ -141,7 +165,7 @@ jobs:
           print("PLAYLIST_HAS",vid in [i["snippet"]["resourceId"]["videoId"] for i in pl.get("items",[])])
           v=s.get("https://www.googleapis.com/youtube/v3/videos",params={"part":"snippet,status","id":vid}).json()["items"][0]
           assert v["status"].get("privacyStatus")=="private", v["status"]
-          assert v["status"].get("publishAt")=="2027-01-02T01:00:00Z", v["status"]
+          assert v["status"].get("publishAt")=="2027-01-04T01:00:00Z", v["status"]
           print("FINAL_VERIFY",json.dumps({"id":vid,"privacy":v["status"].get("privacyStatus"),"publishAt":v["status"].get("publishAt"),"madeForKids":v["status"].get("madeForKids"),"thumbnails":list(v["snippet"].get("thumbnails",{}).keys())}))
           PY
           rm -f work/a/final-ep53-4k.mp4
