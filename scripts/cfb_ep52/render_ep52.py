@@ -182,8 +182,8 @@ def _vis_deadline():
     _el=_time.time()-_VIS_T0; _pool=len(vis['meta'])
     print(f"HEARTBEAT visuals elapsed={_el/60:.1f}m pool={_pool}",flush=True)
     if _el>=_VIS_ABS_S: return True
-    if _el>=_VIS_HARD_S and _pool>=200: return True
-    if _el>=_VIS_SOFT_S and _pool>=230: return True
+    if _el>=_VIS_HARD_S and _pool>=260: return True
+    if _el>=_VIS_SOFT_S and _pool>=300: return True
     return False
 _VIS_Q2 = ["grocery storefront Ohio","supermarket aisle shelves","cash register checkout vintage",
  "grocery shopping cart parking lot","meat counter grocery store","supermarket bakery counter",
@@ -282,7 +282,7 @@ _VIS_Q0 = ["Big Bear Stores Columbus Ohio","Big Bear supermarket Ohio","Harts de
  "Columbus Ohio downtown historic","Ohio small town grocery store","supermarket opening crowd 1930s",
  "grocery store Ohio historic photograph","Columbus Ohio Lane Avenue","Ohio History Connection Columbus"]
 for _ci, _q in enumerate(_VIS_Q, 1):
-    if _CKPT_OK or len(vis['meta']) >= 245 or _vis_deadline(): break
+    if _CKPT_OK or len(vis['meta']) >= 330 or _vis_deadline(): break
     _added = 0
     for _qq in (_VIS_Q0[_ci-1], _q, _VIS_Q2[_ci-1], _VIS_Q3[_ci-1], _VIS_Q4[_ci-1]):
         if _added >= 20: break
@@ -296,18 +296,18 @@ _ti = 0
 for _off in (0, 100, 200, 300):
     if _CKPT_OK: break
     for _q in _VIS_TOPUP + _VIS_TOPUP2:
-        if len(vis["meta"]) >= 230 or _vis_deadline(): break
+        if len(vis["meta"]) >= 320 or _vis_deadline(): break
         _ci = (_ti % 15) + 1; _ti += 1
         _added = _commons(_q, _ci, 24, _off); _time.sleep(0.5)
         print(f"visuals commons topup{_ti} ch{_ci} off{_off} +{_added} pool {len(vis['meta'])}", flush=True)
-    if len(vis["meta"]) >= 230: break
+    if len(vis["meta"]) >= 320: break
 assert len(vis["meta"]) >= 140, f"SEND_BACK visuals pool {len(vis['meta'])} <140 distinct"
 # Prevention gate 2026-12-30 (run 52675599025 planner pool exhaustion):
 # preflight pool-sufficiency BEFORE TTS/ASR/render. Projected slots from
 # 2356s timeline /6s shots ~=380; capacity = FIT-or-curated titles x cap3
 # (empty-category capped slots/6). Auto-expand deeper Commons pages until
 # capacity >=1.2x projected or pool>=230; fail fast here, not at t=1315.
-_PROJ_SLOTS=290; _EMPTY_RE0=re.compile(r"empty|vacant|abandoned|liquidation|closing sale",re.I)
+_PROJ_SLOTS=275; _EMPTY_RE0=re.compile(r"empty|vacant|abandoned|liquidation|closing sale",re.I)
 _PLATE_CAP=140  # labelled graphic-proof plates (Ep51 precedent), distinct by construction
 def _pool_capacity():
     _fit=[t for t in vis["meta"] if (_vis_fit(t) or any(t in v for v in vis["chapters"].values())) and not _EMPTY_RE0.search(t)]
@@ -396,7 +396,9 @@ def _ocr_banned(path):
     # no tesseract -> raise (workflow installs tesseract-ocr).
     import shutil as _sh
     if not _sh.which("tesseract"): raise RuntimeError("tesseract missing - OCR gate cannot run")
-    _r = subprocess.run(["tesseract", path, "stdout", "--psm", "11"],
+    _tmp = path + ".ocr.jpg"
+    _im = _PILImage.open(path).convert("RGB"); _im.thumbnail((1100, 700)); _im.save(_tmp, quality=80)
+    _r = subprocess.run(["tesseract", _tmp, "stdout", "--psm", "11"],
                         capture_output=True, text=True, timeout=60)
     _n = " " + _vis_norm(_r.stdout) + " "
     return next((d for d in _OCR_BRANDS
@@ -955,7 +957,7 @@ for _s, _e, _name in chap_bounds:
     _own = {x for x in vis["chapters"][str(name2idx[_name])] if x in img_path}
     _t = _s; _k = 0
     while _t < _e - 0.05:
-        _slots.append((_t, _name, _own, _k)); _t += min(8.0, _e - _t); _k += 1
+        _slots.append((_t, _name, _own, _k)); _t += min(8.5, _e - _t); _k += 1
 _plan = {n: [] for _, n, _, _k in _slots}
 _seq, _last = [], {}
 _EMPTY_RE = re.compile(r"empty|vacant|abandoned|liquidation|closing sale", re.I)
@@ -980,7 +982,7 @@ for _t, _name, _own, _k in _slots:
     _cand = _tier(True,True) or _tier(False,False)
     # Graphic-proof plate every 4th slot (Ep51 precedent) + whenever the
     # distinct photo supply runs out: plates are distinct by construction.
-    if (not _cand or _k % 4 == 3) and _plate_n[0] < _PLATE_CAP and _k > 0:
+    if (not _cand or _k % 3 == 2) and _plate_n[0] < _PLATE_CAP and _k > 0:
         _pick = f"PLATE|{_name}|{_plate_n[0]}"; _plate_n[0] += 1
     else:
         assert _cand, (f"SEND_BACK visual planner empty at {_name} t={_t:.0f} "
@@ -1092,7 +1094,7 @@ for s, e, name in chap_bounds:
     titles = _plan[name]  # pre-render capped plan; _vis_use already counted
     tcur, k = s, 0
     while tcur < e - 0.05:
-        d = min(8.0, e - tcur)
+        d = min(8.5, e - tcur)
         _t = titles[k]
         img = _plate_img(_t, name) if _t.startswith("PLATE|") else img_path[_t]
         px, py = PANS[(k + name2idx[name]) % len(PANS)]
