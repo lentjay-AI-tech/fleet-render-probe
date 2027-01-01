@@ -10,9 +10,10 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core unzip > /dev/null
       - env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          mkdir -p bundle/plates
+          mkdir -p bundle/plates bundle/assets
           gh release download aw-river1-v1 -R lentjay-AI-tech/fleet-render-probe -p 'manifest.json' -p 'render_segment.py' -D bundle
           gh release download aw-river1-v1 -R lentjay-AI-tech/fleet-render-probe -p 'H*.jpg' -p 'P*.jpg' -p 'G*.jpg' -D bundle/plates
+          gh release download aw-river1-v1 -R lentjay-AI-tech/fleet-render-probe -p 'F*.img' -p 'F*.mp4' -D bundle/assets
           cd bundle && ls plates | wc -l && python3 render_segment.py ${{ matrix.segment }}
       - uses: actions/upload-artifact@v4
         with: {name: "awriver1-seg-${{ matrix.segment }}", path: "bundle/seg-*.mp4", retention-days: 3, if-no-files-found: error}
