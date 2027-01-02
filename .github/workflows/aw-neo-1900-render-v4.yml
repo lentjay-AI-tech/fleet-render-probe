@@ -6,7 +6,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}
       R: lentjay-AI-tech/fleet-render-probe
@@ -35,7 +35,7 @@ jobs:
           pats=['audio-final.flac','captions.ass','SCRIPT.md','package-projectdiscovery-neo-1900-v3.json','entry-packet-projectdiscovery-neo-1900-v3.json','CLAIM-v3.json','description-projectdiscovery-neo-1900-v3.txt','thumbnail-v3.jpg']
           cmd=['gh','release','download','aw-projectdiscovery-neo-1900','-R',R,'-D','in','--clobber']
           for p in pats: cmd+=['-p',p]
-          run(cmd); log('downloaded',os.listdir('in'),os.listdir('foot'))
+          run(cmd); log('downloaded',os.listdir('in'),os.listdir('foot')); log('disk',shutil.disk_usage('.'))
           open('in/captions-v4.ass','w').write(open('in/captions.ass').read().replace(',320,1',',132,1'))  # MarginV320->132 caption box into v4 safe strip y928-1014@1080 bbox0 (headline<=924 credit>=1022), 120px/events unchanged
           zipf='foot/ep-20270101-1900-projectdiscovery-neo-footage-v4.zip'
           shas={'footage_zip':sha(zipf),'manifest':sha('foot/MANIFEST.json'),'credits_v4':sha('foot/CREDITS.txt'),'script':sha('in/SCRIPT.md'),'audio':sha('in/audio-final.flac'),'captions':sha('in/captions.ass'),'thumbnail_v3':sha('in/thumbnail-v3.jpg')}
@@ -79,11 +79,13 @@ jobs:
             if 'sweep' in mode: vf+=f",drawbox=x='min(1740,1740*t/{dur:.4f})':y=92:w=180:h=650:color=white@0.10:t=fill"
             vf+=",format=yuv420p"
             run(['ffmpeg','-v','error','-y','-i',src,'-vf',vf,'-frames:v',str(frames),'-r','30','-c:v','libx264','-preset','ultrafast','-crf','16','-an',out]); return i
-          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex: list(ex.map(seg,cuts))
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex: list(ex.map(seg,cuts))
           log('segments done')
+          shutil.rmtree('foot/x',ignore_errors=True); log('disk after seg',shutil.disk_usage('.'))
           open('concat.txt','w').write(''.join(f"file 'seg/{c['cut']:03d}.mp4'\n" for c in cuts))
           run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i','concat.txt','-c','copy','base.mp4'])
           log('base',run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','base.mp4']).stdout.strip())
+          shutil.rmtree('seg',ignore_errors=True); log('disk after base',shutil.disk_usage('.'))
           # loudnorm measure audio
           r=subprocess.run(['ffmpeg','-i','in/audio-final.flac','-af','loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json','-f','null','-'],capture_output=True,text=True)
           m=re.search(r'\{\s*"input_i".*?\}',r.stderr,re.S); meas=json.loads(m.group(0)); log('audio measure',meas)
@@ -92,6 +94,7 @@ jobs:
           final='out/final-projectdiscovery-neo-1900-v4.mp4'
           run(['ffmpeg','-v','error','-y','-i','base.mp4','-i','in/audio-final.flac','-vf','scale=3840:2160:flags=lanczos,ass=in/captions-v4.ass,format=yuv420p','-af',f'volume={gain:.3f}dB,aresample=48000,apad,atrim=end={TOTAL}','-map','0:v','-map','1:a','-t',str(TOTAL),'-r','30','-c:v','libx264','-preset','superfast','-crf','20','-profile:v','high','-level','5.1','-g','60','-c:a','aac','-b:a','192k','-ac','2','-movflags','+faststart',final])
           fsha=sha(final); fbytes=os.path.getsize(final); log('FINAL',fsha,fbytes)
+          os.remove('base.mp4'); log('disk after final',shutil.disk_usage('.'))
           probe=json.loads(run(['ffprobe','-v','error','-show_streams','-show_format','-of','json',final]).stdout)
           log('probe',probe['format'],[(s['codec_name'],s.get('width'),s.get('height'),s.get('r_frame_rate')) for s in probe['streams']])
           # QC passes
@@ -170,7 +173,15 @@ jobs:
                   if f!=os.path.basename(final) and not f.endswith('.sha256'): z.write('out/'+f,f)
               z.write('render_v4.py','render_v4.py')
           ups=[final,final+'.sha256','out/package-projectdiscovery-neo-1900-v4.json','out/entry-packet-projectdiscovery-neo-1900-v4.json','out/CLAIM-v4.json','out/description-projectdiscovery-neo-1900-v4.txt','out/CREDITS-v4.txt','out/CREDITS.txt','out/qc-final-v4-1900.json','out/render-qc-v4-1900.txt','out/RENDER-REPORT-walter-murch-1900-v4.md','out/final-frames-sheet-v4-1900.jpg','out/render-bundle-v4-1900.zip']
-          run(['gh','release','upload','aw-projectdiscovery-neo-1900','-R',R,'--clobber']+ups)
+          for u in ups:
+              log('uploading',u,os.path.getsize(u))
+              for attempt in range(3):
+                  try:
+                      run(['gh','release','upload','aw-projectdiscovery-neo-1900','-R',R,'--clobber',u]); break
+                  except SystemExit:
+                      log('upload retry',u,attempt); time.sleep(15)
+              else: raise SystemExit('upload failed '+u)
+              log('uploaded one',u)
           log('uploaded',ups)
           body=run(['gh','release','view','aw-projectdiscovery-neo-1900','-R',R,'--json','body','--jq','.body']).stdout
           body=re.sub(r'v3 render cure uploaded: final-projectdiscovery-neo-1900-v3\.mp4 sha256 [0-9a-f]{64}[^\n]*\n?','',body)
