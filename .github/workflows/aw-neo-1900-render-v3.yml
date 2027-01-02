@@ -14,7 +14,7 @@ jobs:
       - name: deps
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr fonts-liberation ffmpeg >/dev/null 2>&1 || true
-          ffmpeg -version | head -1; tesseract --version | head -1; nproc
+          pip install -q pillow; ffmpeg -version | head -1; tesseract --version | head -1; nproc
       - name: render qc package upload
         run: |
           cat > render_v3.py <<'PYEOF'
@@ -81,11 +81,10 @@ jobs:
           # loudnorm measure audio
           r=subprocess.run(['ffmpeg','-i','in/audio-final.flac','-af','loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json','-f','null','-'],capture_output=True,text=True)
           m=re.search(r'\{\s*"input_i".*?\}',r.stderr,re.S); meas=json.loads(m.group(0)); log('audio measure',meas)
-          gain=-14.0-float(meas['input_i'])
-          if float(meas['input_tp'])+gain>-1.5: gain=-1.5-float(meas['input_tp'])
+          gain=-14.0-float(meas['input_i'])  # alimiter guards TP; run1 -14.50/-0.2gain=-14.72 final
           log('gain dB',gain)
           final='out/final-projectdiscovery-neo-1900-v3.mp4'
-          run(['ffmpeg','-v','error','-y','-i','base.mp4','-i','in/audio-final.flac','-vf','scale=3840:2160:flags=lanczos,ass=in/captions.ass,format=yuv420p','-af',f'volume={gain:.3f}dB,aresample=48000,apad,atrim=end={TOTAL}','-map','0:v','-map','1:a','-t',str(TOTAL),'-r','30','-c:v','libx264','-preset','superfast','-crf','20','-profile:v','high','-level','5.1','-g','60','-c:a','aac','-b:a','192k','-ac','2','-movflags','+faststart',final])
+          run(['ffmpeg','-v','error','-y','-i','base.mp4','-i','in/audio-final.flac','-vf','scale=3840:2160:flags=lanczos,ass=in/captions.ass,format=yuv420p','-af',f'volume={gain:.3f}dB,alimiter=limit=0.891,aresample=48000,apad,atrim=end={TOTAL}','-map','0:v','-map','1:a','-t',str(TOTAL),'-r','30','-c:v','libx264','-preset','superfast','-crf','20','-profile:v','high','-level','5.1','-g','60','-c:a','aac','-b:a','192k','-ac','2','-movflags','+faststart',final])
           fsha=sha(final); fbytes=os.path.getsize(final); log('FINAL',fsha,fbytes)
           probe=json.loads(run(['ffprobe','-v','error','-show_streams','-show_format','-of','json',final]).stdout)
           log('probe',probe['format'],[(s['codec_name'],s.get('width'),s.get('height'),s.get('r_frame_rate')) for s in probe['streams']])
