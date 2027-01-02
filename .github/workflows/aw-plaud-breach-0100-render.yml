@@ -1,0 +1,133 @@
+name: aw-plaud-breach-0100-render
+on: {workflow_dispatch: null}
+permissions: {contents: write, actions: read}
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          R=lentjay-AI-tech/fleet-render-probe
+          gh release download aw-plaud-breach-0100 -R $R -p 'bundle-plaud-breach.zip' -p 'SCRIPT.md' -p 'REFERENCES-20.md' -p 'thumbnail-plaud-breach.jpg' -p 'aw-plaud-breach-0100-audio.wav' -p 'aw-plaud-breach-0100-captions.ass' -p 'CLAIM.json' --clobber
+          gh release download aw-plaud-breach-0100-footage -R $R -p 'MANIFEST.json' -p 'CREDITS.txt' -p 'cut-*.jpg' -p 'cut-*.mp4' --clobber
+          echo "9d1d22c78dd1e91ccba0d8cf83ba5cf9cddd7936a21838dc8165639f5166d578  SCRIPT.md" | sha256sum -c -
+          echo "f2ce614a6e6645c0588613755ac85597580c9bcc938660ac22cde34a2d832844  aw-plaud-breach-0100-audio.wav" | sha256sum -c -
+          echo "3a556460052850b292072fcfa4eebdb62210097a5e43a8e8e7d7032b954ce3a2  aw-plaud-breach-0100-captions.ass" | sha256sum -c -
+          echo "f0fa22394461a17ddee3a3a989d577e11a2792b7f082ee32b4565d1bb0e6ba7b  thumbnail-plaud-breach.jpg" | sha256sum -c -
+          echo "458878f6a2e48c0fbb9b5137c12aaf38d713f2cc4e7097d02c373ee615af144f  REFERENCES-20.md" | sha256sum -c -
+          echo "15d991bc69b641722520069e198ef0dfbb001c8416e6c66e37d2b8f216b40fd5  MANIFEST.json" | sha256sum -c -
+          echo "29c2d6c0e74046166e7330db6be5b23d22f6f959c14750bd77dbadfe1f0b4d0d  CREDITS.txt" | sha256sum -c -
+          test "$(ls cut-*.jpg | wc -l)" = "152"
+          test "$(ls cut-*.mp4 | wc -l)" = "20"
+          test "$(grep -c '^Dialogue:' aw-plaud-breach-0100-captions.ass)" = "1460"
+          grep -q 'Fontsize' aw-plaud-breach-0100-captions.ass
+          grep -q ',120,' aw-plaud-breach-0100-captions.ass
+          # bundle self-exclude prevention: bundle must not contain itself, final, or segments
+          python3 - <<'PY'
+          import zipfile, json
+          names = zipfile.ZipFile('bundle-plaud-breach.zip').namelist()
+          print('bundle entries:', names)
+          bad = [n for n in names if 'bundle' in n or n.startswith('final') or n.startswith('seg-')]
+          assert not bad, bad
+          man = json.load(open('MANIFEST.json'))
+          assert len(man['cuts']) == 152
+          assert all(c['credit_burned'] and c['ticker_fully_in_frame'] and not c['pan_crop'] and not c['overscan'] for c in man['cuts'])
+          print('gate PASS cuts152 credits152 ticker152 pan_crop0 overscan0 bundle-self-exclude0')
+          PY
+  segment:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: {fail-fast: false, matrix: {segment: [0,1,2,3,4,5,6,7]}}
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core > /dev/null
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -e
+          R=lentjay-AI-tech/fleet-render-probe
+          gh release download aw-plaud-breach-0100 -R $R -p 'bundle-plaud-breach.zip' -p 'aw-plaud-breach-0100-captions.ass' --clobber
+          unzip -oq bundle-plaud-breach.zip
+          mkdir -p assets
+          gh release download aw-plaud-breach-0100-footage -R $R -p 'MANIFEST.json' --clobber
+          gh release download aw-plaud-breach-0100-footage -R $R -p 'cut-*.jpg' -p 'cut-*.mp4' -D assets --clobber
+          test "$(ls assets/cut-*.jpg | wc -l)" = "152"
+          python3 render_segment.py ${{ matrix.segment }}
+      - uses: actions/upload-artifact@v4
+        with: {name: "awplaud-seg-${{ matrix.segment }}", path: "seg-${{ matrix.segment }}.mp4", retention-days: 3, if-no-files-found: error}
+  assemble:
+    needs: segment
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip fonts-dejavu-core python3-pil > /dev/null
+      - uses: actions/download-artifact@v4
+        with: {pattern: "awplaud-seg-*", merge-multiple: true}
+      - env: {GH_TOKEN: "${{ github.token }}", RUN_URL: "https://github.com/lentjay-AI-tech/fleet-render-probe/actions/runs/${{ github.run_id }}"}
+        run: |
+          set -e
+          R=lentjay-AI-tech/fleet-render-probe
+          gh release download aw-plaud-breach-0100 -R $R -p 'bundle-plaud-breach.zip' -p 'aw-plaud-breach-0100-audio.wav' -p 'aw-plaud-breach-0100-captions.ass' -p 'thumbnail-plaud-breach.jpg' --clobber
+          gh release download aw-plaud-breach-0100 -R $R -p 'CLAIM.json' --clobber && mv CLAIM.json CLAIM-orig.json
+          gh release download aw-plaud-breach-0100-footage -R $R -p 'MANIFEST.json' -p 'CREDITS.txt' --clobber
+          unzip -oq bundle-plaud-breach.zip
+          echo "f2ce614a6e6645c0588613755ac85597580c9bcc938660ac22cde34a2d832844  aw-plaud-breach-0100-audio.wav" | sha256sum -c -
+          echo "f0fa22394461a17ddee3a3a989d577e11a2792b7f082ee32b4565d1bb0e6ba7b  thumbnail-plaud-breach.jpg" | sha256sum -c -
+          ls -lh seg-*.mp4
+          for i in 0 1 2 3 4 5 6 7; do echo "file 'seg-$i.mp4'"; done > concat.txt
+          ffmpeg -y -v error -f concat -safe 0 -i concat.txt -i aw-plaud-breach-0100-audio.wav \
+            -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -ar 48000 -ac 2 \
+            -t 605 -movflags +faststart final-plaud-breach.mp4
+          python3 - <<'PY'
+          import json
+          man=json.load(open('MANIFEST.json')); cuts=man['cuts']
+          scale=605.0/sum(c['duration_s'] for c in cuts); t=0.0; out=[]
+          for c in cuts:
+              d=c['duration_s']*scale
+              out.append({'cut':c['cut'],'file':c['file'],'kind':c['kind'],'speaker':c['speaker'],
+                          'headline':c['headline'],'credit':c['credit'],'ticker':c['ticker'],
+                          'motion_mode':c['motion_mode'],'start_s':round(t,3),'end_s':round(t+d,3),'duration_s':round(d,3)})
+              t+=d
+          json.dump({'episode':'aw-plaud-breach-0100','source_runtime_s':623.78,'target_runtime_s':605.0,
+                     'scale':scale,'cue_sync':'proportional retime to 605s audio/script timings, order preserved',
+                     'cuts':out}, open('shotlist-retimed.json','w'), indent=1)
+          print('shotlist cuts',len(out),'end',t)
+          PY
+          sha256sum final-plaud-breach.mp4 | tee final-plaud-breach.mp4.sha256
+          {
+            echo "== sha256 =="; cat final-plaud-breach.mp4.sha256
+            echo "== ffprobe =="
+            ffprobe -v error -show_entries format=duration,size,bit_rate -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate,channels -of default=noprint_wrappers=1 final-plaud-breach.mp4
+            echo "== black/freeze (960x540) =="
+            ffmpeg -hide_banner -i final-plaud-breach.mp4 -vf "scale=960:540,blackdetect=d=0.5:pix_th=0.10,freezedetect=n=-60dB:d=2" -an -f null - 2>&1 | grep -E 'black_start|freeze_start|freeze_duration' || echo "black=0 freeze=0"
+            echo "== silence -50dB d=1.0 =="
+            ffmpeg -hide_banner -i final-plaud-breach.mp4 -af "silencedetect=n=-50dB:d=1.0" -vn -f null - 2>&1 | grep -E 'silence_(start|end)' || echo "silence=0"
+            echo "== loudnorm measure =="
+            ffmpeg -hide_banner -i final-plaud-breach.mp4 -vn -af loudnorm=print_format=json -f null - 2>&1 | tail -14
+          } | tee render-qc-plaud-breach.txt
+          grep -q 'black=0 freeze=0' render-qc-plaud-breach.txt
+          grep -q 'silence=0' render-qc-plaud-breach.txt
+          grep -q 'width=3840' render-qc-plaud-breach.txt
+          grep -q 'height=2160' render-qc-plaud-breach.txt
+          python3 - <<'PY'
+          import re, subprocess, json
+          dur=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','final-plaud-breach.mp4']))
+          assert abs(dur-605.0)<=0.15, dur
+          qc=open('render-qc-plaud-breach.txt').read()
+          lufs=float(re.search(r'"input_i"\s*:\s*"(-?[\d.]+)"',qc).group(1))
+          assert abs(lufs+14.0)<=0.6, lufs
+          print(f'QC PASS duration={dur} lufs={lufs}')
+          PY
+          python3 make_package.py
+          for t in 1 2 5 9 20 70 140 220 300 400 500 590 603; do ffmpeg -y -v error -ss $t -i final-plaud-breach.mp4 -frames:v 1 -vf scale=960:540 frame-$t.jpg; done
+          python3 - <<'PY'
+          from PIL import Image
+          ts=[1,2,5,9,20,70,140,220,300,400,500,590,603]
+          sheet=Image.new('RGB',(960*3,540*5),(15,15,15))
+          for n,t in enumerate(ts): sheet.paste(Image.open(f'frame-{t}.jpg'),((n%3)*960,(n//3)*540))
+          sheet.save('final-frames-sheet-plaud-breach.jpg',quality=85)
+          PY
+          gh release upload aw-plaud-breach-0100 final-plaud-breach.mp4 final-plaud-breach.mp4.sha256 render-qc-plaud-breach.txt final-frames-sheet-plaud-breach.jpg package-plaud-breach.json entry-packet-plaud-breach.json description-plaud-breach.txt CLAIM.json shotlist-retimed.json RENDER-REPORT-walter-murch-plaud-breach.md -R $R --clobber
+          test "$(gh release view aw-plaud-breach-0100 -R $R --json assets --jq '[.assets[]|select(.name|startswith("final-"))|select(.name|endswith(".mp4"))]|length')" = "1"
+          echo "NO_DUPLICATE final assets=1 CLAIM in release NO_POST judges next"
