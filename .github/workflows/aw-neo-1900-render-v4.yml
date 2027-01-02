@@ -90,7 +90,7 @@ jobs:
           gain=-14.0-float(meas['input_i'])  # alimiter guards TP; run1 -14.50/-0.2gain=-14.72 final
           log('gain dB',gain)
           final='out/final-projectdiscovery-neo-1900-v4.mp4'
-          run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i','concat.txt','-i','in/audio-final.flac','-vf','scale=3840:2160:flags=lanczos,ass=in/captions-v4.ass,format=yuv420p','-af',f'volume={gain:.3f}dB,aresample=48000,apad,atrim=end={TOTAL}','-map','0:v','-map','1:a','-t',str(TOTAL),'-r','30','-c:v','libx264','-preset','superfast','-crf','20','-profile:v','high','-level','5.1','-g','60','-c:a','aac','-b:a','192k','-ac','2','-movflags','+faststart',final])
+          run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i','concat.txt','-i','in/audio-final.flac','-vf','scale=3840:2160:flags=lanczos,ass=in/captions-v4.ass,format=yuv420p','-af',f'volume={gain:.3f}dB,aresample=48000,apad,atrim=end={TOTAL}','-map','0:v','-map','1:a','-t',str(TOTAL),'-r','30','-c:v','libx264','-preset','superfast','-crf','23','-maxrate','10M','-bufsize','20M','-profile:v','high','-level','5.1','-g','60','-c:a','aac','-b:a','192k','-ac','2','-movflags','+faststart',final])
           fsha=sha(final); fbytes=os.path.getsize(final); log('FINAL',fsha,fbytes)
           shutil.rmtree('seg',ignore_errors=True); shutil.rmtree('foot',ignore_errors=True); log('disk after final',shutil.disk_usage('.'))
           open('progress-v4.txt','w').write(f'FINAL {fsha} {fbytes} disk {shutil.disk_usage(chr(46))}\n'); subprocess.run(['gh','release','upload','aw-projectdiscovery-neo-1900','-R',R,'--clobber','progress-v4.txt'],capture_output=True)
@@ -159,7 +159,7 @@ jobs:
           open(final+'.sha256','w').write(f"{fsha}  {os.path.basename(final)}\n")
           links=len(re.findall(r'https?://',desc))
           report=f"""# RENDER v4 ep-20270101-1900-projectdiscovery-neo (Walter Murch)
-          Final {os.path.basename(final)} sha256 {fsha} bytes {fbytes} 3840x2160@30 {probe['format']['duration']}s LUFS {lufs['input_i']} TP {lufs['input_tp']} preset superfast (fast run1 cancelled 55m timeout, expiry cure)
+          Final {os.path.basename(final)} sha256 {fsha} bytes {fbytes} 3840x2160@30 {probe['format']['duration']}s LUFS {lufs['input_i']} TP {lufs['input_tp']} preset superfast crf23 maxrate10M (fast run1 cancelled 55m; 1.04GB upload stalled runs2-4, size/upload cure)
           Cuts 152/152 cue-synced manifest {shas['manifest'][:8]} footage zip {shas['footage_zip'][:8]} (host_source_composite129 caller_alexa_composite23, Alexa large 152/152), motion 6 modes pad-zoom/pan/rise/drift/sweep within padding NO plate crop, bbox overlaps 0 (manifest per-cut + caption strip), ticker OCR {ticker_pass}/152, headline OCR {head_pass}/152, captions {cap_events} events 120px@2160 MarginV132 in safe strip y928-1014@1080, credits OCR {credit_pass}/152 + CREDITS-v4.txt 152/152, black {black} freeze {freeze} silence {silence}, dedupe exact-sha pairs 0 (152/152 unique), dhash min {mind} repeats<=4 {rep}.
           Thumbnail v3 PASS93 sha38228589 bound in package/entry/CLAIM v4. Links in description {links}, chapters own, AI YES. Expiry 2027-01-02 00:30 ET.
           v3 final 8354659c SUPERSEDED by v4 - do not post v3, v2 or v1. No YouTube post - judges next on v4 sha. Run {runurl}
@@ -173,11 +173,16 @@ jobs:
                   if f!=os.path.basename(final) and not f.endswith('.sha256'): z.write('out/'+f,f)
               z.write('render_v4.py','render_v4.py')
           ups=[final,final+'.sha256','out/package-projectdiscovery-neo-1900-v4.json','out/entry-packet-projectdiscovery-neo-1900-v4.json','out/CLAIM-v4.json','out/description-projectdiscovery-neo-1900-v4.txt','out/CREDITS-v4.txt','out/CREDITS.txt','out/qc-final-v4-1900.json','out/render-qc-v4-1900.txt','out/RENDER-REPORT-walter-murch-1900-v4.md','out/final-frames-sheet-v4-1900.jpg','out/render-bundle-v4-1900.zip']
-          for u in ups:
+          for u in sorted(ups,key=lambda p: os.path.getsize(p)):
               log('uploading',u,os.path.getsize(u))
               for attempt in range(3):
                   try:
-                      run(['gh','release','upload','aw-projectdiscovery-neo-1900','-R',R,'--clobber',u]); break
+                      if u==final and attempt<2:
+                          rid=run(['gh','api',f'repos/{R}/releases/tags/aw-projectdiscovery-neo-1900','--jq','.id']).stdout.strip()
+                          run(['curl','-sS','--fail','--speed-limit','50000','--speed-time','120','-X','POST','-H',f"Authorization: Bearer {os.environ['GH_TOKEN']}","-H",'Content-Type: video/mp4','--data-binary','@'+u,f"https://uploads.github.com/repos/{R}/releases/{rid}/assets?name={os.path.basename(u)}"])
+                      else:
+                          run(['gh','release','upload','aw-projectdiscovery-neo-1900','-R',R,'--clobber',u])
+                      break
                   except SystemExit:
                       log('upload retry',u,attempt); time.sleep(15)
               else: raise SystemExit('upload failed '+u)
