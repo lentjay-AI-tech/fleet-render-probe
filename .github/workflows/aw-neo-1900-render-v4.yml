@@ -170,7 +170,7 @@ jobs:
           # bundle (no final)
           with zipfile.ZipFile('out/render-bundle-v4-1900.zip','w',zipfile.ZIP_DEFLATED) as z:
               for f in os.listdir('out'):
-                  if f!=os.path.basename(final) and not f.endswith('.sha256'): z.write('out/'+f,f)
+                  if f!=os.path.basename(final) and not f.endswith('.sha256') and f!='render-bundle-v4-1900.zip': z.write('out/'+f,f)
               z.write('render_v4.py','render_v4.py')
           ups=[final,final+'.sha256','out/package-projectdiscovery-neo-1900-v4.json','out/entry-packet-projectdiscovery-neo-1900-v4.json','out/CLAIM-v4.json','out/description-projectdiscovery-neo-1900-v4.txt','out/CREDITS-v4.txt','out/CREDITS.txt','out/qc-final-v4-1900.json','out/render-qc-v4-1900.txt','out/RENDER-REPORT-walter-murch-1900-v4.md','out/final-frames-sheet-v4-1900.jpg','out/render-bundle-v4-1900.zip']
           for u in sorted(ups,key=lambda p: os.path.getsize(p)):
