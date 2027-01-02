@@ -36,13 +36,13 @@ jobs:
           cmd=['gh','release','download','aw-projectdiscovery-neo-1900','-R',R,'-D','in','--clobber']
           for p in pats: cmd+=['-p',p]
           run(cmd); log('downloaded',os.listdir('in'),os.listdir('foot'))
-        open('in/captions-v4.ass','w').write(open('in/captions.ass').read().replace(',320,1',',132,1'))  # MarginV320->132 caption box into v4 safe strip y928-1014@1080 bbox0 (headline<=924 credit>=1022), 120px/events unchanged
+          open('in/captions-v4.ass','w').write(open('in/captions.ass').read().replace(',320,1',',132,1'))  # MarginV320->132 caption box into v4 safe strip y928-1014@1080 bbox0 (headline<=924 credit>=1022), 120px/events unchanged
           zipf='foot/ep-20270101-1900-projectdiscovery-neo-footage-v4.zip'
           shas={'footage_zip':sha(zipf),'manifest':sha('foot/MANIFEST.json'),'credits_v4':sha('foot/CREDITS.txt'),'script':sha('in/SCRIPT.md'),'audio':sha('in/audio-final.flac'),'captions':sha('in/captions.ass'),'thumbnail_v3':sha('in/thumbnail-v3.jpg')}
           log('shas',shas)
           assert shas['footage_zip'].startswith('cbd7acc5'),shas
           assert shas['manifest'].startswith('1711faf1')
-        assert shas['credits_v4'].startswith('416f1469'),shas
+          assert shas['credits_v4'].startswith('416f1469'),shas
           assert shas['script'].startswith('9b03fa75') and shas['audio'].startswith('4f4ef4bb') and shas['captions'].startswith('d71ec745') and shas['thumbnail_v3'].startswith('38228589')
           with zipfile.ZipFile(zipf) as z: z.extractall('foot/x')
           root='foot/x'
@@ -79,7 +79,7 @@ jobs:
             if 'sweep' in mode: vf+=f",drawbox=x='min(1740,1740*t/{dur:.4f})':y=92:w=180:h=650:color=white@0.10:t=fill"
             vf+=",format=yuv420p"
             run(['ffmpeg','-v','error','-y','-i',src,'-vf',vf,'-frames:v',str(frames),'-r','30','-c:v','libx264','-preset','ultrafast','-crf','16','-an',out]); return i
-        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex: list(ex.map(seg,cuts))
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex: list(ex.map(seg,cuts))
           log('segments done')
           open('concat.txt','w').write(''.join(f"file 'seg/{c['cut']:03d}.mp4'\n" for c in cuts))
           run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i','concat.txt','-c','copy','base.mp4'])
@@ -156,11 +156,11 @@ jobs:
           open(final+'.sha256','w').write(f"{fsha}  {os.path.basename(final)}\n")
           links=len(re.findall(r'https?://',desc))
           report=f"""# RENDER v4 ep-20270101-1900-projectdiscovery-neo (Walter Murch)
-        Final {os.path.basename(final)} sha256 {fsha} bytes {fbytes} 3840x2160@30 {probe['format']['duration']}s LUFS {lufs['input_i']} TP {lufs['input_tp']} preset fast
-        Cuts 152/152 cue-synced manifest {shas['manifest'][:8]} footage zip {shas['footage_zip'][:8]} (host_source_composite129 caller_alexa_composite23, Alexa large 152/152), motion 6 modes pad-zoom/pan/rise/drift/sweep within padding NO plate crop, bbox overlaps 0 (manifest per-cut + caption strip), ticker OCR {ticker_pass}/152, headline OCR {head_pass}/152, captions {cap_events} events 120px@2160 MarginV132 in safe strip y928-1014@1080, credits OCR {credit_pass}/152 + CREDITS-v4.txt 152/152, black {black} freeze {freeze} silence {silence}, dedupe exact-sha pairs 0 (152/152 unique), dhash min {mind} repeats<=4 {rep}.
-        Thumbnail v3 PASS93 sha38228589 bound in package/entry/CLAIM v4. Links in description {links}, chapters own, AI YES. Expiry 2027-01-02 00:30 ET.
-        v3 final 8354659c SUPERSEDED by v4 - do not post v3, v2 or v1. No YouTube post - judges next on v4 sha. Run {runurl}
-        """
+          Final {os.path.basename(final)} sha256 {fsha} bytes {fbytes} 3840x2160@30 {probe['format']['duration']}s LUFS {lufs['input_i']} TP {lufs['input_tp']} preset fast
+          Cuts 152/152 cue-synced manifest {shas['manifest'][:8]} footage zip {shas['footage_zip'][:8]} (host_source_composite129 caller_alexa_composite23, Alexa large 152/152), motion 6 modes pad-zoom/pan/rise/drift/sweep within padding NO plate crop, bbox overlaps 0 (manifest per-cut + caption strip), ticker OCR {ticker_pass}/152, headline OCR {head_pass}/152, captions {cap_events} events 120px@2160 MarginV132 in safe strip y928-1014@1080, credits OCR {credit_pass}/152 + CREDITS-v4.txt 152/152, black {black} freeze {freeze} silence {silence}, dedupe exact-sha pairs 0 (152/152 unique), dhash min {mind} repeats<=4 {rep}.
+          Thumbnail v3 PASS93 sha38228589 bound in package/entry/CLAIM v4. Links in description {links}, chapters own, AI YES. Expiry 2027-01-02 00:30 ET.
+          v3 final 8354659c SUPERSEDED by v4 - do not post v3, v2 or v1. No YouTube post - judges next on v4 sha. Run {runurl}
+          """
           open('out/RENDER-REPORT-walter-murch-1900-v4.md','w').write(report)
           open('out/render-qc-v4-1900.txt','w').write(report)
           print(report)
