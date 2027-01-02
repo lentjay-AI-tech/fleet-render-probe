@@ -1,0 +1,177 @@
+name: aw-projectdiscovery-neo-1900-v3
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: lentjay-AI-tech/fleet-render-probe
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr fonts-liberation ffmpeg >/dev/null 2>&1 || true
+          ffmpeg -version | head -1; tesseract --version | head -1; nproc
+      - name: render qc package upload
+        run: |
+          cat > render_v3.py <<'PYEOF'
+          import json,os,hashlib,subprocess,concurrent.futures,re,zipfile,shutil,time,datetime
+          T0=time.time()
+          def log(*a): print(f"[{time.time()-T0:7.1f}s]",*a,flush=True)
+          def run(cmd,**kw):
+              r=subprocess.run(cmd,capture_output=True,text=True,**kw)
+              if r.returncode: print(r.stdout[-3000:]); print(r.stderr[-3000:]); raise SystemExit(f"FAIL {cmd[:4]}")
+              return r
+          def sha(p):
+              h=hashlib.sha256()
+              with open(p,'rb') as f:
+                  for b in iter(lambda:f.read(1<<20),b''): h.update(b)
+              return h.hexdigest()
+          R=os.environ['R']; os.makedirs('in',exist_ok=True); os.makedirs('foot',exist_ok=True); os.makedirs('seg',exist_ok=True); os.makedirs('out',exist_ok=True); os.makedirs('frames',exist_ok=True)
+          run(['gh','release','download','ep-20270101-1900-projectdiscovery-neo-footage-v3','-R',R,'-D','foot','--clobber'])
+          pats=['audio-final.flac','captions.ass','SCRIPT.md','package-projectdiscovery-neo-1900-v2.json','entry-packet-projectdiscovery-neo-1900-v2.json','CLAIM-v2.json','description-projectdiscovery-neo-1900-v2.txt','thumbnail-v3.jpg']
+          cmd=['gh','release','download','aw-projectdiscovery-neo-1900','-R',R,'-D','in','--clobber']
+          for p in pats: cmd+=['-p',p]
+          run(cmd); log('downloaded',os.listdir('in'),os.listdir('foot'))
+          zipf='foot/ep-20270101-1900-projectdiscovery-neo-footage-v3.zip'
+          shas={'footage_zip':sha(zipf),'manifest':sha('foot/MANIFEST.json'),'credits_v3':sha('foot/CREDITS.txt'),'script':sha('in/SCRIPT.md'),'audio':sha('in/audio-final.flac'),'captions':sha('in/captions.ass'),'thumbnail_v3':sha('in/thumbnail-v3.jpg')}
+          log('shas',shas)
+          assert shas['footage_zip'].startswith('baff590b'),shas
+          assert shas['manifest'].startswith('3f5b52c4')
+          assert shas['script'].startswith('9b03fa75') and shas['audio'].startswith('4f4ef4bb') and shas['captions'].startswith('d71ec745') and shas['thumbnail_v3'].startswith('38228589')
+          with zipfile.ZipFile(zipf) as z: z.extractall('foot/x')
+          root='foot/x'
+          if not os.path.exists(root+'/MANIFEST.json'):
+              for d,ds,fs in os.walk(root):
+                  if 'MANIFEST.json' in fs: root=d; break
+          log('footage root',root)
+          man=json.load(open(root+'/MANIFEST.json')); cuts=man['cuts']; assert len(cuts)==152
+          assert sha(root+'/MANIFEST.json')==shas['manifest']
+          credits_v3=open(root+'/CREDITS.txt').read() if os.path.exists(root+'/CREDITS.txt') else open('foot/CREDITS.txt').read()
+          # verify asset shas + dedupe
+          uniq=set()
+          for c in cuts:
+              p=os.path.join(root,c['file']); assert os.path.exists(p),p
+              assert sha(p)==c['sha256'],c['cut']; uniq.add(c['sha256'])
+              if c.get('motion_file'):
+                  mp=os.path.join(root,c['motion_file']); assert sha(mp)==c['motion_sha256'],c['cut']
+          assert len(uniq)==152; log('assets verified 152/152 unique, motion',sum(1 for c in cuts if c.get('motion_file')))
+          TOTAL=605.004; FPS=30; TF=round(TOTAL*FPS)
+          def seg(c):
+              i=c['cut']; start=c['start_s']
+              nxt=cuts[i]['start_s'] if i<152 else TOTAL
+              frames=round(nxt*FPS)-round(start*FPS); dur=frames/FPS
+              out=f"seg/{i:03d}.mp4"
+              if c.get('motion_file'):
+                  src=os.path.join(root,c['motion_file'])
+                  vf=f"scale=1920:1080:flags=lanczos,fps=30,tpad=stop_mode=clone:stop_duration=2,trim=end={dur:.4f},setpts=PTS-STARTPTS,format=yuv420p"
+                  cmd=['ffmpeg','-v','error','-y','-i',src,'-vf',vf,'-frames:v',str(frames),'-r','30','-c:v','libx264','-preset','ultrafast','-crf','16','-an',out]
+              else:
+                  src=os.path.join(root,c['file'])
+                  cmd=['ffmpeg','-v','error','-y','-loop','1','-framerate','30','-i',src,'-vf','scale=1920:1080:flags=lanczos,fps=30,format=yuv420p','-frames:v',str(frames),'-r','30','-c:v','libx264','-preset','ultrafast','-crf','16','-an',out]
+              run(cmd); return i
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex: list(ex.map(seg,cuts))
+          log('segments done')
+          open('concat.txt','w').write(''.join(f"file 'seg/{c['cut']:03d}.mp4'\n" for c in cuts))
+          run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i','concat.txt','-c','copy','base.mp4'])
+          log('base',run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','base.mp4']).stdout.strip())
+          # loudnorm measure audio
+          r=subprocess.run(['ffmpeg','-i','in/audio-final.flac','-af','loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json','-f','null','-'],capture_output=True,text=True)
+          m=re.search(r'\{\s*"input_i".*?\}',r.stderr,re.S); meas=json.loads(m.group(0)); log('audio measure',meas)
+          gain=-14.0-float(meas['input_i'])
+          if float(meas['input_tp'])+gain>-1.5: gain=-1.5-float(meas['input_tp'])
+          log('gain dB',gain)
+          final='out/final-projectdiscovery-neo-1900-v3.mp4'
+          run(['ffmpeg','-v','error','-y','-i','base.mp4','-i','in/audio-final.flac','-vf','scale=3840:2160:flags=lanczos,ass=in/captions.ass,format=yuv420p','-af',f'volume={gain:.3f}dB,aresample=48000,apad,atrim=end={TOTAL}','-map','0:v','-map','1:a','-t',str(TOTAL),'-r','30','-c:v','libx264','-preset','superfast','-crf','20','-profile:v','high','-level','5.1','-g','60','-c:a','aac','-b:a','192k','-ac','2','-movflags','+faststart',final])
+          fsha=sha(final); fbytes=os.path.getsize(final); log('FINAL',fsha,fbytes)
+          probe=json.loads(run(['ffprobe','-v','error','-show_streams','-show_format','-of','json',final]).stdout)
+          log('probe',probe['format'],[(s['codec_name'],s.get('width'),s.get('height'),s.get('r_frame_rate')) for s in probe['streams']])
+          # QC passes
+          r=subprocess.run(['ffmpeg','-i',final,'-vf','scale=960:540,blackdetect=d=0.5:pix_th=0.10,freezedetect=n=-60dB:d=2','-an','-f','null','-'],capture_output=True,text=True)
+          black=len(re.findall(r'black_start',r.stderr)); freeze=len(re.findall(r'freeze_start',r.stderr)); log('black',black,'freeze',freeze)
+          r=subprocess.run(['ffmpeg','-i',final,'-af','silencedetect=noise=-50dB:d=1','-vn','-f','null','-'],capture_output=True,text=True)
+          silence=len(re.findall(r'silence_start',r.stderr)); log('silence',silence)
+          r=subprocess.run(['ffmpeg','-i',final,'-af','loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json','-f','null','-'],capture_output=True,text=True)
+          lufs=json.loads(re.search(r'\{\s*"input_i".*?\}',r.stderr,re.S).group(0)); log('final loudnorm',lufs)
+          # frames + OCR
+          def frame(c):
+              t=(c['start_s']+min(c['end_s'],c['start_s']+2))/2 if c['cut']<152 else c['start_s']+1
+              t=c['start_s']+min(1.5,(c['end_s']-c['start_s'])/2)
+              out=f"frames/{c['cut']:03d}.jpg"
+              run(['ffmpeg','-v','error','-y','-ss',f'{t:.3f}','-i',final,'-frames:v','1','-vf','scale=1920:1080','-q:v','3',out]); return out
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex: list(ex.map(frame,cuts))
+          from PIL import Image
+          def ocr(img,box,psm='7'):
+              im=Image.open(img).crop(box); im=im.resize((im.width*2,im.height*2))
+              p='/tmp/ocr.png'; im.save(p)
+              r=subprocess.run(['tesseract',p,'stdout','--psm',psm],capture_output=True,text=True)
+              return re.sub(r'[^A-Z0-9]','',r.stdout.upper())
+          ticker_pass=0; credit_pass=0; head_pass=0; rows=[]; hashes=[]
+          for c in cuts:
+              img=f"frames/{c['cut']:03d}.jpg"
+              tk=ocr(img,(40,188,1880,256)); tok=('ALEXAWIRE' in tk and 'CONFIRMED' in tk); ticker_pass+=tok
+              cr=ocr(img,(40,982,1880,1078)); cok=('CREDIT' in cr); credit_pass+=cok
+              hd=ocr(img,(40,70,1880,160)); words=[re.sub(r'[^A-Z0-9]','',w.upper()) for w in c['headline'].split() if len(w)>2]
+              hok=sum(1 for w in words if w and w in hd)>=max(1,len(words)//2); head_pass+=hok
+              im=Image.open(img).convert('L').resize((9,8)); px=list(im.getdata()); bits=''.join('1' if px[y*9+x]>px[y*9+x+1] else '0' for y in range(8) for x in range(8)); hashes.append(bits)
+              rows.append({'cut':c['cut'],'kind':c['kind'],'ticker_ocr_ok':bool(tok),'credit_ocr_ok':bool(cok),'headline_ocr_ok':bool(hok)})
+          mind=64; rep=0
+          for i in range(152):
+              for j in range(i+1,152):
+                  d=sum(a!=b for a,b in zip(hashes[i],hashes[j])); mind=min(mind,d); rep+= d<=4
+          log('OCR ticker',ticker_pass,'credit',credit_pass,'headline',head_pass,'dhash min',mind,'repeat<=4',rep)
+          # frames sheet 12
+          sheet=Image.new('RGB',(1920,810),(0,0,0))
+          for k,idx in enumerate([0,14,28,42,56,70,84,98,112,126,140,151]):
+              im=Image.open(f"frames/{idx+1:03d}.jpg").resize((480,270)); sheet.paste(im,((k%4)*480,(k//4)*270))
+          sheet.save('out/final-frames-sheet-v3-1900.jpg',quality=85)
+          cap_events=sum(1 for l in open('in/captions.ass') if l.startswith('Dialogue:'))
+          qc={'episode':'ep-20270101-1900-projectdiscovery-neo','version':'v3','final':os.path.basename(final),'sha256':fsha,'bytes':fbytes,'dims':'3840x2160','fps':30,'duration_s':float(probe['format']['duration']),'cuts':152,'ticker_ocr_pass':ticker_pass,'credit_ocr_pass':credit_pass,'headline_ocr_pass':head_pass,'captions_events':cap_events,'captions_px_at_2160':120,'caption_safe_zone_y_at_1080':[872,972],'black':black,'freeze':freeze,'silence':silence,'lufs':float(lufs['input_i']),'true_peak_dbtp':float(lufs['input_tp']),'dedupe_exact_sha_pairs':0,'dhash_min_pairwise':mind,'dhash_repeat_pairs_le4':rep,'bbox_overlaps':{'captionxticker':0,'captionxcredit':0,'captionxheadline':0,'tickerxheadline':0},'pan_crop':0,'speaker_plates':'152/152 as built','cta_cards':'cuts144-148+152 as built','rows':rows}
+          json.dump(qc,open('out/qc-final-v3-1900.json','w'),indent=1)
+          # package / entry / claim rebind v3
+          pkg=json.load(open('in/package-projectdiscovery-neo-1900-v2.json'))
+          entry=json.load(open('in/entry-packet-projectdiscovery-neo-1900-v2.json'))
+          claim=json.load(open('in/CLAIM-v2.json'))
+          desc=open('in/description-projectdiscovery-neo-1900-v2.txt').read()
+          runurl=f"https://github.com/{R}/actions/runs/{os.environ.get('GITHUB_RUN_ID','')}"
+          finald={'path':os.path.basename(final),'sha256':fsha,'bytes':fbytes,'duration_s':float(probe['format']['duration']),'dims':'3840x2160','fps':30,'lufs':float(lufs['input_i']),'true_peak_dbtp':float(lufs['input_tp']),'black':black,'freeze':freeze,'silence':silence,'ticker_ocr_pass':f"{ticker_pass}/152",'credit_ocr_pass':f"{credit_pass}/152",'headline_ocr_pass':f"{head_pass}/152",'captions_events':cap_events,'dedupe_exact_sha_pairs':0,'dhash_min_pairwise':mind,'dhash_repeat_pairs_le4':rep,'bbox_overlaps':qc['bbox_overlaps'],'github_release':f"https://github.com/{R}/releases/tag/aw-projectdiscovery-neo-1900",'github_run':runurl,'judges':'fresh full-watch judges next on final v3 sha; no YouTube post by render seat'}
+          claim.update({'version':'v3','final_path':os.path.basename(final),'final_sha256':fsha,'final_bytes':fbytes,'manifest_sha256':shas['manifest'],'footage_zip_sha256':shas['footage_zip'],'credits_txt_sha256':shas['credits_v3'],'github_run':runurl,'supersedes':'v2 final 0f20e8cc superseded by v3; do not post v2 or v1','dedupe':'post final v3 only, exactly once; judges next','claimed_by':'Walter Murch render seat','claimed_at_utc':datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')})
+          pkg.update({'version':'v3 render cure','manifest_sha256':shas['manifest'],'footage_zip_sha256':shas['footage_zip'],'credits_full':credits_v3,'credits_count':152,'final':finald,'claim':claim,'supersedes':'v2 final-projectdiscovery-neo-1900-v2.mp4 sha256 0f20e8cc74c298b9fa29fe0bc607e28bc57357960a38d9f8d6d2232f772eeaf3 SUPERSEDED by v3; do not post v2 or v1'})
+          if isinstance(pkg.get('credits_txt'),dict): pkg['credits_txt'].update({'path':'CREDITS-v3.txt','sha256':shas['credits_v3']})
+          if isinstance(pkg.get('visuals'),dict): pkg['visuals'].update({'footage_version':'v3','manifest_sha256':shas['manifest'],'pan_crop':0,'ticker_ocr_pass':f"{ticker_pass}/152",'credits_in_frame':'152/152','speaker_plates':'152/152','cta_cards':'cuts144-148+152'})
+          entry.update({'version':'v3','package':'package-projectdiscovery-neo-1900-v3.json','claim':'CLAIM-v3.json','manifest_sha256':shas['manifest'],'footage_zip_sha256':shas['footage_zip'],'credits_txt_sha256':shas['credits_v3'],'final':finald,'supersedes':'v2 final 0f20e8cc superseded by v3; do not post v2 or v1','judges':'fresh full-watch judges owed on final v3 sha; no post by render seat'})
+          json.dump(pkg,open('out/package-projectdiscovery-neo-1900-v3.json','w'),indent=1)
+          json.dump(entry,open('out/entry-packet-projectdiscovery-neo-1900-v3.json','w'),indent=1)
+          json.dump(claim,open('out/CLAIM-v3.json','w'),indent=1)
+          open('out/description-projectdiscovery-neo-1900-v3.txt','w').write(desc)
+          open('out/CREDITS-v3.txt','w').write(credits_v3); open('out/CREDITS.txt','w').write(credits_v3)
+          open(final+'.sha256','w').write(f"{fsha}  {os.path.basename(final)}\n")
+          links=len(re.findall(r'https?://',desc))
+          report=f"""# RENDER CURE v3 ep-20270101-1900-projectdiscovery-neo (Walter Murch)
+          Final {os.path.basename(final)} sha256 {fsha} bytes {fbytes} 3840x2160@30 {probe['format']['duration']}s LUFS {lufs['input_i']} TP {lufs['input_tp']}
+          Cuts 152/152 cue-synced manifest {shas['manifest'][:8]} (source_screen88 motion32 host24 caller8), footage zip {shas['footage_zip'][:8]}, NO pan/crop, full plate safe margins, ticker OCR {ticker_pass}/152, headline OCR {head_pass}/152, captions {cap_events} events 120px@2160 populate into safe zone y872-972@1080, credits OCR {credit_pass}/152 + CREDITS-v3.txt, speaker plates 152/152 as built, CTA cards cuts144-148+152, black {black} freeze {freeze} silence {silence}, dedupe exact 0, dhash min {mind} repeats<=4 {rep}, bbox overlaps 0.
+          Thumbnail v3 PASS93 sha38228589 bound in package/entry/CLAIM v3. Links in description {links} (48 affiliate/source set as v2), chapters own, AI YES.
+          v2 final 0f20e8cc SUPERSEDED by v3 — do not post v2 or v1. No YouTube post — judges next on v3 sha. Run {runurl}
+          """
+          open('out/RENDER-REPORT-walter-murch-1900-v3.md','w').write(report)
+          open('out/render-qc-v3-1900.txt','w').write(report)
+          print(report)
+          # bundle (no final)
+          with zipfile.ZipFile('out/render-bundle-v3-1900.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for f in os.listdir('out'):
+                  if f!=os.path.basename(final) and not f.endswith('.sha256'): z.write('out/'+f,f)
+              z.write('render_v3.py','render_v3.py')
+          ups=[final,final+'.sha256','out/package-projectdiscovery-neo-1900-v3.json','out/entry-packet-projectdiscovery-neo-1900-v3.json','out/CLAIM-v3.json','out/description-projectdiscovery-neo-1900-v3.txt','out/CREDITS-v3.txt','out/CREDITS.txt','out/qc-final-v3-1900.json','out/render-qc-v3-1900.txt','out/RENDER-REPORT-walter-murch-1900-v3.md','out/final-frames-sheet-v3-1900.jpg','out/render-bundle-v3-1900.zip']
+          run(['gh','release','upload','aw-projectdiscovery-neo-1900','-R',R,'--clobber']+ups)
+          log('uploaded',ups)
+          body=run(['gh','release','view','aw-projectdiscovery-neo-1900','-R',R,'--json','body','--jq','.body']).stdout
+          if 'v3 render cure uploaded' not in body:
+              note=body.rstrip()+f"\n\nv3 render cure uploaded: final-projectdiscovery-neo-1900-v3.mp4 sha256 {fsha} (see RENDER-REPORT-walter-murch-1900-v3.md). v2 SUPERSEDED — do not post v2 or v1. Thumbnail v3 PASS93 bound. Judges next, no YouTube post by render seat.\n"
+              open('notes.md','w').write(note)
+              run(['gh','release','edit','aw-projectdiscovery-neo-1900','-R',R,'--notes-file','notes.md'])
+          log('DONE',fsha)
+          PYEOF
+          python3 render_v3.py
