@@ -84,7 +84,7 @@ jobs:
           gain=-14.0-float(meas['input_i'])  # alimiter guards TP; run1 -14.50/-0.2gain=-14.72 final
           log('gain dB',gain)
           final='out/final-projectdiscovery-neo-1900-v3.mp4'
-          run(['ffmpeg','-v','error','-y','-i','base.mp4','-i','in/audio-final.flac','-vf','scale=3840:2160:flags=lanczos,ass=in/captions.ass,format=yuv420p','-af',f'volume={gain:.3f}dB,alimiter=limit=0.891,aresample=48000,apad,atrim=end={TOTAL}','-map','0:v','-map','1:a','-t',str(TOTAL),'-r','30','-c:v','libx264','-preset','superfast','-crf','20','-profile:v','high','-level','5.1','-g','60','-c:a','aac','-b:a','192k','-ac','2','-movflags','+faststart',final])
+          run(['ffmpeg','-v','error','-y','-i','base.mp4','-i','in/audio-final.flac','-vf','scale=3840:2160:flags=lanczos,ass=in/captions.ass,format=yuv420p','-af',f'volume={gain:.3f}dB,aresample=48000,apad,atrim=end={TOTAL}','-map','0:v','-map','1:a','-t',str(TOTAL),'-r','30','-c:v','libx264','-preset','superfast','-crf','20','-profile:v','high','-level','5.1','-g','60','-c:a','aac','-b:a','192k','-ac','2','-movflags','+faststart',final])
           fsha=sha(final); fbytes=os.path.getsize(final); log('FINAL',fsha,fbytes)
           probe=json.loads(run(['ffprobe','-v','error','-show_streams','-show_format','-of','json',final]).stdout)
           log('probe',probe['format'],[(s['codec_name'],s.get('width'),s.get('height'),s.get('r_frame_rate')) for s in probe['streams']])
@@ -167,7 +167,8 @@ jobs:
           run(['gh','release','upload','aw-projectdiscovery-neo-1900','-R',R,'--clobber']+ups)
           log('uploaded',ups)
           body=run(['gh','release','view','aw-projectdiscovery-neo-1900','-R',R,'--json','body','--jq','.body']).stdout
-          if 'v3 render cure uploaded' not in body:
+          body=re.sub(r'v3 render cure uploaded: final-projectdiscovery-neo-1900-v3\.mp4 sha256 [0-9a-f]{64}[^\n]*\n?','',body)
+          if True:
               note=body.rstrip()+f"\n\nv3 render cure uploaded: final-projectdiscovery-neo-1900-v3.mp4 sha256 {fsha} (see RENDER-REPORT-walter-murch-1900-v3.md). v2 SUPERSEDED — do not post v2 or v1. Thumbnail v3 PASS93 bound. Judges next, no YouTube post by render seat.\n"
               open('notes.md','w').write(note)
               run(['gh','release','edit','aw-projectdiscovery-neo-1900','-R',R,'--notes-file','notes.md'])
