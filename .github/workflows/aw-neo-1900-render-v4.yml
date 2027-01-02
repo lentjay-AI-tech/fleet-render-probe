@@ -78,23 +78,22 @@ jobs:
             vf=f"scale=2880:1620:flags=lanczos,pad=2940:1652:30:16:color=0x0a0e14,zoompan=z='{z}':x='{x}':y='{yy}':d={frames}:s=1920x1080:fps=30"
             if 'sweep' in mode: vf+=f",drawbox=x='min(1740,1740*t/{dur:.4f})':y=92:w=180:h=650:color=white@0.10:t=fill"
             vf+=",format=yuv420p"
-            run(['ffmpeg','-v','error','-y','-i',src,'-vf',vf,'-frames:v',str(frames),'-r','30','-c:v','libx264','-preset','ultrafast','-crf','16','-an',out]); return i
+            run(['ffmpeg','-v','error','-y','-i',src,'-vf',vf,'-frames:v',str(frames),'-r','30','-c:v','libx264','-preset','ultrafast','-crf','20','-an',out]); return i
           with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex: list(ex.map(seg,cuts))
           log('segments done')
           shutil.rmtree('foot/x',ignore_errors=True); log('disk after seg',shutil.disk_usage('.'))
           open('concat.txt','w').write(''.join(f"file 'seg/{c['cut']:03d}.mp4'\n" for c in cuts))
-          run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i','concat.txt','-c','copy','base.mp4'])
-          log('base',run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','base.mp4']).stdout.strip())
-          shutil.rmtree('seg',ignore_errors=True); log('disk after base',shutil.disk_usage('.'))
+          log('concat ready, no base duplicate; disk',shutil.disk_usage('.'))
           # loudnorm measure audio
           r=subprocess.run(['ffmpeg','-i','in/audio-final.flac','-af','loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json','-f','null','-'],capture_output=True,text=True)
           m=re.search(r'\{\s*"input_i".*?\}',r.stderr,re.S); meas=json.loads(m.group(0)); log('audio measure',meas)
           gain=-14.0-float(meas['input_i'])  # alimiter guards TP; run1 -14.50/-0.2gain=-14.72 final
           log('gain dB',gain)
           final='out/final-projectdiscovery-neo-1900-v4.mp4'
-          run(['ffmpeg','-v','error','-y','-i','base.mp4','-i','in/audio-final.flac','-vf','scale=3840:2160:flags=lanczos,ass=in/captions-v4.ass,format=yuv420p','-af',f'volume={gain:.3f}dB,aresample=48000,apad,atrim=end={TOTAL}','-map','0:v','-map','1:a','-t',str(TOTAL),'-r','30','-c:v','libx264','-preset','superfast','-crf','20','-profile:v','high','-level','5.1','-g','60','-c:a','aac','-b:a','192k','-ac','2','-movflags','+faststart',final])
+          run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i','concat.txt','-i','in/audio-final.flac','-vf','scale=3840:2160:flags=lanczos,ass=in/captions-v4.ass,format=yuv420p','-af',f'volume={gain:.3f}dB,aresample=48000,apad,atrim=end={TOTAL}','-map','0:v','-map','1:a','-t',str(TOTAL),'-r','30','-c:v','libx264','-preset','superfast','-crf','20','-profile:v','high','-level','5.1','-g','60','-c:a','aac','-b:a','192k','-ac','2','-movflags','+faststart',final])
           fsha=sha(final); fbytes=os.path.getsize(final); log('FINAL',fsha,fbytes)
-          os.remove('base.mp4'); log('disk after final',shutil.disk_usage('.'))
+          shutil.rmtree('seg',ignore_errors=True); shutil.rmtree('foot',ignore_errors=True); log('disk after final',shutil.disk_usage('.'))
+          open('progress-v4.txt','w').write(f'FINAL {fsha} {fbytes} disk {shutil.disk_usage(chr(46))}\n'); subprocess.run(['gh','release','upload','aw-projectdiscovery-neo-1900','-R',R,'--clobber','progress-v4.txt'],capture_output=True)
           probe=json.loads(run(['ffprobe','-v','error','-show_streams','-show_format','-of','json',final]).stdout)
           log('probe',probe['format'],[(s['codec_name'],s.get('width'),s.get('height'),s.get('r_frame_rate')) for s in probe['streams']])
           # QC passes
@@ -131,6 +130,7 @@ jobs:
               for j in range(i+1,152):
                   d=sum(a!=b for a,b in zip(hashes[i],hashes[j])); mind=min(mind,d); rep+= d<=4
           log('OCR ticker',ticker_pass,'credit',credit_pass,'headline',head_pass,'dhash min',mind,'repeat<=4',rep)
+          open('progress-v4.txt','w').write(f'OCR ticker {ticker_pass} credit {credit_pass} headline {head_pass} black {black} freeze {freeze} silence {silence} lufs {lufs} disk {shutil.disk_usage(chr(46))}\n'); subprocess.run(['gh','release','upload','aw-projectdiscovery-neo-1900','-R',R,'--clobber','progress-v4.txt'],capture_output=True)
           # frames sheet 12
           sheet=Image.new('RGB',(1920,810),(0,0,0))
           for k,idx in enumerate([0,14,28,42,56,70,84,98,112,126,140,151]):
